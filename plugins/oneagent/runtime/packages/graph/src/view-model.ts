@@ -625,7 +625,8 @@ function addCaptures(
       meta: {
         contentType: capture.contentType,
         captureStatus: capture.status,
-        ingestionStatus: capture.ingestionStatus
+        ingestionStatus: capture.ingestionStatus,
+        createdAt: capture.createdAt
       }
     });
 
@@ -863,7 +864,12 @@ function dbEntityNode(entity: ReturnType<WorkMemoryDatabase["listEntities"]>[num
       focusLevel: entity.focusLevel,
       ownerIds: entity.ownerIds ?? [],
       contributorIds: entity.contributorIds ?? [],
-      parentId: entity.parentId
+      parentId: entity.parentId,
+      // Product workflow screens read these without one request per entity.
+      ...(entity.metadata?.pm ? { pm: entity.metadata.pm } : {}),
+      ...(entity.kind === "discovery" && entity.metadata?.discovery ? { discovery: entity.metadata.discovery } : {}),
+      createdAt: entity.createdAt,
+      updatedAt: entity.updatedAt
     }
   };
 }

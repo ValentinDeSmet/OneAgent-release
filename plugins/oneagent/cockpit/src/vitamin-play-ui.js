@@ -100,6 +100,7 @@ const GRAPH_NODE_TOKENS = {
   initiative: "--vp-semantic-color-extended-cobalt",
   feature: "--vp-semantic-color-extended-pink",
   feature_request: "--vp-semantic-color-extended-red",
+  problem: "--vp-semantic-color-extended-cobalt",
   practice: "--vp-semantic-color-extended-purple",
   mission: "--vp-semantic-color-extended-purple",
   okr: "--vp-semantic-color-extended-green",
@@ -140,7 +141,7 @@ const LABEL_ICONS = [
 /** Icons of the navigation rail, by cockpit view. */
 const NAV_ICONS = {
   today: "calendar-date", map: "bezier-curve", priorities: "star", career: "award", tasks: "task", notes: "edit",
-  inbox: "mail", sources: "database", help: "question", settings: "settings", workspace: "home"
+  inbox: "mail", sources: "database", help: "question", settings: "settings", workspace: "home", product: "focus"
 };
 
 function iconMarkup(names, size) {
@@ -234,7 +235,7 @@ function vitaminPlayEnhancerClient(config) {
     if (has(button, /(^|\s)(menu-button|select-button|picker-button)(\s|$)/)) { add(button, "vp-select", "vp-select--small", "vp-select-trigger"); return; }
     // The close action of a dialog header is VpModalCloseButton: an icon button.
     if (button.closest(".vp-modal__header, dialog > header") && /fermer|close/i.test((button.textContent || "") + " " + (button.getAttribute("aria-label") || ""))) {
-      if (!button.getAttribute("aria-label")) button.setAttribute("aria-label", (button.textContent || "").replace(/[×✕]/g, "").trim() || "Fermer");
+      if (!button.getAttribute("aria-label")) button.setAttribute("aria-label", (button.textContent || "").replace(/[×✕]/g, "").trim() || "Close");
       add(button, "vp-icon-button", "vp-icon-button--small", "vp-icon-button--ghost", "vp-icon-button--icon");
       button.innerHTML = "";
       setIcon(button, "close");

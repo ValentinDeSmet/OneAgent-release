@@ -37,10 +37,10 @@ export const careerTools = [
 export async function callCareerTool(configPath: string, name: string, raw: unknown) {
   const tool = careerTools.find((candidate) => candidate.name === name);
   if (!tool || !raw || typeof raw !== 'object' || Array.isArray(raw))
-    throw new Error('Outil de mission invalide.');
+    throw new Error('Invalid mission tool.');
   const v = raw as Record<string, unknown>;
   const allowed = tool.inputSchema.properties.operation.enum;
   if (v.scope !== 'portfolio' || typeof v.operation !== 'string' || !allowed.includes(v.operation) || !v.input || typeof v.input !== 'object' || Array.isArray(v.input))
-    throw new Error('Périmètre, opération et input obligatoires.');
+    throw new Error('Scope, operation and input are required.');
   return runMemoryCommand(configPath, ['career', v.operation, '--stdin', '--json', '--context-scope', 'active'], JSON.stringify({ ...v.input, scope: 'portfolio' }));
 }

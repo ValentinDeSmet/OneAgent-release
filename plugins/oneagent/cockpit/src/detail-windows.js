@@ -12,7 +12,7 @@ function createDetailWindows({ document, onClose }) {
   const dirty = () => fields().some(el => baseline.has(el) && baseline.get(el) !== value(el));
   function clean() { baseline = new Map(fields().map(el => [el, value(el)])); notice.textContent = ''; discard.hidden = true; }
   function warn() {
-    notice.textContent = pending ? 'Enregistrement en cours. Attendez sa confirmation avant de fermer.' : 'Des modifications ne sont pas enregistrées. Enregistrez-les ou abandonnez-les avant de fermer.';
+    notice.textContent = pending ? 'Saving. Wait for the confirmation before closing.' : 'Some changes are not saved. Save or discard them before closing.';
     discard.hidden = !!pending;
   }
   function finish() {
@@ -59,17 +59,17 @@ function createDetailWindows({ document, onClose }) {
       const requestId = 'editor-' + (++sequence);
       pending = { requestId, kind, timer: setTimeout(() => {
         pending = undefined; unlock();
-        notice.textContent = 'Enregistrement non confirmé. Vos modifications sont conservées ; vérifiez leur état avant de réessayer.';
+        notice.textContent = 'Save not confirmed. Your changes are kept; check their state before trying again.';
       }, 120000) };
       lockedFields = new Map([...panes[kind].querySelectorAll('input, textarea, select, button')].map(el => [el, el.disabled]));
       for (const el of lockedFields.keys()) el.disabled = true;
-      notice.textContent = 'Enregistrement…'; discard.hidden = true;
+      notice.textContent = 'Saving…'; discard.hidden = true;
       post({ ...message, editorRequestId: requestId });
     },
     receive(message) {
       if (!pending || message?.type !== 'editorResult' || message.requestId !== pending?.requestId) return false;
       clearTimeout(pending.timer); pending = undefined; unlock();
-      if (message.error) { notice.textContent = message.error + ' Vos modifications sont conservées.'; discard.hidden = true; }
+      if (message.error) { notice.textContent = message.error + ' Your changes are kept.'; discard.hidden = true; }
       else finish();
       return true;
     }

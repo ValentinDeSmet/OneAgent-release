@@ -7,7 +7,7 @@ interface Node { value: any; start: number; end: number; fields?: Map<string, No
 /** A small JSONC reader retaining offsets: only the OneAgent entry is rewritten. */
 function parse(text: string): Node {
   let cursor = 0;
-  const fail = (): never => { throw new Error("Les paramètres Copilot sont invalides ; aucun réglage n’a été modifié."); };
+  const fail = (): never => { throw new Error("The Copilot settings are invalid; no setting was changed."); };
   const space = () => {
     for (;;) {
       while (/\s/.test(text[cursor] ?? "") && cursor < text.length) cursor++;
@@ -62,10 +62,10 @@ function parse(text: string): Node {
 }
 
 export function readCopilotSettings(file: string): { raw: string; value: Record<string, any> } {
-  if (!path.isAbsolute(file)) throw new Error("COPILOT_HOME doit désigner un dossier absolu.");
+  if (!path.isAbsolute(file)) throw new Error("COPILOT_HOME must point to an absolute folder.");
   const stat = fs.lstatSync(file, { throwIfNoEntry: false });
   if (stat && (!stat.isFile() || stat.isSymbolicLink() || stat.size > 1024 * 1024)) {
-    throw new Error("Les paramètres Copilot doivent être un fichier JSONC ordinaire de moins de 1 Mio. Aucun fichier n’a été remplacé.");
+    throw new Error("The Copilot settings must be a plain JSONC file under 1 MiB. No file was replaced.");
   }
   const raw = stat ? fs.readFileSync(file, "utf8") : "";
   return { raw, value: parse(raw || "{}").value };
@@ -74,7 +74,7 @@ export function readCopilotSettings(file: string): { raw: string; value: Record<
 export function patchMarketplace(raw: string, name: string, entry: Record<string, unknown>): string {
   const text = raw || "{}\n", root = parse(text);
   const marketplaces = root.fields!.get("extraKnownMarketplaces");
-  if (marketplaces && !marketplaces.fields) throw new Error("extraKnownMarketplaces doit être un objet ; aucun réglage modifié.");
+  if (marketplaces && !marketplaces.fields) throw new Error("extraKnownMarketplaces must be an object; no setting changed.");
   const owner = marketplaces ?? root;
   const key = marketplaces ? name : "extraKnownMarketplaces";
   const value = marketplaces ? entry : { [name]: entry };
@@ -89,12 +89,12 @@ export function saveMarketplace(file: string, previous: string, name: string, en
   const lock = `${file}.oneagent-updates-lock`;
   let handle: number;
   try { handle = fs.openSync(lock, "wx", 0o600); }
-  catch { throw new Error("Les réglages de mise à jour sont déjà en cours de modification. Réessayer après la fin de l’opération."); }
+  catch { throw new Error("The update settings are already being changed. Try again once the operation ends."); }
   const temporary = path.join(path.dirname(file), `.oneagent-updates-${randomUUID()}.tmp`);
   try {
-    if (readCopilotSettings(file).raw !== previous) throw new Error("Les paramètres Copilot ont changé. Relancer le choix des mises à jour.");
+    if (readCopilotSettings(file).raw !== previous) throw new Error("The Copilot settings changed. Make the update choice again.");
     fs.writeFileSync(temporary, next, { flag: "wx", mode: 0o600 });
-    if (readCopilotSettings(file).raw !== previous) throw new Error("Les paramètres Copilot ont changé. Aucun réglage remplacé.");
+    if (readCopilotSettings(file).raw !== previous) throw new Error("The Copilot settings changed. No setting replaced.");
     fs.renameSync(temporary, file);
   } finally {
     fs.rmSync(temporary, { force: true }); fs.closeSync(handle); fs.unlinkSync(lock);

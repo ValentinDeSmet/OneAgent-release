@@ -6,7 +6,7 @@ const priorities = ["critical", "high", "medium", "low"];
 const statuses = ["pending", "candidate", "ready", "open", "in_progress", "blocked", "done"];
 const kinds = ["exact", "approximate", "unknown"];
 export const deadlineQuarters = ["Q1", "Q2", "Q3", "Q4"] as const;
-export const workTypeLabels = { unspecified: "À préciser", discovery: "Discovery", technical_study: "Étude technique", implementation: "Développement / implémentation", validation: "Validation / recette", documentation: "Documentation", other: "Autre" };
+export const workTypeLabels = { unspecified: "To specify", discovery: "Discovery", technical_study: "Technical study", implementation: "Development / implementation", validation: "Validation / acceptance", documentation: "Documentation", other: "Other" };
 
 function period(task: TaskRecord) {
   const tracking = task.tracking ?? {};
@@ -20,33 +20,33 @@ function quarterEnd(quarter: string, year: number): string {
   return `${year}-${({ Q1: "03-31", Q2: "06-30", Q3: "09-30", Q4: "12-31" } as Record<string, string>)[quarter]}`;
 }
 const object = (raw: unknown): Input => {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Objet JSON attendu.");
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("JSON object expected.");
   return raw as Input;
 };
 function fields(raw: unknown, allowed: string[]): Input {
   const input = object(raw);
-  for (const key of Object.keys(input)) if (!allowed.includes(key)) throw new Error(`Champ inconnu : ${key}`);
-  if (input.scope !== "portfolio") throw new Error("Le périmètre portfolio est obligatoire.");
+  for (const key of Object.keys(input)) if (!allowed.includes(key)) throw new Error(`Unknown field: ${key}`);
+  if (input.scope !== "portfolio") throw new Error("The portfolio scope is required.");
   return input;
 }
 function text(value: unknown, name: string, max: number, fallback = ""): string {
   if (value === undefined) return fallback;
-  if (typeof value !== "string" || value.includes("\0") || value.length > max) throw new Error(`Champ invalide : ${name}`);
+  if (typeof value !== "string" || value.includes("\0") || value.length > max) throw new Error(`Invalid field: ${name}`);
   return value.trim();
 }
 function choice(value: unknown, name: string, options: string[], fallback: string): string {
   const result = text(value, name, 32, fallback);
-  if (!options.includes(result)) throw new Error(`Valeur invalide : ${name}`);
+  if (!options.includes(result)) throw new Error(`Invalid value: ${name}`);
   return result;
 }
 
 /** Empty means all; legacy callers can still supply one string. */
 function selections(value: unknown, name: string, max: number, options?: string[]): string[] {
   const values = value === undefined ? [] : Array.isArray(value) ? value : [value];
-  if (values.length > 40) throw new Error(`Trop de valeurs : ${name}`);
+  if (values.length > 40) throw new Error(`Too many values: ${name}`);
   return [...new Set(values.map(value => {
     const item = text(value, name, max);
-    if (options && item && !options.includes(item)) throw new Error(`Valeur invalide : ${name}`);
+    if (options && item && !options.includes(item)) throw new Error(`Invalid value: ${name}`);
     return item;
   }).filter(value => value && !(value === "all" && options?.includes("all"))))];
 }
@@ -83,16 +83,16 @@ function personalTasks(db: WorkMemoryDatabase, excluded = false): TaskRecord[] {
 export function promotePriority(db: WorkMemoryDatabase, raw: unknown) {
   const input = fields(raw, ["scope", "taskId", "revision", "entity"]);
   const id = text(input.taskId, "taskId", 256), expected = text(input.revision, "revision", 64);
-  if (!id || !/^[a-f0-9]{64}$/.test(expected)) throw new Error("Identifiant et révision de tâche requis.");
+  if (!id || !/^[a-f0-9]{64}$/.test(expected)) throw new Error("Task id and revision required.");
   return db.runInImmediateTransaction(() => {
     const task = db.getTask(id);
-    if (!task || task.assignee !== "me" || task.archivedAt || task.status === "archived") throw new Error("Tâche personnelle introuvable ou archivée.");
+    if (!task || task.assignee !== "me" || task.archivedAt || task.status === "archived") throw new Error("Personal task not found or archived.");
     const links = db.listTaskLinks([id]);
-    if (priorityRevision(task, links) !== expected) throw new Error("Cette tâche a changé. Actualise la fiche avant de l’ajouter aux priorités.");
+    if (priorityRevision(task, links) !== expected) throw new Error("This task changed. Refresh the card before adding it to priorities.");
     const entities = new Map(entityChoices(db).map(entity => [entity.ref, entity]));
     const before = priorityItem(task, localDay(), links, entities);
     const entity = checkedEntity(text(input.entity, "entity", 512, before.entity), entities);
-    if (before.inPriorities && before.entity && entity.ref !== before.entity) throw new Error("Utilise Modifier dans Priorités pour changer le rattachement existant.");
+    if (before.inPriorities && before.entity && entity.ref !== before.entity) throw new Error("Use Edit in Priorities to change the existing attachment.");
     const same = links.find(link => link.relationType === "about" && link.targetKind === entity.kind && link.targetId === entity.id);
     const saved = db.updateTask({ taskId: id, tracking: { ...task.tracking, inPriorities: true, priorityRemoved: false, itemType: before.itemType } });
     db.upsertTaskLink({ taskId: id, relationType: "about", targetKind: entity.kind, targetId: entity.id, label: same?.label,
@@ -139,18 +139,18 @@ function taskPlacement(task: TaskRecord, links: TaskLinkRecord[], entities: Map<
 }
 function checkedEntity(value: string, entities: Map<string, EntityChoice>): EntityChoice {
   const entity = entities.get(value);
-  if (!entity) throw new Error("Choisis une entité existante et active pour rattacher cette priorité.");
+  if (!entity) throw new Error("Choose an existing, active entity to attach this priority to.");
   return entity;
 }
 function checkedUrl(value: string): string {
   if (!value) return "";
   let url: URL;
-  try { url = new URL(value); } catch { throw new Error("URL invalide : utilise une adresse http:// ou https://."); }
-  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("URL invalide : utilise http:// ou https://, sans identifiants intégrés.");
+  try { url = new URL(value); } catch { throw new Error("Invalid URL: use an http:// or https:// address."); }
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("Invalid URL: use http:// or https://, without embedded credentials.");
   return value;
 }
 function relatedRefs(value: unknown): string[] {
-  if (!Array.isArray(value) || value.length > 40) throw new Error("Choisis au maximum 40 produits ou équipes partenaires.");
+  if (!Array.isArray(value) || value.length > 40) throw new Error("Choose at most 40 partner products or teams.");
   return [...new Set(value.map(ref => text(ref, "relatedEntityRefs", 512)))].sort();
 }
 function priorityType(task: TaskRecord, links: TaskLinkRecord[]): "subject" | "task" {
@@ -205,7 +205,7 @@ export function priorityItem(task: TaskRecord, today: string, links: TaskLinkRec
 export function listPriorities(db: WorkMemoryDatabase, raw: unknown) {
   const input = fields(raw, ["scope", "today", "query", "view", "filter", "offset", "limit", "sortBy", "sortDirection", "titleQuery", "bodyQuery", "requesterQuery", "urlQuery", "entity", "productId", "priority", "status", "deadlineKind", "deadlineFrom", "deadlineTo", "sourceUrlQuery", "priorityId", "itemType", "involvedEntity", "relatedEntity", "workType", "deadlineQuarter", "deadlineYear"]);
   const today = text(input.today, "today", 10, localDay());
-  if (!validDay(today)) throw new Error("Date locale invalide (AAAA-MM-JJ).");
+  if (!validDay(today)) throw new Error("Invalid local date (YYYY-MM-DD).");
   const view = choice(input.view, "view", ["active", "done", "all", "excluded"], "active");
   const filter = selections(input.filter, "filter", 32, ["all", "urgent", "overdue", "soon", "clarify", "waiting", "unlinked"]);
   const sortBy = choice(input.sortBy, "sortBy", ["manual", "title", "body", "entity", "product", "relatedEntities", "requester", "priority", "deadline", "url", "sourceUrl", "status", "nextAction", "itemType", "workType"], "manual");
@@ -218,17 +218,17 @@ export function listPriorities(db: WorkMemoryDatabase, raw: unknown) {
   const workType = selections(input.workType, "workType", 32, Object.keys(workTypeLabels));
   const deadlineQuarter = selections(input.deadlineQuarter, "deadlineQuarter", 2, [...deadlineQuarters]);
   const deadlineYear = selections(input.deadlineYear, "deadlineYear", 4);
-  if (deadlineYear.some(year => !/^\d{4}$/.test(year) || Number(year) < 1900)) throw new Error("Année invalide.");
+  if (deadlineYear.some(year => !/^\d{4}$/.test(year) || Number(year) < 1900)) throw new Error("Invalid year.");
   const priority = selections(input.priority, "priority", 32, priorities);
   const status = selections(input.status, "status", 32, statuses);
   const deadlineKind = selections(input.deadlineKind, "deadlineKind", 32, kinds);
   const from = text(input.deadlineFrom, "deadlineFrom", 10), to = text(input.deadlineTo, "deadlineTo", 10);
-  if (from && !validDay(from) || to && !validDay(to) || from && to && from > to) throw new Error("Intervalle de dates invalide.");
+  if (from && !validDay(from) || to && !validDay(to) || from && to && from > to) throw new Error("Invalid date range.");
   const titleQuery = text(input.titleQuery, "titleQuery", 500), bodyQuery = text(input.bodyQuery, "bodyQuery", 500);
   const requesterQuery = text(input.requesterQuery, "requesterQuery", 300), urlQuery = text(input.urlQuery, "urlQuery", 500);
   const sourceUrlQuery = text(input.sourceUrlQuery, "sourceUrlQuery", 500);
   const limit = input.limit ?? 100, offset = input.offset ?? 0;
-  if (!Number.isInteger(limit) || Number(limit) < 1 || Number(limit) > 100 || !Number.isInteger(offset) || Number(offset) < 0 || Number(offset) > 1000000) throw new Error("Pagination invalide.");
+  if (!Number.isInteger(limit) || Number(limit) < 1 || Number(limit) > 100 || !Number.isInteger(offset) || Number(offset) < 0 || Number(offset) > 1000000) throw new Error("Invalid pagination.");
   const choices = entityChoices(db), byRef = new Map(choices.map((entity) => [entity.ref, entity]));
   const tasks = manualOrder(personalTasks(db, view === "excluded"));
   const links = new Map<string, TaskLinkRecord[]>();
@@ -274,10 +274,10 @@ export function listPriorities(db: WorkMemoryDatabase, raw: unknown) {
   const labels: Record<string, Record<string, string>> = {
     priorityId: Object.fromEntries(all.map(task => [task.id, task.title])),
     workType: workTypeLabels,
-    itemType: { subject: "Sujets", task: "Tâches" }, priority: { critical: "Critique", high: "Haute", medium: "Normale", low: "Basse" },
-    status: { open: "À faire", in_progress: "En cours", ready: "Prête à démarrer", pending: "À clarifier", candidate: "À valider", blocked: "En attente", done: "Terminée" },
-    deadlineKind: { exact: "Date ferme", approximate: "Trimestre", unknown: "À préciser" },
-    filter: { urgent: "Hautes et critiques", overdue: "Dates fermes dépassées", soon: "D’ici 7 jours", waiting: "En attente", clarify: "À préciser", unlinked: "Sans entité · à rattacher" }
+    itemType: { subject: "Subjects", task: "Tasks" }, priority: { critical: "Critical", high: "High", medium: "Normal", low: "Low" },
+    status: { open: "To do", in_progress: "In progress", ready: "Ready to start", pending: "To clarify", candidate: "To validate", blocked: "Waiting", done: "Done" },
+    deadlineKind: { exact: "Firm date", approximate: "Quarter", unknown: "To specify" },
+    filter: { urgent: "High and critical", overdue: "Firm dates passed", soon: "Within 7 days", waiting: "Waiting", clarify: "To specify", unlinked: "No entity · to attach" }
   };
   const facets = Object.fromEntries(Object.keys(selected).map(key => {
     const frequencies = new Map<string, number>();
@@ -286,7 +286,7 @@ export function listPriorities(db: WorkMemoryDatabase, raw: unknown) {
     }
     const options = [...frequencies].map(([value, count]) => {
       const ref = key === "productId" ? `product:${value}` : value, entity = byRef.get(ref);
-      const label = labels[key]?.[value] ?? (entity ? entity.label + (key === "involvedEntity" || key === "relatedEntity" ? " · " + (entity.kind === "team" ? "équipe" : "produit") : "") : value);
+      const label = labels[key]?.[value] ?? (entity ? entity.label + (key === "involvedEntity" || key === "relatedEntity" ? " · " + (entity.kind === "team" ? "team" : "product") : "") : value);
       return { value, label, count };
     }).sort((a, b) => a.label.localeCompare(b.label, "fr", { sensitivity: "base", numeric: true }));
     return [key, options];
@@ -322,13 +322,13 @@ export function reorderPriority(db: WorkMemoryDatabase, raw: unknown) {
   const taskId = text(input.taskId, "taskId", 256), targetTaskId = text(input.targetTaskId, "targetTaskId", 256);
   const position = choice(input.position, "position", ["before", "after"], "before");
   const expected = text(input.orderRevision, "orderRevision", 64);
-  if (!taskId || !targetTaskId || !/^[a-f0-9]{64}$/.test(expected)) throw new Error("Déplacement invalide : utilise les identifiants et la révision de classement renvoyés par la liste.");
+  if (!taskId || !targetTaskId || !/^[a-f0-9]{64}$/.test(expected)) throw new Error("Invalid move: use the ids and the ranking revision returned by the list.");
   return db.runInImmediateTransaction(() => {
     const ordered = manualOrder(personalTasks(db));
     const current = orderRevision(ordered);
-    if (expected !== current) throw new Error("Le classement a changé. Actualise la liste avant de déplacer une priorité.");
+    if (expected !== current) throw new Error("The ranking changed. Refresh the list before moving a priority.");
     const moved = ordered.find(task => task.id === taskId);
-    if (!moved || !ordered.some(task => task.id === targetTaskId)) throw new Error("Priorité introuvable, archivée ou hors de tes sollicitations personnelles.");
+    if (!moved || !ordered.some(task => task.id === targetTaskId)) throw new Error("Priority not found, archived or outside your personal requests.");
     if (taskId === targetTaskId) return { moved: false, orderRevision: current, order: rankingSnapshot(db, ordered) };
     const next = ordered.filter(task => task.id !== taskId);
     const targetIndex = next.findIndex(task => task.id === targetTaskId);
@@ -345,27 +345,27 @@ export function reorderPriority(db: WorkMemoryDatabase, raw: unknown) {
 /** One transaction, ID-based edits and optimistic conflict detection across hosts. */
 export function savePriority(db: WorkMemoryDatabase, raw: unknown) {
   const input = fields(raw, ["scope", "taskId", "revision", "title", "body", "requester", "priority", "status", "deadline", "deadlineKind", "deadlineLabel", "nextAction", "entity", "productId", "url", "sourceUrl", "itemType", "relatedEntityRefs", "inPriorities", "workType", "deadlineQuarter", "deadlineYear"]);
-  if (input.inPriorities !== undefined && typeof input.inPriorities !== "boolean") throw new Error("inPriorities doit être un booléen.");
+  if (input.inPriorities !== undefined && typeof input.inPriorities !== "boolean") throw new Error("inPriorities must be a boolean.");
   return db.runInImmediateTransaction(() => {
     const id = text(input.taskId, "taskId", 256);
-    if (input.taskId !== undefined && !id) throw new Error("Identifiant de sollicitation vide.");
+    if (input.taskId !== undefined && !id) throw new Error("Empty request id.");
     const existing = id ? db.getTask(id) : undefined;
-    if (id && (!existing || existing.archivedAt || existing.status === "archived" || existing.assignee !== "me")) throw new Error("Sollicitation introuvable ou archivée.");
+    if (id && (!existing || existing.archivedAt || existing.status === "archived" || existing.assignee !== "me")) throw new Error("Request not found or archived.");
     const links = existing ? db.listTaskLinks([existing.id]) : [];
     const entities = new Map(entityChoices(db).map((entity) => [entity.ref, entity]));
-    if (existing && text(input.revision, "revision", 64) !== priorityRevision(existing, links)) throw new Error("Cette sollicitation a changé. Actualise la liste et rouvre la fiche avant de réappliquer tes modifications.");
-    if (!existing && input.revision !== undefined) throw new Error("Une création ne prend pas de révision.");
+    if (existing && text(input.revision, "revision", 64) !== priorityRevision(existing, links)) throw new Error("This request changed. Refresh the list and reopen the card before applying your changes again.");
+    if (!existing && input.revision !== undefined) throw new Error("A creation takes no revision.");
     // Visibility-only changes must preserve every native task field and link,
     // including legacy tasks that have not been attached to an entity yet.
     if (existing && input.inPriorities !== undefined && Object.keys(input).every(key => ["scope", "taskId", "revision", "inPriorities"].includes(key))) {
       const removed = existing.tracking?.inPriorities === false && existing.tracking?.priorityRemoved !== false;
-      if (!isPriorityTask(existing, links) && !removed) throw new Error("Cette tâche n’est pas suivie dans Priorités. Utilise Ajouter aux priorités avec une entité existante.");
+      if (!isPriorityTask(existing, links) && !removed) throw new Error("This task is not tracked in Priorities. Use Add to priorities with an existing entity.");
       const saved = db.updateTask({ taskId: existing.id, tracking: { ...existing.tracking, inPriorities: input.inPriorities as boolean, priorityRemoved: input.inPriorities === false } });
       return priorityItem(saved, localDay(), links, entities);
     }
     const before = existing ? priorityItem(existing, localDay(), links, entities) : undefined;
     const title = text(input.title, "title", 300, existing?.title);
-    if (!title) throw new Error("Indique le sujet attendu.");
+    if (!title) throw new Error("Give the expected subject.");
     const deadlineKind = choice(input.deadlineKind, "deadlineKind", kinds, before?.deadlineKind ?? "unknown");
     let deadline = text(input.deadline, "deadline", 10, before?.deadline ?? "");
     let deadlineLabel = existing?.tracking?.deadlineLabel ?? "";
@@ -374,19 +374,19 @@ export function savePriority(db: WorkMemoryDatabase, raw: unknown) {
     if (input.deadlineLabel !== undefined) deadlineQuarter = choice(input.deadlineLabel, "deadlineLabel", ["", ...deadlineQuarters], "");
     if (input.deadlineQuarter !== undefined) deadlineQuarter = choice(input.deadlineQuarter, "deadlineQuarter", ["", ...deadlineQuarters], "");
     if (input.deadlineYear !== undefined) {
-      if (!Number.isInteger(input.deadlineYear) || Number(input.deadlineYear) < 1900 || Number(input.deadlineYear) > 9999) throw new Error("Année invalide : choisir une année entre 1900 et 9999.");
+      if (!Number.isInteger(input.deadlineYear) || Number(input.deadlineYear) < 1900 || Number(input.deadlineYear) > 9999) throw new Error("Invalid year: choose a year between 1900 and 9999.");
       deadlineYear = Number(input.deadlineYear);
     }
     if (deadlineKind === "unknown") { deadline = ""; deadlineLabel = ""; deadlineQuarter = ""; deadlineYear = undefined; }
     if (deadlineKind === "exact") {
-      if (!validDay(deadline)) throw new Error("Une échéance ferme nécessite une date valide (AAAA-MM-JJ).");
+      if (!validDay(deadline)) throw new Error("A firm deadline needs a valid date (YYYY-MM-DD).");
       deadlineLabel = ""; deadlineQuarter = ""; deadlineYear = undefined;
     }
     if (deadlineKind === "approximate") {
       const explicit = !existing || ["deadlineQuarter", "deadlineYear", "deadlineLabel", "deadline"].some(key => Object.hasOwn(input, key));
       if (explicit) {
-        if (!deadlineQuarter || !deadlineYear) throw new Error("Choisis un trimestre Q1 à Q4 et son année.");
-        if (input.deadline) throw new Error("Une période se définit par son trimestre et son année, sans date cible libre.");
+        if (!deadlineQuarter || !deadlineYear) throw new Error("Choose a quarter Q1 to Q4 and its year.");
+        if (input.deadline) throw new Error("A period is defined by its quarter and year, without a free target date.");
         deadlineLabel = "";
       }
       deadline = deadlineQuarter && deadlineYear ? quarterEnd(deadlineQuarter, deadlineYear) : existing?.tracking?.targetDate ?? "";
@@ -395,12 +395,12 @@ export function savePriority(db: WorkMemoryDatabase, raw: unknown) {
     const entity = checkedEntity(text(input.entity, "entity", 512, before?.entity), entities);
     const productId = text(input.productId, "productId", 256, entity.kind === "product" ? entity.id : existing?.productId);
     if (productId) checkedEntity(`product:${productId}`, entities);
-    if (entity.kind === "product" && productId !== entity.id) throw new Error("Le produit concerné doit correspondre à l’entité produit choisie.");
+    if (entity.kind === "product" && productId !== entity.id) throw new Error("The product concerned must match the chosen product entity.");
     const relatedEntityRefs = relatedRefs(input.relatedEntityRefs ?? before?.relatedEntityRefs ?? [])
       .filter(ref => ref !== `product:${productId}` && ref !== entity.ref);
     for (const ref of relatedEntityRefs) {
       const related = checkedEntity(ref, entities);
-      if (!["product", "team"].includes(related.kind)) throw new Error("Un partenaire doit être un produit ou une équipe existante.");
+      if (!["product", "team"].includes(related.kind)) throw new Error("A partner must be an existing product or team.");
     }
     const itemType = choice(input.itemType, "itemType", ["subject", "task"], before?.itemType ?? "subject") as "subject" | "task";
     const inputTask = {
@@ -435,11 +435,11 @@ export function savePriority(db: WorkMemoryDatabase, raw: unknown) {
 export function deletePriority(db: WorkMemoryDatabase, raw: unknown) {
   const input = fields(raw, ["scope", "taskId", "revision"]);
   const id = text(input.taskId, "taskId", 256), expected = text(input.revision, "revision", 64);
-  if (!id || !/^[a-f0-9]{64}$/.test(expected)) throw new Error("Identifiant et révision de sollicitation requis.");
+  if (!id || !/^[a-f0-9]{64}$/.test(expected)) throw new Error("Request id and revision required.");
   return db.runInImmediateTransaction(() => {
     const task = db.getTask(id);
-    if (!task || task.assignee !== "me" || task.archivedAt || task.status === "archived" || !isPriorityTask(task, db.listTaskLinks([id]))) throw new Error("Sollicitation introuvable ou hors de tes priorités personnelles.");
-    if (priorityRevision(task, db.listTaskLinks([id])) !== expected) throw new Error("Cette sollicitation a changé. Actualise la liste avant de la retirer des priorités.");
+    if (!task || task.assignee !== "me" || task.archivedAt || task.status === "archived" || !isPriorityTask(task, db.listTaskLinks([id]))) throw new Error("Request not found or outside your personal priorities.");
+    if (priorityRevision(task, db.listTaskLinks([id])) !== expected) throw new Error("This request changed. Refresh the list before removing it from priorities.");
     const saved = db.updateTask({ taskId: id, tracking: { ...task.tracking, inPriorities: false, priorityRemoved: true } });
     return { removed: true, taskId: id, revision: priorityRevision(saved, db.listTaskLinks([id])) };
   });

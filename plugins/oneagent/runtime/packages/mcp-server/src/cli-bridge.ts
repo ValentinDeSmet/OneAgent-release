@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { resolveWorkerNode, workerDiagnostic } from "./node-runtime.ts";
@@ -9,7 +10,7 @@ const MAX_OUTPUT = 16 * 1024 * 1024;
 /** A host must bind an existing memory explicitly; never discover one in a product cwd. */
 export function requireMemoryConfig(value: string | undefined): string {
   if (!value || !path.isAbsolute(value) || !fs.statSync(value, { throwIfNoEntry: false })?.isFile()) {
-    throw new Error("Le fichier de configuration OneAgent doit être un fichier existant avec un chemin absolu.");
+    throw new Error("The OneAgent configuration file must be an existing file with an absolute path.");
   }
   return path.normalize(value);
 }
@@ -23,6 +24,16 @@ export async function runMemoryCommand(configPath: string, args: string[], input
 export async function runMemoryTextCommand(configPath: string, args: string[], input?: string): Promise<string> {
   requireMemoryConfig(configPath);
   return runCliRequest(path.dirname(configPath), [...args, "--config", configPath], input);
+}
+
+/** The computer's GitHub connection for backups; needs no memory (a new Mac restoring one). */
+export async function runGitHubAccountCommand(args: string[]): Promise<unknown> {
+  return JSON.parse(await runCliRequest(os.homedir(), ["memory", "github-account", ...args, "--json"]));
+}
+
+/** Restore a GitHub backup into a new folder reserved by the onboarding service. */
+export async function restoreMemoryFromGitHub(repository: string, destination: string): Promise<{ configPath: string; root: string; revision: string }> {
+  return JSON.parse(await runCliRequest(path.dirname(destination), ["memory", "github-restore", "--repo", repository, "--to", destination, "--json"]));
 }
 
 /** Initialize only a directory reserved by the onboarding service, using the shared CLI. */
@@ -43,9 +54,9 @@ async function runCliRequest(cwd: string, args: string[], input?: string): Promi
     let failed = false;
     let sent = false, aborted = false;
     const failure = (detail: string): Error => new Error(sent
-      ? `Le moteur OneAgent s’est arrêté après l’envoi de la requête. ${detail} Vérifier son résultat avant de relancer une écriture ; aucune répétition automatique.`
-      : `Démarrage OneAgent impossible avant toute requête mémoire. ${detail}`);
-    const startupTimer = setTimeout(() => { if (!sent) { aborted = true; child.kill(); reject(failure("Le moteur n’a pas confirmé son démarrage dans les 15 secondes.")); } }, 15000);
+      ? `The OneAgent engine stopped after the request was sent. ${detail} Check its result before running a write again; nothing is repeated automatically.`
+      : `OneAgent could not start before any memory request. ${detail}`);
+    const startupTimer = setTimeout(() => { if (!sent) { aborted = true; child.kill(); reject(failure("The engine did not confirm its start within 15 seconds.")); } }, 15000);
     child.on("error", (error: NodeJS.ErrnoException) => { clearTimeout(startupTimer); reject(failure(workerDiagnostic("", error.code))); });
     // An EPIPE is followed by close; keep its exit diagnostic instead of leaking
     // a raw system error or retrying a possibly delivered write.
@@ -77,13 +88,13 @@ async function runCliRequest(cwd: string, args: string[], input?: string): Promi
     child.on("close", (code, signal) => {
       clearTimeout(startupTimer);
       try {
-        if (code !== 0) throw failure(`Arrêt ${signal ?? code}. ${workerDiagnostic(stderr)}`);
+        if (code !== 0) throw failure(`Stopped ${signal ?? code}. ${workerDiagnostic(stderr)}`);
         if (failed) throw new Error("OneAgent response exceeds 16 MiB. Narrow the requested entity or search.");
         let messages;
         try { messages = stdout.trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)); }
-        catch { throw failure("Réponse du moteur invalide."); }
+        catch { throw failure("Invalid engine answer."); }
         const response = messages.find((message) => message?.id === 1);
-        if (!response) throw failure("Le moteur n’a renvoyé aucune réponse exploitable.");
+        if (!response) throw failure("The engine returned no usable answer.");
         if (!response.ok) throw new Error(String(response.error ?? "OneAgent operation failed."));
         resolve(response.stdout);
       } catch (error) { reject(error); }

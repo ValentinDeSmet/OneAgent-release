@@ -17,11 +17,11 @@ function createDocumentReview({ postMessage, render, format, escape, schedule = 
     const editable = item.status === "pending" && item.documentEditable === true && !!item.revision;
     const content = editable ? value.content : String(item.payload?.content || "");
     const stale = editable && value.revision !== item.revision;
-    return '<section class="field inbox-document"><label>Document proposé</label>' +
-      '<p class="summary">Le Markdown sera publié dans la mémoire privée après votre acceptation.</p>' +
-      (editable ? '<div class="detail-actions"><button class="action" data-document-preview aria-pressed="' + (value.editing ? 'false' : 'true') + '">Aperçu</button><button class="action" data-document-edit aria-pressed="' + (value.editing ? 'true' : 'false') + '">Modifier</button></div>' : '') +
-      (editable && value.editing ? '<textarea data-document-content maxlength="100000" aria-label="Contenu Markdown du document"' + (value.busy ? ' disabled' : '') + '>' + escape(content) + '</textarea><div class="detail-actions"><button class="action" data-document-save' + (!value.dirty || value.busy || stale ? ' disabled' : '') + '>' + (value.busy ? 'Enregistrement…' : 'Enregistrer les modifications') + '</button><button class="action" data-document-reset' + (value.busy ? ' disabled' : '') + '>Annuler les modifications</button></div>' : '<div class="help-doc">' + format(content) + '</div>') +
-      '<p class="summary" data-document-status role="status">' + escape(value.error || (stale ? 'La proposition a changé. Copiez vos modifications, puis rechargez la version actuelle avant de les enregistrer.' : value.dirty ? 'Modifications non enregistrées. Enregistrez-les avant de valider le document.' : !editable && item.status === 'pending' ? 'L’accès complet au document est nécessaire pour le modifier ou l’accepter.' : '')) + '</p></section>';
+    return '<section class="field inbox-document"><label>Proposed document</label>' +
+      '<p class="summary">The Markdown is published in the private memory once you accept it.</p>' +
+      (editable ? '<div class="detail-actions"><button class="action" data-document-preview aria-pressed="' + (value.editing ? 'false' : 'true') + '">Preview</button><button class="action" data-document-edit aria-pressed="' + (value.editing ? 'true' : 'false') + '">Edit</button></div>' : '') +
+      (editable && value.editing ? '<textarea data-document-content maxlength="100000" aria-label="Markdown content of the document"' + (value.busy ? ' disabled' : '') + '>' + escape(content) + '</textarea><div class="detail-actions"><button class="action" data-document-save' + (!value.dirty || value.busy || stale ? ' disabled' : '') + '>' + (value.busy ? 'Saving…' : 'Save changes') + '</button><button class="action" data-document-reset' + (value.busy ? ' disabled' : '') + '>Discard changes</button></div>' : '<div class="help-doc">' + format(content) + '</div>') +
+      '<p class="summary" data-document-status role="status">' + escape(value.error || (stale ? 'The proposal changed. Copy your changes, then reload the current version before saving them.' : value.dirty ? 'Unsaved changes. Save them before validating the document.' : !editable && item.status === 'pending' ? 'Full access to the document is needed to edit or accept it.' : '')) + '</p></section>';
   }
   function bind(root, item) {
     if (!isDocument(item) || item.documentEditable !== true || item.status !== "pending") return;
@@ -33,7 +33,7 @@ function createDocumentReview({ postMessage, render, format, escape, schedule = 
       const button = root.querySelector('[data-document-save]');
       if (button) button.disabled = !value.dirty || value.busy || value.revision !== item.revision;
       const status = root.querySelector('[data-document-status]');
-      if (status) status.textContent = value.dirty ? 'Modifications non enregistrées. Enregistrez-les avant de valider le document.' : '';
+      if (status) status.textContent = value.dirty ? 'Unsaved changes. Save them before validating the document.' : '';
     });
     root.querySelector('[data-document-edit]')?.addEventListener('click', () => { value.editing = true; render(); });
     root.querySelector('[data-document-preview]')?.addEventListener('click', () => { value.editing = false; render(); });
@@ -45,7 +45,7 @@ function createDocumentReview({ postMessage, render, format, escape, schedule = 
       value.requestId = 'document-' + (++sequence);
       value.timer = schedule(() => {
         value.busy = false;
-        value.error = 'Enregistrement non confirmé. Actualisez la proposition avant de réessayer ; vos modifications sont conservées.';
+        value.error = 'Save not confirmed. Refresh the proposal before trying again; your changes are kept.';
         value.requestId = undefined;
         render();
       }, 120000);
@@ -63,21 +63,21 @@ function createDocumentReview({ postMessage, render, format, escape, schedule = 
     if (message.type === 'inboxDocumentSaved') {
       const item = message.payload?.item;
       if (!isDocument(item) || !item.revision || item.documentEditable !== true) {
-        value.error = 'La version enregistrée n’a pas pu être confirmée. Actualisez la proposition ; vos modifications sont conservées.';
+        value.error = 'The saved version could not be confirmed. Refresh the proposal; your changes are kept.';
       } else {
         value.content = item.payload.content;
         value.revision = item.revision;
         value.dirty = false;
         value.error = '';
       }
-    } else value.error = String(message.error || 'Enregistrement impossible. Vos modifications sont conservées.');
+    } else value.error = String(message.error || 'Cannot save. Your changes are kept.');
     return true;
   }
   function allowAction(type, item) {
     if (!isDocument(item)) return true;
     const value = draft(item);
-    if (value.dirty || value.busy) value.error = 'Enregistrez ou annulez vos modifications avant de poursuivre.';
-    else if (type === 'acceptInbox' && item.documentEditable !== true) value.error = 'L’accès complet au document est nécessaire pour l’accepter.';
+    if (value.dirty || value.busy) value.error = 'Save or discard your changes before going on.';
+    else if (type === 'acceptInbox' && item.documentEditable !== true) value.error = 'Full access to the document is needed to accept it.';
     else return true;
     render();
     return false;

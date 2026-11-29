@@ -32,14 +32,14 @@ export async function startPriorityServer(call) {
       res.end(type.startsWith("application/json") ? JSON.stringify(value) : value);
     };
     try {
-      if (req.headers.host !== authority) return send(403, { error: "Accès refusé." });
+      if (req.headers.host !== authority) return send(403, { error: "Access denied." });
       const url = new URL(req.url, `http://${authority}`);
       const asset = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
       if (req.method === "GET" && assets.has(asset)) {
-        if (url.searchParams.get("token") !== token) return send(403, { error: "Accès refusé." });
+        if (url.searchParams.get("token") !== token) return send(403, { error: "Access denied." });
         return send(200, assets.get(asset).replaceAll("__ONEAGENT_TOKEN__", token), asset.endsWith(".js") ? "text/javascript; charset=utf-8" : asset.endsWith(".css") ? "text/css; charset=utf-8" : "text/html; charset=utf-8");
       }
-      if (req.headers["x-oneagent-token"] !== token || (req.headers.origin && req.headers.origin !== `http://${authority}`)) return send(403, { error: "Accès refusé." });
+      if (req.headers["x-oneagent-token"] !== token || (req.headers.origin && req.headers.origin !== `http://${authority}`)) return send(403, { error: "Access denied." });
       const operation = { "/api/list": "oneagent_list_priorities", "/api/save": "oneagent_save_priority", "/api/reorder": "oneagent_reorder_priority", "/api/delete": "oneagent_delete_priority", "/api/tasks": "oneagent_list_priority_tasks", "/api/task-attach": "oneagent_attach_priority_task", "/api/task-detach": "oneagent_detach_priority_task", "/api/task-save": "oneagent_save_priority_task", "/api/views": "oneagent_list_priority_views", "/api/view-save": "oneagent_save_priority_view", "/api/view-delete": "oneagent_delete_priority_view" }[url.pathname];
       if (req.method !== "POST" || !operation && url.pathname !== "/api/reload-ui") return send(404, { error: "Action inconnue." });
       if (req.headers["content-type"] !== "application/json") return send(415, { error: "JSON requis." });
@@ -52,7 +52,7 @@ export async function startPriorityServer(call) {
       const input = JSON.parse(Buffer.concat(chunks).toString("utf8"));
       send(200, url.pathname === "/api/reload-ui" ? guard.handle(input) : await call(operation, input));
     } catch (error) {
-      if (!res.headersSent) send(400, { error: error instanceof Error ? error.message : "Impossible de mettre à jour les priorités." });
+      if (!res.headersSent) send(400, { error: error instanceof Error ? error.message : "Cannot update the priorities." });
     }
   });
   server.requestTimeout = 30000;

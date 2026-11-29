@@ -19,6 +19,12 @@ export const ENTITY_KINDS = [
   // requests can be rejected, or converge into one feature via feature implements
   // feature_request. Typically status candidate + requested_by the person.
   "feature_request",
+  // A problem worth solving in the user's perimeter.
+  // Groups the evidence (insights, requests, captures that inform it), carries the
+  // product workflow state and the expected outcome in metadata.pm; solutions and
+  // discoveries "address" it. Created only when the problem needs a choice: other
+  // work keeps a one-line "why" (metadata.pm.why) and can be promoted later.
+  "problem",
   "practice",
   "mission",
   // An OKR is one aggregate graph entity. Its key results remain structured
@@ -60,6 +66,48 @@ export interface DiscoveryMetadata {
 
 export interface DiscoveryEntityMetadata extends Record<string, unknown> {
   discovery: DiscoveryMetadata;
+}
+
+/**
+ * Product-management fields shared by every entity kind (metadata.pm). The
+ * "why" is the one-line reason any request, solution or project exists; the
+ * problem-only fields carry the workflow state and the expected outcome.
+ */
+export const PM_HORIZONS = ["now", "next", "later"] as const;
+export type PmHorizon = (typeof PM_HORIZONS)[number];
+// Order of a full workflow: discovery validates the problem before it is
+// defined; solution design ("how might we solve this?") always follows it.
+export const PM_PROBLEM_STATES = ["to_qualify", "qualifying", "discovery", "defined", "solution_design", "delivery", "measuring", "closed"] as const;
+export type PmProblemState = (typeof PM_PROBLEM_STATES)[number];
+export const PM_CLOSURES = ["solved", "refused", "merged", "on_hold", "transferred"] as const;
+export type PmClosure = (typeof PM_CLOSURES)[number];
+export const PM_REQUEST_ANSWERS = ["waiting", "attached", "as_asked", "alternative", "refused", "transferred"] as const;
+export type PmRequestAnswer = (typeof PM_REQUEST_ANSWERS)[number];
+export const PM_LEVELS = ["low", "medium", "high", "very_high"] as const;
+export type PmLevel = (typeof PM_LEVELS)[number];
+
+export interface PmOutcome {
+  label?: string;
+  kpi?: string;
+  baseline?: string;
+  target?: string;
+  measureAt?: string;
+  guardrails?: string[];
+}
+
+export interface PmMetadata {
+  schemaVersion: 1;
+  why?: string;
+  horizon?: PmHorizon;
+  answer?: PmRequestAnswer;
+  state?: PmProblemState;
+  closure?: PmClosure;
+  value?: PmLevel;
+  effort?: PmLevel;
+  outcome?: PmOutcome;
+  /** Workflow template id (see pm-workflows.ts) and the current step in it. */
+  workflow?: string;
+  step?: string;
 }
 
 export interface CustomEntityKindConfig {
@@ -187,7 +235,9 @@ export const WORK_RELATIONS = [
   "informs",
   "implements",
   "validates",
-  "supersedes"
+  "supersedes",
+  // A solution (feature), discovery or project that answers a problem.
+  "addresses"
 ] as const;
 
 export const PERSON_RELATIONS = [
@@ -414,6 +464,109 @@ export function normalizeDiscoveryEntityMetadata(
       ...(Array.isArray(conclusionCriteria) ? { conclusionCriteria: conclusionCriteria.map((criterion) => criterion.trim()) } : {})
     }
   };
+}
+
+const PM_TEXT_LIMIT = 2000;
+
+function pmText(value: unknown, field: string): string | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "string") throw new Error(`Product field ${field} must be text.`);
+  const trimmed = value.trim();
+  if (trimmed.length > PM_TEXT_LIMIT) throw new Error(`Product field ${field} is too long (${PM_TEXT_LIMIT} characters max).`);
+  return trimmed || undefined;
+}
+
+const PM_WORKFLOW_ID = /^[a-z][a-z0-9_-]{0,63}$/;
+
+function pmId(value: unknown, field: string): string | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "string" || !PM_WORKFLOW_ID.test(value)) throw new Error(`Product field ${field} must be a lowercase id (letters, digits, - or _).`);
+  return value;
+}
+
+function pmChoice<T extends string>(value: unknown, field: string, allowed: readonly T[]): T | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "string" || !(allowed as readonly string[]).includes(value)) {
+    throw new Error(`Unknown product ${field}: ${String(value)}. Allowed: ${allowed.join(", ")}.`);
+  }
+  return value as T;
+}
+
+/**
+ * Validate metadata.pm. Empty values drop the field; a closure is only kept on a
+ * closed problem. Returns undefined when nothing is left.
+ */
+export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "object" || Array.isArray(value)) throw new Error("Product metadata (pm) must be an object.");
+  const input = value as Record<string, unknown>;
+  const state = pmChoice(input.state, "state", PM_PROBLEM_STATES);
+  const closure = pmChoice(input.closure, "closure", PM_CLOSURES);
+  if (closure && state !== "closed") throw new Error("A closure is only set on a closed problem (state closed).");
+  let outcome: PmOutcome | undefined;
+  if (input.outcome !== undefined && input.outcome !== null) {
+    if (typeof input.outcome !== "object" || Array.isArray(input.outcome)) throw new Error("Product outcome must be an object.");
+    const raw = input.outcome as Record<string, unknown>;
+    const kpi = pmText(raw.kpi, "outcome.kpi");
+    if (kpi && !/^kpi:[A-Za-z0-9][A-Za-z0-9._-]*$/.test(kpi)) throw new Error("Product outcome.kpi must be a kpi:id reference.");
+    const guardrails = raw.guardrails === undefined || raw.guardrails === null ? undefined : raw.guardrails;
+    if (guardrails !== undefined && (!Array.isArray(guardrails) || guardrails.some((item) => typeof item !== "string"))) {
+      throw new Error("Product outcome.guardrails must be a list of text.");
+    }
+    const cleanGuardrails = (guardrails as string[] | undefined)?.map((item) => item.trim()).filter(Boolean);
+    const next: PmOutcome = {
+      ...(pmText(raw.label, "outcome.label") ? { label: pmText(raw.label, "outcome.label") } : {}),
+      ...(kpi ? { kpi } : {}),
+      ...(pmText(raw.baseline, "outcome.baseline") ? { baseline: pmText(raw.baseline, "outcome.baseline") } : {}),
+      ...(pmText(raw.target, "outcome.target") ? { target: pmText(raw.target, "outcome.target") } : {}),
+      ...(pmText(raw.measureAt, "outcome.measureAt") ? { measureAt: pmText(raw.measureAt, "outcome.measureAt") } : {}),
+      ...(cleanGuardrails?.length ? { guardrails: cleanGuardrails } : {})
+    };
+    outcome = Object.keys(next).length ? next : undefined;
+  }
+  const fields = {
+    why: pmText(input.why, "why"),
+    horizon: pmChoice(input.horizon, "horizon", PM_HORIZONS),
+    answer: pmChoice(input.answer, "answer", PM_REQUEST_ANSWERS),
+    state,
+    closure,
+    value: pmChoice(input.value, "value", PM_LEVELS),
+    effort: pmChoice(input.effort, "effort", PM_LEVELS),
+    outcome,
+    workflow: pmId(input.workflow, "workflow"),
+    step: pmId(input.step, "step")
+  };
+  if (fields.step && !fields.workflow) throw new Error("A workflow step needs its workflow.");
+  const kept = Object.fromEntries(Object.entries(fields).filter(([, field]) => field !== undefined));
+  return Object.keys(kept).length ? { schemaVersion: 1, ...kept } as PmMetadata : undefined;
+}
+
+/**
+ * Merge a partial change into metadata.pm: null or "" removes a field, an
+ * outcome object is merged field by field. Other metadata is preserved.
+ */
+export function mergePmMetadata(
+  metadata: Record<string, unknown> | undefined,
+  change: Record<string, unknown>
+): Record<string, unknown> | undefined {
+  const root = { ...(metadata ?? {}) };
+  const previous = root.pm && typeof root.pm === "object" && !Array.isArray(root.pm) ? { ...(root.pm as Record<string, unknown>) } : {};
+  for (const [key, value] of Object.entries(change)) {
+    if (key === "schemaVersion") continue;
+    if (key === "outcome" && value && typeof value === "object" && !Array.isArray(value)) {
+      const before = previous.outcome && typeof previous.outcome === "object" && !Array.isArray(previous.outcome) ? previous.outcome as Record<string, unknown> : {};
+      previous.outcome = { ...before, ...(value as Record<string, unknown>) };
+    } else if (value === null || value === "") {
+      delete previous[key];
+    } else {
+      previous[key] = value;
+    }
+  }
+  if (previous.state !== "closed") delete previous.closure;
+  const pm = normalizePmMetadata(previous);
+  if (pm) root.pm = pm;
+  else delete root.pm;
+  return Object.keys(root).length ? root : undefined;
 }
 
 export function assertEntityKind(value: unknown): EntityKind {

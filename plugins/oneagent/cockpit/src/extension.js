@@ -15,10 +15,11 @@ const pageLoads = {
   workspace: ["entities", "tasks", "manualNotes", "contextScope"],
   inbox: ["inbox", "graphChangeHistoryState", "curationPackageState", "captures", "entities", "contextScope"],
   today: ["today", "manualNotes", "entities", "contextScope"],
-  settings: ["graph", "diagnostics", "taxonomy", "entities", "cockpitTheme", "contextScope"],
+  settings: ["graph", "diagnostics", "taxonomy", "entities", "cockpitTheme", "contextScope", "githubBackup"],
   help: ["documentation", "documentationState"],
   career: [],
-  priorities: []
+  priorities: [],
+  product: ["graph", "entities", "contextScope"]
 };
 
 const { readMemoryLocations } = require("./memory-location.js");
@@ -36,6 +37,7 @@ const {
   INSTALLED_UPDATE_VERSION_KEY,
   LAST_UPDATE_CHECK_KEY
 } = require("./github-updater.js");
+const { GitHubMemoryBackup } = require("./github-backup.js");
 const { DailyRepositoryUpdater } = require("./repository-updater.js");
 
 function resolveNodeRuntime(configuredPath = "node", options = {}) {
@@ -98,6 +100,7 @@ function activate(context) {
   const output = vscode.window.createOutputChannel("OneAgent");
   const cli = new WorkMemoryCli(context, output);
   const extensionUpdater = new GitHubReleaseUpdater(context, vscode, output);
+  const githubBackup = new GitHubMemoryBackup(context, vscode, cli, { onChanged: () => refreshAll({ auto: true }) });
   const repositoryUpdater = new DailyRepositoryUpdater(context, vscode, cli, {
     onUpdated: () => refreshAll({ auto: true })
   });
@@ -282,6 +285,10 @@ function activate(context) {
     }),
     register("workMemory.checkForUpdates", () => extensionUpdater.checkForUpdates()),
     register("workMemory.syncRepositories", () => repositoryUpdater.runNow()),
+    register("workMemory.setupGitHubBackup", () => githubBackup.setup()),
+    register("workMemory.backupToGitHubNow", () => githubBackup.backupNow()),
+    register("workMemory.toggleGitHubBackup", () => githubBackup.toggle()),
+    register("workMemory.restoreFromGitHub", () => githubBackup.restore()),
     register("workMemory.addRepository", async (item) => {
       await addRepository(cli, item);
       await refreshAll();
@@ -323,7 +330,7 @@ function activate(context) {
   );
 
   registerCopilotIntegration(context, cli);
-  context.subscriptions.push(extensionUpdater, repositoryUpdater, { dispose: () => cli.stopDaemon() });
+  context.subscriptions.push(extensionUpdater, repositoryUpdater, githubBackup, { dispose: () => cli.stopDaemon() });
 
   void initializeWorkspace();
 
@@ -409,6 +416,7 @@ function activate(context) {
     }
     extensionUpdater.start();
     repositoryUpdater.start();
+    githubBackup.start();
     void offerCurationBacklog(cli);
   }
 }
@@ -919,7 +927,8 @@ class WorkMemoryCli {
       this.output.appendLine(`$ ${formatCommand(nodePath, commandArgs)}`);
     }
     return new Promise((resolve, reject) => {
-      const child = cp.execFile(nodePath, commandArgs, { cwd: this.commandCwd(), env: nodeRuntime.env, maxBuffer: 10 * 1024 * 1024 }, (error, stdout, stderr) => {
+      const env = options.env ? { ...nodeRuntime.env, ...options.env } : nodeRuntime.env;
+      const child = cp.execFile(nodePath, commandArgs, { cwd: this.commandCwd(), env, maxBuffer: 10 * 1024 * 1024 }, (error, stdout, stderr) => {
         if (logOutput && stdout.trim()) {
           this.output.appendLine(stdout.trim());
         }
@@ -1281,7 +1290,7 @@ async function useFixtureConfig(cli) {
 }
 
 // `initiative` remains readable for legacy workspaces, but new work is always a project.
-const ENTITY_KINDS = ["oneagent", "domain", "subdomain", "team", "product", "repository", "project", "discovery", "feature", "feature_request", "practice", "mission", "insight", "person"];
+const ENTITY_KINDS = ["oneagent", "domain", "subdomain", "team", "product", "repository", "project", "discovery", "feature", "feature_request", "problem", "practice", "mission", "insight", "person"];
 const ORG_ENTITY_KINDS = new Set(["domain", "subdomain", "team"]);
 const OUTCOME_ENTITY_KINDS = new Set(["okr", "kpi"]);
 const ENTITY_STATUSES = ["active", "inactive", "candidate", "archived"];
@@ -2186,7 +2195,7 @@ async function curatePendingCaptures(cli) {
     }
   );
   if (handedOff) {
-    await vscode.window.showInformationMessage(`OneAgent : curation de ${queue.length - curated} capture(s) confiée à l’agent du chat. Suis-la dans la conversation.`);
+    await vscode.window.showInformationMessage(`OneAgent: curation of ${queue.length - curated} capture(s) handed to the chat agent. Follow it in the conversation.`);
     return;
   }
   await vscode.window.showInformationMessage(
@@ -2473,7 +2482,7 @@ async function handleCockpitMessage(cli, webview, message) {
     if (message.type === "careerRequest") {
       try {
         const allowed = ["list","mission-save","mission-version","interview-save","interview-create","interview-refresh","interview-reopen","measure","contribution-save","context","bilan","bilan-save","decision-task"];
-        if (!allowed.includes(message.operation)) throw new Error("Opération de mission inconnue.");
+        if (!allowed.includes(message.operation)) throw new Error("Unknown mission operation.");
         const payload = JSON.parse(await cli.run(["career", message.operation, "--stdin", "--json"], {input:JSON.stringify({...message.input,scope:"portfolio"}),logOutput:false}));
         await webview.postMessage({type:"careerResult",requestId:message.requestId,payload});
         if (!["list","context","bilan"].includes(message.operation)) await webview.postMessage({type:"cockpitInvalidated",except:["career"]});
@@ -2484,6 +2493,21 @@ async function handleCockpitMessage(cli, webview, message) {
       try { const payload = await require("./career-ai.js").createCareerAi(vscode)(cli, message.input || {});
         await webview.postMessage({type:"careerAiResult",requestId:message.requestId,payload});
       } catch (error) { await webview.postMessage({type:"careerAiResult",requestId:message.requestId,error:error.message}); }
+      return;
+    }
+    if (message.type === "productRequest") {
+      try {
+        const product = require("./product-workflow.js");
+        const payload = await product.runProductOperation(cli, message.operation, message.input || {});
+        if (message.operation !== "workflows") await confirmEditorWrite();
+        await webview.postMessage({ type: "productResult", requestId: message.requestId, payload });
+        if (product.productOperationChangesGraph(message.operation)) {
+          try { await postCockpitState(cli, webview, { page: "product" }); }
+          catch (error) { cli.output?.appendLine?.(`Product change saved; cockpit refresh unavailable: ${error.message}`); }
+        }
+      } catch (error) {
+        await webview.postMessage({ type: "productResult", requestId: message.requestId, error: error.message });
+      }
       return;
     }
     if (message.type === "priorityRequest") {
@@ -2510,6 +2534,11 @@ async function handleCockpitMessage(cli, webview, message) {
     }
     if (message.type === "checkForUpdates") {
       await vscode.commands.executeCommand("workMemory.checkForUpdates");
+    }
+    const backupCommands = { setupGitHubBackup: "workMemory.setupGitHubBackup", backupToGitHubNow: "workMemory.backupToGitHubNow", toggleGitHubBackup: "workMemory.toggleGitHubBackup", restoreFromGitHub: "workMemory.restoreFromGitHub" };
+    if (backupCommands[message.type]) {
+      await vscode.commands.executeCommand(backupCommands[message.type]);
+      await postCockpitState(cli, webview, { readOnly: true, page: "settings" });
     }
     if (message.type === "openExternal") {
       const target = vscode.Uri.parse(String(message.url || ""));
@@ -2569,8 +2598,8 @@ async function handleCockpitMessage(cli, webview, message) {
       // This action comes from an explicit click on a view or Reset.
       try {
         const view = message.id ? (await loadGraphViews(cli)).find(item => item.id === message.id) : undefined;
-        if (message.id && !view) throw new Error("Cette vue n’existe plus. Actualise la mémoire.");
-        if (view?.context?.mode === "strict" && !view.context.selectedEntities?.length) throw new Error("Cette vue restreinte n’a aucune entité sélectionnée.");
+        if (message.id && !view) throw new Error("This view no longer exists. Refresh the memory.");
+        if (view?.context?.mode === "strict" && !view.context.selectedEntities?.length) throw new Error("This restricted view has no selected entity.");
         let payload = null;
         if (view?.context?.selectedEntities?.length) {
           const activation = await cli.json(["context-view", "activate", view.id, "--allow-boundary-change", "--json"]);
@@ -3040,10 +3069,10 @@ async function handleCockpitMessage(cli, webview, message) {
     if (message.type === "openMemoryEntry") {
       const index = await cli.json(["memory-index", "--json"]);
       const entry = index.entries.find((item) => item.id === message.id);
-      if (!entry) throw new Error("Cet élément n’est plus accessible. Actualise la mémoire.");
+      if (!entry) throw new Error("This item is no longer accessible. Refresh the memory.");
       if (message.action === "url" && entry.url) await vscode.env.openExternal(vscode.Uri.parse(entry.url));
       else if (message.action === "file" && entry.file) await openPathInEditor(entry.file);
-      else throw new Error("Ce contenu n’est pas accessible directement.");
+      else throw new Error("This content is not directly accessible.");
       return;
     }
     if (message.type === "openFile") {
@@ -3199,10 +3228,10 @@ async function handleCockpitMessage(cli, webview, message) {
     if (message.type === "setTaskPriorityLink") {
       let payload, feedback;
       try {
-        if (typeof message.id !== "string" || typeof message.revision !== "string" || !/^[a-f0-9]{64}$/.test(message.revision)) throw new Error("Actualise la fiche avant de changer ses liens.");
+        if (typeof message.id !== "string" || typeof message.revision !== "string" || !/^[a-f0-9]{64}$/.test(message.revision)) throw new Error("Refresh the card before changing its links.");
         const task = (await cli.json(["tasks", "--scope", "portfolio", "--json"])).find(task => task.id === message.id);
-        if (!task?.priorityRevision || task.status === "archived") throw new Error("Choisis une tâche native existante.");
-        if (task.priorityRevision !== message.revision) throw new Error("La tâche a changé. Actualise sa fiche avant de réessayer.");
+        if (!task?.priorityRevision || task.status === "archived") throw new Error("Choose an existing native task.");
+        if (task.priorityRevision !== message.revision) throw new Error("The task changed. Refresh its card before trying again.");
         const priorities = [];
         for (const view of ["all", "excluded"]) {
           let offset = 0;
@@ -3212,16 +3241,16 @@ async function handleCockpitMessage(cli, webview, message) {
           } while (offset !== null);
         }
         const choices = priorities.filter(priority => priority.id !== task.id && (priority.inPriorities || task.priorityIds?.includes(priority.id))).map(priority => ({
-          label: (task.priorityIds?.includes(priority.id) ? "Détacher de : " : "Rattacher à : ") + priority.title,
-          description: priority.entityLabel || "Entité à rattacher", priority, detach: task.priorityIds?.includes(priority.id) === true
+          label: (task.priorityIds?.includes(priority.id) ? "Detach from: " : "Attach to: ") + priority.title,
+          description: priority.entityLabel || "Entity to attach", priority, detach: task.priorityIds?.includes(priority.id) === true
         }));
-        if (!choices.length) throw new Error("Crée d’abord une priorité depuis la page Priorités.");
-        const chosen = await vscode.window.showQuickPick(choices, { title: "Priorités liées à la tâche", placeHolder: "Rattacher la même tâche ou retirer un lien ; la tâche sera conservée" });
+        if (!choices.length) throw new Error("Create a priority from the Priorities page first.");
+        const chosen = await vscode.window.showQuickPick(choices, { title: "Priorities linked to the task", placeHolder: "Attach the same task or remove a link; the task is kept" });
         if (!chosen) { await webview.postMessage({ type: "taskPriorityResult", id: task.id, cancelled: true }); return; }
         payload = JSON.parse(await cli.run(["priorities", chosen.detach ? "task-detach" : "task-attach", "--stdin", "--json"], {
           input: JSON.stringify({ scope: "portfolio", priorityId: chosen.priority.id, priorityRevision: chosen.priority.revision, taskId: task.id, taskRevision: message.revision }), logOutput: false
         }));
-        feedback = chosen.detach ? "Lien retiré ; la tâche est conservée." : "Tâche rattachée à la priorité ; son propre suivi dans Priorités est inchangé.";
+        feedback = chosen.detach ? "Link removed; the task is kept." : "Task attached to the priority; its own tracking in Priorities is unchanged.";
       } catch (error) { await webview.postMessage({ type: "taskPriorityResult", id: message.id, error: error.message }); return; }
       await webview.postMessage({ type: "taskPriorityResult", id: message.id, payload, message: feedback });
       try { await postCockpitState(cli, webview); }
@@ -3235,13 +3264,13 @@ async function handleCockpitMessage(cli, webview, message) {
       let payload;
       try {
         if (typeof message.inPriorities !== "boolean" || typeof message.id !== "string" || !message.id.trim()
-          || typeof message.revision !== "string" || !/^[a-f0-9]{64}$/.test(message.revision)) throw new Error("Actualise la fiche pour obtenir la révision de la tâche.");
+          || typeof message.revision !== "string" || !/^[a-f0-9]{64}$/.test(message.revision)) throw new Error("Refresh the card to get the task’s revision.");
         const input = { scope: "portfolio", taskId: message.id, revision: message.revision };
         if (message.inPriorities) {
           const tasks = await cli.json(["tasks", "--scope", "portfolio", "--json"]);
           const task = tasks.find(task => task.id === message.id);
-          if (!task?.priorityRevision || task.assignee !== "me" || task.status === "archived") throw new Error("Choisis une tâche personnelle existante.");
-          if (task.priorityRevision !== message.revision) throw new Error("Cette tâche a changé. Actualise la fiche avant de l’ajouter aux priorités.");
+          if (!task?.priorityRevision || task.assignee !== "me" || task.status === "archived") throw new Error("Choose an existing personal task.");
+          if (task.priorityRevision !== message.revision) throw new Error("This task changed. Refresh the card before adding it to priorities.");
           const { entities } = JSON.parse(await cli.run(["priorities", "list", "--stdin", "--json"], { input: JSON.stringify({ scope: "portfolio", limit: 1 }), logOutput: false }));
           const choices = new Map(entities.map(entity => [entity.ref, entity]));
           const about = task.links.filter(link => link.relationType === "about" && choices.has(`${link.targetKind}:${link.targetId}`));
@@ -3250,7 +3279,7 @@ async function handleCockpitMessage(cli, webview, message) {
           input.entity = link ? `${link.targetKind}:${link.targetId}` : !about.length && choices.has(`product:${task.productId}`) ? `product:${task.productId}` : undefined;
           if (!input.entity) {
             const selected = await vscode.window.showQuickPick(entities.map(entity => ({ label: entity.label, description: entity.ref, ref: entity.ref })), {
-              title: "Rattacher cette priorité", placeHolder: "Choisir le produit, l’équipe ou l’entité concernée"
+              title: "Attach this priority", placeHolder: "Choose the product, team or entity concerned"
             });
             if (!selected) { await webview.postMessage({ type: "taskPriorityResult", id: message.id, cancelled: true }); return; }
             input.entity = selected.ref;
@@ -3432,7 +3461,7 @@ async function saveGraphView(cli, webview, message) {
   const name = (message.name ? String(message.name) : await vscode.window.showInputBox({
     ignoreFocusOut: true,
     prompt: "Memory view name",
-    placeHolder: "Ex. Documents DKT FF",
+    placeHolder: "e.g. DKT FF documents",
     validateInput: (value) => value.trim() ? undefined : "Name is required"
   }) || "").trim();
   if (!name) return;
@@ -3476,7 +3505,7 @@ async function duplicateGraphView(cli, webview, message) {
   if (!view) return;
   const name = (await vscode.window.showInputBox({
     ignoreFocusOut: true,
-    prompt: "Dupliquer la vue mémoire",
+    prompt: "Duplicate the memory view",
     value: `${view.name} copy`
   }) || "").trim();
   if (!name) return;
@@ -3572,6 +3601,7 @@ async function loadCockpitState(cli, options = {}) {
       taxonomy: () => cli.json(["taxonomy", "list", "--json"]),
       documentation: () => options.includeDocumentation || options.page === "help" ? cli.documentationPayload() : undefined,
       documentationState: () => cli.documentationState(),
+      githubBackup: () => cli.json(["memory", "github-backup", "status", "--json"]).catch(error => ({ configured: false, error: error.message || String(error) })),
       memoryIndex: () => cli.json(["memory-index", "--json"]).catch(error => ({ entries: [], error: error.message || String(error) }))
     };
     const keys = pageLoads[options.page] || Object.keys(loaders);
@@ -4645,11 +4675,11 @@ async function handOffCurationToChat(cli, captureIds) {
   let queue = [];
   try { queue = await cli.json(["curation", "queue", "--json"]) || []; } catch { queue = []; }
   const title = (id) => queue.find((item) => item.id === id)?.title;
-  const list = captureIds.map((id) => "- " + (title(id) ? "« " + title(id) + " » " : "") + "(" + id + ")").join("\n");
+  const list = captureIds.map((id) => "- " + (title(id) ? "“" + title(id) + "” " : "") + "(" + id + ")").join("\n");
   const prompt = (captureIds.length === 1
-    ? "Cure la capture OneAgent suivante"
-    : "Cure ces " + captureIds.length + " captures OneAgent en attente, une par une") +
-    " avec les outils OneAgent (oneagent_list_curation_queue, oneagent_read_note, oneagent_resolve_entities, oneagent_propose_observation, oneagent_finish_curation), puis présente-moi les observations proposées pour que je les valide :\n" + list;
+    ? "Curate the following OneAgent capture"
+    : "Curate these " + captureIds.length + " pending OneAgent captures, one by one") +
+    " with the OneAgent tools (oneagent_list_curation_queue, oneagent_read_note, oneagent_resolve_entities, oneagent_propose_observation, oneagent_finish_curation), then show me the proposed observations so I can validate them:\n" + list;
   try {
     await vscode.oneagentAskAgent(prompt);
   } catch (error) {
@@ -4657,7 +4687,7 @@ async function handOffCurationToChat(cli, captureIds) {
     return false;
   }
   for (const id of captureIds) {
-    try { await cli.run(["capture", "curate", id, "--status", "pending", "--summary", "Confiée à l’agent de la conversation : suis la curation dans le chat.", "--context-scope", "active"]); }
+    try { await cli.run(["capture", "curate", id, "--status", "pending", "--summary", "Handed to the conversation agent: follow the curation in the chat.", "--context-scope", "active"]); }
     catch (error) { cli.output?.appendLine?.(`Curation: failed to mark ${id} as handed to the chat: ${error instanceof Error ? error.message : String(error)}`); }
   }
   return true;
@@ -4672,9 +4702,9 @@ async function runCuration(cli, webview, captureId) {
     // Not an error of the capture: this host has no separate model runtime
     // (Copilot application). Its chat agent curates instead.
     if (await handOffCurationToChat(cli, [captureId])) {
-      await postOperation(webview, "success", `Curation de ${captureId} confiée à l’agent du chat : suis-la dans la conversation, il te présentera les observations à valider.`);
+      await postOperation(webview, "success", `Curation of ${captureId} handed to the chat agent: follow it in the conversation, it will show you the observations to validate.`);
     } else {
-      await postOperation(webview, "success", `Capture ${captureId} indexée et en attente de curation. ${result.reason}`);
+      await postOperation(webview, "success", `Capture ${captureId} indexed and waiting for curation. ${result.reason}`);
     }
   } else {
     const message = `Curation failed for ${captureId}: ${result.reason}`;
@@ -5512,11 +5542,11 @@ async function confirmInboxAcceptance(cli, id, fallbackTitle = "Proposal", expec
     if (expectedRevision && expectedRevision !== item.revision) throw new Error("The document changed. Review its current version before accepting it.");
     if (data.preview?.canAccept === false) throw new Error((data.preview.conflicts || []).join("; ") || "This document cannot be accepted.");
     const choice = await vscode.window.showWarningMessage(
-      `Publier le document « ${item.title || fallbackTitle} » ?`,
-      { modal: true, detail: `Le Markdown sera écrit dans votre mémoire privée : ${item.payload.targetPath}.` },
-      "Publier"
+      `Publish the document “${item.title || fallbackTitle}”?`,
+      { modal: true, detail: `The Markdown is written to your private memory: ${item.payload.targetPath}.` },
+      "Publish"
     );
-    return { confirmed: choice === "Publier", item, preview: data.preview };
+    return { confirmed: choice === "Publish", item, preview: data.preview };
   }
   if (item.payload?.proposalKind === "graph_change") {
     const preview = data.preview || {};

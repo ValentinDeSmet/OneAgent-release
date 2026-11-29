@@ -101,9 +101,9 @@ function registerLanguageModelTools(cli) {
       () => "Read the task read model for the selected scope."
     )),
     vscode.lm.registerTool(TOOL_IDS.career, new WorkMemoryTool(
-      "Mission, EI et bilan OneAgent", "Mission, EI et bilan",
+      "OneAgent mission, one-to-ones and annual review", "Mission, one-to-ones and annual review",
       input => {
-        if(input.scope !== "portfolio" || !input.operation || !input.input) throw new Error("Périmètre, opération et input obligatoires.");
+        if(input.scope !== "portfolio" || !input.operation || !input.input) throw new Error("Scope, operation and input are required.");
         return cli.run(["career",input.operation,"--stdin","--json","--context-scope","active"],{input:JSON.stringify({...input.input,scope:"portfolio"}),logOutput:false}).then(JSON.parse);
       }, input => `Mission/EI : ${input.operation}.`, {compileContextPack:false}
     )),
@@ -851,11 +851,11 @@ async function handleMemoryChatRequest(cli, request, chatContext, stream, token,
   }
   if (command === "note") {
     if (!prompt) {
-      stream.markdown("Écris le contenu de la note après `/note`.");
+      stream.markdown("Write the note content after `/note`.");
       return { metadata: { command } };
     }
     const note = await createNote(cli, { content: prompt });
-    stream.markdown(`Note **${note.title}** enregistrée dans **OneAgent → Notes** sous **${note.primaryEntity === "oneagent:oneagent" ? "General" : note.primaryEntity}**.${note.indexingWarning ? ` L’indexation reste à vérifier : ${note.indexingWarning}` : ""}`);
+    stream.markdown(`Note **${note.title}** saved in **OneAgent → Notes** under **${note.primaryEntity === "oneagent:oneagent" ? "General" : note.primaryEntity}**.${note.indexingWarning ? ` Indexing still to check: ${note.indexingWarning}` : ""}`);
     addCockpitButton(stream);
     return { metadata: { command, noteId: note.noteId } };
   }
@@ -871,7 +871,7 @@ async function handleMemoryChatRequest(cli, request, chatContext, stream, token,
 
   if (command === "search") {
     if (!prompt) {
-      stream.markdown("Donne-moi une requete apres `/search`, par exemple `/search payment decision`.");
+      stream.markdown("Give me a query after `/search`, for example `/search payment decision`.");
       return { metadata: { command } };
     }
     const data = await readSearch(cli, { query: prompt, limit: 8 });
@@ -1052,11 +1052,11 @@ async function handleWikiMigrationCommand(cli, prompt, stream) {
   const action = String(prompt || "").trim().toLowerCase();
   const applyRequested = ["apply", "--apply", "appliquer"].includes(action);
   if (action && !applyRequested) {
-    stream.markdown("Utilise `/migrate-wiki` pour prévisualiser la migration, puis `/migrate-wiki apply` pour l'appliquer.");
+    stream.markdown("Use `/migrate-wiki` to preview the migration, then `/migrate-wiki apply` to apply it.");
     return { metadata: { command: "migrate-wiki", phase: "usage" } };
   }
 
-  stream.progress("Analyse de l'organisation actuelle du wiki...");
+  stream.progress("Analyzing the current wiki layout...");
   const preview = await cli.json(["wiki", "migrate-layout", "--json"]);
 
   if (!applyRequested) {
@@ -1072,7 +1072,7 @@ async function handleWikiMigrationCommand(cli, prompt, stream) {
   }
 
   if ((preview.summary?.ready || 0) === 0) {
-    stream.markdown(`${renderWikiMigrationMarkdown(preview, "preview")}\n\nAucun déplacement sûr à appliquer. Suis la raison indiquée pour chaque élément à revoir : rattachement à une entité existante ou réingestion comme capture.`);
+    stream.markdown(`${renderWikiMigrationMarkdown(preview, "preview")}\n\nNo safe move to apply. Follow the reason given for each item to review: attach it to an existing entity or ingest it again as a capture.`);
     addCockpitButton(stream);
     return {
       metadata: {
@@ -1084,12 +1084,12 @@ async function handleWikiMigrationCommand(cli, prompt, stream) {
   }
 
   const choice = await vscode.window.showWarningMessage(
-    `OneAgent va déplacer ${preview.summary.ready} espace(s) wiki vers la structure canonique. Une sauvegarde sera créée avant toute modification.`,
-    { modal: true, detail: `${preview.summary.review || 0} élément(s) ambigu(s) et ${preview.summary.conflict || 0} conflit(s) resteront inchangés.` },
-    "Appliquer la migration"
+    `OneAgent will move ${preview.summary.ready} wiki space(s) to the canonical layout. A backup is created before any change.`,
+    { modal: true, detail: `${preview.summary.review || 0} ambiguous item(s) and ${preview.summary.conflict || 0} conflict(s) stay unchanged.` },
+    "Apply the migration"
   );
-  if (choice !== "Appliquer la migration") {
-    stream.markdown(`${renderWikiMigrationMarkdown(preview, "preview")}\n\nMigration annulée : aucun fichier n'a été modifié.`);
+  if (choice !== "Apply the migration") {
+    stream.markdown(`${renderWikiMigrationMarkdown(preview, "preview")}\n\nMigration cancelled: no file was changed.`);
     addCockpitButton(stream);
     return {
       metadata: {
@@ -1100,9 +1100,9 @@ async function handleWikiMigrationCommand(cli, prompt, stream) {
     };
   }
 
-  stream.progress("Sauvegarde et migration du wiki...");
+  stream.progress("Backing up and migrating the wiki...");
   const report = await cli.json(["wiki", "migrate-layout", "--apply", "--json"]);
-  stream.progress("Vérification de la structure migrée...");
+  stream.progress("Checking the migrated layout...");
   const lint = await cli.json(["wiki", "lint", "--json"]);
   stream.markdown(`${renderWikiMigrationMarkdown(report, "applied")}\n\n${renderWikiMigrationLintMarkdown(lint)}`);
   addCockpitButton(stream);
@@ -1143,28 +1143,28 @@ async function handleIngestCommand(cli, request, stream, token) {
     }
   }
   if (items.length === 0) {
-    stream.markdown("Donne-moi du contenu a ingerer : colle du texte apres `/ingest`, attache un fichier avec `#file`, ou ouvre le document dans l'editeur.");
+    stream.markdown("Give me content to ingest: paste text after `/ingest`, attach a file with `#file`, or open the document in the editor.");
     return { metadata: { command: "ingest" } };
   }
 
   let strictPrimary;
   if (contextScope?.active && contextScope.mode === "strict") {
     if (!["snippets", "full"].includes(contextScope.sourceAccess)) {
-      stream.markdown(`Ingestion bloquee : le contexte strict autorise l'acces aux sources en mode **${contextScope.sourceAccess}**, alors que la curation exige **snippets** ou **full**. Modifie la politique du contexte avant de relancer.`);
+      stream.markdown(`Ingestion blocked: the strict context allows source access in **${contextScope.sourceAccess}** mode, while curation requires **snippets** or **full**. Change the context policy before trying again.`);
       return { metadata: { command: "ingest", blocked: "strict_source_access" } };
     }
     const targets = (contextScope.selectedEntities || []).map((ref) => ({ label: ref, ref }));
     if (targets.length === 0) {
-      stream.markdown("Ingestion bloquee : le contexte strict ne contient aucune entite cible.");
+      stream.markdown("Ingestion blocked: the strict context contains no target entity.");
       return { metadata: { command: "ingest", blocked: "strict_target_missing" } };
     }
     const selected = await vscode.window.showQuickPick(targets, {
-      title: "OneAgent: cible de l'ingestion",
-      placeHolder: "Choisis explicitement l'entite principale de cette capture",
+      title: "OneAgent: ingestion target",
+      placeHolder: "Choose the primary entity of this capture explicitly",
       ignoreFocusOut: true
     });
     if (!selected) {
-      stream.markdown("Ingestion annulee : aucune entite cible n'a ete choisie.");
+      stream.markdown("Ingestion cancelled: no target entity was chosen.");
       return { metadata: { command: "ingest", cancelled: true } };
     }
     strictPrimary = selected.ref;
@@ -1176,7 +1176,7 @@ async function handleIngestCommand(cli, request, stream, token) {
 
   const results = [];
   for (const item of items) {
-    stream.progress(`Capture de ${item.title}...`);
+    stream.progress(`Capturing ${item.title}...`);
     const args = [
       "capture", "create",
       "--content-type", item.contentType || "document",
@@ -1194,7 +1194,7 @@ async function handleIngestCommand(cli, request, stream, token) {
     }
     const capture = JSON.parse(await cli.run(args, { input: item.content, logOutput: true }));
     await cli.json(["capture", "reingest", capture.id, "--context-scope", "active", "--json"]);
-    stream.progress(`Extraction des observations sourcées de ${capture.id}...`);
+    stream.progress(`Extracting sourced observations from ${capture.id}...`);
     const curation = await curateCaptureWithAgent(cli, capture.id);
     results.push({ capture, title: item.title, curation });
   }
@@ -1202,9 +1202,9 @@ async function handleIngestCommand(cli, request, stream, token) {
   const lines = ["### Ingestion"];
   for (const result of results) {
     if (result.curation.ok) {
-      lines.push(`- \`${result.capture.id}\` **${result.title}** — capture indexee et curee (${(result.curation.toolsUsed || []).length} appels d'outils).`);
+      lines.push(`- \`${result.capture.id}\` **${result.title}** — capture indexed and curated (${(result.curation.toolsUsed || []).length} tool calls).`);
     } else {
-      lines.push(`- \`${result.capture.id}\` **${result.title}** — capture indexee mais curation inachevee (${result.curation.reason}). Rien n'est perdu : relance-la via le badge « a curer » du cockpit ou \`wm curation queue\`; le detail de chaque tentative est dans Output → OneAgent.`);
+      lines.push(`- \`${result.capture.id}\` **${result.title}** — capture indexed but curation unfinished (${result.curation.reason}). Nothing is lost: run it again from the cockpit's “to curate” badge or \`wm curation queue\`; each attempt is detailed in Output → OneAgent.`);
     }
   }
   stream.markdown(lines.join("\n"));
@@ -1259,9 +1259,9 @@ function deriveTitleFromText(text) {
 
 function ingestionContextNotice(contextScope, strictPrimary) {
   if (contextScope?.mode === "strict") {
-    return `> Ingestion OneAgent : contexte **strict** · cible choisie **${strictPrimary}** · lectures et ecritures limitees au perimetre actif.`;
+    return `> OneAgent ingestion: **strict** context · chosen target **${strictPrimary}** · reads and writes limited to the active perimeter.`;
   }
-  return "> Ingestion OneAgent : contexte **guided** utilise comme preference de resolution et de recherche · aucun cloisonnement strict.";
+  return "> OneAgent ingestion: **guided** context used as a preference for resolution and search · no strict boundary.";
 }
 
 async function answerWithCopilot(cli, request, chatContext, stream, token, contextSessionId) {
@@ -2283,7 +2283,7 @@ async function resolveWikiEvidenceObservationIds(cli, input) {
   );
 }
 
-const SUPPORTED_ENTITY_KINDS = ["oneagent", "domain", "subdomain", "team", "product", "repository", "project", "discovery", "feature", "feature_request", "practice", "mission", "okr", "kpi", "insight", "person"];
+const SUPPORTED_ENTITY_KINDS = ["oneagent", "domain", "subdomain", "team", "product", "repository", "project", "discovery", "feature", "feature_request", "problem", "practice", "mission", "okr", "kpi", "insight", "person"];
 const ORG_ENTITY_KINDS = new Set(["domain", "subdomain", "team"]);
 
 async function manageOrganization(cli, input) {
@@ -3373,14 +3373,14 @@ function renderWikiMigrationMarkdown(report, phase) {
   const summary = report.summary || {};
   const applied = phase === "applied";
   const lines = [
-    applied ? "### Migration du wiki appliquée" : "### Prévisualisation de la migration du wiki",
-    `- Prêts : ${summary.ready || 0}`,
-    `- Migrés : ${summary.migrated || 0}`,
-    `- À revoir : ${summary.review || 0}`,
-    `- Conflits : ${summary.conflict || 0}`
+    applied ? "### Wiki migration applied" : "### Wiki migration preview",
+    `- Ready: ${summary.ready || 0}`,
+    `- Migrated: ${summary.migrated || 0}`,
+    `- To review: ${summary.review || 0}`,
+    `- Conflicts: ${summary.conflict || 0}`
   ];
   if (report.backupPath) {
-    lines.push(`- Sauvegarde : ${inlineCode(report.backupPath)}`);
+    lines.push(`- Backup: ${inlineCode(report.backupPath)}`);
   }
 
   const entries = report.entries || [];
@@ -3390,18 +3390,18 @@ function renderWikiMigrationMarkdown(report, phase) {
       const destination = entry.target ? ` → ${inlineCode(entry.target)}` : "";
       lines.push(`- **${entry.status}** ${inlineCode(entry.source)}${destination} — ${entry.reason}`);
       for (const conflict of (entry.conflicts || []).slice(0, 3)) {
-        lines.push(`  - Conflit : ${inlineCode(conflict)}`);
+        lines.push(`  - Conflict: ${inlineCode(conflict)}`);
       }
     }
     if (entries.length > 30) {
-      lines.push(`- … ${entries.length - 30} autre(s) élément(s)`);
+      lines.push(`- … ${entries.length - 30} more item(s)`);
     }
   } else {
-    lines.push("", "Aucun contenu wiki existant ne nécessite de migration pour cette configuration.");
+    lines.push("", "No existing wiki content needs a migration for this configuration.");
   }
 
   if (!applied && (summary.ready || 0) > 0) {
-    lines.push("", "Pour appliquer les déplacements sûrs : `/migrate-wiki apply`.");
+    lines.push("", "To apply the safe moves: `/migrate-wiki apply`.");
   }
   return lines.join("\n");
 }
@@ -3409,16 +3409,16 @@ function renderWikiMigrationMarkdown(report, phase) {
 function renderWikiMigrationLintMarkdown(report) {
   const findings = report.findings || [];
   const lines = [
-    "### Vérification après migration",
+    "### Check after migration",
     findings.length
-      ? `${findings.length} point(s) restent à corriger manuellement.`
-      : `Wiki valide : ${report.pagesScanned || 0} page(s) vérifiée(s).`
+      ? `${findings.length} point(s) remain to fix by hand.`
+      : `Valid wiki: ${report.pagesScanned || 0} page(s) checked.`
   ];
   for (const finding of findings.slice(0, 15)) {
     lines.push(`- **${finding.rule}** — ${finding.message}`);
   }
   if (findings.length > 15) {
-    lines.push(`- … ${findings.length - 15} autre(s) point(s)`);
+    lines.push(`- … ${findings.length - 15} more point(s)`);
   }
   return lines.join("\n");
 }

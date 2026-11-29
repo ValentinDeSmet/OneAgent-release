@@ -24,8 +24,8 @@ const call = (name, input) => {
   return operation;
 };
 await joinSession({ canvases: [createCanvas({
-  id: "oneagent-priorities", displayName: "OneAgent · Priorités",
-  description: "Suivre mes sollicitations : qui attend quoi, priorité, échéance et prochaine action. Mémoire privée partagée avec OneAgent.",
+  id: "oneagent-priorities", displayName: "OneAgent · Priorities",
+  description: "Track my requests: who expects what, priority, deadline and next action. Private memory shared with OneAgent.",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   actions: priorityTools.map((tool) => ({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema,
     handler: (ctx) => call(tool.name, ctx.input ?? {}) })),
@@ -38,7 +38,7 @@ await joinSession({ canvases: [createCanvas({
       instances.set(ctx.instanceId, entry);
       entry.catch(() => instances.delete(ctx.instanceId));
     }
-    return { title: "OneAgent · Priorités", url: (await entry).url };
+    return { title: "OneAgent · Priorities", url: (await entry).url };
   },
   onClose: async (ctx) => {
     const entry = instances.get(ctx.instanceId);

@@ -41,7 +41,7 @@ function prioritiesBootstrap() {
     function api(operation, input) {
       return new Promise((resolve, reject) => {
         const requestId = crypto.randomUUID();
-        const timer = setTimeout(() => { pending.delete(requestId); reject(new Error("Délai dépassé. Vérifier la liste avant de réessayer une écriture.")); }, 120000);
+        const timer = setTimeout(() => { pending.delete(requestId); reject(new Error("Timed out. Check the list before trying to write again.")); }, 120000);
         pending.set(requestId, {resolve, reject, timer});
         vscode?.postMessage({type:"priorityRequest", operation, input:{...input,scope:"portfolio"}, requestId});
       });

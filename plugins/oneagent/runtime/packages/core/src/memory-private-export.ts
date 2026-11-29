@@ -44,7 +44,7 @@ export interface PrivateExportManifest {
 }
 
 const quote = (value: string): string => `"${value.replaceAll('"', '""')}"`;
-const KNOWN_UI_STATE = new Set(["agentContextScope", "activeContextView", "graphViewPresets", "graphFilters", "cockpitTheme", "privateExportCoverage", PRIORITY_VIEWS_UI_KEY]);
+const KNOWN_UI_STATE = new Set(["agentContextScope", "activeContextView", "graphViewPresets", "graphFilters", "cockpitTheme", "privateExportCoverage", PRIORITY_VIEWS_UI_KEY, "pmWorkflows"]);
 const DERIVED = new Set(["source_chunks_fts", "entities_fts", "observations_fts", "source_chunk_embeddings"]);
 
 /** Prepare a reviewable, structured archive from the coherent local recovery snapshot. */

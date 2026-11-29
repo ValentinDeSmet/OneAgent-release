@@ -4,7 +4,7 @@
  * platform package is not provided). Such a failure is reported as unavailable,
  * so captures stay pending for the conversation agent instead of failing.
  */
-export const AGENT_RUNTIME_UNAVAILABLE = "La curation automatique n’est pas disponible dans l’application Copilot. Demande à l’agent de la conversation : « cure mes captures en attente ».";
+export const AGENT_RUNTIME_UNAVAILABLE = "Automatic curation is not available in the Copilot app. Ask the conversation agent: “curate my pending captures”.";
 function unavailable(error) {
   return /copilot-sdk-[a-z0-9-]+|platform package|Copilot CLI not found|runtime bundle/i.test(error?.message || String(error))
     ? Object.assign(new Error(AGENT_RUNTIME_UNAVAILABLE), { code: "agent_runtime_unavailable", cause: error })
@@ -91,6 +91,6 @@ export async function runCareerDraft(prompt, model, createClient = defaultClient
     session=await client.createSession({...(model?{model}:{}),availableTools:[],tools:[],onPermissionRequest:async()=>({kind:'reject',feedback:'Read-only drafting: no tools or external actions.'})}).catch((error)=>{throw unavailable(error);});
     const response=await session.sendAndWait({prompt},180000);
     const content=response?.data?.content;
-    if(typeof content!=='string'||!content.trim())throw new Error('Le modèle n’a pas renvoyé de proposition.');return content;
+    if(typeof content!=='string'||!content.trim())throw new Error('The model returned no proposal.');return content;
   } finally{if(session){await session.abort().catch(()=>{});await session.disconnect().catch(()=>{});}await client.stop().catch(()=>{});}
 }

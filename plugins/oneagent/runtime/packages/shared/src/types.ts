@@ -546,6 +546,7 @@ export type GraphNodeType =
   | "initiative"
   | "feature"
   | "feature_request"
+  | "problem"
   | "practice"
   | "mission"
   | "okr"

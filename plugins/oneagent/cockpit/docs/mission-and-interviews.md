@@ -1,39 +1,39 @@
-# Ma mission, entretiens et bilan
+# My mission, one-to-ones and annual review
 
-La page **Ma mission** est partagée par VS Code et Copilot. Elle propose trois onglets : Mission, Entretiens et Bilan. Tout reste dans la mémoire privée liée au plugin ; aucune soumission à un outil RH n'est effectuée.
+The **My mission** page is shared by VS Code and Copilot. It has three tabs: Mission, One-to-ones and Annual review. Everything stays in the private memory bound to the plugin; nothing is submitted to an HR tool.
 
 ## Mission
 
-Créer une mission annuelle ou reprendre une mission déjà présente dans OneAgent. Renseigner le rôle, le périmètre, les dates, les managers et le rôle additionnel. Chaque objectif contient des résultats clés/KPIs, les critères de réussite et cibles, les actions et livrables, une priorité Must Win/Important/Complémentaire et un avancement. Les objectifs et KPIs réutilisent le modèle natif de OneAgent ; les valeurs mesurées sont datées et peuvent avoir une URL source.
+Create a yearly mission or resume a mission already in OneAgent. Fill in the role, perimeter, dates, managers and additional role. Each objective holds key results/KPIs, success criteria and targets, actions and deliverables, a Must Win/Important/Complementary priority and a progress. Objectives and KPIs reuse OneAgent's native model; measured values are dated and can have a source URL.
 
-**Nouvelle version / périmètre** conserve la précédente version avec sa période et la raison du changement. Les objectifs peuvent ensuite être adaptés au nouveau rôle. Les anciennes attentes restent consultables et ne doivent pas être présentées comme des échecs du nouveau périmètre.
+**New version / perimeter** keeps the previous version with its period and the reason for the change. Objectives can then be adapted to the new role. Former expectations stay readable and must not be presented as failures of the new perimeter.
 
-**Contributions hors mission** conserve les réalisations imprévues, leur impact, leur date et leurs preuves, même sans objectif associé. On peut les saisir ici ou utiliser **À valoriser dans un EI** dans une fiche de tâche, de note ou le menu d'une priorité. La tâche ou la note d'origine reste la même ; aucun changement de priorité n'est impliqué.
+**Contributions outside the mission** keeps unplanned achievements, their impact, date and evidence, even without a linked objective. Enter them here, or use **To highlight in a one-to-one** on a task card, a note or a priority's menu. The original task or note stays the same; no priority change is implied.
 
-## Entretiens
+## One-to-ones
 
-Créer un EI avec sa date et la période couverte. OneAgent sélectionne la version de mission applicable, prend un point daté sur les indicateurs et reprend les décisions du dernier entretien réalisé. Les contributions saisies dans la mission pendant la période sont proposées dans l'EI, avec les mêmes identifiants pour éviter de les compter deux fois dans le bilan.
+Create a one-to-one with its date and the period it covers. OneAgent selects the applicable mission version, takes a dated snapshot of the indicators and carries over the decisions of the last completed meeting. Contributions entered in the mission during the period are offered in the one-to-one, with the same ids so they are not counted twice in the annual review.
 
-Les rubriques sont : ce que j'ai aimé et moins aimé vivre, synthèse du ressenti, décisions et apprentissages, performance, nouvelles décisions et retours après l'entretien. On peut commenter les réalisations et difficultés pour chaque objectif, suivre les engagements précédents et ajouter des décisions. **Créer une tâche** transforme une décision en tâche ordinaire, une seule fois ; son ajout aux priorités reste un choix distinct.
+The sections are: what I enjoyed and enjoyed less, how I feel overall, decisions and learnings, performance, new decisions and feedback after the meeting. You can comment on achievements and difficulties for each objective, follow the previous commitments and add decisions. **Create a task** turns a decision into an ordinary task, once; adding it to priorities stays a separate choice.
 
-**Actualiser les indicateurs** reprend les mesures de la période, sans remplacer les objectifs ou le texte déjà rédigé. **Marquer comme réalisé** conserve cet entretien et son point daté. Pour le corriger ensuite, **Ajouter une correction** préserve la version précédente avant de rouvrir le document.
+**Refresh the indicators** takes the period's measurements again, without replacing the objectives or the text already written. **Mark as done** keeps this meeting and its dated snapshot. To correct it later, **Add a correction** preserves the previous version before reopening the document.
 
-## Rédaction et enregistrement
+## Writing and saving
 
-Les champs sont enregistrés automatiquement en arrière-plan. Le statut indique les modifications en attente, l'enregistrement ou sa confirmation. Une réponse tardive ne remplace pas ce qui a été tapé entre-temps.
+Fields are saved automatically in the background. The status shows pending changes, saving, or its confirmation. A late answer does not replace what was typed in between.
 
-En cas de conflit, le brouillon reste affiché. **Actualiser** permet de relire la version enregistrée et de choisir explicitement de la charger ; annuler conserve le brouillon. Une création conserve son identifiant en cas de coupure pour éviter les doublons.
+On a conflict, the draft stays on screen. **Refresh** reads the saved version again and lets you choose explicitly to load it; cancel keeps the draft. A creation keeps its id if the connection drops, to avoid duplicates.
 
-L'aide à la rédaction utilise Copilot et un contexte privé de la période : mission, EI, notes et tâches, ainsi que les contributions consignées. Les propositions peuvent être modifiées, appliquées ou écartées. L'IA ne doit inventer ni ressenti, ni mesure, ni accord du manager ; chaque source disponible est proposée à la consultation. Les champs existants sont conservés lors de l'application d'une suggestion. Un passage IA se limite à la rédaction et n'a aucun outil de modification ou de partage. Les écritures dans le cockpit restent disponibles pendant sa préparation.
+The writing help uses Copilot and a private context of the period: mission, one-to-ones, notes and tasks, and the recorded contributions. Proposals can be edited, applied or dismissed. The AI must not invent feelings, measurements or the manager's agreement; every available source is offered for reading. Existing fields are kept when a suggestion is applied. An AI pass is limited to writing and has no tool to change or share anything. Writes in the cockpit stay available while it is preparing.
 
-## Bilan
+## Annual review
 
-Choisir l'année et la mission. Le suivi présente les différentes versions de périmètre, les entretiens réalisés, les mesures datées, les réalisations liées aux objectifs et les contributions hors mission avec leur impact. Les contributions communes à plusieurs EI sont regroupées par leur identifiant, avec leurs références d'entretien. Les EI en préparation peuvent être inclus explicitement.
+Choose the year and the mission. The tracking shows the perimeter versions, the completed one-to-ones, the dated measurements, the achievements linked to objectives and the contributions outside the mission with their impact. Contributions shared by several one-to-ones are grouped by their id, with their meeting references. One-to-ones in preparation can be included explicitly.
 
-La trame du bilan peut être modifiée, enregistrée et copiée, ou enrichie par une proposition de l'IA. Un bilan rédigé reste un document conservé ; le suivi et les entretiens constituent les sources pour le faire évoluer.
+The annual review outline can be edited, saved and copied, or enriched by an AI proposal. A written annual review stays a kept document; the tracking and the one-to-ones are the sources to make it evolve.
 
-## Documents et agent
+## Documents and agent
 
-Les documents structurés et leur texte lisible sont conservés en Markdown sous `wiki/missions/<id>/` : `career.md`, `ei-<id>.md` et `bilan-<année>.md`. Ils sont indexés pour la recherche et accessibles depuis Mémoire. Les sauvegardes utilisent les révisions des documents pour détecter une modification dans l'autre plugin.
+Structured documents and their readable text are kept as Markdown under `wiki/missions/<id>/`: `career.md`, `ei-<id>.md` and `bilan-<year>.md`. They are indexed for search and reachable from Memory. Saves use the documents' revisions to detect a change made in the other plugin.
 
-L'agent utilise **OneAgent Career** dans VS Code ou `oneagent_career` dans Copilot. Lire `list` avant une écriture et conserver les identifiants/révisions. Les opérations principales sont `mission-save`, `mission-version`, `interview-create`, `interview-save`, `measure`, `contribution-save`, `decision-task`, `context`, `bilan` et `bilan-save`. Les outils exigent un portfolio explicite ; un contexte agent strict doit être quitté explicitement avant d'accéder à ce suivi transversal.
+The agent uses **OneAgent Career** in VS Code or `oneagent_career` in Copilot. Read `list` before a write and keep the ids/revisions. The main operations are `mission-save`, `mission-version`, `interview-create`, `interview-save`, `measure`, `contribution-save`, `decision-task`, `context`, `bilan` and `bilan-save`. The tools require an explicit portfolio; a strict agent context must be left explicitly before reaching this cross-cutting tracking.

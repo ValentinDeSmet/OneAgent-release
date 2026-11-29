@@ -12,6 +12,7 @@ export const cockpitRoot = path.join(pluginRoot, "cockpit");
 const { createCockpitRuntime } = require(path.join(cockpitRoot, "src/extension.js"));
 const { createCopilotTools } = require(path.join(cockpitRoot, "src/copilot-tools.js"));
 const { readMemoryLocations } = require(path.join(cockpitRoot, "src/memory-location.js"));
+const { GitHubMemoryBackup } = require(path.join(cockpitRoot, "src/github-backup.js"));
 const { runMemoryTextCommand } = await import(pathToFileURL(path.join(pluginRoot, "runtime/packages/mcp-server/src/cli-bridge.ts")));
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 
@@ -92,17 +93,17 @@ export function createCockpitHost({ connection, updates, emit, runAgentLoop, ope
       showInputBox: input,
       showQuickPick: async (items, options = {}) => {
         items = await items;
-        const value = await ask({ mode: options.canPickMany ? "multiple" : "choice", title: options.title || options.placeHolder || "Choisir", choices: items.map((item) => typeof item === "string" ? item : [item.label, item.description, item.detail].filter(Boolean).join(" · ")), picked: items.map((item, index) => item.picked ? index : -1).filter((index) => index >= 0) });
+        const value = await ask({ mode: options.canPickMany ? "multiple" : "choice", title: options.title || options.placeHolder || "Choose", choices: items.map((item) => typeof item === "string" ? item : [item.label, item.description, item.detail].filter(Boolean).join(" · ")), picked: items.map((item, index) => item.picked ? index : -1).filter((index) => index >= 0) });
         return Array.isArray(value) ? value.map((i) => items[i]) : Number.isInteger(value) ? items[value] : undefined;
       },
       showOpenDialog: async (options) => {
-        const value = await input({ title: options.title || options.openLabel, prompt: options.canSelectFolders ? "Chemin du dossier sur ce Mac" : "Chemin du fichier sur ce Mac", value: options.defaultUri?.fsPath, validateInput: (p) => !path.isAbsolute(p) || !fs.existsSync(p) ? "Indiquer un chemin absolu existant." : options.canSelectFolders && !fs.statSync(p).isDirectory() ? "Choisir un dossier." : undefined });
+        const value = await input({ title: options.title || options.openLabel, prompt: options.canSelectFolders ? "Folder path on this Mac" : "File path on this Mac", value: options.defaultUri?.fsPath, validateInput: (p) => !path.isAbsolute(p) || !fs.existsSync(p) ? "Give an existing absolute path." : options.canSelectFolders && !fs.statSync(p).isDirectory() ? "Choose a folder." : undefined });
         return value ? [uri(value)] : undefined;
       },
       showTextDocument: showDocument,
       withProgress: async (options, work) => { emitHost({ kind: "progress", message: options.title }); try { return await work({ report: (value) => emitHost({ kind: "progress", message: value.message || options.title }) }, {}); } finally { emitHost({ kind: "progress", message: "" }); } },
       createWebviewPanel: (_id, title) => ({ webview: { set html(value) { emitHost({ kind: "document", title, html: value }); } } }),
-      createTerminal: () => ({ show() {}, sendText: (content) => emitHost({ kind: "document", title: "Commande à exécuter dans Terminal", content }) })
+      createTerminal: () => ({ show() {}, sendText: (content) => emitHost({ kind: "document", title: "Command to run in Terminal", content }) })
     },
     workspace: {
       get workspaceFolders() { try { return [{ uri: uri(readMemoryLocations(connection.requireConfig()).workspaceRoot) }]; } catch { return []; } },
@@ -113,19 +114,29 @@ export function createCockpitHost({ connection, updates, emit, runAgentLoop, ope
     commands: { executeCommand: async (command, target) => {
       if (["workMemory.openCockpit", "workMemory.cockpit.focus", "workMemory.refresh"].includes(command)) return emitHost({ kind: "focus" });
       if (command === "revealFileInOS") return showDocument(await openDocument(target));
+      const backupAction = { "workMemory.setupGitHubBackup": "setup", "workMemory.backupToGitHubNow": "backupNow", "workMemory.toggleGitHubBackup": "toggle" }[command];
+      if (backupAction) {
+        // Guided set-up with the canvas dialogs; GitHub access is OneAgent's code sign-in on this Mac.
+        const local = ensureCli();
+        const backup = new GitHubMemoryBackup({}, host, { output, json: (args) => local.json(args), runNow: (args) => tracked(() => runCommand(connection.requireConfig(), args)) });
+        return backup[backupAction]();
+      }
+      if (command === "workMemory.restoreFromGitHub") {
+        return notify("info", "In the Copilot app, a backup is restored on a new computer, before connecting a memory: ask the agent “Restore my OneAgent memory from GitHub”. Here, a memory is already connected.");
+      }
       if (command === "workMemory.checkForUpdates") {
         if (manageUpdate) return manageUpdate();
         let result;
         try { result = await updates.check(); }
         catch (error) {
           if (error.canUpdateWithCopilot !== true) throw error;
-          if (await notify("info", error.message, { modal: true }, "Mettre à jour via Copilot") !== "Mettre à jour via Copilot") return;
+          if (await notify("info", error.message, { modal: true }, "Update through Copilot") !== "Update through Copilot") return;
           const status = updates.status();
           if (!status.officialSourceConfigured) updates.configure(false);
           return notify("info", (await updates.update()).message);
         }
-        if (!result.updateAvailable) return notify("info", `OneAgent ${result.currentVersion} est à jour.`);
-        if (await notify("info", `OneAgent ${result.latestVersion} est disponible.`, { modal: true }, "Mettre à jour") !== "Mettre à jour") return;
+        if (!result.updateAvailable) return notify("info", `OneAgent ${result.currentVersion} is up to date.`);
+        if (await notify("info", `OneAgent ${result.latestVersion} is available.`, { modal: true }, "Update") !== "Update") return;
         if (!result.officialSourceConfigured) updates.configure(false);
         const installed = await updates.update();
         return notify("info", installed.message);
@@ -160,7 +171,7 @@ export function createCockpitHost({ connection, updates, emit, runAgentLoop, ope
     ensureDefaultConfig() { connection.requireConfig(); }
     run(args, options = {}) {
       return this.enqueueCommand(() => tracked(async () => {
-        if (closed) throw new Error("Le cockpit a été fermé.");
+        if (closed) throw new Error("The cockpit was closed.");
         updates.assertSessionCurrent();
         const value = await runCommand(connection.requireConfig(), args, options.input);
         if (options.logOutput !== false && value.trim()) output.appendLine(value.trim());
@@ -184,20 +195,20 @@ export function createCockpitHost({ connection, updates, emit, runAgentLoop, ope
       // Drafting releases the command queue after its read-only evidence query.
       // Keep writes responsive while the isolated model pass is running.
       if (message.type === "careerAi") {
-        const work = tracked(async () => {if (closed) throw new Error("Cockpit fermé.");updates.assertSessionCurrent();connection.requireConfig();await controller.handleCockpitMessage(ensureCli(),webview,message);});
+        const work = tracked(async () => {if (closed) throw new Error("Cockpit closed.");updates.assertSessionCurrent();connection.requireConfig();await controller.handleCockpitMessage(ensureCli(),webview,message);});
         draftRequests.add(work);work.then(()=>draftRequests.delete(work),()=>draftRequests.delete(work));return work;
       }
-      const next = operationQueue.then(() => tracked(async () => { if (closed) throw new Error("Cockpit fermé."); updates.assertSessionCurrent(); connection.requireConfig(); await controller.handleCockpitMessage(ensureCli(), webview, message); }));
+      const next = operationQueue.then(() => tracked(async () => { if (closed) throw new Error("Cockpit closed."); updates.assertSessionCurrent(); connection.requireConfig(); await controller.handleCockpitMessage(ensureCli(), webview, message); }));
       operationQueue = next.catch((error) => emitHost({ kind: "notice", level: "error", message: error.message }));
       return next;
     },
     answer(id, value) {
       const entry = pending.get(id);
-      if (!entry) throw new Error("Cette demande a expiré.");
+      if (!entry) throw new Error("This request expired.");
       const question = entry.question;
       if (value !== null && value !== undefined) {
         const validIndex = (i) => Number.isInteger(i) && i >= 0 && i < (question.choices?.length || 0);
-        if (question.mode === "input" ? typeof value !== "string" : question.mode === "multiple" ? !Array.isArray(value) || !value.every(validIndex) : !validIndex(value)) throw new Error("Réponse invalide.");
+        if (question.mode === "input" ? typeof value !== "string" : question.mode === "multiple" ? !Array.isArray(value) || !value.every(validIndex) : !validIndex(value)) throw new Error("Invalid answer.");
       }
       pending.delete(id); entry.resolve(value ?? undefined);
     },

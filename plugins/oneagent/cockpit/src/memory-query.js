@@ -2,11 +2,11 @@
 //
 // A query is free words plus combinable criteria, all of which must match:
 //   tag:bcp            the entity carries a tag containing "bcp"
-//   type:personne      the entry is of that kind (id or French label)
-//   équipe:1FF         in the perimeter of team 1FF (any kind key works:
-//   projet:"Nom"       projet, produit, domaine, personne… or dans: for any kind)
+//   type:person        the entry is of that kind (id or label)
+//   team:1FF           in the perimeter of team 1FF (any kind key works:
+//   project:"Name"     project, product, domain, person… or in: for any kind)
 //   source:"Orga BCP"  extracted from, or linked to, a matching document
-//   moi:               what concerns the user: their own perimeter, what they
+//   me:                what concerns the user: their own perimeter, what they
 //                      own or contribute to, their mission, tasks and notes
 // A comma means "one of" (team:1ff,2ff), a leading "-" excludes, quotes keep
 // spaces. Free words also search tags, aliases and the parent chain.
@@ -22,12 +22,12 @@ function createMemoryQuery() {
   const KINDS = {
     equipe: 'team', team: 'team', projet: 'project', project: 'project', produit: 'product', product: 'product',
     domaine: 'domain', domain: 'domain', 'sous-domaine': 'subdomain', sousdomaine: 'subdomain', subdomain: 'subdomain',
-    personne: 'person', person: 'person', depot: 'repository', repo: 'repository', repository: 'repository',
+    personne: 'person', person: 'person', depot: 'repository', repo: 'repository', repository: 'repository', request: 'feature_request',
     initiative: 'initiative', fonctionnalite: 'feature', feature: 'feature', demande: 'feature_request', feature_request: 'feature_request',
-    okr: 'okr', kpi: 'kpi', mission: 'mission', discovery: 'discovery', pratique: 'practice', practice: 'practice', insight: 'insight'
+    okr: 'okr', kpi: 'kpi', mission: 'mission', discovery: 'discovery', pratique: 'practice', practice: 'practice', insight: 'insight', problematique: 'problem', problem: 'problem'
   };
-  // The key written back for a kind, French first.
-  const KIND_KEYS = { team: 'équipe', project: 'projet', product: 'produit', domain: 'domaine', subdomain: 'sous-domaine', person: 'personne', repository: 'dépôt', feature: 'fonctionnalité', feature_request: 'demande', practice: 'pratique' };
+  // The key written back for a kind. French keys (équipe:, projet:, moi:…) are still understood.
+  const KIND_KEYS = { team: 'team', project: 'project', product: 'product', domain: 'domain', subdomain: 'subdomain', person: 'person', repository: 'repository', feature: 'feature', feature_request: 'request', practice: 'practice', problem: 'problem' };
   // Hierarchy predicates: true when the edge source is the parent.
   const HIERARCHY = { contains: true, owns: true, has_okr: true, has_repository: true, part_of: false, scoped_to: false, owned_by: false };
   const SOURCE_CATEGORIES = new Set(['capture', 'source', 'document']);
@@ -76,7 +76,7 @@ function createMemoryQuery() {
       const match = /^([^\s:"]+):(.*)$/s.exec(body);
       const field = match && fieldFor(match[1], kinds);
       if (field) {
-        const values = field.field === 'me' ? ['moi'] : splitValues(match[2]);
+        const values = field.field === 'me' ? ['me'] : splitValues(match[2]);
         if (values.length) criteria.push({ ...field, key: match[1], values, display: field.field === 'me' ? [] : splitValues(match[2], true), negate });
         continue;
       }
@@ -277,20 +277,20 @@ function createMemoryQuery() {
   const quote = value => /[\s,"]/.test(value) ? '"' + value.replace(/"/g, '') + '"' : value;
   /** The search text that shows an entity's perimeter. */
   function perimeterQuery(kind, label) {
-    const key = KIND_KEYS[kind] || (Object.values(KINDS).includes(kind) ? kind : 'dans');
+    const key = KIND_KEYS[kind] || (Object.values(KINDS).includes(kind) ? kind : 'in');
     return key + ':' + quote(String(label || '').trim());
   }
 
   /** Readable criteria, for the chips above the results. */
   function describe(query, label) {
-    const fieldNames = { tag: 'Tag', type: 'Type', source: 'Source', in: 'Périmètre', me: 'Ce qui me concerne' };
+    const fieldNames = { tag: 'Tag', type: 'Type', source: 'Source', in: 'Perimeter', me: 'What concerns me' };
     return [
-      ...query.criteria.map(criterion => ({ negate: criterion.negate, text: criterion.field === 'me' ? fieldNames.me : (criterion.field === 'in' && criterion.kind ? label(criterion.kind) : fieldNames[criterion.field]) + ' : ' + (criterion.display || criterion.values).join(' ou ') })),
-      ...query.words.map(word => ({ negate: word.negate, text: '« ' + (word.display || word.value) + ' »' }))
+      ...query.criteria.map(criterion => ({ negate: criterion.negate, text: criterion.field === 'me' ? fieldNames.me : (criterion.field === 'in' && criterion.kind ? label(criterion.kind) : fieldNames[criterion.field]) + ': ' + (criterion.display || criterion.values).join(' or ') })),
+      ...query.words.map(word => ({ negate: word.negate, text: '“' + (word.display || word.value) + '”' }))
     ];
   }
 
-  const KEY_HINTS = [['tag:', 'un tag'], ['type:', 'un type d’entité'], ['équipe:', 'le périmètre d’une équipe'], ['projet:', 'le périmètre d’un projet'], ['produit:', 'le périmètre d’un produit'], ['domaine:', 'le périmètre d’un domaine'], ['personne:', 'ce qui touche une personne'], ['source:', 'ce qui vient d’un document'], ['moi:', 'ce qui me concerne'], ['dans:', 'le périmètre de n’importe quelle entité']];
+  const KEY_HINTS = [['tag:', 'a tag'], ['type:', 'an entity type'], ['team:', 'the perimeter of a team'], ['project:', 'the perimeter of a project'], ['product:', 'the perimeter of a product'], ['domain:', 'the perimeter of a domain'], ['person:', 'what concerns a person'], ['source:', 'what comes from a document'], ['me:', 'what concerns me'], ['in:', 'the perimeter of any entity']];
 
   /** Completions for the token being typed (the last one), replacing it when picked. */
   function suggest(text, idx, label) {
@@ -318,14 +318,14 @@ function createMemoryQuery() {
     if (field.field === 'tag') {
       const tags = new Map();
       for (const item of idx.records.values()) for (const tag of item.tags) tags.set(tag, (tags.get(tag) || 0) + 1);
-      [...tags].sort((a, b) => b[1] - a[1]).forEach(([tag, count]) => offer(tag, count + (count > 1 ? ' entités' : ' entité')));
+      [...tags].sort((a, b) => b[1] - a[1]).forEach(([tag, count]) => offer(tag, count + (count > 1 ? ' entities' : ' entity')));
     } else if (field.field === 'type') {
       [...new Set([...idx.records.values()].map(item => item.kind))].sort().forEach(kind => offer(label(kind), kind));
     } else if (field.field === 'source') {
-      idx.sources.forEach(item => offer(item.title, item.refs.size + ' entités liées'));
+      idx.sources.forEach(item => offer(item.title, item.refs.size + ' linked entities'));
     } else {
       [...idx.records.values()].filter(item => !field.kind || normalize(item.kind) === field.kind)
-        .sort((a, b) => a.label.localeCompare(b.label, 'fr'))
+        .sort((a, b) => a.label.localeCompare(b.label, 'en'))
         .forEach(item => offer(item.label, field.kind ? '' : label(item.kind)));
     }
     for (const item of [...counts.values()].slice(0, 8)) result.push({ label: match[1] + ':' + item.label, hint: item.hint, text: prefix + match[1] + ':' + head + quote(item.label) + ' ' });

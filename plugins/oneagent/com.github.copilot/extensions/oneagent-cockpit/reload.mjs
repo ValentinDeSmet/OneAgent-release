@@ -13,14 +13,14 @@ export function createSessionReloader({ session, updates, canvases = () => 0, ca
   const status = () => ({ runningVersion: updates.currentVersion, reloadRequired: updates.reloadRequired(),
     reloadState: state, newConversationRequired: false, retryReload: state === "unavailable" && (updates.reloadRequired() || restoreFailures >= 10),
     message: detail || (state === "unavailable"
-      ? "Copilot n’a pas confirmé le rechargement dans ce chat. Utiliser « Réessayer le rechargement » dans OneAgent. Aucune nouvelle installation ni nouvelle conversation nécessaire."
+      ? "Copilot did not confirm the reload in this chat. Use “Retry the reload” in OneAgent. No new installation or new conversation is needed."
       : state === "waiting_for_turn"
-        ? "Le rechargement attend la fin de la réponse et des outils du chat. La conversation reste ouverte."
+        ? "The reload waits for the chat’s answer and tools to finish. The conversation stays open."
       : state === "waiting_for_canvases"
-        ? "Enregistre ou abandonne les brouillons ouverts dans OneAgent. La mise à jour reprendra automatiquement, sans fermer les onglets ni le chat."
-        : state === "installing" ? "Installation de la nouvelle version… La conversation est conservée."
-        : state === "current" ? "OneAgent est prêt dans cette conversation."
-        : "Rechargement de OneAgent… Les onglets vont se réouvrir automatiquement dans cette conversation.") });
+        ? "Save or discard the drafts open in OneAgent. The update resumes automatically, without closing the tabs or the chat."
+        : state === "installing" ? "Installing the new version… The conversation is kept."
+        : state === "current" ? "OneAgent is ready in this conversation."
+        : "Reloading OneAgent… The tabs reopen automatically in this conversation.") });
   const announce = () => {
     const next = `${detail}:${state}:${updates.reload.request()?.id ?? updates.currentVersion}`;
     if (next !== notice) { notice = next; notify(status()); }
@@ -77,8 +77,8 @@ export function createSessionReloader({ session, updates, canvases = () => 0, ca
       }, 5_000);
       watchdog.unref();
     } catch (error) {
-      detail = error?.userMessage || (error?.code === -32601 ? "Cette application Copilot ne prend pas encore en charge le rechargement intégré. Mettre à jour Copilot avant de réessayer."
-        : !updates.reloadRequired() ? "La mise à jour n’a pas abouti. OneAgent reste utilisable. Le bouton de mise à jour permet de réessayer sans intervenir dans le chat." : "");
+      detail = error?.userMessage || (error?.code === -32601 ? "This Copilot app does not support the built-in reload yet. Update Copilot before trying again."
+        : !updates.reloadRequired() ? "The update did not complete. OneAgent stays usable. The update button lets you try again without touching the chat." : "");
       installPending = false; explicit = false; attempted = updates.reload.request()?.id ?? "manifest";
       state = "unavailable"; await canvasManager?.resume(); announce();
     } finally { checking = false; }
@@ -109,7 +109,7 @@ export const reloadTool = (reload) => ({
   description: "Reload the installed OneAgent plugin in THIS Copilot conversation, without installing again or clearing chat history. OneAgent automatically prepares and reopens its canvases; unsaved editors defer the operation until saved or dismissed. The host refreshes its plugin paths, skills, MCP connections and extension processes; other extensions/MCP in this chat may restart too. Verify oneagent_update_status afterwards: currentVersion must equal installedVersion and reloadRequired must be false. A scheduled reload is not proof that the new runtime loaded.",
   parameters: { type: "object", properties: {}, additionalProperties: false },
   handler: (args) => {
-    if (!args || typeof args !== "object" || Array.isArray(args) || Object.keys(args).length) throw new Error("Aucun paramètre attendu.");
+    if (!args || typeof args !== "object" || Array.isArray(args) || Object.keys(args).length) throw new Error("No parameter expected.");
     return reload.request();
   }
 });

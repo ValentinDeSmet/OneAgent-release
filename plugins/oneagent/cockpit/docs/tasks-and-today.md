@@ -27,18 +27,18 @@ Use the linked-entity filter to focus on one or more subjects. You can also grou
 
 ## Follow personal requests in Priorities
 
-Ordinary tasks stay outside **Priorités**, even with a high urgency or a deadline.
+Ordinary tasks stay outside **Priorities**, even with a high urgency or a deadline.
 The list contains only requests created there and tasks explicitly added to it.
 To follow an existing personal task, save any edits in its Tasks detail window,
-then choose **Ajouter aux priorités**. Its existing entity is reused when unambiguous;
+then choose **Add to priorities**. Its existing entity is reused when unambiguous;
 otherwise choose an existing entity. This keeps the same task, all its fields and
-links. **Retirer des priorités** leaves the underlying task available in Tasks.
+links. **Remove from priorities** leaves the underlying task available in Tasks.
 
-Open **Priorités** in the cockpit navigation for a table of subject, description,
+Open **Priorities** in the cockpit navigation for a table of subject, description,
 primary product, partner products/teams, requester, priority, deadline,
 documentation URL, source URL and status. The linked entity appears
 under the subject. Every new or edited request needs an existing entity; requests
-from earlier versions without one stay visible under **Sans entité · à rattacher**.
+from earlier versions without one stay visible under **No entity · to attach**.
 A product is optional when the request is attached to a different entity type.
 
 The default **Mon classement** order is shared with Copilot. Drag the ⠿ handle
@@ -93,8 +93,8 @@ See [Notes and questions](notes-and-questions.md) and [Context Packs](context-pa
 
 ### Tasks supporting a priority
 
-**Gérer les priorités liées** on a native task opens a choice of priorities to
-attach to or detach from. Save the task form first. In Priorities, **Tâches**
+**Manage linked priorities** on a native task opens a choice of priorities to
+attach to or detach from. Save the task form first. In Priorities, **Tasks**
 opens an accordion with progress counts; create a native task, attach an existing
 one, edit it or detach it. The same task can support several priorities and its
 progress is shared with Tasks. Attaching never promotes the task itself, and
@@ -111,7 +111,7 @@ legacy periods remain available until explicitly converted.
 
 Tabs above the filters store live query criteria: multi-select filters, search,
 active/done/excluded rows and sort direction. **+** creates a named view; temporary
-changes show **Modifiée** until **Mettre à jour**, while **Réappliquer** restores
+changes show **Edited** until **Update**, while **Restore the view** restores
 the saved criteria. The view menu offers rename, duplicate, default opening and
 delete. Deleting a view retains priorities, tasks and the current filters.
 **Mon classement** is the shared global rank, not a separate rank per view.

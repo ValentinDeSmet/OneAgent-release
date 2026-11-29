@@ -33,12 +33,12 @@ export async function startCockpitServer({ connection, updates, callOnboarding, 
     };
     const send = (status, value, type = "application/json") => { res.writeHead(status, { ...headers, "Content-Type": `${type}; charset=utf-8` }); res.end(type === "application/json" ? JSON.stringify(value) : value); };
     try {
-      if (closed || req.headers.host !== authority) return send(403, { error: "Accès refusé." });
+      if (closed || req.headers.host !== authority) return send(403, { error: "Access denied." });
       const url = new URL(req.url, `http://${authority}`);
       const origin = req.headers.origin;
-      if (origin && origin !== `http://${authority}`) return send(403, { error: "Accès refusé." });
+      if (origin && origin !== `http://${authority}`) return send(403, { error: "Access denied." });
       const authenticated = req.headers["x-oneagent-token"] === token || req.method === "GET" && url.searchParams.get("token") === token;
-      if (!authenticated) return send(403, { error: "Accès refusé." });
+      if (!authenticated) return send(403, { error: "Access denied." });
       if (req.method === "GET" && assets.has(url.pathname)) return send(200, ...assets.get(url.pathname));
       if (req.method === "GET" && url.pathname === "/") {
         updates.assertSessionCurrent();
@@ -49,7 +49,7 @@ export async function startCockpitServer({ connection, updates, callOnboarding, 
           try { state = await host.state(); } catch (error) { state = await host.fallback(error); }
           html = renderCockpitHtml(state, { nonce, graphViewerScript: `/graph.js?token=${token}`, hostBridgeScript: `/bridge.js?token=${token}`, vitaminPlayCss: `/vitamin-play.css?token=${token}` });
         } else {
-          html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OneAgent · Bienvenue</title><script src="/bridge.js?token=${token}" defer></script></head><body><main id="onboarding"></main></body></html>`;
+          html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OneAgent · Welcome</title><script src="/bridge.js?token=${token}" defer></script></head><body><main id="onboarding"></main></body></html>`;
         }
         html = html.replace("</head>", `<meta name="oneagent-token" content="${token}"><script src="/reload-ui.js?token=${token}" defer></script><link rel="stylesheet" href="/reload-ui.css?token=${token}"><link rel="stylesheet" href="/host.css?token=${token}"></head>`);
         return send(200, html, "text/html");
@@ -64,9 +64,9 @@ export async function startCockpitServer({ connection, updates, callOnboarding, 
       if (req.method !== "POST") return send(404, { error: "Action inconnue." });
       if (req.headers["content-type"] !== "application/json") return send(415, { error: "JSON requis." });
       const chunks = []; let size = 0;
-      for await (const chunk of req) { size += chunk.length; if (size > 2 * 1024 * 1024) return send(413, { error: "Demande trop volumineuse." }); chunks.push(chunk); }
+      for await (const chunk of req) { size += chunk.length; if (size > 2 * 1024 * 1024) return send(413, { error: "Request too large." }); chunks.push(chunk); }
       const data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-      if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Objet JSON requis.");
+      if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("JSON object required.");
       if (url.pathname === "/api/reload-ui") return send(200, guard.handle(data));
       if (url.pathname === "/api/update-retry" && retryUpdate) return send(200, retryUpdate());
       if (url.pathname === "/api/message") {
@@ -80,7 +80,7 @@ export async function startCockpitServer({ connection, updates, callOnboarding, 
       if (url.pathname === "/api/status") return send(200, connection.status());
       if (url.pathname === "/api/setup") {
         updates.assertSessionCurrent();
-        if (!["oneagent_prepare_memory", "oneagent_finish_setup"].includes(data.name)) throw new Error("Action de configuration inconnue.");
+        if (!["oneagent_prepare_memory", "oneagent_finish_setup"].includes(data.name)) throw new Error("Unknown set-up action.");
         return send(200, await callOnboarding(data.name, data.input));
       }
       return send(404, { error: "Action inconnue." });

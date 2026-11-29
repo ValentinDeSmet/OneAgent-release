@@ -1,5 +1,6 @@
 import { MemoryConnection } from "./onboarding.ts";
 import { serveStdio } from "./protocol.ts";
+import { startBackupSchedule } from "./backup-schedule.ts";
 
 try {
   const args = process.argv.slice(2);
@@ -8,7 +9,8 @@ try {
     configPath: args.length ? args[1] : process.env.ONEAGENT_CONFIG,
     settingsPath: process.env.ONEAGENT_COPILOT_SETTINGS
   });
-  await serveStdio(connection);
+  const stopBackups = startBackupSchedule(connection);
+  try { await serveStdio(connection); } finally { stopBackups(); }
 } catch (error) {
   console.error(error instanceof Error ? error.message : "OneAgent MCP failed.");
   process.exitCode = 1;

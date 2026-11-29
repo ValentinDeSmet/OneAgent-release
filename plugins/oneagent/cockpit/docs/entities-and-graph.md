@@ -24,103 +24,63 @@ A relationship explains how two entities are connected, for example:
 
 The graph is a map of these entities and relationships. It is not a folder tree, so the same entity can participate in several useful paths.
 
-## Retrouver une entité ou un document
+## Find an entity or a document
 
-Dans **Mémoire → Liste**, rechercher un titre ou un nom de fichier et filtrer par
-type ou entité liée. Le bouton **Markdown** ouvre directement la page locale.
-La liste reste complète même lorsque le graphe limite ses nœuds visibles.
-Voir les [vues enregistrées de la mémoire](graph-views.md).
+In **Memory → List**, search a title or a file name and filter by type or linked entity. The **Markdown** button opens the local page directly. The list stays complete even when the graph limits its visible nodes. See the [saved memory views](graph-views.md).
 
-### Combiner des critères dans la recherche
+### Combine criteria in the search
 
-La même barre de recherche sert au tableau et au graphe. Un mot seul cherche
-dans le nom, les alias, la description, les tags et la chaîne des parents :
-`bcp` trouve aussi les équipes et projets rangés sous BCP. Les critères se
-combinent, et un résultat doit tous les respecter :
+The same search bar serves the table and the graph. A single word searches the name, aliases, description, tags and the parent chain: `bcp` also finds the teams and projects filed under BCP. Criteria combine, and a result must match all of them:
 
-| Critère | Garde |
+| Criterion | Keeps |
 |---|---|
-| `tag:bcp` | les entités dont un tag contient « bcp » |
-| `type:personne` | un type d'entité (équipe, projet, personne, tâche…) |
-| `équipe:1FF`, `projet:"Refonte checkout"`, `domaine:BCP`… | le périmètre de cette entité |
-| `dans:X` | le périmètre de n'importe quelle entité nommée X |
-| `source:"Organigramme BCP"` | ce qui vient de ce document ou y est lié |
+| `tag:bcp` | entities with a tag containing “bcp” |
+| `type:person` | an entity type (team, project, person, task…) |
+| `team:1FF`, `project:"Checkout redesign"`, `domain:BCP`… | the perimeter of that entity |
+| `in:X` | the perimeter of any entity named X |
+| `source:"BCP org chart"` | what comes from that document or is linked to it |
+| `me:` | what concerns you |
 
-Une virgule veut dire « l'un ou l'autre » (`équipe:1FF,2FF`), un `-` exclut
-(`-type:tâche`), les guillemets gardent les espaces. Exemple :
-`type:personne tag:bcp équipe:1FF`.
+A comma means “one or the other” (`team:1FF,2FF`), a `-` excludes (`-type:task`), quotes keep spaces. Example: `type:person tag:bcp team:1FF`. French keys (`équipe:`, `projet:`, `moi:`…) are still understood.
 
-Le **périmètre** d'une entité, c'est tout ce qui est rangé sous elle, à toute
-profondeur (contient, fait partie de, possède, rattaché à, parent), puis ce qui
-est directement relié à cet ensemble : personnes, décisions, risques, tâches.
-Dans le graphe, un clic droit sur un nœud propose **Afficher le périmètre**,
-et sur une capture **Afficher ce qui vient de ce document**.
+The **perimeter** of an entity is everything filed under it, at any depth (contains, part of, owns, attached to, parent), then what is directly linked to that set: people, decisions, risks, tasks. In the graph, a right-click on a node offers **Show the perimeter**, and on a capture **Show what comes from this document**.
 
-Pendant la saisie, la barre propose les tags, types, entités et documents
-existants. **Épingler dans la vue** garde la recherche comme filtre de la vue
-enregistrée ; elle apparaît en pastille « Recherche » et se retire d'un clic.
+While typing, the bar suggests existing tags, types, entities and documents. **Pin to the view** keeps the search as a filter of the saved view; it shows as a “Search” chip and is removed with a click.
 
-## Travailler avec le graphe
+## Work with the graph
 
-1. Ouvre **Mémoire** et choisis une vue en graphe (ou bascule la vue en **Graphe**).
-2. Cherche ou combine des critères dans la barre, ou ouvre **Filtres**.
-3. Clique sur un nœud pour ouvrir sa fiche ; clic droit pour **Afficher le périmètre**.
+1. Open **Memory** and choose a graph view (or switch the view to **Graph**).
+2. Search or combine criteria in the bar, or open **Filters**.
+3. Click a node to open its card; right-click for **Show the perimeter**.
 
-### Filtres
+### Filters
 
-Le bouton **Filtres** ouvre et referme un tiroir à droite du graphe (Échap ou
-**Voir le graphe** le ferment aussi). Son chiffre indique les filtres actifs.
+The **Filters** button opens and closes a drawer to the right of the graph (Escape or **See the graph** close it too). Its number shows the active filters.
 
-- **Recherche du tiroir** : un groupe (« organisation ») garde ce groupe, un type
-  (« personne ») propose de choisir parmi ses valeurs, une valeur (« OneFF ») liste
-  directement **Équipes › OneFF**, **Produits › OneFF**… à cocher.
-- **Raccourcis** : **Tout** affiche tout, un second clic masque tout pour ne garder
-  ensuite que quelques types ; **Moi** garde ce qui te concerne (tes tâches, tes notes,
-  ta mission et ses OKR ; ton périmètre et ce dont tu es responsable ou contributeur
-  si ton identité est déclarée avec `wm me set`), coche les types correspondants et
-  retire le focus, comme la recherche `moi:`. Tes entretiens individuels et ton bilan
-  sont dans la fiche de ta mission (onglet Document) et dans le tableau ; **Organisation**, **Produit & delivery**, **Pilotage** ;
-  **Sans le bruit** masque sources, questions, concepts et découvertes.
-- **Types** : en pastilles groupées. Un clic sur la pastille affiche ou masque le
-  type ; **›** ouvre ses valeurs (recherche, tout cocher, tout décocher,
-  seulement la recherche). Une pastille « 2/6 » en pointillés est filtrée en partie.
-  **tout · rien** agit sur un groupe.
-- **Relations** et **Focus et niveau** sont repliés en bas du tiroir.
+- **Drawer search**: a group (“organization”) keeps that group, a type (“person”) offers to choose among its values, a value (“OneFF”) directly lists **Teams › OneFF**, **Products › OneFF**… to tick.
+- **Shortcuts**: **All** shows everything, a second click hides everything so you can keep only a few types; **Me** keeps what concerns you (your tasks, your notes, your mission and its OKRs; your perimeter and what you own or contribute to if your identity is declared with `wm me set`), ticks the matching types and removes the focus, like the `me:` search. Your one-to-ones and your annual review are in your mission card (Document tab) and in the table; **Organization**, **Product & delivery**, **Steering**; **Without the noise** hides sources, questions, concepts and discoveries.
+- **Types**: grouped chips. A click on the chip shows or hides the type; **›** opens its values (search, select all, clear all, only the search). A dotted “2/6” chip is partly filtered. **all · none** acts on a group.
+- **Relations** and **Focus and depth** are folded at the bottom of the drawer.
 
-### Fiche d’une entité
+### Entity card
 
-Toutes les fiches ont la même structure :
+All cards share the same structure:
 
-- **En-tête** : type, statut, titre, description entière et faits clés (rattachement
-  « BCP › Plateforme », période, responsable). Les icônes modifient la fiche,
-  centrent le graphe, affichent le périmètre, ouvrent la page Markdown ; **⋯**
-  propose l’espace de travail, une note ou une capture.
-- **Synthèse** : d’abord le bloc propre au type (résultats clés d’un OKR avec leur
-  avancement, dernière mesure d’un KPI, OKR d’une mission, besoin d’une demande tiré
-  de sa page, ce que porte une équipe et ses membres, dépôts et fonctionnalités d’un
-  produit, cycle d’une découverte…), sinon un extrait de la page ; puis **Lié à**,
-  regroupé par sens de la relation, chaque entité ouvrant sa propre fiche ; puis
-  **À faire**, **Points d’attention** et **Dernières décisions**.
-- **Liens** : regroupés par sens (Fait partie de, Possède, Contributeurs…), chaque
-  nom ouvrant sa fiche, la suppression au survol. **＋ Ajouter un lien** se remplit
-  comme une phrase : « cette entité · lien · autre entité ». Cherche l’entité (par
-  nom ou rattachement, filtre par type, suggestions en tête), choisis un des liens
-  habituels entre ces deux types (ou « Autre type de lien »), **⇄** inverse le sens.
-  Le récapitulatif se lit en français et signale un lien qui existe déjà. **Créer et
-  en ajouter un autre** enchaîne ; un brouillon de lien n’empêche jamais de fermer.
-- **Activité** (observations et captures) et **Document** (la page Markdown, sans
-  son en-tête technique).
-- Les compteurs (liens, observations, captures, tâches) en bas de la fiche.
+- **Header**: type, status, title, full description and key facts (attachment “BCP › Platform”, period, owner). The icons edit the card, center the graph, show the perimeter, open the Markdown page; **⋯** offers the workspace, a note or a capture.
+- **Summary**: first the block specific to the type (an OKR's key results with their progress, a KPI's latest measurement, a mission's OKRs, a request's need taken from its page, what a team owns and its members, a product's repositories and features, a discovery's cycle…), otherwise an excerpt of the page; then **Related to**, grouped by relation direction, each entity opening its own card; then **To do**, **Points of attention** and **Latest decisions**.
+- **Links**: grouped by direction (Part of, Owns, Contributors…), each name opening its card, deletion on hover. **＋ Add a link** fills in like a sentence: “this entity · link · other entity”. Search the entity (by name or attachment, filter by type, suggestions first), choose one of the usual links between the two types (or “Other link type”), **⇄** reverses the direction. The summary reads as a sentence and flags a link that already exists. **Create and add another** chains them; a link draft never prevents closing.
+- **Activity** (observations and captures) and **Document** (the Markdown page, without its technical header).
+- The counts (links, observations, captures, tasks) at the bottom of the card.
 
-You can add or edit entities and relationships from **Settings → Actions et diagnostics → Knowledge**. Deleting or merging can affect several linked items, so read the confirmation carefully.
+You can add or edit entities and relationships from **Settings → Actions and diagnostics → Knowledge**. Deleting or merging can affect several linked items, so read the confirmation carefully.
 
-## Créer une entité depuis le chat Copilot
+## Create an entity from the Copilot chat
 
-Depuis Copilot 0.6.26, une demande comme « Crée une entité pour cette étude avec son contenu et relie-la à OneFF » peut être exécutée directement par l’agent. Il consulte les types disponibles et les entités existantes, crée le sujet avec sa propre page Markdown, puis ajoute sa relation au produit. Une étude fonctionnelle peut être classée comme `discovery`, avec une relation `scoped_to` vers le produit. Il ne faut pas remplacer cette demande par une simple note sur OneFF.
+Since Copilot 0.6.26, a request like “Create an entity for this study with its content and link it to OneFF” can be carried out directly by the agent. It reads the available types and existing entities, creates the subject with its own Markdown page, then adds its relation to the product. A functional study can be filed as a `discovery`, with a `scoped_to` relation to the product. Do not replace this request with a plain note on OneFF.
 
-Les outils sont `oneagent_get_taxonomy`, `oneagent_create_entity`, `oneagent_list_relations` et `oneagent_upsert_relation`. La création refuse un ID déjà utilisé. Pour réviser le document d’une entité existante, l’agent peut proposer un document dans l’Inbox, à relire avant acceptation. Une suggestion issue d’une source ne déclenche pas une création automatique. Un accès de l’agent limité à une sélection ne bloque jamais ce que tu lui demandes d’ajouter (entité, lien, note) : il limite seulement ce qu’il lit, modifie ou supprime.
+The tools are `oneagent_get_taxonomy`, `oneagent_create_entity`, `oneagent_list_relations` and `oneagent_upsert_relation`. Creation refuses an id already in use. To revise the document of an existing entity, the agent can propose a document in the Inbox, to review before accepting it. A suggestion coming from a source never triggers an automatic creation. An agent access limited to a selection never blocks what you ask it to add (entity, link, note): it only limits what it reads, changes or deletes.
 
-The graph and memory table use the full page width. A node click in Navigate mode, or **Fiche** in the table, opens a large detail window. Close it with **Fermer** or Escape to return to the same view. Unsaved edits are protected. Context selection stays directly on the graph without opening a detail window.
+The graph and memory table use the full page width. A node click in Navigate mode, or **Card** in the table, opens a large detail window. Close it with **Close** or Escape to return to the same view. Unsaved edits are protected. Context selection stays directly on the graph without opening a detail window.
 
 ## Keep the graph useful
 

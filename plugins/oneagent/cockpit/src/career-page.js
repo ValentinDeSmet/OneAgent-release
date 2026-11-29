@@ -4,21 +4,21 @@ function createCareerPage({ document, postMessage, openFile, openTask, openNote,
     let mounted = false, loading = false, data = { missions: [], interviews: [], existingMissions: [] }, tab = 'mission', year = new Date().getFullYear(), missionId = '', interviewId = '', draft = null, kind = '', dirty = false, saving = false, failed = false, editVersion = 0, timer, stale = false;
     let suggestion = null, bilan = null;
     const pending = new Map();
-    const labels = { liked: 'Ce que j’ai aimé vivre', lessLiked: 'Ce que j’ai moins aimé vivre', feeling: 'Synthèse de mon ressenti', learning: 'Dernières décisions et apprentissages', performance: 'Ma performance', next: 'Mes nouvelles décisions', managerFeedback: 'Après l’entretien' };
-    const status = { draft: 'En préparation', ready: 'Prêt', realized: 'Réalisé', active: 'En cours', at_risk: 'À risque', off_track: 'En difficulté', achieved: 'Atteint', closed: 'Clos', not_started: 'À démarrer', on_track: 'En cours', open: 'À faire', in_progress: 'En cours', done: 'Réalisé', postponed: 'Reporté', abandoned: 'Abandonné', outside: 'Hors mission', planned: 'Liée à un objectif', must_win: 'Must Win', important: 'Important', complementary: 'Complémentaire' };
+    const labels = { liked: 'What I enjoyed', lessLiked: 'What I enjoyed less', feeling: 'How I feel overall', learning: 'Latest decisions and learnings', performance: 'My performance', next: 'My new decisions', managerFeedback: 'After the meeting' };
+    const status = { draft: 'In preparation', ready: 'Ready', realized: 'Done', active: 'In progress', at_risk: 'At risk', off_track: 'Off track', achieved: 'Achieved', closed: 'Closed', not_started: 'Not started', on_track: 'In progress', open: 'To do', in_progress: 'In progress', done: 'Done', postponed: 'Postponed', abandoned: 'Abandoned', outside: 'Outside the mission', planned: 'Linked to an objective', must_win: 'Must Win', important: 'Important', complementary: 'Complementary' };
     const uid = () => win.crypto.randomUUID(), day = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
     const el = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined)
         n.textContent = text; if (cls)
         n.className = cls; return n; };
     const button = (text, fn, cls = 'action') => { const b = el('button', text, cls); b.type = 'button'; b.addEventListener('click', () => { Promise.resolve(fn()).catch(showError); }); return b; };
-    const api = (operation, input = {}) => new Promise((resolve, reject) => { const requestId = uid(), t = win.setTimeout(() => { pending.delete(requestId); reject(new Error('Confirmation non reçue. Le brouillon est conservé ; actualise avant de réessayer une création.')); }, 120000); pending.set(requestId, { resolve, reject, t }); postMessage({ type: 'careerRequest', operation, requestId, input: { scope: 'portfolio', ...input } }); });
-    const ai = purpose => new Promise((resolve, reject) => { const requestId = uid(), t = win.setTimeout(() => { pending.delete(requestId); reject(new Error('La préparation IA a dépassé le délai. Ton texte est conservé.')); }, 180000); pending.set(requestId, { resolve, reject, t }); postMessage({ type: 'careerAi', requestId, input: { missionId: missionId || draft?.id, interviewId, purpose } }); });
+    const api = (operation, input = {}) => new Promise((resolve, reject) => { const requestId = uid(), t = win.setTimeout(() => { pending.delete(requestId); reject(new Error('No confirmation received. The draft is kept; refresh before trying to create it again.')); }, 120000); pending.set(requestId, { resolve, reject, t }); postMessage({ type: 'careerRequest', operation, requestId, input: { scope: 'portfolio', ...input } }); });
+    const ai = purpose => new Promise((resolve, reject) => { const requestId = uid(), t = win.setTimeout(() => { pending.delete(requestId); reject(new Error('The AI preparation timed out. Your text is kept.')); }, 180000); pending.set(requestId, { resolve, reject, t }); postMessage({ type: 'careerAi', requestId, input: { missionId: missionId || draft?.id, interviewId, purpose } }); });
     function showError(error) { const n = root.querySelector('.career-error'); if (n) {
         n.textContent = error.message || String(error);
         n.hidden = false;
     } }
     function updateStatus() { const n = root.querySelector('#career-save-status'); if (n)
-        n.textContent = failed ? 'Brouillon conservé · sauvegarde à vérifier' : saving ? 'Enregistrement…' : dirty ? 'Modifications en attente' : 'Enregistré'; root.dataset.careerDirty = String(dirty || saving); }
+        n.textContent = failed ? 'Draft kept · save to check' : saving ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved'; root.dataset.careerDirty = String(dirty || saving); }
     function baseline() { for (const n of root.querySelectorAll('input,textarea,select')) {
         if (n.tagName === 'SELECT')
             for (const o of n.options)
@@ -56,7 +56,7 @@ function createCareerPage({ document, postMessage, openFile, openTask, openNote,
         if (!dirty || saving || failed)
             return;
         if (!valid()) {
-            showError(new Error('Complète les titres pour enregistrer le brouillon.'));
+            showError(new Error('Fill in the titles to save the draft.'));
             updateStatus();
             return;
         }
@@ -127,11 +127,11 @@ function createCareerPage({ document, postMessage, openFile, openTask, openNote,
         const fresh = kind === 'bilan' ? await api('bilan', { year, missionId }) : await api('list');
         const current = kind === 'bilan' ? fresh.draft : (kind === 'mission' ? fresh.missions : fresh.interviews).find(v => v.id === draft?.id);
         if (!current) {
-            showError(new Error('Aucune version enregistrée retrouvée. Ton brouillon reste affiché.'));
+            showError(new Error('No saved version found. Your draft stays on screen.'));
             return;
         }
         const readable = kind === 'mission' ? [current.label, current.role, current.perimeter, current.description, ...current.goals.map(g => g.title + '\n' + g.why + '\n' + g.actions)].join('\n\n') : kind === 'bilan' ? current.text : [current.title, ...Object.entries(labels).map(([key, label]) => label + '\n' + current.sections[key]), ...current.contributions.map(c => c.title + '\n' + c.description + '\nImpact : ' + c.impact)].join('\n\n');
-        dialog('Relire la version enregistrée', form => { const text = plainField(form, 'Version actuelle', readable, 'textarea'); text.readOnly = true; form.append(el('p', 'Charger cette version remplace le brouillon affiché. Annuler le conserve.', 'muted')); return () => ({}); }, async () => {
+        dialog('Review the saved version', form => { const text = plainField(form, 'Current version', readable, 'textarea'); text.readOnly = true; form.append(el('p', 'Loading this version replaces the draft on screen. Cancel keeps it.', 'muted')); return () => ({}); }, async () => {
             dirty = false;
             failed = false;
             if (kind === 'bilan') {
@@ -150,23 +150,23 @@ function createCareerPage({ document, postMessage, openFile, openTask, openNote,
     function header() {
         const h = el('div', undefined, 'career-header');
         const title = el('div');
-        title.append(el('h1', 'Ma mission'), el('p', 'Objectifs, entretiens et contributions de l’année', 'muted'));
+        title.append(el('h1', 'My mission'), el('p', 'Objectives, one-to-ones and contributions of the year', 'muted'));
         h.append(title);
         const actions = el('div', undefined, 'career-actions');
         const ys = el('select');
         const years = new Set([...Array.from({length:5},(_,i)=>year-2+i),...data.missions.map(m=>m.year)]);
         for(const y of [...years].sort((a,b)=>a-b)) {const option=el('option',String(y));option.value=y;ys.append(option);}
         ys.value = year;
-        ys.setAttribute('aria-label', 'Année');
+        ys.setAttribute('aria-label', 'Year');
         ys.addEventListener('change', async () => { if (!await settle()) {
             ys.value = year;
             return;
         } year = Number(ys.value); draft = null; missionId = data.missions.find(m => m.year === year)?.id || ''; render(); });
-        actions.append(ys, button('Actualiser', () => dirty || failed ? recover() : load(true)));
+        actions.append(ys, button('Refresh', () => dirty || failed ? recover() : load(true)));
         h.append(actions);
         root.append(h);
         const tabs = el('div', undefined, 'memory-view-tabs career-tabs');
-        for (const [value, label] of [['mission', 'Mission'], ['interviews', 'Entretiens'], ['bilan', 'Bilan']]) {
+        for (const [value, label] of [['mission', 'Mission'], ['interviews', 'One-to-ones'], ['bilan', 'Annual review']]) {
             const b = button(label, async () => { if (!await settle())
                 return; tab = value; draft = null; suggestion = null; render(); if (tab === 'bilan')
                 await buildBilan(); }, 'memory-view-tab' + (tab === value ? ' active' : ''));
@@ -178,7 +178,7 @@ function createCareerPage({ document, postMessage, openFile, openTask, openNote,
         err.hidden = true;
         err.setAttribute('role', 'alert');
         root.append(err);
-        const saved = el('div', 'Enregistré', 'career-save-status muted');
+        const saved = el('div', 'Saved', 'career-save-status muted');
         saved.id = 'career-save-status';
         saved.setAttribute('role', 'status');
         root.append(saved);
@@ -203,16 +203,16 @@ function createCareerPage({ document, postMessage, openFile, openTask, openNote,
         bar.append(button('+ Mission', async () => { if (!await settle())
             return; selectDraft({ id: `mission-${year}-${uid()}`, label: `Mission ${year}`, year, periodStart: `${year}-01-01`, periodEnd: `${year}-12-31`, role: '', perimeter: '', description: '', manager: '', functionalManager: '', additionalRole: '', goals: [], history: [], unplanned: [] }, 'mission'); touch(); }));
         if (data.existingMissions?.length)
-            bar.append(button('Reprendre une mission existante', () => { dialog('Mission existante', form => { const n = el('select'); for (const m of data.existingMissions) {
+            bar.append(button('Resume an existing mission', () => { dialog('Existing mission', form => { const n = el('select'); for (const m of data.existingMissions) {
                 const o = el('option', m.label);
                 o.value = m.id;
                 n.append(o);
             } form.append(n); return () => ({ id: n.value }); }, async (v) => { const template = data.existingMissions.find(m => m.id === v.id)?.template; if (!template)
-                throw new Error('Mission introuvable.'); selectDraft({ ...template, year, history: [], unplanned: [] }, 'mission'); touch(); }); }));
+                throw new Error('Mission not found.'); selectDraft({ ...template, year, history: [], unplanned: [] }, 'mission'); touch(); }); }));
         root.append(bar);
         const m = draft && kind === 'mission' ? draft : data.missions.find(m => m.id === missionId);
         if (!m) {
-            root.append(el('p', 'Crée ta mission pour préparer les entretiens et conserver les réalisations de l’année.', 'career-empty'));
+            root.append(el('p', 'Create your mission to prepare your one-to-ones and keep the year’s achievements.', 'career-empty'));
             return;
         }
         if (!draft) {
@@ -220,64 +220,64 @@ function createCareerPage({ document, postMessage, openFile, openTask, openNote,
             kind = 'mission';
         }
         const tools = el('div', undefined, 'career-actions');
-        tools.append(button('M’aider à rédiger la mission', () => requestAi('mission')), button('Nouvelle version / périmètre', () => versionDialog()), button('Ouvrir le Markdown', () => draft.file && openFile(draft.file)));
+        tools.append(button('Help me write the mission', () => requestAi('mission')), button('New version / perimeter', () => versionDialog()), button('Open the Markdown', () => draft.file && openFile(draft.file)));
         root.append(tools);
         const form = el('div', undefined, 'career-form');
-        field(form, 'Nom de la mission', draft.label, v => draft.label = v);
-        field(form, 'Rôle', draft.role, v => draft.role = v);
-        field(form, 'Périmètre', draft.perimeter, v => draft.perimeter = v, 'textarea');
-        field(form, 'Description de la mission', draft.description, v => draft.description = v, 'textarea');
+        field(form, 'Mission name', draft.label, v => draft.label = v);
+        field(form, 'Role', draft.role, v => draft.role = v);
+        field(form, 'Perimeter', draft.perimeter, v => draft.perimeter = v, 'textarea');
+        field(form, 'Mission description', draft.description, v => draft.description = v, 'textarea');
         const dates = el('div', undefined, 'career-grid');
-        field(dates, 'Début', draft.periodStart, v => draft.periodStart = v, 'date');
-        field(dates, 'Fin', draft.periodEnd, v => draft.periodEnd = v, 'date');
+        field(dates, 'Start', draft.periodStart, v => draft.periodStart = v, 'date');
+        field(dates, 'End', draft.periodEnd, v => draft.periodEnd = v, 'date');
         field(dates, 'Manager', draft.manager, v => draft.manager = v);
-        field(dates, 'Manager fonctionnel', draft.functionalManager, v => draft.functionalManager = v);
+        field(dates, 'Functional manager', draft.functionalManager, v => draft.functionalManager = v);
         form.append(dates);
         root.append(form);
         const gh = el('div', undefined, 'career-header');
-        gh.append(el('h2', 'Objectifs'), button('+ Objectif', () => { draft.goals.push({ id: uid(), title: '', why: '', actions: '', priority: 'important', status: 'active', results: [] }); touch(); render(); }));
+        gh.append(el('h2', 'Objectives'), button('+ Objective', () => { draft.goals.push({ id: uid(), title: '', why: '', actions: '', priority: 'important', status: 'active', results: [] }); touch(); render(); }));
         root.append(gh);
         for (const goal of draft.goals) {
             const card = el('details', undefined, 'career-card');
             card.open = true;
-            card.append(el('summary', goal.title || 'Nouvel objectif'));
+            card.append(el('summary', goal.title || 'New objective'));
             const grid = el('div', undefined, 'career-grid');
-            field(grid, 'Objectif', goal.title, v => { goal.title = v; card.querySelector('summary').textContent = v || 'Nouvel objectif'; });
-            field(grid, 'Priorité', goal.priority, v => goal.priority = v, 'text', choices(['must_win', 'important', 'complementary']));
-            field(grid, 'Avancement', goal.status, v => goal.status = v, 'text', choices(['draft', 'active', 'at_risk', 'off_track', 'achieved', 'closed']));
+            field(grid, 'Objective', goal.title, v => { goal.title = v; card.querySelector('summary').textContent = v || 'New objective'; });
+            field(grid, 'Priority', goal.priority, v => goal.priority = v, 'text', choices(['must_win', 'important', 'complementary']));
+            field(grid, 'Progress', goal.status, v => goal.status = v, 'text', choices(['draft', 'active', 'at_risk', 'off_track', 'achieved', 'closed']));
             card.append(grid);
-            field(card, 'Pourquoi / résultat attendu', goal.why, v => goal.why = v, 'textarea');
-            field(card, 'Comment : actions et livrables', goal.actions, v => goal.actions = v, 'textarea');
+            field(card, 'Why / expected result', goal.why, v => goal.why = v, 'textarea');
+            field(card, 'How: actions and deliverables', goal.actions, v => goal.actions = v, 'textarea');
             for (const r of goal.results) {
                 const kr = el('div', undefined, 'career-result');
-                field(kr, 'Résultat clé', r.title, v => r.title = v);
+                field(kr, 'Key result', r.title, v => r.title = v);
                 const fields = el('div', undefined, 'career-grid');
-                field(fields, 'Unité', r.unit, v => r.unit = v);
-                field(fields, 'Valeur de départ', r.baseline, v => r.baseline = v, 'number');
-                field(fields, 'Cible', r.target, v => r.target = v, 'number');
-                field(fields, 'Échéance', r.dueDate, v => r.dueDate = v, 'date');
-                field(fields, 'Sens', r.direction, v => r.direction = v, 'text', [['increase', 'Augmenter'], ['decrease', 'Réduire'], ['target', 'Atteindre la cible']]);
-                field(fields, 'Avancement', r.status, v => r.status = v, 'text', choices(['not_started', 'on_track', 'at_risk', 'off_track', 'achieved']));
+                field(fields, 'Unit', r.unit, v => r.unit = v);
+                field(fields, 'Baseline', r.baseline, v => r.baseline = v, 'number');
+                field(fields, 'Target', r.target, v => r.target = v, 'number');
+                field(fields, 'Due date', r.dueDate, v => r.dueDate = v, 'date');
+                field(fields, 'Direction', r.direction, v => r.direction = v, 'text', [['increase', 'Increase'], ['decrease', 'Decrease'], ['target', 'Reach the target']]);
+                field(fields, 'Progress', r.status, v => r.status = v, 'text', choices(['not_started', 'on_track', 'at_risk', 'off_track', 'achieved']));
                 kr.append(fields);
                 const live = data.missions.find(m => m.id === missionId)?.goals.flatMap(g => g.results).find(x => x.id === r.id);
-                kr.append(el('p', `Dernière mesure : ${live?.currentValue ?? 'non renseignée'} ${r.unit || ''} · ${live?.measuredAt?.slice(0, 10) || 'aucune mesure'}`, 'muted'), button('Ajouter une mesure', () => measureDialog(r)), button('Retirer ce résultat', () => { goal.results = goal.results.filter(x => x.id !== r.id); touch(); render(); }));
+                kr.append(el('p', `Latest measurement: ${live?.currentValue ?? 'not set'} ${r.unit || ''} · ${live?.measuredAt?.slice(0, 10) || 'no measurement'}`, 'muted'), button('Add a measurement', () => measureDialog(r)), button('Remove this result', () => { goal.results = goal.results.filter(x => x.id !== r.id); touch(); render(); }));
                 card.append(kr);
             }
-            card.append(button('+ Résultat clé / KPI', () => { goal.results.push({ id: uid(), title: '', unit: '', direction: 'increase', status: 'not_started' }); touch(); render(); }), button('Retirer cet objectif', () => { draft.goals = draft.goals.filter(x => x.id !== goal.id); touch(); render(); }));
+            card.append(button('+ Key result / KPI', () => { goal.results.push({ id: uid(), title: '', unit: '', direction: 'increase', status: 'not_started' }); touch(); render(); }), button('Remove this objective', () => { draft.goals = draft.goals.filter(x => x.id !== goal.id); touch(); render(); }));
             root.append(card);
         }
-        field(root, 'Rôle additionnel', draft.additionalRole, v => draft.additionalRole = v, 'textarea');
+        field(root, 'Additional role', draft.additionalRole, v => draft.additionalRole = v, 'textarea');
         const extra = el('section', undefined, 'career-card');
-        extra.append(el('h2', 'Contributions hors mission'), el('p', 'Ces réalisations seront reprises dans les EI et le bilan, même sans objectif associé.', 'muted'), button('+ Réalisation hors mission', () => collect({})));
+        extra.append(el('h2', 'Contributions outside the mission'), el('p', 'These achievements are carried into the one-to-ones and the annual review, even without a linked objective.', 'muted'), button('+ Achievement outside the mission', () => collect({})));
         for (const c of draft.unplanned || []) {
             const card = contributionCard(c);
-            card.append(button('Modifier', () => collect({ ...c, missionId })));
+            card.append(button('Edit', () => collect({ ...c, missionId })));
             extra.append(card);
         }
         root.append(extra);
         if (draft.history?.length) {
             const history = el('details', undefined, 'career-card');
-            history.append(el('summary', `Versions précédentes (${draft.history.length})`));
+            history.append(el('summary', `Previous versions (${draft.history.length})`));
             for (const v of draft.history) {
                 history.append(el('h3', `Version ${v.version} · ${v.periodStart} → ${v.periodEnd}`), el('p', v.perimeter), el('p', v.changeReason));
                 for (const g of v.goals)
@@ -289,22 +289,22 @@ function createCareerPage({ document, postMessage, openFile, openTask, openNote,
     function renderInterviews() {
         const bar = el('div', undefined, 'career-actions');
         missionPicker(bar);
-        bar.append(button('+ Entretien', () => createInterviewDialog()));
+        bar.append(button('+ One-to-one', () => createInterviewDialog()));
         root.append(bar);
         if (!draft || kind !== 'interview') {
             const rows = data.interviews.filter(e => e.missionId === missionId);
             if (!rows.length)
-                root.append(el('p', 'Prépare ton premier entretien. Les décisions suivantes et les indicateurs seront repris au fil des échanges.', 'career-empty'));
+                root.append(el('p', 'Prepare your first one-to-one. The next decisions and the indicators are carried from one meeting to the next.', 'career-empty'));
             const table = el('table', undefined, 'career-table');
             const head = el('tr');
-            for (const t of ['Entretien', 'Période', 'Avancement', 'Hors mission', ''])
+            for (const t of ['One-to-one', 'Period', 'Progress', 'Outside the mission', ''])
                 head.append(el('th', t));
             table.append(head);
             for (const e of rows) {
                 const row = el('tr');
                 row.append(el('td', e.title), el('td', `${e.periodStart} → ${e.periodEnd}`), el('td', status[e.status]), el('td', String(e.contributions.filter(c => c.origin === 'outside').length)));
                 const cell = el('td');
-                cell.append(button('Ouvrir', () => selectDraft(e, 'interview')));
+                cell.append(button('Open', () => selectDraft(e, 'interview')));
                 row.append(cell);
                 table.append(row);
             }
@@ -313,85 +313,85 @@ function createCareerPage({ document, postMessage, openFile, openTask, openNote,
         }
         const e = draft, readonly = e.status === 'realized';
         const actions = el('div', undefined, 'career-actions');
-        actions.append(button('← Entretiens', async () => { if (!await settle())
-            return; draft = null; interviewId = ''; render(); }), button('Ouvrir le Markdown', () => openFile(e.file)));
+        actions.append(button('← One-to-ones', async () => { if (!await settle())
+            return; draft = null; interviewId = ''; render(); }), button('Open the Markdown', () => openFile(e.file)));
         if (readonly)
-            actions.append(button('Ajouter une correction', async () => { const v = await api('interview-reopen', { missionId: e.missionId, interviewId: e.id, revision: e.revision }); data.interviews = data.interviews.map(x => x.id === v.id ? v : x); selectDraft(v, 'interview'); }));
+            actions.append(button('Add a correction', async () => { const v = await api('interview-reopen', { missionId: e.missionId, interviewId: e.id, revision: e.revision }); data.interviews = data.interviews.map(x => x.id === v.id ? v : x); selectDraft(v, 'interview'); }));
         else
-            actions.append(button('Préparer avec l’IA', () => requestAi('interview')), button('Actualiser les indicateurs', async () => { if (!await settle())
-                return; const v = await api('interview-refresh', { missionId: e.missionId, interviewId: e.id, revision: e.revision }); selectDraft(v, 'interview'); }), button('Marquer comme réalisé', async () => { if (!await settle())
+            actions.append(button('Prepare with AI', () => requestAi('interview')), button('Refresh the indicators', async () => { if (!await settle())
+                return; const v = await api('interview-refresh', { missionId: e.missionId, interviewId: e.id, revision: e.revision }); selectDraft(v, 'interview'); }), button('Mark as done', async () => { if (!await settle())
                 return; e.status = 'realized'; touch(); await save(); if (!dirty)
                 render(); }));
         root.append(actions);
-        field(root, 'Titre', e.title, v => e.title = v);
+        field(root, 'Title', e.title, v => e.title = v);
         const dates = el('div', undefined, 'career-grid');
-        field(dates, 'Date de l’entretien', e.date, v => e.date = v, 'date');
-        field(dates, 'Depuis', e.periodStart, v => e.periodStart = v, 'date');
-        field(dates, 'Jusqu’au', e.periodEnd, v => e.periodEnd = v, 'date');
-        field(dates, 'État', e.status, v => e.status = v, 'text', choices(readonly ? ['realized'] : ['draft', 'ready']));
+        field(dates, 'Meeting date', e.date, v => e.date = v, 'date');
+        field(dates, 'From', e.periodStart, v => e.periodStart = v, 'date');
+        field(dates, 'Until', e.periodEnd, v => e.periodEnd = v, 'date');
+        field(dates, 'State', e.status, v => e.status = v, 'text', choices(readonly ? ['realized'] : ['draft', 'ready']));
         root.append(dates);
         e.objectiveReviews ||= e.missionSnapshot.goals.map(g => ({ objectiveId: g.id, achievements: '', obstacles: '', comment: '' }));
         const goals = el('details', undefined, 'career-card');
         goals.open = true;
-        goals.append(el('summary', `Mission et indicateurs · version ${e.missionSnapshot.version}`), el('p', e.missionSnapshot.perimeter));
+        goals.append(el('summary', `Mission and indicators · version ${e.missionSnapshot.version}`), el('p', e.missionSnapshot.perimeter));
         for (const g of e.missionSnapshot.goals) {
             goals.append(el('h3', g.title));
             for (const r of g.results)
-                goals.append(el('p', `${r.title} : ${r.currentValue ?? 'non mesuré'} / ${r.target ?? 'cible à définir'} ${r.unit || ''} · ${r.measuredAt?.slice(0, 10) || 'aucune mesure'}`));
+                goals.append(el('p', `${r.title} : ${r.currentValue ?? 'not measured'} / ${r.target ?? 'target to define'} ${r.unit || ''} · ${r.measuredAt?.slice(0, 10) || 'no measurement'}`));
             const review = e.objectiveReviews.find(r => r.objectiveId === g.id);
             if (review) {
-                field(goals, 'Réalisations pour cet objectif', review.achievements, v => review.achievements = v, 'textarea');
-                field(goals, 'Difficultés / ce qui reste à faire', review.obstacles, v => review.obstacles = v, 'textarea');
-                field(goals, 'Commentaire sur l’avancement', review.comment, v => review.comment = v, 'textarea');
+                field(goals, 'Achievements for this objective', review.achievements, v => review.achievements = v, 'textarea');
+                field(goals, 'Difficulties / what remains to do', review.obstacles, v => review.obstacles = v, 'textarea');
+                field(goals, 'Comment on progress', review.comment, v => review.comment = v, 'textarea');
             }
         }
         root.append(goals);
         for (const [key, label] of Object.entries(labels)) {
             field(root, label, e.sections[key], v => e.sections[key] = v, 'textarea');
             if (!readonly)
-                root.append(button('M’aider sur cette rubrique', () => requestAi('section:' + key)));
+                root.append(button('Help me with this section', () => requestAi('section:' + key)));
         }
         if (e.previousDecisions.length) {
-            root.append(el('h2', 'Engagements du précédent EI'));
+            root.append(el('h2', 'Commitments from the previous one-to-one'));
             for (const d of e.previousDecisions)
                 decisionFields(d, readonly);
         }
         const dh = el('div', undefined, 'career-header');
-        dh.append(el('h2', 'Décisions pour la période à venir'));
+        dh.append(el('h2', 'Decisions for the coming period'));
         if (!readonly)
-            dh.append(button('+ Décision', () => { e.decisions.push({ id: uid(), title: '', state: 'open', comment: '', deadline: '', objectiveId: '', taskId: '' }); touch(); render(); }));
+            dh.append(button('+ Decision', () => { e.decisions.push({ id: uid(), title: '', state: 'open', comment: '', deadline: '', objectiveId: '', taskId: '' }); touch(); render(); }));
         root.append(dh);
         for (const d of e.decisions)
             decisionFields(d, readonly, true);
         const ch = el('div', undefined, 'career-header');
-        ch.append(el('h2', 'Réalisations hors mission et autres contributions'));
+        ch.append(el('h2', 'Achievements outside the mission and other contributions'));
         if (!readonly)
-            ch.append(button('+ Réalisation', () => { e.contributions.push({ id: uid(), title: '', description: '', impact: '', date: day(), origin: 'outside', links: [], objectiveId: '' }); touch(); render(); }));
+            ch.append(button('+ Achievement', () => { e.contributions.push({ id: uid(), title: '', description: '', impact: '', date: day(), origin: 'outside', links: [], objectiveId: '' }); touch(); render(); }));
         root.append(ch);
         for (const c of e.contributions) {
             const box = el('div', undefined, 'career-card');
-            field(box, 'Ce que j’ai réalisé', c.title, v => c.title = v);
-            field(box, 'Ce qui a été fait', c.description, v => c.description = v, 'textarea');
-            field(box, 'Impact / valeur apportée', c.impact, v => c.impact = v, 'textarea');
+            field(box, 'What I achieved', c.title, v => c.title = v);
+            field(box, 'What was done', c.description, v => c.description = v, 'textarea');
+            field(box, 'Impact / value delivered', c.impact, v => c.impact = v, 'textarea');
             const grid = el('div', undefined, 'career-grid');
             field(grid, 'Date', c.date, v => c.date = v, 'date');
             field(grid, 'Contribution', c.origin, v => c.origin = v, 'text', choices(['outside', 'planned']));
-            field(grid, 'Objectif associé (facultatif)', c.objectiveId, v => c.objectiveId = v, 'text', [['', 'Aucun objectif'], ...e.missionSnapshot.goals.map(g => [g.id, g.title])]);
+            field(grid, 'Linked objective (optional)', c.objectiveId, v => c.objectiveId = v, 'text', [['', 'No objective'], ...e.missionSnapshot.goals.map(g => [g.id, g.title])]);
             box.append(grid);
-            field(box, 'Liens / preuves (une URL par ligne)', c.links.join('\n'), v => c.links = v.split('\n').map(x => x.trim()).filter(Boolean), 'textarea');
+            field(box, 'Links / evidence (one URL per line)', c.links.join('\n'), v => c.links = v.split('\n').map(x => x.trim()).filter(Boolean), 'textarea');
             if (!readonly)
-                box.append(button('Retirer de cet entretien', () => { e.contributions = e.contributions.filter(x => x.id !== c.id); touch(); render(); }));
+                box.append(button('Remove from this one-to-one', () => { e.contributions = e.contributions.filter(x => x.id !== c.id); touch(); render(); }));
             root.append(box);
         }
     }
-    function decisionFields(d, readonly, current = false) { const card = el('div', undefined, 'career-card'); field(card, 'Décision', d.title, v => d.title = v); const grid = el('div', undefined, 'career-grid'); field(grid, 'Avancement', d.state, v => d.state = v, 'text', choices(['open', 'in_progress', 'done', 'postponed', 'abandoned'])); field(grid, 'Échéance', d.deadline, v => d.deadline = v, 'date'); field(grid, 'Objectif lié', d.objectiveId, v => d.objectiveId = v, 'text', [['', 'Aucun'], ...draft.missionSnapshot.goals.map(g => [g.id, g.title])]); card.append(grid); field(card, 'Commentaires et apprentissages', d.comment, v => d.comment = v, 'textarea'); if (d.taskId)
-        card.append(button('Ouvrir la tâche', () => openTask(d.taskId)));
+    function decisionFields(d, readonly, current = false) { const card = el('div', undefined, 'career-card'); field(card, 'Decision', d.title, v => d.title = v); const grid = el('div', undefined, 'career-grid'); field(grid, 'Progress', d.state, v => d.state = v, 'text', choices(['open', 'in_progress', 'done', 'postponed', 'abandoned'])); field(grid, 'Due date', d.deadline, v => d.deadline = v, 'date'); field(grid, 'Linked objective', d.objectiveId, v => d.objectiveId = v, 'text', [['', 'None'], ...draft.missionSnapshot.goals.map(g => [g.id, g.title])]); card.append(grid); field(card, 'Comments and learnings', d.comment, v => d.comment = v, 'textarea'); if (d.taskId)
+        card.append(button('Open the task', () => openTask(d.taskId)));
     else if (current && !readonly)
-        card.append(button('Créer une tâche', async () => { if (!await settle())
+        card.append(button('Create a task', async () => { if (!await settle())
             return; const v = await api('decision-task', { missionId: draft.missionId, interviewId: draft.id, revision: draft.revision, decisionId: d.id }); data.interviews = data.interviews.map(e => e.id === v.id ? v : e); selectDraft(v, 'interview'); })); root.append(card); }
-    function contributionCard(c) { const card = el('article', undefined, 'career-result'); card.append(el('h3', c.title), el('p', c.description), el('p', `Impact : ${c.impact || 'à préciser'}`), el('small', `${c.date} · ${status[c.origin]}`)); for (const link of c.links || [])
-        card.append(button('Lien / preuve', () => openUrl?.(link))); if (c.ref?.startsWith('task:'))
-        card.append(button('Tâche source', () => openTask(c.ref.slice(5)))); if (c.ref?.startsWith('capture:'))
+    function contributionCard(c) { const card = el('article', undefined, 'career-result'); card.append(el('h3', c.title), el('p', c.description), el('p', `Impact: ${c.impact || 'to specify'}`), el('small', `${c.date} · ${status[c.origin]}`)); for (const link of c.links || [])
+        card.append(button('Link / evidence', () => openUrl?.(link))); if (c.ref?.startsWith('task:'))
+        card.append(button('Source task', () => openTask(c.ref.slice(5)))); if (c.ref?.startsWith('capture:'))
         card.append(button('Note source', () => openNote?.(c.ref.slice(8)))); return card; }
     async function buildBilan() { try {
         bilan = await api('bilan', { year, missionId: missionId || undefined, includeDrafts: root.querySelector('#career-include-drafts')?.checked || false });
@@ -400,27 +400,27 @@ function createCareerPage({ document, postMessage, openFile, openTask, openNote,
     catch (error) {
         showError(error);
     } }
-    function renderBilan() { const tools = el('div', undefined, 'career-actions'); missionPicker(tools); const label = el('label'); const check = el('input'); check.type = 'checkbox'; check.id = 'career-include-drafts'; check.addEventListener('change', buildBilan); label.append(check, document.createTextNode(' Inclure les EI en préparation')); tools.append(label, button('Préparer la synthèse avec l’IA', () => requestAi('bilan')), button('Copier le bilan', async () => { await win.navigator.clipboard.writeText(root.querySelector('#career-bilan-text')?.value || bilan?.markdown || ''); })); root.append(tools); const body = el('div'); body.id = 'career-bilan-body'; root.append(body); if (bilan)
+    function renderBilan() { const tools = el('div', undefined, 'career-actions'); missionPicker(tools); const label = el('label'); const check = el('input'); check.type = 'checkbox'; check.id = 'career-include-drafts'; check.addEventListener('change', buildBilan); label.append(check, document.createTextNode(' Include one-to-ones in preparation')); tools.append(label, button('Prepare the summary with AI', () => requestAi('bilan')), button('Copy the annual review', async () => { await win.navigator.clipboard.writeText(root.querySelector('#career-bilan-text')?.value || bilan?.markdown || ''); })); root.append(tools); const body = el('div'); body.id = 'career-bilan-body'; root.append(body); if (bilan)
         renderBilanBody();
     else
         void buildBilan(); }
     function renderBilanBody() { const body = root.querySelector('#career-bilan-body'); if (!body || !bilan)
-        return; body.replaceChildren(); const stats = el('div', undefined, 'career-grid'); stats.append(el('div', `${bilan.interviews.length} entretiens inclus`, 'career-result'), el('div', `${bilan.outside.length} contributions hors mission`, 'career-result')); body.append(stats); for (const m of bilan.missions) {
+        return; body.replaceChildren(); const stats = el('div', undefined, 'career-grid'); stats.append(el('div', `${bilan.interviews.length} one-to-ones included`, 'career-result'), el('div', `${bilan.outside.length} contributions outside the mission`, 'career-result')); body.append(stats); for (const m of bilan.missions) {
         const box = el('div', undefined, 'career-card');
         box.append(el('h2', m.label));
         for (const version of [...m.history, m]) {
-            box.append(el('h3', `Périmètre v${version.version} · ${version.periodStart} → ${version.periodEnd}`), el('p', version.perimeter));
+            box.append(el('h3', `Perimeter v${version.version} · ${version.periodStart} → ${version.periodEnd}`), el('p', version.perimeter));
             for (const g of version.goals)
                 box.append(el('p', `${g.title} · ${status[g.status]}`));
         }
         body.append(box);
-    } body.append(el('h2', 'Contributions hors mission')); for (const c of bilan.outside)
+    } body.append(el('h2', 'Contributions outside the mission')); for (const c of bilan.outside)
         body.append(contributionCard(c)); const planned = bilan.contributions?.filter(c => c.origin === 'planned') || []; if (planned.length) {
-        body.append(el('h2', 'Réalisations liées aux objectifs'));
+        body.append(el('h2', 'Achievements linked to objectives'));
         for (const c of planned)
             body.append(contributionCard(c));
-    } const text = el('textarea'); text.id = 'career-bilan-text'; text.value = bilan.draft?.text || bilan.markdown; text.defaultValue = text.value; draft = { ...(bilan.draft || {}), missionId, year, text: text.value }; kind = 'bilan'; text.addEventListener('input', () => { draft.text = text.value; touch(); }); text.rows = 14; text.setAttribute('aria-label', 'Bilan à copier'); body.append(text); }
-    function dialog(title, build, commit) { const d = el('dialog', undefined, 'career-dialog'); const form = el('form'); form.append(el('h2', title)); const message = el('p', '', 'error'); form.append(message); const values = build(form); const footer = el('div', undefined, 'career-actions'); footer.append(button('Annuler', () => { d.close(); d.remove(); })); const submit = el('button', 'Enregistrer', 'action primary'); submit.type = 'submit'; footer.append(submit); form.append(footer); form.addEventListener('submit', async (event) => { event.preventDefault(); submit.disabled = true; try {
+    } const text = el('textarea'); text.id = 'career-bilan-text'; text.value = bilan.draft?.text || bilan.markdown; text.defaultValue = text.value; draft = { ...(bilan.draft || {}), missionId, year, text: text.value }; kind = 'bilan'; text.addEventListener('input', () => { draft.text = text.value; touch(); }); text.rows = 14; text.setAttribute('aria-label', 'Annual review to copy'); body.append(text); }
+    function dialog(title, build, commit) { const d = el('dialog', undefined, 'career-dialog'); const form = el('form'); form.append(el('h2', title)); const message = el('p', '', 'error'); form.append(message); const values = build(form); const footer = el('div', undefined, 'career-actions'); footer.append(button('Cancel', () => { d.close(); d.remove(); })); const submit = el('button', 'Save', 'action primary'); submit.type = 'submit'; footer.append(submit); form.append(footer); form.addEventListener('submit', async (event) => { event.preventDefault(); submit.disabled = true; try {
         await commit(values());
         d.close();
         d.remove();
@@ -434,32 +434,32 @@ function createCareerPage({ document, postMessage, openFile, openTask, openNote,
     const plainField = (form, label, value, type = 'text') => { const box = el('label', undefined, 'career-field'); box.append(el('span', label)); const n = el(type === 'textarea' ? 'textarea' : 'input'); if (type !== 'textarea')
         n.type = type; n.value = value || ''; n.defaultValue = n.value; box.append(n); form.append(box); return n; };
     async function createInterviewDialog() { if (!missionId) {
-        showError(new Error('Crée ou sélectionne une mission.'));
+        showError(new Error('Create or select a mission.'));
         return;
     } if (!await settle())
-        return; const newId = uid(); dialog('Nouvel entretien', form => { const d = plainField(form, 'Date', day(), 'date'), from = plainField(form, 'Début de période', data.interviews.find(e => e.missionId === missionId)?.date || data.missions.find(m => m.id === missionId)?.periodStart || day(), 'date'); return () => ({ id: newId, date: d.value, periodStart: from.value, periodEnd: d.value }); }, async (v) => { const e = await api('interview-create', { missionId, ...v }); data.interviews.unshift(e); selectDraft(e, 'interview'); }); }
+        return; const newId = uid(); dialog('New one-to-one', form => { const d = plainField(form, 'Date', day(), 'date'), from = plainField(form, 'Period start', data.interviews.find(e => e.missionId === missionId)?.date || data.missions.find(m => m.id === missionId)?.periodStart || day(), 'date'); return () => ({ id: newId, date: d.value, periodStart: from.value, periodEnd: d.value }); }, async (v) => { const e = await api('interview-create', { missionId, ...v }); data.interviews.unshift(e); selectDraft(e, 'interview'); }); }
     async function measureDialog(r) { if (!await settle())
-        return; dialog('Nouvelle mesure · ' + r.title, form => { const value = plainField(form, 'Valeur', '', 'number'), d = plainField(form, 'Date de mesure', day(), 'date'), url = plainField(form, 'URL de la source', '', 'url'), note = plainField(form, 'Commentaire', '', 'textarea'); return () => ({ value: Number(value.value), date: d.value, sourceUrl: url.value, note: note.value }); }, async (v) => { const m = await api('measure', { missionId, resultId: r.id, revision: draft.revision, ...v }); data.missions = data.missions.map(x => x.id === m.id ? m : x); selectDraft(m, 'mission'); }); }
+        return; dialog('New measurement · ' + r.title, form => { const value = plainField(form, 'Value', '', 'number'), d = plainField(form, 'Measurement date', day(), 'date'), url = plainField(form, 'Source URL', '', 'url'), note = plainField(form, 'Comment', '', 'textarea'); return () => ({ value: Number(value.value), date: d.value, sourceUrl: url.value, note: note.value }); }, async (v) => { const m = await api('measure', { missionId, resultId: r.id, revision: draft.revision, ...v }); data.missions = data.missions.map(x => x.id === m.id ? m : x); selectDraft(m, 'mission'); }); }
     async function versionDialog() { if (!await settle())
-        return; dialog('Changement de périmètre', form => { const start = plainField(form, 'Début du nouveau périmètre', day(), 'date'), perimeter = plainField(form, 'Nouveau périmètre', draft.perimeter, 'textarea'), reason = plainField(form, 'Raison du changement', '', 'textarea'); return () => ({ periodStart: start.value, perimeter: perimeter.value, reason: reason.value }); }, async (v) => { const m = await api('mission-version', { missionId, revision: draft.revision, ...v }); data.missions = data.missions.map(x => x.id === m.id ? m : x); selectDraft(m, 'mission'); }); }
+        return; dialog('Perimeter change', form => { const start = plainField(form, 'Start of the new perimeter', day(), 'date'), perimeter = plainField(form, 'New perimeter', draft.perimeter, 'textarea'), reason = plainField(form, 'Reason for the change', '', 'textarea'); return () => ({ periodStart: start.value, perimeter: perimeter.value, reason: reason.value }); }, async (v) => { const m = await api('mission-version', { missionId, revision: draft.revision, ...v }); data.missions = data.missions.map(x => x.id === m.id ? m : x); selectDraft(m, 'mission'); }); }
     async function collect(evidence) { onActivate(); mount(); if (!data.missions.length)
         await load(); if (!data.missions.length) {
-        showError(new Error('Crée d’abord ta mission ; tu pourras ensuite y rattacher cette réalisation.'));
+        showError(new Error('Create your mission first; you can then attach this achievement to it.'));
         return;
     } if (!await settle())
-        return; dialog('Valoriser une contribution hors mission', form => { const picker = el('select'); for (const m of data.missions) {
+        return; dialog('Highlight a contribution outside the mission', form => { const picker = el('select'); for (const m of data.missions) {
         const o = el('option', m.label);
         o.value = m.id;
         picker.append(o);
-    } picker.value = evidence.missionId || missionId || data.missions.at(-1).id; form.append(picker); const title = plainField(form, 'Réalisation', evidence.title || ''), description = plainField(form, 'Ce qui a été fait', evidence.description || '', 'textarea'), impact = plainField(form, 'Impact / valeur apportée', evidence.impact || '', 'textarea'), d = plainField(form, 'Date', evidence.date || day(), 'date'), links = plainField(form, 'Liens / preuves (une URL par ligne)', (evidence.links || (evidence.url ? [evidence.url] : [])).join('\n'), 'textarea'); return () => ({ missionId: picker.value, contribution: { id: evidence.id || uid(), title: title.value, description: description.value, impact: impact.value, date: d.value, origin: 'outside', ref: evidence.ref || '', links: links.value.split('\n').map(s => s.trim()).filter(Boolean) } }); }, async (v) => { const m = data.missions.find(m => m.id === v.missionId); const saved = await api('contribution-save', { ...v, revision: m.revision }); data.missions = data.missions.map(x => x.id === saved.id ? saved : x); missionId = saved.id; tab = 'mission'; selectDraft(saved, 'mission'); }); }
+    } picker.value = evidence.missionId || missionId || data.missions.at(-1).id; form.append(picker); const title = plainField(form, 'Achievement', evidence.title || ''), description = plainField(form, 'What was done', evidence.description || '', 'textarea'), impact = plainField(form, 'Impact / value delivered', evidence.impact || '', 'textarea'), d = plainField(form, 'Date', evidence.date || day(), 'date'), links = plainField(form, 'Links / evidence (one URL per line)', (evidence.links || (evidence.url ? [evidence.url] : [])).join('\n'), 'textarea'); return () => ({ missionId: picker.value, contribution: { id: evidence.id || uid(), title: title.value, description: description.value, impact: impact.value, date: d.value, origin: 'outside', ref: evidence.ref || '', links: links.value.split('\n').map(s => s.trim()).filter(Boolean) } }); }, async (v) => { const m = data.missions.find(m => m.id === v.missionId); const saved = await api('contribution-save', { ...v, revision: m.revision }); data.missions = data.missions.map(x => x.id === saved.id ? saved : x); missionId = saved.id; tab = 'mission'; selectDraft(saved, 'mission'); }); }
     async function requestAi(purpose) { if (!await settle())
         return; if (!missionId) {
-        showError(new Error('Enregistre d’abord la mission.'));
+        showError(new Error('Save the mission first.'));
         return;
-    } const n = root.querySelector('#career-save-status'); n.textContent = 'Préparation de propositions…'; const target = { missionId, interviewId, editVersion }; try {
+    } const n = root.querySelector('#career-save-status'); n.textContent = 'Preparing proposals…'; const target = { missionId, interviewId, editVersion }; try {
         const proposal = await ai(purpose);
         if (target.missionId !== missionId || target.interviewId !== interviewId || target.editVersion !== editVersion)
-            throw new Error('La fiche a changé pendant la préparation. Relance la proposition sur son état actuel.');
+            throw new Error('The card changed during the preparation. Run the proposal again on its current state.');
         suggestion = proposal;
         showSuggestion(purpose);
     }
@@ -472,7 +472,7 @@ function createCareerPage({ document, postMessage, openFile, openTask, openNote,
     function showSuggestion(purpose) {
         root.querySelector('.career-suggestion')?.remove();
         const box = el('section', undefined, 'career-card career-suggestion');
-        box.append(el('h2', 'Proposition de l’IA · à relire'));
+        box.append(el('h2', 'AI proposal · to review'));
         const text = el('textarea');
         text.rows = 12;
         text.value = suggestion.text;
@@ -488,7 +488,7 @@ function createCareerPage({ document, postMessage, openFile, openTask, openNote,
                 proposal.value = value;
                 proposal.defaultValue = value;
                 proposal.rows = 4;
-                section.append(proposal, button('Utiliser cette rubrique', () => { draft.sections[key] += (draft.sections[key] ? '\n\n' : '') + proposal.value; touch(); section.remove(); }));
+                section.append(proposal, button('Use this section', () => { draft.sections[key] += (draft.sections[key] ? '\n\n' : '') + proposal.value; touch(); section.remove(); }));
                 box.append(section);
             }
         }
@@ -498,10 +498,10 @@ function createCareerPage({ document, postMessage, openFile, openTask, openNote,
             if (s.file)
                 row.append(button('Source', () => openFile(s.file)));
             else if (s.ref.startsWith('task:'))
-                row.append(button('Tâche', () => openTask(s.ref.slice(5))));
+                row.append(button('Task', () => openTask(s.ref.slice(5))));
             box.append(row);
         }
-        box.append(button('Écarter', () => box.remove()), button('Utiliser cette proposition', () => {
+        box.append(button('Dismiss', () => box.remove()), button('Use this proposal', () => {
             if (purpose === 'bilan') {
                 const t = root.querySelector('#career-bilan-text');
                 t.value = text.value;
@@ -557,7 +557,7 @@ function createCareerPage({ document, postMessage, openFile, openTask, openNote,
         return false;
     }
     function canLeave() { if (dirty || saving) {
-        showError(new Error('L’enregistrement est en cours ou reste à vérifier. Ton brouillon est conservé.'));
+        showError(new Error('Saving is in progress or still to check. Your draft is kept.'));
         void save();
         return false;
     } return true; }

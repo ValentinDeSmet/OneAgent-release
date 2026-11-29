@@ -21,7 +21,7 @@ function createInboxReviewWindow({ document, draftState, discardDraft, onClose }
   function resetNotice() { notice.textContent = ''; discard.hidden = true; }
   function warn() {
     const busy = draftState().busy;
-    notice.textContent = busy ? 'Enregistrement en cours. Attendez sa confirmation avant de fermer.' : 'Des modifications ne sont pas enregistrées. Enregistrez-les ou abandonnez-les avant de fermer.';
+    notice.textContent = busy ? 'Saving. Wait for the confirmation before closing.' : 'Some changes are not saved. Save or discard them before closing.';
     discard.hidden = busy;
   }
   function finish() {

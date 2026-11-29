@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.162
+
+- Copilot 0.6.39 and VS Code 0.1.162: the whole tool is in English — cockpit, Product, Priorities and My mission pages, Copilot host, engine messages, generated mission documents and the built-in help. Search keys are English (`team:`, `project:`, `person:`, `me:`, `in:`); the French keys still work.
+- New **Product** page (◆): problems with their evidence, decisions (value, effort, horizon) and expected outcome (indicator, baseline, target, measurement dates, guardrails); list, board by state and value × effort matrix; a roadmap (now, next, later) where problems and commitments sit together, each with its “why”; the requests waiting for an answer; the discoveries by phase.
+- Product workflows: while qualifying a problem, choose the workflow it follows — Full (qualify → problem discovery → define → prioritize → solution design → delivery → measure), Direct delivery (no discovery) or Fast track (bug or obvious fix). The state follows the current step, and the step's criteria are checked when OneAgent can. During discovery the state follows the linked discovery's phase; its outcome proposes the next move. Workflows are editable in **Workflows** (steps, problem state, who acts, agent instructions, criteria), with a canvas preview.
+- New agent tools: `update_product_fields` (why, horizon, request answer, workflow, step, state, value, effort, outcome), `list_product_workflows`, `get_problem_workflow` and `save_product_workflow`. The agent never moves a step without your decision, and never proposes solutions before the discovery has validated the problem.
+- Private GitHub backup of the memory (OneAgent Backup app, sign-in with a code, no key or token to copy): set up and run it from the settings or by asking the agent, and restore it on a new computer.
+- Fixes: “2 selecteds” and “0 node shown” labels.
+
 ## 0.1.161
 
 - Copilot 0.6.38 et VS Code 0.1.161 : quand l'accès de l'agent est limité à une sélection, ce que tu lui demandes d'ajouter dans le chat (entité, lien, note) est quand même enregistré, même hors de la sélection. La lecture, la modification et la suppression restent limitées.

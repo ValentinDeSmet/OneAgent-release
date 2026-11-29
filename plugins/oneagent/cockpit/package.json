@@ -3,7 +3,7 @@
   "displayName": "OneAgent",
   "description": "Local-first product knowledge, curation, tasks, and graph context for VS Code.",
   "publisher": "oneagent",
-  "version": "0.1.161",
+  "version": "0.1.162",
   "private": true,
   "license": "UNLICENSED",
   "icon": "media/marketplace-icon.png",
@@ -37,6 +37,10 @@
     "onCommand:workMemory.openHelp",
     "onCommand:workMemory.refreshGraphify",
     "onCommand:workMemory.setConfigPath",
+    "onCommand:workMemory.setupGitHubBackup",
+    "onCommand:workMemory.backupToGitHubNow",
+    "onCommand:workMemory.toggleGitHubBackup",
+    "onCommand:workMemory.restoreFromGitHub",
     "onCommand:workMemory.useFixtureConfig",
     "onCommand:workMemory.addProduct",
     "onCommand:workMemory.upsertEntity",
@@ -2234,7 +2238,7 @@
         ],
         "toolReferenceName": "workMemoryOutcomes",
         "displayName": "OneAgent Outcomes",
-        "modelDescription": "Read and explicitly manage OneAgent professional outcomes: Mission → OKR → KPI. An OKR is one graph entity whose key results remain structured children, not graph nodes. Use dashboard/gaps/list/get for reads; upsert_okr, upsert_kpi, record_measurement, archive_kpi, restore_kpi and link_contribution only when the user explicitly asks for that métier mutation. Archiving never deletes KPI measurements or provenance. Outcome upserts are create-only by default; set createOnly=false only when the user explicitly asks to update an existing OKR or KPI. A work contribution records expected impact and an optional causal hypothesis; it never proves causality. Set allowBoundaryChange=true only after explicit user confirmation when creating an entity outside a strict active context. Autonomous interpretations must first be proposed as sourced observations for human review.",
+        "modelDescription": "Read and explicitly manage OneAgent professional outcomes: Mission → OKR → KPI. An OKR is one graph entity whose key results remain structured children, not graph nodes. Use dashboard/gaps/list/get for reads; upsert_okr, upsert_kpi, record_measurement, archive_kpi, restore_kpi and link_contribution only when the user explicitly asks for that business change. Archiving never deletes KPI measurements or provenance. Outcome upserts are create-only by default; set createOnly=false only when the user explicitly asks to update an existing OKR or KPI. A work contribution records expected impact and an optional causal hypothesis; it never proves causality. Set allowBoundaryChange=true only after explicit user confirmation when creating an entity outside a strict active context. Autonomous interpretations must first be proposed as sourced observations for human review.",
         "userDescription": "Manage missions, OKRs, KPI measurements and expected work contributions.",
         "canBeReferencedInPrompt": true,
         "icon": "$(graph-line)",
@@ -3688,6 +3692,22 @@
       {
         "command": "workMemory.setConfigPath",
         "title": "OneAgent: Set Config Path"
+      },
+      {
+        "command": "workMemory.setupGitHubBackup",
+        "title": "OneAgent: Set up the GitHub backup of the memory"
+      },
+      {
+        "command": "workMemory.backupToGitHubNow",
+        "title": "OneAgent: Back up the memory to GitHub now"
+      },
+      {
+        "command": "workMemory.toggleGitHubBackup",
+        "title": "OneAgent: Turn the GitHub backup on or off"
+      },
+      {
+        "command": "workMemory.restoreFromGitHub",
+        "title": "OneAgent: Restore a memory from GitHub"
       },
       {
         "command": "workMemory.useFixtureConfig",

@@ -105,7 +105,9 @@ export function buildMemoryIndex(config: WorkMemoryConfig, db: WorkMemoryDatabas
       if (strict && !strict.captureIds.includes(capture.id)) continue;
       const primary = `${capture.primaryEntityKind}:${capture.primaryEntityId}`;
       if (strict && !contentRefs.has(primary)) continue;
-      const note = capture.sourceKind === "manual" && ["note", "question"].includes(capture.contentType);
+      // A note is a note whoever wrote it (the user, or the agent in VS Code or the Copilot app):
+      // the Notes view lists every note and question, so the list must open them there too.
+      const note = ["note", "question"].includes(capture.contentType);
       if (capture.sourceId) capturedSources.set(capture.sourceId, `capture:${capture.id}`);
       add({ id: `capture:${capture.id}`, category: note ? "note" : "capture", kind: capture.contentType, title: capture.title, status: capture.status, createdAt: capture.createdAt, updatedAt: capture.updatedAt,
         refs: [primary, ...capture.relatedEntities.map(ref => `${ref.entityKind}:${ref.entityId}`)], detailRef: primary,

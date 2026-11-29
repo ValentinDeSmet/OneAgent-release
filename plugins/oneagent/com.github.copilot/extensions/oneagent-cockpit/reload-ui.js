@@ -19,15 +19,15 @@
   };
   const api = async (route, input) => {
     const response = await fetch("/api/" + route, { method: "POST", headers: { "Content-Type": "application/json", "X-OneAgent-Token": token }, body: JSON.stringify(input) });
-    if (!response.ok) throw new Error("Mise à jour indisponible"); return response.json();
+    if (!response.ok) throw new Error("Update unavailable"); return response.json();
   };
   const start = () => {
     bar = document.createElement("aside"); bar.id = "oneagent-update-progress"; bar.hidden = true; bar.setAttribute("role", "status");
-    label = document.createElement("span"); retry = document.createElement("button"); retry.type = "button"; retry.textContent = "Réessayer le rechargement"; retry.hidden = true;
-    retry.addEventListener("click", async () => { retry.disabled = true; try { await api("update-retry", {}); } catch { label.textContent = "Copilot n’a pas accepté le rechargement. Tu peux réessayer ici sans réinstaller."; } finally { retry.disabled = false; } });
+    label = document.createElement("span"); retry = document.createElement("button"); retry.type = "button"; retry.textContent = "Retry the reload"; retry.hidden = true;
+    retry.addEventListener("click", async () => { retry.disabled = true; try { await api("update-retry", {}); } catch { label.textContent = "Copilot did not accept the reload. You can try again here without reinstalling."; } finally { retry.disabled = false; } });
     bar.append(label, retry); overlay = document.createElement("div"); overlay.id = "oneagent-update-lock"; overlay.hidden = true; document.body.append(overlay, bar);
     // The existing entry point becomes one action on Copilot. VS Code keeps its native updater.
-    const relabel = () => { for (const button of document.querySelectorAll('[data-setting-action="checkForUpdates"], [data-documentation-action="checkForUpdates"]')) if (button.textContent !== "Mettre à jour OneAgent") button.textContent = "Mettre à jour OneAgent"; };
+    const relabel = () => { for (const button of document.querySelectorAll('[data-setting-action="checkForUpdates"], [data-documentation-action="checkForUpdates"]')) if (button.textContent !== "Update OneAgent") button.textContent = "Update OneAgent"; };
     new MutationObserver(relabel).observe(document.body, { childList: true, subtree: true }); relabel();
     const report = async () => {
       if (reporting) return; reporting = true;
@@ -35,7 +35,7 @@
         const state = await api("reload-ui", { action: "report", blocked: blocked(), locked });
         locked = state.pause && !blocked(); overlay.hidden = !locked;
         bar.hidden = !state.message && !state.pause;
-        label.textContent = state.message || "Préparation de la mise à jour…";
+        label.textContent = state.message || "Preparing the update…";
         retry.hidden = !state.retry;
       } catch { /* Preserve editors and the last progress while the host replaces this process. */ }
       finally { reporting = false; }

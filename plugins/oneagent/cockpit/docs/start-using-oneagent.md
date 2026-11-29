@@ -27,6 +27,10 @@ The response includes a button that opens the most relevant guide directly insid
 
 - **Today** shows work and information that need attention.
 - **Memory graph** shows entities and how they are related.
+- **Product** (◆) follows your product work: the problems you own with their evidence,
+  decisions and expected outcome, the workflow each problem follows (full with discovery,
+  direct delivery, fast track, or one you edit), a roadmap (now, next, later) where every
+  subject keeps its "why", the requests waiting for an answer, and the discoveries by phase.
 - **Tasks** is your linked work list.
 - **Notes** keeps manual thoughts and open questions.
 - **Inbox** holds information and changes that need your review.
@@ -63,11 +67,24 @@ Use the refresh button at the bottom of the OneAgent navigation bar if a recent 
 
 Next: [learn how a capture becomes trusted knowledge](capture-and-ingestion.md), or [understand entities and the graph](entities-and-graph.md).
 
+## Back up your memory to GitHub
+
+Your memory lives on this computer. To keep a copy you can restore on another one, ask the OneAgent agent “back up my memory to GitHub”, or open **Settings › GitHub backup › Set up** in the cockpit. You need no SSH key, token or command line:
+
+1. **Create a private repository dedicated to the backup**: OneAgent opens GitHub with “oneagent-memory” proposed. Your usual account is fine; the backup gets its own repository, separate from your code.
+2. **Install OneAgent Backup on that repository only** (“Only select repositories”). OneAgent can then reach this repository and nothing else on your account.
+3. **Connect with a code**: OneAgent shows a short code; sign in on GitHub, type it and authorize. The connection is kept in the macOS Keychain, never in the memory.
+4. **Pick the repository** from the list and how often to back up (every day is a good default).
+
+OneAgent sends a first backup at once, then backs up automatically while a session is open, only when the memory changed. The card shows the last backup, the next one, and the reason of a failure. A public repository, or one that already holds other files such as code, is refused. A repository that is renamed, recreated or made public stops the backup instead of following it.
+
+To recover the memory on a new computer: in the GitHub Copilot app, choose **restore from GitHub** when OneAgent asks you to set up a memory; connect with a code and pick the backup. Then turn the backup on again.
+
 ## Private memory and product repositories
 
 Linked repositories are reference sources. Accepting a wiki proposal writes and indexes the page in your private memory; it no longer copies the page into a product repository. Adding a product does not generate wiki or BMAD folders in the linked clone. Existing projected files remain unchanged for explicit review.
 
-The legacy wiki `sync` action is blocked. The development CLI can prepare, verify and restore a structured private archive with `memory export-private`, `memory verify-private` and `memory restore-private`; retention of cited evidence and Context Pack history is explicit. A future private backup repository is configured separately from products, and is never selected from entity links. The development CLI command `memory destinations` inspects these bindings without changing them. The development CLI also provides `memory preview-private` and `memory publish-private`: publication requires a verified private GitHub destination and the exact reviewed digest. This is explicit CLI functionality, with no automatic sync or extension UI action. Local recovery backups remain available and are not intended for Git publication.
+The legacy wiki `sync` action is blocked. The development CLI can prepare, verify and restore a structured private archive with `memory export-private`, `memory verify-private` and `memory restore-private`; retention of cited evidence and Context Pack history is explicit. A future private backup repository is configured separately from products, and is never selected from entity links. The development CLI command `memory destinations` inspects these bindings without changing them. The development CLI also provides `memory preview-private` and `memory publish-private`: publication requires a verified private GitHub destination and the exact reviewed digest. The automatic GitHub backup above is built on this same verified publication. Local recovery backups remain available and are not intended for Git publication.
 
 ### External reference indexing (development CLI)
 

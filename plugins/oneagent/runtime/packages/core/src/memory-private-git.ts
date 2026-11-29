@@ -8,6 +8,7 @@ import { resolvePhysicalPath, sha256 } from "../../shared/src/index.ts";
 import { inventoryMemory } from "./memory-inventory.ts";
 import { assertRegularFile, copyPrivateFile, describeFile } from "./memory-backup.ts";
 import { verifyPrivateMemoryExport } from "./memory-private-export.ts";
+import { githubBackupToken } from "./github-account.ts";
 
 const PREFIX = "oneagent-memory";
 export interface PrivatePublicationReview {
@@ -169,6 +170,8 @@ async function inspectConfiguration(configPath: string, branch: string, io: Priv
     let metadata: { id?: number; full_name?: string } | null;
     try { metadata = await io.repository(name) as typeof metadata; }
     catch { throw new Error("A product remote identity could not be verified on GitHub; publication is blocked."); }
+    // Invisible to this access, so it cannot be the destination, which must be visible.
+    if (metadata === null) continue;
     if (!metadata || !Number.isSafeInteger(metadata.id) || metadata.id! <= 0 || typeof metadata.full_name !== "string" || metadata.full_name.toLowerCase() !== name) throw new Error("A product remote identity is ambiguous or redirected; update its binding before publication.");
     if (metadata.id === destination.id) throw new Error("Private destination shares the GitHub repository identity of a product reference.");
     identities.push({ name, id: metadata.id! });
@@ -207,6 +210,7 @@ export function githubIdentity(value: string): string {
   return `${match[1]}/${match[2]}`.toLowerCase();
 }
 function canonicalUrl(name: string): string { return `https://github.com/${name}.git`; }
+export { canonicalUrl as canonicalGitHubUrl };
 function git(io: PrivatePublicationTransport, cwd: string, args: string[], input?: string | Buffer, network = false): string {
   return io.git({ cwd, args, input, network }).toString("utf8").trim();
 }
@@ -215,6 +219,10 @@ function remoteHead(io: PrivatePublicationTransport, cwd: string, name: string, 
   const lines = output.split("\n");
   if (lines.length !== 1 || !new RegExp(`^[a-f0-9]{40}\\t`).test(output) || output.split("\t")[1] !== `refs/heads/${branch}`) throw new Error("Backup branch is absent or ambiguous on the remote. Create it explicitly first.");
   return output.split("\t")[0];
+}
+/** Confirms this exact repository is private, writable, active and independent. */
+export async function verifyPrivateRepository(io: PrivatePublicationTransport, name: string): Promise<{ id: number }> {
+  return privateRepository(io, name);
 }
 async function privateRepository(io: PrivatePublicationTransport, name: string): Promise<{ id: number }> {
   let value: unknown;
@@ -237,15 +245,20 @@ function treeEntries(io: PrivatePublicationTransport, root: string, revision: st
 }
 
 function cleanEnvironment(): NodeJS.ProcessEnv {
-  return Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_") && !["GCM_INTERACTIVE"].includes(key)));
+  return Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_") && !["GCM_INTERACTIVE", "ONEAGENT_GITHUB_TOKEN"].includes(key)));
 }
-function defaultTransport(): PrivatePublicationTransport {
-  let token: string | undefined;
+function defaultTransport(): PrivatePublicationTransport { return createGitHubTransport(); }
+/**
+ * Real GitHub transport. The token is the OneAgent GitHub connection (device code,
+ * limited to the backup repository), a token handed by a host, or else `gh`.
+ */
+export function createGitHubTransport(): PrivatePublicationTransport {
+  let token: string | undefined = githubBackupToken();
   const isolatedRoots = new Set<string>();
   const credentials = (): string => {
     if (token) return token;
     const auth = spawnSync("gh", ["auth", "token", "--hostname", "github.com"], { env: cleanEnvironment(), encoding: "utf8", timeout: 15_000 });
-    if (auth.status !== 0 || !auth.stdout.trim() || /\s/.test(auth.stdout.trim())) throw new Error("GitHub authentication unavailable. Authenticate gh for github.com before private publication.");
+    if (auth.status !== 0 || !auth.stdout.trim() || /\s/.test(auth.stdout.trim())) throw new Error("No GitHub connection: connect your GitHub account in OneAgent (sign-in with a code) before backing up.");
     token = auth.stdout.trim();
     return token;
   };
@@ -255,6 +268,9 @@ function defaultTransport(): PrivatePublicationTransport {
         method: "GET", redirect: "error", signal: AbortSignal.timeout(15_000),
         headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${credentials()}`, "X-GitHub-Api-Version": "2022-11-28" }
       });
+      // Not visible to this access: with OneAgent's GitHub App that is every repository
+      // except the backup one. Callers decide whether invisibility is acceptable.
+      if (response.status === 404) return null;
       if (!response.ok) throw new Error("GitHub repository lookup failed.");
       return response.json();
     },

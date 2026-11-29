@@ -81,7 +81,7 @@ export function installedNodeCandidates(options: NodeLocations = {}): string[] {
 export function nodeCandidates(options: NodeLocations & { execPath?: string; versions?: Record<string, string | undefined> } = {}): string[] {
   const env = options.env ?? process.env, host = options.execPath ?? process.execPath, versions = options.versions ?? process.versions;
   if (env.ONEAGENT_NODE_PATH) {
-    if (!path.isAbsolute(env.ONEAGENT_NODE_PATH)) throw new Error("ONEAGENT_NODE_PATH doit désigner un exécutable Node.js avec un chemin absolu.");
+    if (!path.isAbsolute(env.ONEAGENT_NODE_PATH)) throw new Error("ONEAGENT_NODE_PATH must point to a Node.js executable with an absolute path.");
     return [env.ONEAGENT_NODE_PATH];
   }
   const candidates: string[] = [];
@@ -96,15 +96,15 @@ export function nodeCandidates(options: NodeLocations & { execPath?: string; ver
 /** Return fixed diagnostic categories only: stderr can contain paths, secrets or notes. */
 export function workerDiagnostic(stderr: string, code?: string): string {
   const has = (value: string) => code === value || new RegExp(`\\b${value}\\b`).test(stderr);
-  if (has("NODE_VERSION") || has("ERR_UNKNOWN_FILE_EXTENSION")) return "Node.js incompatible : OneAgent exige Node.js ≥ 22.18 avec la prise en charge TypeScript active.";
-  if (has("ERR_UNKNOWN_BUILTIN_MODULE") && stderr.includes("sqlite")) return "Le moteur Node.js ne fournit pas node:sqlite, nécessaire à OneAgent.";
-  if (has("ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING")) return "Node.js refuse le runtime TypeScript installé dans node_modules. Vérifier l’emplacement d’installation du plugin.";
-  if (has("ERR_MODULE_NOT_FOUND") || has("MODULE_NOT_FOUND")) return "Un module du moteur OneAgent est introuvable. Vérifier l’intégrité du paquet installé.";
-  if (has("ERR_ACCESS_DENIED") || has("EACCES") || has("EPERM") || /Operation not permitted|Permission denied/.test(stderr)) return "L’accès au moteur est refusé par le système ou les permissions de l’hôte.";
-  if (has("ENOENT")) return "L’exécutable Node.js ou le dossier de travail est introuvable.";
-  if (/bad option|unknown option|unrecognized option/i.test(stderr)) return "L’exécutable utilisé ne reconnaît pas les options Node.js nécessaires.";
-  if (has("ERR_DLOPEN_FAILED")) return "Une bibliothèque native du moteur Node.js ne peut pas être chargée.";
-  return "La cause n’est pas identifiée ; ce message ne démontre pas un problème de base de données.";
+  if (has("NODE_VERSION") || has("ERR_UNKNOWN_FILE_EXTENSION")) return "Incompatible Node.js: OneAgent requires Node.js ≥ 22.18 with TypeScript support turned on.";
+  if (has("ERR_UNKNOWN_BUILTIN_MODULE") && stderr.includes("sqlite")) return "The Node.js engine does not provide node:sqlite, which OneAgent needs.";
+  if (has("ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING")) return "Node.js refuses the TypeScript runtime installed in node_modules. Check where the plugin is installed.";
+  if (has("ERR_MODULE_NOT_FOUND") || has("MODULE_NOT_FOUND")) return "A OneAgent engine module is missing. Check the integrity of the installed package.";
+  if (has("ERR_ACCESS_DENIED") || has("EACCES") || has("EPERM") || /Operation not permitted|Permission denied/.test(stderr)) return "Access to the engine is refused by the system or the host's permissions.";
+  if (has("ENOENT")) return "The Node.js executable or the working folder is missing.";
+  if (/bad option|unknown option|unrecognized option/i.test(stderr)) return "The executable used does not recognize the required Node.js options.";
+  if (has("ERR_DLOPEN_FAILED")) return "A native library of the Node.js engine cannot be loaded.";
+  return "The cause is not identified; this message does not show a database problem.";
 }
 
 let cached: { key: string; result: Promise<string> } | undefined;
@@ -125,7 +125,7 @@ export function resolveWorkerNode(): Promise<string> {
       if (!diagnosis) return command;
       failures.push(diagnosis);
     }
-    throw new Error(`Démarrage OneAgent impossible avant toute requête mémoire. ${failures[0] ?? "Aucun exécutable Node.js trouvé dans le PATH ou les emplacements d’installation reconnus. Installer Node.js ≥ 22.18, ou définir ONEAGENT_NODE_PATH avec le chemin absolu d’une installation existante."}`);
+    throw new Error(`OneAgent could not start before any memory request. ${failures[0] ?? "No Node.js executable found in the PATH or the known install locations. Install Node.js ≥ 22.18, or set ONEAGENT_NODE_PATH to the absolute path of an existing installation."}`);
   })();
   cached = { key, result };
   void result.catch(() => { if (cached?.result === result) cached = undefined; });

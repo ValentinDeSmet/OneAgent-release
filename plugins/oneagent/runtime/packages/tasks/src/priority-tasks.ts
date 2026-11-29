@@ -5,44 +5,44 @@ import { isPriorityTask, priorityRevision, validDay } from "./priorities.ts";
 type Input = Record<string, unknown>;
 const statuses = ["pending", "candidate", "open", "in_progress", "blocked", "ready", "done"];
 function input(raw: unknown, extra: string[]): Input {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Objet JSON attendu.");
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("JSON object expected.");
   const value = raw as Input;
-  if (value.scope !== "portfolio") throw new Error("Le périmètre portfolio est obligatoire.");
-  for (const key of Object.keys(value)) if (!["scope", "priorityId", ...extra].includes(key)) throw new Error(`Champ inconnu : ${key}`);
+  if (value.scope !== "portfolio") throw new Error("The portfolio scope is required.");
+  for (const key of Object.keys(value)) if (!["scope", "priorityId", ...extra].includes(key)) throw new Error(`Unknown field: ${key}`);
   return value;
 }
 function text(value: unknown, field: string, max = 256): string {
-  if (typeof value !== "string" || !value.trim() || value.includes("\0") || value.length > max) throw new Error(`Champ invalide : ${field}`);
+  if (typeof value !== "string" || !value.trim() || value.includes("\0") || value.length > max) throw new Error(`Invalid field: ${field}`);
   return value.trim();
 }
 function revision(value: unknown): string {
   const result = text(value, "revision", 64);
-  if (!/^[a-f0-9]{64}$/.test(result)) throw new Error("Révision invalide. Actualise avant de réessayer.");
+  if (!/^[a-f0-9]{64}$/.test(result)) throw new Error("Invalid revision. Refresh before trying again.");
   return result;
 }
 function native(db: WorkMemoryDatabase, id: unknown): TaskRecord {
   const task = db.getTask(text(id, "taskId"));
-  if (!task || task.archivedAt || task.status === "archived") throw new Error("Tâche native introuvable ou archivée.");
+  if (!task || task.archivedAt || task.status === "archived") throw new Error("Native task not found or archived.");
   return task;
 }
 function parent(db: WorkMemoryDatabase, value: Input, write = false, allowRemoved = false): TaskRecord {
   const task = native(db, value.priorityId), links = db.listTaskLinks([task.id]);
   const removed = task.tracking?.inPriorities === false && task.tracking?.priorityRemoved !== false;
-  if (task.assignee !== "me" || !(isPriorityTask(task, links) || allowRemoved && removed)) throw new Error("Choisis une priorité personnelle encore suivie.");
-  if (write && priorityRevision(task, links) !== revision(value.priorityRevision)) throw new Error("La priorité a changé. Actualise avant de réessayer.");
+  if (task.assignee !== "me" || !(isPriorityTask(task, links) || allowRemoved && removed)) throw new Error("Choose a personal priority still tracked.");
+  if (write && priorityRevision(task, links) !== revision(value.priorityRevision)) throw new Error("The priority changed. Refresh before trying again.");
   return task;
 }
 const relation = (db: WorkMemoryDatabase, childId: string, parentId: string) => db.listTaskLinks([childId]).find(link => link.targetKind === "task" && link.targetId === parentId && link.metadata?.priorityWork === true);
 function checkTask(db: WorkMemoryDatabase, task: TaskRecord, expected: unknown) {
-  if (priorityRevision(task, db.listTaskLinks([task.id])) !== revision(expected)) throw new Error("La tâche a changé. Actualise avant de réessayer.");
+  if (priorityRevision(task, db.listTaskLinks([task.id])) !== revision(expected)) throw new Error("The task changed. Refresh before trying again.");
 }
 function readTask(db: WorkMemoryDatabase, id: string) { return listTaskReadModel(db, []).find(task => task.id === id)!; }
 function attach(db: WorkMemoryDatabase, task: TaskRecord, priority: TaskRecord) {
-  if (task.id === priority.id) throw new Error("Une priorité ne peut pas être sa propre tâche.");
+  if (task.id === priority.id) throw new Error("A priority cannot be its own task.");
   const visited = new Set<string>(), pending = [priority.id];
   while (pending.length) {
     const id = pending.pop()!;
-    if (id === task.id) throw new Error("Ce rattachement créerait une boucle entre priorités et tâches.");
+    if (id === task.id) throw new Error("This attachment would create a loop between priorities and tasks.");
     if (visited.has(id)) continue;
     visited.add(id);
     pending.push(...db.listTaskLinks([id]).filter(link => link.targetKind === "task" && link.metadata?.priorityWork === true).map(link => link.targetId));
@@ -57,7 +57,7 @@ export function listPriorityTasks(db: WorkMemoryDatabase, raw: unknown) {
   const value = input(raw, ["query", "limit", "offset"]), priority = parent(db, value, false, true);
   const query = value.query === undefined || value.query === "" ? "" : text(value.query, "query", 500).toLocaleLowerCase("fr");
   const limit = value.limit ?? 100, offset = value.offset ?? 0;
-  if (!Number.isInteger(limit) || Number(limit) < 1 || Number(limit) > 100 || !Number.isInteger(offset) || Number(offset) < 0 || Number(offset) > 1000000) throw new Error("Pagination invalide.");
+  if (!Number.isInteger(limit) || Number(limit) < 1 || Number(limit) > 100 || !Number.isInteger(offset) || Number(offset) < 0 || Number(offset) > 1000000) throw new Error("Invalid pagination.");
   const linked = new Set(db.listTaskLinksForTargets([{ kind: "task", id: priority.id }]).filter(link => link.metadata?.priorityWork === true).map(link => link.taskId));
   const tasks = listTaskReadModel(db, []).filter(task => task.priorityRevision && task.status !== "archived");
   const items = tasks.filter(task => linked.has(task.id)).sort((a, b) => a.createdAt!.localeCompare(b.createdAt!) || a.id.localeCompare(b.id));
@@ -82,7 +82,7 @@ export function detachPriorityTask(db: WorkMemoryDatabase, raw: unknown) {
     const priority = parent(db, value, true, true), task = native(db, value.taskId);
     checkTask(db, task, value.taskRevision);
     const link = relation(db, task.id, priority.id);
-    if (!link) throw new Error("Cette tâche n’est plus rattachée à cette priorité.");
+    if (!link) throw new Error("This task is no longer attached to this priority.");
     if (link.metadata?.priorityWorkOwnsLink === true) db.removeTaskLink(task.id, link.id);
     else {
       const metadata = { ...link.metadata }; delete metadata.priorityWork; delete metadata.priorityWorkOwnsLink;
@@ -97,8 +97,8 @@ export function savePriorityTask(db: WorkMemoryDatabase, raw: unknown) {
     const priority = parent(db, value, true), existing = value.taskId !== undefined ? native(db, value.taskId) : undefined;
     if (existing) {
       checkTask(db, existing, value.taskRevision);
-      if (!relation(db, existing.id, priority.id)) throw new Error("Cette tâche n’est plus rattachée à cette priorité.");
-    } else if (value.taskRevision !== undefined) throw new Error("Une création ne prend pas de révision de tâche.");
+      if (!relation(db, existing.id, priority.id)) throw new Error("This task is no longer attached to this priority.");
+    } else if (value.taskRevision !== undefined) throw new Error("A creation takes no task revision.");
     const update: Omit<TaskUpdateInput, "taskId"> = {};
     for (const [key, max] of [["title", 300], ["body", 10000], ["notes", 10000]] as const) {
       if (value[key] === undefined) continue;
@@ -108,14 +108,14 @@ export function savePriorityTask(db: WorkMemoryDatabase, raw: unknown) {
     for (const [key, options] of [["status", statuses], ["priority", ["low", "medium", "high", "critical"]], ["assignee", ["me", "agent"]]] as const) {
       if (value[key] === undefined) continue;
       const result = text(value[key], key, 32);
-      if (!(options as readonly string[]).includes(result)) throw new Error(`Valeur invalide : ${key}`);
+      if (!(options as readonly string[]).includes(result)) throw new Error(`Invalid value: ${key}`);
       update[key] = result;
     }
     if (value.deadline !== undefined) {
-      if (value.deadline !== "" && (typeof value.deadline !== "string" || !validDay(value.deadline))) throw new Error("Date de tâche invalide.");
+      if (value.deadline !== "" && (typeof value.deadline !== "string" || !validDay(value.deadline))) throw new Error("Invalid task date.");
       update.deadline = value.deadline === "" ? null : value.deadline as string;
     }
-    if (!existing && !update.title) throw new Error("Indique le titre de la tâche.");
+    if (!existing && !update.title) throw new Error("Give the task title.");
     let id;
     if (existing) id = db.updateTask({ taskId: existing.id, ...update }).id;
     else {

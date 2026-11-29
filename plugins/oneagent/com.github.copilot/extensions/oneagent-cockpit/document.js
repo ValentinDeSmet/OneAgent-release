@@ -5,7 +5,7 @@ let snapshot, editing = false, saving = false;
 const status = (message, error = false) => { byId("status").textContent = message; byId("status").dataset.error = String(error); };
 const api = async (route, value) => {
   const response = await fetch(`/api/${route}`, { method: value ? "POST" : "GET", headers: { "X-OneAgent-Token": token, ...(value ? { "Content-Type": "application/json" } : {}) }, ...(value ? { body: JSON.stringify(value) } : {}) });
-  const result = await response.json(); if (!response.ok) throw new Error(result.error || "La demande a échoué."); return result;
+  const result = await response.json(); if (!response.ok) throw new Error(result.error || "The request failed."); return result;
 };
 const dirty = () => snapshot && byId("source").value !== snapshot.content;
 window.oneagentCanReload = () => !dirty() && !saving;
@@ -21,7 +21,7 @@ const show = (edit) => {
 };
 const refresh = async () => {
   if (saving) return;
-  if (dirty()) { status("Brouillon conservé. Enregistrez vos modifications avant d’actualiser.", true); return; }
+  if (dirty()) { status("Draft kept. Save your changes before refreshing.", true); return; }
   try {
     snapshot = await api("document"); byId("title").textContent = snapshot.title; byId("path").textContent = snapshot.file;
     byId("source").value = snapshot.content; byId("edit").hidden = !snapshot.editable; show(editing && snapshot.editable); status("");
@@ -30,15 +30,15 @@ const refresh = async () => {
 byId("read").addEventListener("click", () => { if (snapshot) show(false); });
 byId("edit").addEventListener("click", () => { if (snapshot?.editable) show(true); });
 byId("refresh").addEventListener("click", refresh);
-byId("source").addEventListener("input", () => status(dirty() ? "Modifications non enregistrées" : ""));
+byId("source").addEventListener("input", () => status(dirty() ? "Unsaved changes" : ""));
 byId("save").addEventListener("click", async () => {
   if (saving || !snapshot?.editable) return;
   saving = true; byId("save").disabled = true; byId("source").readOnly = true;
   const content = byId("source").value;
   try {
     const result = await api("save", { revision: snapshot.revision, content });
-    snapshot = { ...snapshot, content, revision: result.revision }; status("Fichier enregistré.");
-  } catch (error) { status(error.message + " Le brouillon est conservé ; l’enregistrement n’est pas relancé automatiquement.", true); }
+    snapshot = { ...snapshot, content, revision: result.revision }; status("File saved.");
+  } catch (error) { status(error.message + " The draft is kept; saving is not retried automatically.", true); }
   finally { saving = false; byId("save").disabled = false; byId("source").readOnly = false; }
 });
 byId("preview").addEventListener("click", async (event) => {

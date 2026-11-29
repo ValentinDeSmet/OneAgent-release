@@ -71,7 +71,7 @@ function createTableColumns(api) {
       const label = document.createElement('label'), input = document.createElement('input'); input.type='checkbox'; input.dataset.visibleColumn=key;
       input.checked=required.includes(key)||config.columns.includes(key)||Boolean(api.isFiltered?.(key));
       input.disabled=disabled()||required.includes(key)||Boolean(api.isFiltered?.(key));
-      if (api.isFiltered?.(key)) label.title='Effacer le filtre de la colonne avant de la masquer.';
+      if (api.isFiltered?.(key)) label.title='Clear the column’s filter before hiding it.';
       label.append(input,document.createTextNode(columns[key].label)); row.append(label);
       input.addEventListener('change',()=>{
         if (disabled()) return;
@@ -81,7 +81,7 @@ function createTableColumns(api) {
       for (const [direction,delta,text] of [['up',-1,'←'],['down',1,'→']]) {
         const button=document.createElement('button'); button.type='button'; button.className='memory-button';button.textContent=text;
         button.dataset[direction==='up'?'columnUp':'columnDown']=key;
-        button.setAttribute('aria-label','Déplacer '+columns[key].label+(delta<0?' vers la gauche':' vers la droite'));
+        button.setAttribute('aria-label','Move '+columns[key].label+(delta<0?' to the left':' to the right'));
         button.disabled=disabled()||i+delta<0||i+delta>=config.columnOrder.length;
         button.addEventListener('click',()=>{if(disabled())return; const index=config.columnOrder.indexOf(key), order=config.columnOrder;[order[index],order[index+delta]]=[order[index+delta],order[index]];api.changed();}); row.append(button);
       }

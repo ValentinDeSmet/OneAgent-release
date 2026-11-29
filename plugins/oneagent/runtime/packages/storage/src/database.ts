@@ -8,6 +8,7 @@ import {
   DEFAULT_ENTITY_ID,
   DEFAULT_ENTITY_LABEL,
   normalizeDiscoveryEntityMetadata,
+  normalizePmMetadata,
   nowIso,
   resolveEntityKind,
   resolveRelationType
@@ -535,9 +536,9 @@ export class WorkMemoryDatabase {
       contributorIds: pick(input.contributorIds, existing?.contributorIds),
       tags: pick(input.tags, existing?.tags),
       focusLevel: pick(input.focusLevel, existing?.focusLevel),
-      metadata: kind === "discovery"
+      metadata: normalizeEntityPmMetadata(kind === "discovery"
         ? normalizeDiscoveryEntityMetadata(pick(input.metadata, existing?.metadata))
-        : pick(input.metadata, existing?.metadata),
+        : pick(input.metadata, existing?.metadata)),
       repoPath: pick(input.repoPath, existing?.repoPath),
       wikiRoot: pick(input.wikiRoot, existing?.wikiRoot),
       createdAt: existing?.createdAt ?? now,
@@ -5432,4 +5433,12 @@ function toFtsQuery(query: string, maxTerms = 64): string {
 function createSnippet(content: string): string {
   const normalized = content.replace(/\s+/g, " ").trim();
   return normalized.length > 220 ? `${normalized.slice(0, 217)}...` : normalized;
+}
+
+/** Validate the product fields (metadata.pm) on every entity write. */
+function normalizeEntityPmMetadata(metadata: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+  if (!metadata || metadata.pm === undefined) return metadata;
+  const pm = normalizePmMetadata(metadata.pm);
+  const { pm: _previous, ...rest } = metadata;
+  return pm ? { ...rest, pm } : rest;
 }

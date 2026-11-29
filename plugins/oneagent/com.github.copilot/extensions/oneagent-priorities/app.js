@@ -21,24 +21,24 @@ let menuItem = null, menuTrigger = null;
 const viewEditor = $("#view-editor"), viewForm = $("#view-form"), viewDeletion = $("#view-delete-confirm");
 let tableColumns, presentation, activeColumn = "";
 let savedViews = [], viewsRevision = "", defaultViewId = null, activeViewId = "", viewsReady = false, viewDraft = null, viewBusy = false;
-const priorityLabels = { critical: "Critique", high: "Haute", medium: "Normale", low: "Basse" };
-const workTypeLabels = { unspecified: "À préciser", discovery: "Discovery", technical_study: "Étude technique", implementation: "Développement / implémentation", validation: "Validation / recette", documentation: "Documentation", other: "Autre" };
-const statusLabels = { open: "À faire", in_progress: "En cours", ready: "Prête", pending: "À clarifier", candidate: "À valider", blocked: "En attente", done: "Terminée" };
+const priorityLabels = { critical: "Critical", high: "High", medium: "Normal", low: "Low" };
+const workTypeLabels = { unspecified: "To specify", discovery: "Discovery", technical_study: "Technical study", implementation: "Development / implementation", validation: "Validation / acceptance", documentation: "Documentation", other: "Other" };
+const statusLabels = { open: "To do", in_progress: "In progress", ready: "Ready", pending: "To clarify", candidate: "To validate", blocked: "Waiting", done: "Done" };
 const day = () => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; };
-const dateLabel = (value) => new Date(`${value}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+const dateLabel = (value) => new Date(`${value}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 function error(target, message = "") { target.textContent = message; target.hidden = !message; }
 async function api(operation, input) {
   const response = await fetch(`/api/${operation}`, { method: "POST", headers: { "Content-Type": "application/json", "X-OneAgent-Token": token }, body: JSON.stringify({ ...input, scope: "portfolio" }) });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "La demande a échoué.");
+  if (!response.ok) throw new Error(data.error || "The request failed.");
   return data;
 }
 function node(tag, text = "", className = "") {
   const result = document.createElement(tag); result.textContent = text; result.className = className; return result;
 }
 const filterFields = { sourceUrlQuery: "source-url-query", titleQuery: "title-query", bodyQuery: "body-query", requesterQuery: "requester-query", deadlineFrom: "deadline-from", deadlineTo: "deadline-to", urlQuery: "url-query" };
-const facetFields = { priorityId: ["subject-filter", "Tous les sujets"], workType: ["work-type-filter", "Tous les types de travail"], deadlineQuarter: ["quarter-filter", "Tous les trimestres"], deadlineYear: ["year-filter", "Toutes les années"], itemType: ["item-type", "Sujets et tâches"], involvedEntity: ["involved-filter", "Tous les produits et équipes"], status: ["status-filter", "Tous les avancements"], filter: ["filter", "Toutes les priorités"],
-  entity: ["entity-filter", "Toutes les entités"], productId: ["product-filter", "Tous les produits"], relatedEntity: ["related-filter", "Tous les partenaires"], priority: ["priority-filter", "Toutes les priorités"], deadlineKind: ["deadline-kind-filter", "Toutes les échéances"] };
+const facetFields = { priorityId: ["subject-filter", "All subjects"], workType: ["work-type-filter", "All work types"], deadlineQuarter: ["quarter-filter", "All quarters"], deadlineYear: ["year-filter", "All years"], itemType: ["item-type", "Subjects and tasks"], involvedEntity: ["involved-filter", "All products and teams"], status: ["status-filter", "All progress"], filter: ["filter", "All priorities"],
+  entity: ["entity-filter", "All entities"], productId: ["product-filter", "All products"], relatedEntity: ["related-filter", "All partners"], priority: ["priority-filter", "All priorities"], deadlineKind: ["deadline-kind-filter", "All deadlines"] };
 const selectedFilters = Object.fromEntries(Object.keys(facetFields).map(key => [key, new Set()]));
 let facets = {}, knownChoices = {};
 function filters() { return { ...Object.fromEntries(Object.entries(filterFields).map(([key, id]) => [key, $("#" + id).value])), ...Object.fromEntries(Object.entries(selectedFilters).map(([key, values]) => [key, [...values]])) }; }
@@ -57,7 +57,7 @@ function renderViewControls() {
   const focused = document.activeElement?.shadowRoot?.activeElement || document.activeElement;
   const focusedId = $("#view-tabs").contains(focused) ? focused?.dataset?.viewId : undefined;
   const current = activeView(), dirty = Boolean(current && (!sameCriteria(viewCriteria(), current.criteria) || JSON.stringify(presentation) !== JSON.stringify(tableColumns.normalize(current.presentation))));
-  const choices = [{ id: "", name: "Toutes mes priorités" }, ...savedViews];
+  const choices = [{ id: "", name: "All my priorities" }, ...savedViews];
   const buttons = choices.map((view,index) => {
     const button = node("button", view.name + (view.id && view.id === defaultViewId ? " ★" : ""), "memory-view-tab" + (view.id === activeViewId ? " active" : ""));
     button.type = "button"; button.dataset.viewId = view.id; button.disabled = saving || reordering || viewBusy;
@@ -76,7 +76,7 @@ function renderViewControls() {
   $("#view-picker").value = activeViewId; $("#view-picker").disabled = saving || reordering || viewBusy;
   $("#view-actions").hidden = false;
   for (const id of ["view-rename", "view-duplicate", "view-default", "view-delete"]) $("#" + id).hidden = !current;
-  $("#view-default").textContent = current?.id === defaultViewId ? "Ne plus ouvrir par défaut" : "Ouvrir par défaut";
+  $("#view-default").textContent = current?.id === defaultViewId ? "Stop opening by default" : "Open by default";
   for (const id of ["view-new", "view-save-as", "view-update", "view-revert", "view-rename", "view-duplicate", "view-default", "view-delete"]) $("#" + id).disabled = !viewsRevision || saving || reordering || viewBusy;
 }
 function applyViewCriteria(value = {}, columns) {
@@ -101,12 +101,12 @@ async function readViews(version) {
     const data = await api("views", {}); if (version !== requestVersion) return;
     const initial = !viewsReady;
     savedViews = data.items || []; viewsRevision = data.revision || ""; defaultViewId = data.defaultViewId || null; viewsReady = true;
-    if (activeViewId && !activeView()) { activeViewId = ""; $("#view-feedback").textContent = "Cette vue a été supprimée ailleurs ; tes filtres actuels sont conservés."; }
+    if (activeViewId && !activeView()) { activeViewId = ""; $("#view-feedback").textContent = "This view was deleted elsewhere; your current filters are kept."; }
     if (initial && defaultViewId && !activeFilterCount() && !$("#search").value && sortBy === "manual" && $("#view").value === "active") {
       const view = savedViews.find(view => view.id === defaultViewId); if (view) { activeViewId = view.id; applyViewCriteria(view.criteria, view.presentation); }
     }
     error($("#view-error")); renderViewControls();
-  } catch (failure) { if (version === requestVersion) { viewsRevision = ""; renderViewControls(); error($("#view-error"), "Vues indisponibles : " + failure.message + "\nActualise pour recharger les vues. Les filtres actuels sont conservés."); } }
+  } catch (failure) { if (version === requestVersion) { viewsRevision = ""; renderViewControls(); error($("#view-error"), "Views unavailable: " + failure.message + "\nRefresh to reload the views. The current filters are kept."); } }
 }
 function openViewEditor(mode) {
   if (!viewsRevision || saving || reordering || viewBusy) return;
@@ -115,8 +115,8 @@ function openViewEditor(mode) {
   viewDraft = { mode, id: current?.id, criteria: mode === "new" ? {view:"active", sortBy:"manual",sortDirection:"asc"} : viewCriteria(), presentation: mode === "new" ? tableColumns.normalize() : tableColumns.normalize(presentation) };
   viewForm.elements.name.value = mode === "rename" ? current.name : mode === "duplicate" ? current.name + " · copie" : "";
   viewForm.elements.makeDefault.checked = mode === "rename" && current.id === defaultViewId;
-  $("#view-editor-title").textContent = mode === "rename" ? "Renommer la vue" : mode === "duplicate" ? "Dupliquer la vue" : "Nouvelle vue";
-  $("#view-editor-help").textContent = mode === "rename" ? "Le nom change ; les filtres et le tri enregistrés sont conservés." : mode === "duplicate" ? "Copie les filtres, le tri et les colonnes actuels dans une nouvelle vue." : mode === "new" ? "Crée une vue sans filtre, avec les colonnes par défaut et le classement manuel." : "Enregistre les filtres, la recherche, le tri et les colonnes actuels.";
+  $("#view-editor-title").textContent = mode === "rename" ? "Rename the view" : mode === "duplicate" ? "Duplicate the view" : "New view";
+  $("#view-editor-help").textContent = mode === "rename" ? "The name changes; the saved filters and sort are kept." : mode === "duplicate" ? "Copies the current filters, sort and columns into a new view." : mode === "new" ? "Creates a view without a filter, with the default columns and the manual ranking." : "Saves the current filters, search, sort and columns.";
   $("#view-submit").disabled = false; viewEditor.showModal(); viewForm.elements.name.focus();
 }
 async function writeView(operation, input, target, confirmed) {
@@ -128,7 +128,7 @@ async function writeView(operation, input, target, confirmed) {
     confirmed(data); error($("#view-error")); await refresh(false, { views: false });
   } catch (failure) {
     viewsRevision = "";
-    error(target, failure.message + "\nModification non confirmée. Ferme cette fenêtre et actualise les vues avant de réessayer.");
+    error(target, failure.message + "\nChange not confirmed. Close this window and refresh the views before trying again.");
   } finally { viewBusy = false; saving = false; renderViewControls(); render(); }
 }
 $("#view-new").addEventListener("click", () => openViewEditor("new"));
@@ -147,17 +147,17 @@ viewForm.addEventListener("submit", async event => {
   await writeView("view-save", input, $("#view-form-error"), data => {
     activeViewId = data.saved.id; viewEditor.close();
     if (viewDraft.mode !== "rename") applyViewCriteria(data.saved.criteria, data.saved.presentation);
-    $("#view-feedback").textContent = "Vue enregistrée.";
+    $("#view-feedback").textContent = "View saved.";
   });
 });
 $("#view-update").addEventListener("click", () => {
   const current = activeView(); if (!current) return;
-  return writeView("view-save", { id: current.id, criteria: viewCriteria(), presentation: tableColumns.normalize(presentation) }, $("#view-error"), () => { $("#view-feedback").textContent = "Filtres, tri et colonnes de la vue mis à jour."; });
+  return writeView("view-save", { id: current.id, criteria: viewCriteria(), presentation: tableColumns.normalize(presentation) }, $("#view-error"), () => { $("#view-feedback").textContent = "The view’s filters, sort and columns are updated."; });
 });
 $("#view-revert").addEventListener("click", () => chooseView(activeViewId));
 $("#view-default").addEventListener("click", () => {
   const current = activeView(); if (!current) return; $("#view-actions").open = false;
-  return writeView("view-save", { id: current.id, makeDefault: current.id !== defaultViewId }, $("#view-error"), () => { $("#view-feedback").textContent = defaultViewId ? "Vue d’ouverture enregistrée." : "Ouverture sur toutes les priorités."; });
+  return writeView("view-save", { id: current.id, makeDefault: current.id !== defaultViewId }, $("#view-error"), () => { $("#view-feedback").textContent = defaultViewId ? "Opening view saved." : "Opening on all priorities."; });
 });
 let pendingViewDelete;
 $("#view-delete").addEventListener("click", () => {
@@ -172,22 +172,22 @@ $("#view-delete-submit").addEventListener("click", async () => {
   $("#view-delete-submit").disabled = true;
   return writeView("view-delete", { id: pendingViewDelete.id }, $("#view-delete-error"), () => {
     if (activeViewId === pendingViewDelete.id) activeViewId = "";
-    viewDeletion.close(); $("#view-feedback").textContent = "Vue supprimée ; les priorités et les filtres actuels sont conservés.";
+    viewDeletion.close(); $("#view-feedback").textContent = "View deleted; the priorities and current filters are kept.";
   });
 });
 const priorityColumns = {
-  rank: {label:'Rang',width:76,minWidth:70,fields:[]},
-  title: {label:'Sujet',width:330,fields:['priorityId','titleQuery','itemType','entity']},
+  rank: {label:'Rank',width:76,minWidth:70,fields:[]},
+  title: {label:'Subject',width:330,fields:['priorityId','titleQuery','itemType','entity']},
   body: {label:'Description',width:260,fields:['bodyQuery']},
-  workType: {label:'Type de travail',width:195,fields:['workType']},
-  product: {label:'Produit principal',width:185,fields:['productId','involvedEntity']},
-  relatedEntities: {label:'Autres produits / équipes',width:230,fields:['relatedEntity']},
-  requester: {label:'Attendu par',width:170,fields:['requesterQuery']},
+  workType: {label:'Work type',width:195,fields:['workType']},
+  product: {label:'Main product',width:185,fields:['productId','involvedEntity']},
+  relatedEntities: {label:'Other products / teams',width:230,fields:['relatedEntity']},
+  requester: {label:'Expected by',width:170,fields:['requesterQuery']},
   priority: {label:'Prio',width:120,fields:['priority']},
-  deadline: {label:'Échéance',width:180,fields:['deadlineKind','deadlineQuarter','deadlineYear','deadlineFrom','deadlineTo']},
+  deadline: {label:'Deadline',width:180,fields:['deadlineKind','deadlineQuarter','deadlineYear','deadlineFrom','deadlineTo']},
   url: {label:'Documentation',width:190,fields:['urlQuery']},
   sourceUrl: {label:'Source',width:190,fields:['sourceUrlQuery']},
-  status: {label:'Avancement',width:165,fields:['status']}
+  status: {label:'Progress',width:165,fields:['status']}
 };
 const columnGroups = new Map(), headerColumns = new Map();
 function columnFilterCount(key) { return priorityColumns[key].fields.reduce((sum,field) => sum + (selectedFilters[field]?.size || (filterFields[field] && $('#'+filterFields[field]).value ? 1 : 0)),0); }
@@ -228,7 +228,7 @@ function openColumnMenu(key) {
   if(activeColumn===key)return closeColumnMenu(true);
   closeFilterMenus();closeRowMenu();$('#view-actions').open=false;activeColumn=key;
   $('#column-menu-title').textContent=priorityColumns[key].label;
-  $('#column-menu').setAttribute('aria-label','Trier et filtrer : '+priorityColumns[key].label);
+  $('#column-menu').setAttribute('aria-label','Sort and filter: '+priorityColumns[key].label);
   $('#column-filter-content').replaceChildren(columnGroups.get(key));
   for(const details of columnGroups.get(key).querySelectorAll('details'))details.open=true;
   for(const direction of ['asc','desc'])$('#column-sort-'+direction).setAttribute('aria-pressed',String(sortBy===key&&sortDirection===direction));
@@ -255,17 +255,17 @@ function initializeColumns() {
   const table=$('#priority-table table');table.insertBefore(node('colgroup'),table.querySelector('thead'));
   [...table.querySelectorAll('thead th')].forEach((th,index)=>{
     const key=Object.keys(priorityColumns)[index];th.dataset.headerColumn=key;headerColumns.set(key,th);
-    const sort=th.querySelector('[data-sort]')||node('button','Rang');sort.type='button';sort.dataset.sortColumn=key;sort.classList.add('memory-column-title');
+    const sort=th.querySelector('[data-sort]')||node('button','Rank');sort.type='button';sort.dataset.sortColumn=key;sort.classList.add('memory-column-title');
     sort.textContent=priorityColumns[key].label;
     const heading=node('div','','memory-column-heading');heading.append(sort);
     if(key!=='rank'){
       const filter=node('button','','memory-filter-button');filter.type='button';filter.dataset.columnMenu=key;
-      filter.setAttribute('aria-label','Filtrer '+priorityColumns[key].label);filter.setAttribute('aria-haspopup','dialog');filter.setAttribute('aria-expanded','false');
+      filter.setAttribute('aria-label','Filter '+priorityColumns[key].label);filter.setAttribute('aria-haspopup','dialog');filter.setAttribute('aria-expanded','false');
       filter.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12L9 9v4l-2-1V9Z"/></svg><span></span>';
       filter.addEventListener('click',()=>openColumnMenu(key));heading.append(filter);
     }
     const handle=node('span','','memory-column-resize');handle.dataset.resizeColumn=key;handle.tabIndex=0;
-    for(const [name,value] of Object.entries({role:'separator','aria-orientation':'vertical','aria-label':'Largeur de '+priorityColumns[key].label,'aria-valuemin':priorityColumns[key].minWidth||100,'aria-valuemax':900,'aria-valuenow':priorityColumns[key].width}))handle.setAttribute(name,String(value));
+    for(const [name,value] of Object.entries({role:'separator','aria-orientation':'vertical','aria-label':'Width of '+priorityColumns[key].label,'aria-valuemin':priorityColumns[key].minWidth||100,'aria-valuemax':900,'aria-valuenow':priorityColumns[key].width}))handle.setAttribute(name,String(value));
     th.replaceChildren(heading,handle);
   });
   tableColumns.bind(table);renderColumns();
@@ -294,7 +294,7 @@ function renderFacet(key) {
   // filter silently when another host edits/deletes its last matching row.
   for (const value of chosen) if (!choices.some(choice => choice.value === value)) choices.push({ value, label: knownChoices[key]?.get(value) || value, count: 0 });
   const labels = choices.filter(choice => chosen.has(choice.value)).map(choice => choice.label);
-  $("#" + id + "-summary").textContent = chosen.size > 1 ? `${chosen.size} sélectionnés` : labels[0] || placeholder;
+  $("#" + id + "-summary").textContent = chosen.size > 1 ? `${chosen.size} selected` : labels[0] || placeholder;
   $("#" + id).dataset.active = String(chosen.size > 0);
   const query = normalize($("#" + id + "-search").value), list = $("#" + id + "-choices");
   $("#" + id + "-clear").disabled = reordering || saving || (!chosen.size && !query);
@@ -308,7 +308,7 @@ function renderFacet(key) {
     if (choice.value === focused) nextFocus = checkbox;
     label.append(checkbox, node("span", choice.label), node("small", String(choice.count), "muted")); return label;
   });
-  list.replaceChildren(...(options.length ? options : [node("p", "Aucune valeur dans cette vue.", "hint")]));
+  list.replaceChildren(...(options.length ? options : [node("p", "No value in this view.", "hint")]));
   nextFocus?.focus();
 }
 function renderFacets() { for (const key of Object.keys(facetFields)) renderFacet(key); }
@@ -326,13 +326,13 @@ function syncProduct() {
   form.elements.productId.disabled = entity?.kind === "product";
   if (entity?.kind === "product") form.elements.productId.value = entity.id;
   $("#product-help").textContent = entity?.kind === "product"
-    ? "L’entité produit fixe le produit principal. Change l’entité pour le remplacer, ou ajoute les autres produits ci-dessous."
-    : "Le produit principal et les partenaires peuvent être modifiés indépendamment du sujet.";
+    ? "The product entity sets the main product. Change the entity to replace it, or add the other products below."
+    : "The main product and the partners can be changed independently of the subject.";
   selectedRelatedRefs.delete("product:" + form.elements.productId.value);
   if (["product", "team"].includes(entity?.kind)) selectedRelatedRefs.delete(entity.ref);
   renderPartnerChoices();
 }
-function partnerOptions() { return entities.filter(entity => ["product", "team"].includes(entity.kind)).map(entity => ({ value: entity.ref, label: entity.label + " · " + (entity.kind === "team" ? "équipe" : "produit") })); }
+function partnerOptions() { return entities.filter(entity => ["product", "team"].includes(entity.kind)).map(entity => ({ value: entity.ref, label: entity.label + " · " + (entity.kind === "team" ? "team" : "product") })); }
 function renderPartnerChoices() {
   const primary = "product:" + form.elements.productId.value;
   const attached = form.elements.entity.value;
@@ -347,7 +347,7 @@ function renderPartnerChoices() {
     button.addEventListener("click", () => { selectedRelatedRefs.delete(ref); renderPartnerChoices(); });
     chips.push(button);
   }
-  selection.replaceChildren(...(chips.length ? chips : [node("span", "Aucun partenaire sélectionné", "hint")]));
+  selection.replaceChildren(...(chips.length ? chips : [node("span", "No partner selected", "hint")]));
   const query = $("#partner-search").value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("fr");
   const options = choices.filter(choice => (choice.label + " " + choice.value).normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("fr").includes(query)).map(choice => {
     const label = node("label", "", "partner-option"), checkbox = node("input");
@@ -355,7 +355,7 @@ function renderPartnerChoices() {
     checkbox.addEventListener("change", () => { checkbox.checked ? selectedRelatedRefs.add(choice.value) : selectedRelatedRefs.delete(choice.value); renderPartnerChoices(); });
     label.append(checkbox, node("span", choice.label)); return label;
   });
-  list.replaceChildren(...(options.length ? options : [node("p", "Aucun produit ou équipe correspondant. Crée un partenaire dans le graphe si nécessaire.", "hint")]));
+  list.replaceChildren(...(options.length ? options : [node("p", "No matching product or team. Create a partner in the graph if needed.", "hint")]));
 }
 function urlCell(value, title) {
   const cell = node("td", "", "url-cell"), href = safeUrl(value);
@@ -408,7 +408,7 @@ async function flushRanking() {
     const move = rankQueue[0];
     try {
       const result = await api("reorder", { taskId: move.taskId, targetTaskId: move.targetTaskId, position: move.position, orderRevision });
-      if (!result.orderRevision || !Array.isArray(result.order)) throw new Error("Le serveur n’a pas confirmé les positions. Actualise la liste.");
+      if (!result.orderRevision || !Array.isArray(result.order)) throw new Error("The server did not confirm the positions. Refresh the list.");
       orderRevision = result.orderRevision;
       const positions = new Map(result.order.map(item => [item.id, item]));
       confirmedRankItems = confirmedRankItems.map(item => {
@@ -430,12 +430,12 @@ async function flushRanking() {
       items = confirmedRankItems; orderRevision = "";
       for (const queued of rankQueue) queued.resolve(false);
       rankQueue = [];
-      error($("#error"), failure.message + "\nDéplacement non confirmé. Les déplacements suivants ont été annulés ; actualise avant de réessayer.");
-      $("#rank-feedback").textContent = "Classement à vérifier.";
+      error($("#error"), failure.message + "\nMove not confirmed. The following moves were cancelled; refresh before trying again.");
+      $("#rank-feedback").textContent = "Ranking to check.";
       finishRanking(); return;
     }
   }
-  $("#rank-feedback").textContent = "Classement enregistré.";
+  $("#rank-feedback").textContent = "Ranking saved.";
   finishRanking();
   if (changedElsewhere) await refresh(false, { views: false });
 }
@@ -453,16 +453,16 @@ function movePriority(taskId, targetTaskId, position) {
   const promise = new Promise(resolve => rankQueue.push({ taskId, targetTaskId, position, resolve }));
   items = movedRows(items, { taskId, targetTaskId, position });
   placeRankRows(); rankHandles.get(taskId)?.focus();
-  $("#rank-feedback").textContent = "Enregistrement du classement…";
+  $("#rank-feedback").textContent = "Saving the ranking…";
   if (starting) void flushRanking();
   return promise;
 }
 function rankCell(item, row, index) {
   const cell = node("td", "", "rank-cell"), handle = node("button", "⠿", "rank-handle");
   handle.type = "button"; handle.draggable = manualView() && Boolean(orderRevision); handle.disabled = !manualView() || !orderRevision;
-  handle.setAttribute("aria-label", "Déplacer " + item.title);
+  handle.setAttribute("aria-label", "Move " + item.title);
   handle.setAttribute("aria-describedby", "rank-help");
-  handle.title = manualView() ? "Glisser pour classer · Flèche haut / bas pour déplacer au clavier" : "Reviens à Mon classement pour déplacer ce sujet";
+  handle.title = manualView() ? "Drag to rank · Up / down arrow to move with the keyboard" : "Go back to My ranking to move this subject";
   handle.addEventListener("dragstart", event => {
     if (!manualView() || loading || saving || !orderRevision) { event.preventDefault(); return; }
     draggedId = item.id; draggedRow = row; row.dataset.dragging = "true";
@@ -509,9 +509,9 @@ function showRowMenu(item, trigger) {
   menuItem = item; menuTrigger = trigger;
   trigger.setAttribute("aria-expanded", "true");
   const restore = item.inPriorities === false;
-  $("#row-menu-label").textContent = restore ? "Remettre dans mes priorités" : "Retirer des priorités";
-  $("#row-menu-help").textContent = restore ? "La même tâche retrouve la liste." : "La tâche et ses liens sont conservés.";
-  rowMenu.setAttribute("aria-label", "Actions pour " + item.title);
+  $("#row-menu-label").textContent = restore ? "Put back in my priorities" : "Remove from priorities";
+  $("#row-menu-help").textContent = restore ? "The same task goes back on the list." : "The task and its links are kept.";
+  rowMenu.setAttribute("aria-label", "Actions for " + item.title);
   rowMenu.hidden = false;
   const bounds = trigger.getBoundingClientRect(), width = 270, height = rowMenu.getBoundingClientRect().height;
   rowMenu.style.left = Math.max(12, Math.min(bounds.right - width, window.innerWidth - width - 12)) + "px";
@@ -538,49 +538,49 @@ function render() {
     row.dataset.taskId = item.id;
     button.type = "button"; button.addEventListener("click", () => edit(items.find(current => current.id === item.id) || item));
     const titleLine = node("div", "", "subject-line"), actions = node("div", "", "row-actions");
-    const modify = actionButton("Modifier " + item.title, '<path d="m16 3 5 5-12 12-6 1 1-6Z"/><path d="m14 5 5 5"/>');
+    const modify = actionButton("Edit " + item.title, '<path d="m16 3 5 5-12 12-6 1 1-6Z"/><path d="m14 5 5 5"/>');
     modify.addEventListener("click", () => edit(items.find(current => current.id === item.id) || item));
-    const more = actionButton("Actions pour " + item.title, '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>');
+    const more = actionButton("Actions for " + item.title, '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>');
     more.setAttribute("aria-haspopup", "menu"); more.setAttribute("aria-controls", "row-menu"); more.setAttribute("aria-expanded", "false");
     more.addEventListener("click", () => showRowMenu(items.find(current => current.id === item.id) || item, more));
     more.addEventListener("keydown", event => { if (event.key === "ArrowDown") { event.preventDefault(); showRowMenu(items.find(current => current.id === item.id) || item, more); } });
     actions.append(modify, more); titleLine.append(button, actions); subject.append(titleLine);
-    if (item.inPriorities === false) subject.append(node("span", "Retirée des priorités", "badge excluded"));
-    subject.append(node("span", item.itemType === "task" ? "Tâche" : "Sujet", "badge nature"));
-    subject.append(node("p", item.entityLabel ? `${item.entityLabel} · ${item.entity.split(":")[0]}` : "Entité à rattacher", item.needsAttachment ? "overdue" : "muted"));
-    const tasksToggle = node("button", `${expandedTasks.has(item.id) ? "▾" : "▸"} Tâches · ${item.taskDoneCount || 0}/${item.taskCount || 0}`, "tasks-toggle");
+    if (item.inPriorities === false) subject.append(node("span", "Removed from priorities", "badge excluded"));
+    subject.append(node("span", item.itemType === "task" ? "Task" : "Subject", "badge nature"));
+    subject.append(node("p", item.entityLabel ? `${item.entityLabel} · ${item.entity.split(":")[0]}` : "Entity to attach", item.needsAttachment ? "overdue" : "muted"));
+    const tasksToggle = node("button", `${expandedTasks.has(item.id) ? "▾" : "▸"} Tasks · ${item.taskDoneCount || 0}/${item.taskCount || 0}`, "tasks-toggle");
     tasksToggle.type = "button"; tasksToggle.setAttribute("aria-expanded", String(expandedTasks.has(item.id)));
     tasksToggle.setAttribute("aria-controls", "priority-tasks-" + encodeURIComponent(item.id));
     tasksToggle.addEventListener("click", () => { if (reordering) return; expandedTasks.has(item.id) ? expandedTasks.delete(item.id) : expandedTasks.add(item.id); render(); });
     subject.append(tasksToggle);
     const description = node("td"), content = node("span", item.body || "—", "description");
     content.title = item.body || ""; description.append(content);
-    const product = node("td", item.productLabel || "Sans produit", item.productLabel ? "" : "muted");
+    const product = node("td", item.productLabel || "No product", item.productLabel ? "" : "muted");
     const related = node("td", "", "related-cell");
     for (const partner of item.relatedEntities || []) related.append(node("span", partner.label, "badge partner"));
     if (!item.relatedEntities?.length) related.append(node("span", "—", "muted"));
     const link = urlCell(item.url, "Documentation"), source = urlCell(item.sourceUrl, "Source");
-    const requester = node("td", item.requester || "À préciser", item.requester ? "" : "muted");
+    const requester = node("td", item.requester || "To specify", item.requester ? "" : "muted");
     const priority = node("td"); priority.append(node("span", priorityLabels[item.priority] || item.priority, `badge ${item.priority === "critical" ? "critical" : item.priority === "high" ? "high" : ""}`));
     const due = node("td");
     if (item.deadlineKind === "exact" && item.deadline) {
       due.append(node("span", dateLabel(item.deadline), item.overdue ? "overdue" : ""));
-      if (item.overdue) due.append(node("p", `En retard de ${Math.abs(item.daysUntil)} j`, "overdue"));
+      if (item.overdue) due.append(node("p", `Late by ${Math.abs(item.daysUntil)} j`, "overdue"));
       else if (item.daysUntil === 0 && item.status !== "done") due.append(node("p", "Aujourd’hui"));
       else if (item.dueSoon) due.append(node("p", `Dans ${item.daysUntil} j`));
     } else if (item.deadlineKind === "approximate") {
-      due.append(node("span", item.deadlineQuarter ? `${item.deadlineQuarter}${item.deadlineYear ? " " + item.deadlineYear : " · année à préciser"}` : "Trimestre à préciser"));
-      if (item.legacyDeadlineLabel) due.append(node("p", "Ancienne période : " + item.legacyDeadlineLabel, "estimate"));
-    } else due.append(node("span", "À préciser", "muted"));
+      due.append(node("span", item.deadlineQuarter ? `${item.deadlineQuarter}${item.deadlineYear ? " " + item.deadlineYear : " · year to specify"}` : "Quarter to specify"));
+      if (item.legacyDeadlineLabel) due.append(node("p", "Former period: " + item.legacyDeadlineLabel, "estimate"));
+    } else due.append(node("span", "To specify", "muted"));
     const status = node("td"); status.append(node("span", statusLabels[item.status] || item.status, "badge"));
-    const work = node("td", workTypeLabels[item.workType] || "À préciser", "work-type-cell");
+    const work = node("td", workTypeLabels[item.workType] || "To specify", "work-type-cell");
     const cells = {rank: rankCell(item,row,index), title: subject, body: description, workType: work, product, relatedEntities: related, requester, priority, deadline: due, url: link, sourceUrl: source, status};
     const visible = tableColumns.visible();
     for (const key of presentation.columnOrder) { const cell = cells[key]; cell.dataset.column = key; cell.hidden = !visible.includes(key); row.append(cell); }
     fragment.append(row);
     if (expandedTasks.has(item.id)) {
       const detailRow = node("tr", "", "tasks-accordion"), cell = node("td"), panel = node("section", "", "priority-tasks");
-      cell.colSpan = tableColumns.visible().length; panel.id = "priority-tasks-" + encodeURIComponent(item.id); panel.setAttribute("aria-label", "Tâches pour " + item.title);
+      cell.colSpan = tableColumns.visible().length; panel.id = "priority-tasks-" + encodeURIComponent(item.id); panel.setAttribute("aria-label", "Tasks for " + item.title);
       cell.append(panel); detailRow.append(cell); fragment.append(detailRow); taskPanels.set(item.id, panel);
       renderPriorityTasks(item, panel);
     }
@@ -588,15 +588,15 @@ function render() {
   $("#rows").replaceChildren(fragment);
   for (const button of document.querySelectorAll("[data-sort]")) {
     button.closest("th").setAttribute("aria-sort", button.dataset.sort === sortBy ? (sortDirection === "asc" ? "ascending" : "descending") : "none");
-    button.title = "Trier par " + button.textContent.trim() + (button.dataset.sort === sortBy && sortDirection === "asc" ? " · décroissant" : " · croissant");
+    button.title = "Sort by " + button.textContent.trim() + (button.dataset.sort === sortBy && sortDirection === "asc" ? " · descending" : " · ascending");
   }
   const sorted = $("[data-sort='" + sortBy + "']");
-  $("#sort-summary").textContent = manualView() ? "Ordre : mon classement" : `Tri : ${sorted?.textContent.trim() || sortBy} · ${sortDirection === "asc" ? "croissant" : "décroissant"}`;
+  $("#sort-summary").textContent = manualView() ? "Order: my ranking" : `Sort: ${sorted?.textContent.trim() || sortBy} · ${sortDirection === "asc" ? "ascending" : "descending"}`;
   $("#manual-order").setAttribute("aria-pressed", String(manualView()));
   $("#rank-help").textContent = $("#view").value === "excluded"
-    ? "Ces éléments restent dans Tâches. Utilise le menu ⋯ pour les remettre dans tes priorités." : manualView()
-    ? "Glisse la poignée ⠿ pour classer les sujets, ou utilise les flèches ↑ / ↓ au clavier. Les filtres conservent l’ordre commun à VS Code et Copilot."
-    : "Un tri par colonne est appliqué. Reviens à « Mon classement » pour déplacer les sujets.";
+    ? "These items stay in Tasks. Use the ⋯ menu to put them back in your priorities." : manualView()
+    ? "Drag the ⠿ handle to rank the subjects, or use the ↑ / ↓ arrows on the keyboard. Filters keep the order shared by VS Code and Copilot."
+    : "A column sort is applied. Go back to “My ranking” to move the subjects.";
   updateColumnButtons();
   for (const direction of ['asc','desc']) $('#column-sort-'+direction).setAttribute('aria-pressed', String(sortBy===activeColumn&&sortDirection===direction));
   const count = activeFilterCount();
@@ -629,14 +629,14 @@ async function refresh(append = false, options = {}) {
     $("#empty").hidden = items.length > 0;
     $(".table-wrap").hidden = false;
     const filtered = Boolean(activeFilterCount() || $("#search").value || $("#view").value !== "active");
-    $("#empty-title").textContent = filtered ? "Aucune sollicitation dans cette vue" : "Aucune sollicitation active";
-    $("#empty-text").textContent = filtered ? "Ajuste les filtres ou recherche un autre sujet ou demandeur." : "Ajoute ce que l’on attend de toi, même si la personne ou la date reste à préciser.";
+    $("#empty-title").textContent = filtered ? "No request in this view" : "No active request";
+    $("#empty-text").textContent = filtered ? "Adjust the filters or search another subject or requester." : "Add what is expected from you, even if the person or the date is still to specify.";
     $("#add").disabled = false; $("#empty-add").disabled = false;
     $("#more").hidden = nextOffset === null;
-    $("#summary").textContent = `${items.length} sur ${data.total} sollicitation${data.total > 1 ? "s" : ""} · Actualisé à ${new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
+    $("#summary").textContent = `${items.length} of ${data.total} request${data.total > 1 ? "s" : ""} · Refreshed at ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
     error($("#error"));
   } catch (failure) {
-    if (version === requestVersion) { orderRevision = ""; render(); error($("#error"), failure.message); $("#summary").textContent = "Actualisation impossible · les données affichées peuvent être anciennes"; }
+    if (version === requestVersion) { orderRevision = ""; render(); error($("#error"), failure.message); $("#summary").textContent = "Cannot refresh · the data shown may be old"; }
   } finally {
     if (version === requestVersion) { loading = false; $("#refresh").disabled = false; $("#more").disabled = false; renderViewControls(); }
   }
@@ -644,11 +644,11 @@ async function refresh(append = false, options = {}) {
 function renderPriorityTasks(item, panel) {
   const data = taskCache.get(item.id);
   panel.replaceChildren();
-  const head = node("div", "", "priority-tasks-head"), title = node("strong", "Tâches pour « " + (data?.priorityTitle || item.title) + " »"), add = node("button", "+ Ajouter une tâche");
+  const head = node("div", "", "priority-tasks-head"), title = node("strong", "Tasks for “" + (data?.priorityTitle || item.title) + "”"), add = node("button", "+ Add a task");
   add.type = "button"; add.disabled = !data || saving || item.inPriorities === false;
   add.addEventListener("click", () => openTaskEditor(item, data)); head.append(title, add); panel.append(head);
   if (!data) {
-    panel.append(node("p", "Chargement des tâches…", "muted"));
+    panel.append(node("p", "Loading tasks…", "muted"));
     if (taskLoads.has(item.id)) return;
     const request = {};
     taskLoads.set(item.id, request);
@@ -663,29 +663,29 @@ function renderPriorityTasks(item, panel) {
       const current = taskPanels.get(item.id);
       if (!current || !expandedTasks.has(item.id)) return;
       current.replaceChildren(node("p", failure.message, "error"));
-      const retry = node("button", "Réessayer le chargement"); retry.type = "button"; retry.addEventListener("click", () => renderPriorityTasks(item, current)); current.append(retry);
+      const retry = node("button", "Retry loading"); retry.type = "button"; retry.addEventListener("click", () => renderPriorityTasks(item, current)); current.append(retry);
     });
     return;
   }
-  if (!data.items.length) panel.append(node("p", "Aucune tâche rattachée. Crée une tâche ou choisis-en une déjà disponible dans Tâches.", "muted"));
+  if (!data.items.length) panel.append(node("p", "No task attached. Create a task or choose one already in Tasks.", "muted"));
   const list = node("div", "", "priority-task-list");
   for (const task of data.items) {
     const row = node("div", "", "priority-task-row"), content = node("div", "", "priority-task-content"), actions = node("div", "", "row-actions");
     content.append(node("strong", task.title));
-    const meta = node("p", `${statusLabels[task.status] || task.status} · ${task.assignee === "agent" ? "Agent" : "Moi"}${task.deadline ? " · " + dateLabel(task.deadline) : ""}`, "muted");
+    const meta = node("p", `${statusLabels[task.status] || task.status} · ${task.assignee === "agent" ? "Agent" : "Me"}${task.deadline ? " · " + dateLabel(task.deadline) : ""}`, "muted");
     content.append(meta); if (task.body) content.append(node("p", task.body, "description"));
-    const modify = actionButton("Modifier la tâche " + task.title, '<path d="m16 3 5 5-12 12-6 1 1-6Z"/><path d="m14 5 5 5"/>');
+    const modify = actionButton("Edit the task " + task.title, '<path d="m16 3 5 5-12 12-6 1 1-6Z"/><path d="m14 5 5 5"/>');
     modify.disabled = saving || item.inPriorities === false; modify.addEventListener("click", () => openTaskEditor(item, data, task));
-    const detach = node("button", "Détacher", "subtle"); detach.type = "button"; detach.disabled = saving;
-    detach.title = "Retirer le lien à cette priorité ; conserver la tâche et ses autres liens.";
+    const detach = node("button", "Detach", "subtle"); detach.type = "button"; detach.disabled = saving;
+    detach.title = "Remove the link to this priority; keep the task and its other links.";
     detach.addEventListener("click", async () => {
       if (saving || reordering || detach.disabled) return;
       saving = true; detach.disabled = true;
       try {
         await api("task-detach", { priorityId: item.id, priorityRevision: data.priorityRevision, taskId: task.id, taskRevision: task.priorityRevision });
         taskCache.delete(item.id); taskLoads.delete(item.id);
-        $("#action-feedback").textContent = "Tâche détachée ; elle reste disponible dans Tâches."; $("#action-feedback").hidden = false; await refresh(false, { views: false });
-      } catch (failure) { error($("#error"), failure.message + "\nDétachement non confirmé. Actualise avant de réessayer."); }
+        $("#action-feedback").textContent = "Task detached; it stays available in Tasks."; $("#action-feedback").hidden = false; await refresh(false, { views: false });
+      } catch (failure) { error($("#error"), failure.message + "\nDetach not confirmed. Refresh before trying again."); }
       finally { saving = false; render(); }
     });
     actions.append(modify, detach); row.append(content, actions); list.append(row);
@@ -697,7 +697,7 @@ function taskModeFields() {
   $("#task-existing-fields").hidden = !attach; $("#task-new-fields").hidden = attach;
   for (const key of ["title", "body", "status", "priority", "assignee", "deadline", "notes"]) taskForm.elements[key].disabled = attach;
   taskForm.elements.title.required = !attach; taskForm.elements.existingTask.disabled = !attach; taskForm.elements.existingTask.required = attach;
-  $("#task-save").textContent = attach ? "Rattacher la tâche" : taskContext?.task ? "Enregistrer" : "Créer la tâche";
+  $("#task-save").textContent = attach ? "Attach the task" : taskContext?.task ? "Save" : "Create the task";
 }
 function openTaskEditor(item, data, task = null) {
   if (saving || reordering || !data || item.inPriorities === false) return;
@@ -705,10 +705,10 @@ function openTaskEditor(item, data, task = null) {
   taskContext = { priorityId: item.id, priorityRevision: data.priorityRevision, task };
   taskChoices = data.choices || []; taskNextOffset = data.nextOffset; taskSearchVersion++;
   $("#task-search").value = "";
-  selectOptions(taskForm.elements.existingTask, taskChoices.map(task => ({ value: task.id, label: task.title })), "Choisir une tâche…", "");
+  selectOptions(taskForm.elements.existingTask, taskChoices.map(task => ({ value: task.id, label: task.title })), "Choose a task…", "");
   $("#task-more").hidden = taskNextOffset === null;
-  $("#task-editor-title").textContent = task ? "Modifier la tâche" : "Ajouter une tâche";
-  $("#task-parent").textContent = "Pour la priorité « " + data.priorityTitle + " »";
+  $("#task-editor-title").textContent = task ? "Edit the task" : "Add a task";
+  $("#task-parent").textContent = "For the priority “" + data.priorityTitle + "”";
   $("#task-mode-field").hidden = Boolean(task); taskForm.elements.mode.value = "create";
   if (task) for (const key of ["title", "body", "status", "priority", "assignee", "deadline", "notes"]) taskForm.elements[key].value = task[key] || "";
   $("#task-save").disabled = false; taskModeFields(); taskEditor.showModal(); taskForm.elements.title.focus();
@@ -721,7 +721,7 @@ async function searchTasks(append = false) {
     if (version !== taskSearchVersion || !taskEditor.open) return;
     taskChoices = append ? [...taskChoices, ...data.choices.filter(task => !taskChoices.some(old => old.id === task.id))] : data.choices;
     taskContext.priorityRevision = data.priorityRevision; taskNextOffset = data.nextOffset;
-    selectOptions(taskForm.elements.existingTask, taskChoices.map(task => ({ value: task.id, label: task.title })), "Choisir une tâche…", "");
+    selectOptions(taskForm.elements.existingTask, taskChoices.map(task => ({ value: task.id, label: task.title })), "Choose a task…", "");
     $("#task-more").hidden = taskNextOffset === null; error($("#task-error"));
   } catch (failure) { if (version === taskSearchVersion) error($("#task-error"), failure.message); }
 }
@@ -737,7 +737,7 @@ taskForm.addEventListener("submit", async event => {
   let operation = "task-save";
   if (fields.mode === "attach") {
     const task = taskChoices.find(task => task.id === fields.existingTask);
-    if (!task) { error($("#task-error"), "Choisis une tâche existante."); return; }
+    if (!task) { error($("#task-error"), "Choose an existing task."); return; }
     operation = "task-attach"; input.taskId = task.id; input.taskRevision = task.revision;
   } else {
     for (const key of ["title", "body", "status", "priority", "assignee", "deadline", "notes"]) input[key] = fields[key];
@@ -746,7 +746,7 @@ taskForm.addEventListener("submit", async event => {
   saving = true; error($("#task-error"));
   for (const button of taskForm.querySelectorAll("button")) button.disabled = true;
   try { await api(operation, input); taskCache.delete(taskContext.priorityId); taskLoads.delete(taskContext.priorityId); taskEditor.close(); await refresh(false, { views: false }); }
-  catch (failure) { error($("#task-error"), failure.message + "\nÉcriture non confirmée. Ferme cette fiche et actualise avant de réessayer, pour éviter un doublon."); }
+  catch (failure) { error($("#task-error"), failure.message + "\nWrite not confirmed. Close this card and refresh before trying again, to avoid a duplicate."); }
   finally { saving = false; for (const button of taskForm.querySelectorAll("button")) if (button.id !== "task-save") button.disabled = false; render(); }
 });
 // Summary pills under the subject: priority, progress, deadline, entity. Each
@@ -754,18 +754,18 @@ taskForm.addEventListener("submit", async event => {
 function renderEditorSummary() {
   const text = (name) => { const field = form.elements[name]; return field?.selectedOptions?.[0]?.textContent?.trim() || ""; };
   const kind = form.elements.deadlineKind.value;
-  const deadline = kind === "exact" && form.elements.deadline.value ? new Date(form.elements.deadline.value + "T00:00:00").toLocaleDateString("fr-FR")
+  const deadline = kind === "exact" && form.elements.deadline.value ? new Date(form.elements.deadline.value + "T00:00:00").toLocaleDateString("en-GB")
     : kind === "approximate" && form.elements.deadlineQuarter.value ? form.elements.deadlineQuarter.value + " " + form.elements.deadlineYear.value
-    : "Échéance à préciser";
+    : "Deadline to specify";
   const pills = [
     ["priority", text("priority"), form.elements.priority.value],
     ["status", text("status"), "status"],
     [kind === "approximate" ? "deadlineQuarter" : kind === "exact" ? "deadline" : "deadlineKind", deadline, kind === "unknown" ? "muted" : ""],
-    ["entity", form.elements.entity.value ? text("entity") : "Entité à choisir", form.elements.entity.value ? "" : "muted"]
+    ["entity", form.elements.entity.value ? text("entity") : "Entity to choose", form.elements.entity.value ? "" : "muted"]
   ];
   $("#editor-summary").replaceChildren(...pills.map(([field, label, tone]) => {
     const pill = node("button", label, "sheet-pill" + (tone ? " " + tone : ""));
-    pill.type = "button"; pill.title = "Modifier";
+    pill.type = "button"; pill.title = "Edit";
     pill.addEventListener("click", () => form.elements[field]?.focus());
     return pill;
   }));
@@ -780,13 +780,13 @@ function deadlineFields() {
     form.elements[key].disabled = kind !== "approximate";
     form.elements[key].required = kind === "approximate";
   }
-  $("#date-help").textContent = kind === "approximate" ? "Choisis Q1, Q2, Q3 ou Q4 et une année. Le trimestre reste une période ; il ne déclenche pas d’alerte de retard de date ferme." : kind === "exact" ? "Une date ferme dépassée apparaîtra dans les retards." : "Une échéance inconnue reste visible comme « À préciser ».";
+  $("#date-help").textContent = kind === "approximate" ? "Choose Q1, Q2, Q3 or Q4 and a year. The quarter stays a period; it does not raise a firm-date delay alert." : kind === "exact" ? "A passed firm date appears in the delays." : "An unknown deadline stays visible as “To specify”.";
 }
 function yearOptions(selectedYear) {
   const year = new Date().getFullYear();
   const years = new Set(Array.from({ length: 7 }, (_, i) => year - 1 + i));
   if (selectedYear) years.add(Number(selectedYear));
-  selectOptions(form.elements.deadlineYear, [...years].sort((a,b) => a-b).map(value => ({ value: String(value), label: String(value) })), "Choisir l’année…", selectedYear ? String(selectedYear) : String(year));
+  selectOptions(form.elements.deadlineYear, [...years].sort((a,b) => a-b).map(value => ({ value: String(value), label: String(value) })), "Choose the year…", selectedYear ? String(selectedYear) : String(year));
 }
 
 function edit(item = null) {
@@ -797,15 +797,15 @@ function edit(item = null) {
   yearOptions(item?.deadlineYear);
   form.elements.workType.value = item?.workType || "unspecified";
   $("#legacy-period").hidden = !item?.legacyDeadlineLabel;
-  $("#legacy-period").textContent = item?.legacyDeadlineLabel ? "Ancienne période conservée : " + item.legacyDeadlineLabel + ". Choisis son trimestre et son année avant d’enregistrer cette fiche." : "";
+  $("#legacy-period").textContent = item?.legacyDeadlineLabel ? "Former period kept: " + item.legacyDeadlineLabel + ". Choose its quarter and year before saving this card." : "";
   form.elements.itemType.value = item?.itemType || "subject";
-  $("#editor-title").textContent = item ? "Suivre la sollicitation" : "Nouvelle sollicitation";
-  selectOptions(form.elements.entity, entityOptions(), "Choisir une entité…", item?.entity || "");
-  selectOptions(form.elements.productId, productOptions(), "Sans produit", item?.productId || "");
-  $("#entity-help").textContent = entities.length ? (item?.needsAttachment ? "Cette ancienne priorité doit être rattachée à une entité avant enregistrement." : "Rattachement conservé dans le graphe et les tâches.") : "Crée d’abord une entité dans OneAgent, puis actualise cette page.";
+  $("#editor-title").textContent = item ? "Track the request" : "New request";
+  selectOptions(form.elements.entity, entityOptions(), "Choose an entity…", item?.entity || "");
+  selectOptions(form.elements.productId, productOptions(), "No product", item?.productId || "");
+  $("#entity-help").textContent = entities.length ? (item?.needsAttachment ? "This former priority must be attached to an entity before saving." : "Attachment kept in the graph and the tasks.") : "Create an entity in OneAgent first, then refresh this page.";
   syncProduct();
   if (item) for (const key of ["url", "sourceUrl", "title", "body", "requester", "priority", "status", "deadline", "deadlineKind", "deadlineQuarter", "nextAction"]) form.elements[key].value = item[key] || "";
-  $("#updated").textContent = item ? `Créée le ${new Date(item.createdAt).toLocaleDateString("fr-FR")} · Modifiée le ${new Date(item.updatedAt).toLocaleString("fr-FR")}` : "Sujet et entité sont obligatoires. Le produit est facultatif pour les autres types d’entités.";
+  $("#updated").textContent = item ? `Created on ${new Date(item.createdAt).toLocaleDateString("en-GB")} · Edited on ${new Date(item.updatedAt).toLocaleString("en-GB")}` : "Subject and entity are required. The product is optional for the other entity kinds.";
   $("#done").hidden = !item || item.status === "done";
   $("#remove").hidden = !item || item.inPriorities === false;
   $("#restore").hidden = !item || item.inPriorities !== false;
@@ -826,7 +826,7 @@ async function save(event) {
     if (index >= 0) items[index] = { ...items[index], ...saved }; else items.push(saved);
     editor.close(); render(); await refresh(false, { views: false });
   }
-  catch (failure) { error($("#form-error"), failure.message + "\nEn cas de coupure, vérifie la liste avant de réessayer une création."); }
+  catch (failure) { error($("#form-error"), failure.message + "\nIf the connection drops, check the list before trying to create again."); }
   finally { saving = false; for (const button of form.querySelectorAll("button")) button.disabled = false; renderFacets(); render(); }
 }
 function askDelete(item) {
@@ -846,9 +846,9 @@ $("#delete-submit").addEventListener("click", async () => {
     await api("delete", { taskId: item.id, revision: item.revision });
     pendingDelete = null; deletion.close();
     if (selected?.id === item.id) { selected = null; editor.close(); }
-    $("#action-feedback").textContent = `« ${item.title} » a été retirée des priorités. La tâche est conservée.`; $("#action-feedback").hidden = false;
+    $("#action-feedback").textContent = `“${item.title}” was removed from the priorities. The task is kept.`; $("#action-feedback").hidden = false;
     await refresh(false, { views: false });
-  } catch (failure) { error($("#delete-error"), failure.message + "\nRetrait non confirmé. Ferme cette fenêtre et actualise la liste avant de réessayer."); }
+  } catch (failure) { error($("#delete-error"), failure.message + "\nRemoval not confirmed. Close this window and refresh the list before trying again."); }
   finally { saving = false; $("#delete-cancel").disabled = false; renderFacets(); render(); }
 });
 async function restorePriority(item) {
@@ -858,9 +858,9 @@ async function restorePriority(item) {
   try {
     await api("save", { taskId: item.id, revision: item.revision, inPriorities: true });
     if (selected?.id === item.id) { selected = null; editor.close(); }
-    $("#action-feedback").textContent = `« ${item.title} » a été remise dans les priorités.`; $("#action-feedback").hidden = false;
+    $("#action-feedback").textContent = `“${item.title}” was put back in the priorities.`; $("#action-feedback").hidden = false;
     await refresh(false, { views: false });
-  } catch (failure) { error(editor.open ? $("#form-error") : $("#error"), failure.message + "\nRemise dans les priorités non confirmée. Actualise la liste avant de réessayer."); }
+  } catch (failure) { error(editor.open ? $("#form-error") : $("#error"), failure.message + "\nPutting back in the priorities not confirmed. Refresh the list before trying again."); }
   finally { saving = false; for (const button of form.querySelectorAll("button")) button.disabled = false; renderFacets(); render(); }
 }
 $("#restore").addEventListener("click", () => restorePriority(selected));

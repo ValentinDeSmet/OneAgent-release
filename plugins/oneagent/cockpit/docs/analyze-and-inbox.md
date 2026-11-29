@@ -49,10 +49,10 @@ A wiki page is optional. OneAgent should suggest one only when a durable synthes
 
 ## Propose and edit a Markdown document
 
-You can also ask the agent directly: **« Propose un document dans l’Inbox pour cette entité ; je veux le relire avant publication. »** Resolve an existing entity first. This explicit drafting request does not require an accepted curation package.
+You can also ask the agent directly: **“Propose a document in the Inbox for this entity; I want to review it before it is published.”** Resolve an existing entity first. This explicit drafting request does not require an accepted curation package.
 
 1. The agent submits a complete Markdown draft to **Inbox**. The entity document remains unchanged.
-2. Select **Relire** on the **Document à valider** proposal to read its formatted preview and verify its private wiki target.
+2. Select **Review** on the **Document to validate** proposal to read its formatted preview and verify its private wiki target.
 3. Select **Modifier**, edit the Markdown, then **Enregistrer les modifications**. Saving changes only the proposal. You can also ask the agent to revise it.
 4. Select **Accept** and confirm **Publier** to write the reviewed document into your private memory. Rejecting leaves the existing document intact.
 

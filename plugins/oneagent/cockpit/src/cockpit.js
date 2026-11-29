@@ -1,4 +1,7 @@
 const { createCareerPage } = require("./career-page.js");
+const { createProductPage } = require("./product-page.js");
+const { vpIcon } = require("./vitamin-icons.js");
+const PRODUCT_PAGE_ICONS = Object.fromEntries(["sparkles", "arrow-left", "check-circle", "warning-error", "user", "settings", "time", "external-link"].map((name) => [name, vpIcon(name, 16)]));
 const { createTableColumns } = require("./table-columns.js");
 const { createMemoryTable } = require("./memory-table.js");
 const { createMemoryExplorer } = require("./memory-explorer.js");
@@ -331,7 +334,7 @@ ${VITAMIN_PLAY_TOKENS}
       .graph-filter-panel { position: absolute; inset-inline-start: 18px; top: 18px; bottom: 18px; z-index: 3; width: min(380px, calc(100% - 36px)); min-height: 0; display: flex; flex-direction: column; gap: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--overlay); box-shadow: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
       .graph-filter-panel.collapsed { bottom: auto; width: min(260px, calc(100% - 36px)); max-height: none; overflow: hidden; }
       .graph-filter-panel.collapsed .filter-head { cursor: pointer; }
-      /* Filter drawer: opens from the Filtres button, over the right of the graph. */
+      /* Filter drawer: opens from the Filters button, over the right of the graph. */
       .graph-filter-panel.filter-drawer { inset: 0 0 0 auto; top: 0; bottom: 0; width: min(400px, 100%); max-height: none; z-index: 6; display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; border: 0; border-inline-start: 1px solid var(--border); border-radius: 0; background: var(--overlay); box-shadow: -12px 0 40px rgba(0,0,0,0.18); }
       .graph-filter-panel.filter-drawer[hidden] { display: none; }
       .filter-drawer-head { display: flex; align-items: center; gap: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-s) var(--vp-semantic-spacing-m); border-bottom: 1px solid var(--border); }
@@ -651,6 +654,7 @@ ${VITAMIN_PLAY_TOKENS}
       .source-card, .settings-card { padding: var(--vp-semantic-spacing-s); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); }
       .source-card strong, .settings-card strong { display: block; margin-bottom: var(--vp-semantic-spacing-2xs); font-size: var(--vp-typography-body-s-font-size); }
       .source-card span, .settings-card span { display: block; color: var(--muted); font-size: var(--vp-typography-caption-font-size); line-height: 1.5; overflow-wrap: anywhere; }
+      .settings-card span.backup-failed { color: var(--vp-semantic-color-status-negative, #c4122f); }
       .source-card .failure-detail { margin-top: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-xs); border: 1px solid var(--vp-semantic-color-status-negative); border-radius: var(--vp-semantic-border-radius-main); background: var(--vp-semantic-color-status-negative-quiet); color: var(--red); }
       .notes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: var(--vp-semantic-spacing-s); }
       .note-card { display: grid; gap: var(--vp-semantic-spacing-xs); min-width: 0; padding: var(--vp-semantic-spacing-s); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); color: var(--text); text-align: start; }
@@ -895,7 +899,7 @@ ${VITAMIN_PLAY_TOKENS}
       .ec-excerpt { padding: var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-s); border-inline-start: 3px solid var(--border-strong); background: var(--surface); border-radius: 0 var(--vp-semantic-border-radius-s) var(--vp-semantic-border-radius-s) 0; }
       .ec-linkish { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--blue); font: inherit; font-size: var(--vp-typography-caption-font-size); font-weight: 600; text-align: start; cursor: pointer; }
       .ec-linkish:hover { text-decoration: underline; }
-      /* Link composer and links list (Liens tab). */
+      /* Link composer and links list (Links tab). */
       .lk-composer { display: grid; gap: var(--vp-semantic-spacing-s); margin-bottom: var(--vp-semantic-spacing-s); padding: var(--vp-semantic-spacing-s); border: 1px solid var(--accent-soft-border); border-radius: var(--vp-semantic-border-radius-s); background: var(--panel); }
       .lk-head { display: flex; align-items: center; justify-content: space-between; }
       .lk-sentence { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vp-semantic-spacing-2xs); padding: var(--vp-semantic-spacing-xs); border-radius: var(--vp-semantic-border-radius-s); background: var(--surface); }
@@ -1346,6 +1350,7 @@ ${VITAMIN_PLAY_TOKENS}
       }
       ${memoryExplorerCss}
       ${require("node:fs").readFileSync(require("node:path").join(__dirname,"career-page.css"),"utf8")}
+      ${require("node:fs").readFileSync(require("node:path").join(__dirname,"product-page.css"),"utf8")}
       ${assets.vitaminPlayCss ? "}" : ""}
     </style>
   </head>
@@ -1355,9 +1360,10 @@ ${VITAMIN_PLAY_TOKENS}
         <div class="logo" title="OneAgent"><div class="logo-mark"><span></span><span></span><span></span><span></span></div></div>
         <nav class="nav">
           <button data-view="today" title="Today">★</button>
-          <button class="active" data-view="map" title="Mémoire · graphe et liste">⌘</button>
-          <button data-view="priorities" title="Priorités" aria-label="Priorités">!</button>
-          <button data-view="career" title="Ma mission · entretiens et bilan" aria-label="Ma mission">◎</button>
+          <button class="active" data-view="map" title="Memory · graph and list">⌘</button>
+          <button data-view="priorities" title="Priorities" aria-label="Priorities">!</button>
+          <button data-view="product" title="Product · problems, workflows, roadmap, requests" aria-label="Product">◆</button>
+          <button data-view="career" title="My mission · one-to-ones and review" aria-label="My mission">◎</button>
           <button data-view="tasks" title="Tasks">✓</button>
           <button data-view="notes" title="Notes">✎</button>
           <button data-view="inbox" title="Inbox">↧</button>
@@ -1369,7 +1375,7 @@ ${VITAMIN_PLAY_TOKENS}
       </aside>
       <section class="shell">
         <header class="topbar map-active">
-          <div id="agentAccessBanner" class="agent-access" role="status" hidden><span id="agentAccessText"></span><button type="button" class="memory-button" id="agentAccessReset" title="Effacer les filtres et rétablir l’accès de l’agent à toute la mémoire">Toute la mémoire</button></div>
+          <div id="agentAccessBanner" class="agent-access" role="status" hidden><span id="agentAccessText"></span><button type="button" class="memory-button" id="agentAccessReset" title="Clear the filters and give the agent access to the whole memory again">Whole memory</button></div>
           <div class="brand"><strong>OneAgent</strong><span id="scope"></span></div>
           <div class="toolbar map-toolbar">
             <div class="view-preset" id="graphViewControls">
@@ -1422,6 +1428,7 @@ ${VITAMIN_PLAY_TOKENS}
               <div class="graph-visibility-breakdown" id="graphVisibilityBreakdown" hidden></div>
             </section>
             <section class="panel list-panel" data-panel="priorities"><div id="priorities"></div></section>
+            <section class="panel list-panel" data-panel="product"><div id="product"></div></section>
             <section class="panel list-panel" data-panel="career"><div id="career"></div></section>
             <section class="panel list-panel" data-panel="tasks"><div id="tasks"></div></section>
             <section class="panel list-panel" data-panel="notes"><div id="notes"></div></section>
@@ -1436,7 +1443,7 @@ ${VITAMIN_PLAY_TOKENS}
         </div>
       </section>
       <dialog id="detailWindow" class="inbox-review-dialog detail-window" aria-labelledby="detailWindowTitle">
-        <header class="inbox-review-header"><h2 id="detailWindowTitle">Détail</h2><button type="button" class="action" id="detailWindowClose">Fermer ×</button></header>
+        <header class="inbox-review-header"><h2 id="detailWindowTitle">Detail</h2><button type="button" class="action" id="detailWindowClose">Close ×</button></header>
         <div class="inbox-review-body"><div class="detail-panes">
             <section class="side-card side-graph" data-detail-pane="map" hidden>
               <div class="side-head"><h2>Selection</h2><span class="chip"><i class="dot" id="detailDot"></i><span id="detailType">none</span></span></div>
@@ -1462,12 +1469,12 @@ ${VITAMIN_PLAY_TOKENS}
               <div class="side-body" id="settingsDetail"></div>
             </section>
           </div></div>
-        <footer class="inbox-review-footer"><span id="detailWindowNotice" role="status"></span><button type="button" class="action" id="detailWindowDiscard" hidden>Abandonner les modifications et fermer</button></footer>
+        <footer class="inbox-review-footer"><span id="detailWindowNotice" role="status"></span><button type="button" class="action" id="detailWindowDiscard" hidden>Discard changes and close</button></footer>
       </dialog>
       <dialog id="inboxReviewDialog" class="inbox-review-dialog" aria-labelledby="inboxReviewTitle">
-        <header class="inbox-review-header"><div><h2 id="inboxReviewTitle">Relecture de la proposition</h2><span class="chip" id="inboxDetailStatus">none</span></div><button type="button" class="action" id="inboxCloseReview" aria-label="Fermer la relecture">Fermer ×</button></header>
+        <header class="inbox-review-header"><div><h2 id="inboxReviewTitle">Review the proposal</h2><span class="chip" id="inboxDetailStatus">none</span></div><button type="button" class="action" id="inboxCloseReview" aria-label="Close the review">Close ×</button></header>
         <div id="inboxDetail" class="inbox-review-body"></div>
-        <footer class="inbox-review-footer"><span id="inboxCloseNotice" role="status"></span><button type="button" class="action" id="inboxDiscardClose" hidden>Abandonner les modifications et fermer</button></footer>
+        <footer class="inbox-review-footer"><span id="inboxCloseNotice" role="status"></span><button type="button" class="action" id="inboxDiscardClose" hidden>Discard changes and close</button></footer>
       </dialog>
       <div class="live-toast" id="liveToast" role="status" aria-live="polite"></div>
     </main>
@@ -1497,12 +1504,12 @@ ${VITAMIN_PLAY_TOKENS}
           banner.hidden = !limited;
           if (limited) {
             const names = (scope.selectedEntities || []).map(ref => (state.entities || []).find(entity => entity.kind === ref.kind && entity.id === ref.id)?.label || refLabel(ref.kind + ":" + ref.id));
-            banner.querySelector("#agentAccessText").innerHTML = "<strong>Accès de l’agent limité à " + escapeHtml(names.join(", ") || "une sélection") + ".</strong> Dans le chat, il ne lit et ne modifie que cette sélection et ce qui y est relié ; ce que tu lui demandes d’ajouter est toujours enregistré.";
+            banner.querySelector("#agentAccessText").innerHTML = "<strong>Agent access limited to " + escapeHtml(names.join(", ") || "a selection") + ".</strong> In the chat, it only reads and changes this selection and what is linked to it; what you ask it to add is always saved.";
           }
         }
         const label = document.querySelector("#memoryAccessStatus");
         if (!label) return;
-        label.textContent = memoryViewPending ? "Accès agent : mise à jour…" : scope?.mode === "strict" ? "Accès agent : limité à " + (scope.selectedEntities || []).map(ref => refLabel(ref.kind + ":" + ref.id)).join(", ") : "Accès agent : toute la mémoire";
+        label.textContent = memoryViewPending ? "Agent access: updating…" : scope?.mode === "strict" ? "Agent access: limited to " + (scope.selectedEntities || []).map(ref => refLabel(ref.kind + ":" + ref.id)).join(", ") : "Agent access: whole memory";
         label.title = label.textContent;
         label.dataset.restricted = String(scope?.mode === "strict");
         document.querySelectorAll("[data-memory-view], #graphViewPreset, #memoryResetAll, #memoryNewView, #agentAccessReset").forEach(button => { button.disabled = Boolean(memoryViewPending); });
@@ -1598,9 +1605,9 @@ ${VITAMIN_PLAY_TOKENS}
          graph canvas each time the theme changes. */
       const THEMES = { light: { mode: "light" }, dark: { mode: "dark" } };
       let colors = {};
-      const BASE_RAW_TYPE_ORDER = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "practice", "mission", "okr", "kpi", "person", "oneagent", "capture", "insight", "concept", "decision", "question", "risk", "task", "source"];
-      const BASE_TYPE_ORDER = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "practice", "mission", "okr", "kpi", "person", "oneagent", "insight", "concept", "decision", "question", "risk", "task", "source"];
-      const BASE_ENTITY_NODE_KINDS = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "practice", "mission", "okr", "kpi", "insight", "person", "oneagent"];
+      const BASE_RAW_TYPE_ORDER = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "problem", "practice", "mission", "okr", "kpi", "person", "oneagent", "capture", "insight", "concept", "decision", "question", "risk", "task", "source"];
+      const BASE_TYPE_ORDER = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "problem", "practice", "mission", "okr", "kpi", "person", "oneagent", "insight", "concept", "decision", "question", "risk", "task", "source"];
+      const BASE_ENTITY_NODE_KINDS = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "problem", "practice", "mission", "okr", "kpi", "insight", "person", "oneagent"];
       let rawTypeOrder = BASE_RAW_TYPE_ORDER.slice();
       let typeOrder = BASE_TYPE_ORDER.slice();
       let ENTITY_NODE_KINDS = BASE_ENTITY_NODE_KINDS.slice();
@@ -1755,6 +1762,7 @@ ${VITAMIN_PLAY_TOKENS}
 
       window.addEventListener("message", (event) => {
         if (typeof careerPage !== "undefined" && careerPage.receive(event.data)) return;
+        if (typeof productPage !== "undefined" && productPage.receive(event.data)) return;
         if (detailWindows.receive(event.data)) return;
         if (event.data?.type === "cockpitInvalidated") { invalidateCockpitPages(event.data.except); refreshStalePage(); return; }
         if (event.data?.type === "pageRefreshFailed") {
@@ -1824,7 +1832,7 @@ ${VITAMIN_PLAY_TOKENS}
           if (button) button.disabled = !event.data.error && !event.data.cancelled;
           const linkButton = document.querySelector("#taskLinkPriority");
           if (linkButton) linkButton.disabled = !event.data.error && !event.data.cancelled;
-          if (notice) notice.textContent = event.data.error || (event.data.cancelled ? "Suivi inchangé." : (event.data.message || (event.data.inPriorities ? "Ajoutée aux priorités." : "Retirée des priorités ; la tâche est conservée.")) + (event.data.refreshError ? " Actualise la fiche pour charger son nouvel état." : ""));
+          if (notice) notice.textContent = event.data.error || (event.data.cancelled ? "Tracking unchanged." : (event.data.message || (event.data.inPriorities ? "Added to priorities." : "Removed from priorities; the task is kept.")) + (event.data.refreshError ? " Refresh the card to load its new state." : ""));
         }
         if (event.data?.type === "inboxDetail" && event.data.id) {
           inboxDetailCache[event.data.id] = event.data.payload;
@@ -2250,6 +2258,10 @@ ${VITAMIN_PLAY_TOKENS}
         postMessage: message => vscode?.postMessage(message), openFile: file => vscode?.postMessage({type:"openFile",path:file}),
         openTask: id => { setActiveView("tasks"); if (activeCockpitView === "tasks") openTaskDetail(id); },
         openNote: id => { setActiveView("notes"); if (activeCockpitView === "notes") selectManualNote(id); }, openUrl: url => vscode?.postMessage({type:"openExternal",url}), onActivate: () => setActiveView("career") });
+      const productPage = (${createProductPage.toString()})({ document,
+        postMessage: message => vscode?.postMessage(message), getState: () => state, refOf: node => node.id.startsWith("capture:") ? node.id : entityRefForNode(node),
+        openNode: id => { const node = (state.graph?.nodes || []).find(candidate => candidate.id === id); if (node) selectNode(node, { restore: true }); },
+        icons: ${JSON.stringify(PRODUCT_PAGE_ICONS).replace(/</g, "\\u003c")} });
       document.addEventListener("click", event => {
         const button = event.target.closest?.("[data-career-ref]"); if (!button) return;
         const ref = button.dataset.careerRef, note = ref.startsWith("capture:") ? findManualNote(ref.slice(8)) : undefined;
@@ -2259,11 +2271,11 @@ ${VITAMIN_PLAY_TOKENS}
       window.addEventListener("oneagent-career-collect", event => { if (!detailWindows.requestClose()) return; void careerPage.collect(event.detail || {}); });
       const submitDetail = message => detailWindows.submit(message, value => vscode?.postMessage(value));
       function openTaskDetail(id) {
-        if (!detailWindows.open("tasks", id, id === "__new__" ? "Nouvelle tâche" : "Tâche")) return;
+        if (!detailWindows.open("tasks", id, id === "__new__" ? "New task" : "Task")) return;
         selectedTaskId = id; renderTasks(); renderTaskDetail();
       }
       function openSettingsDetail() {
-        if (!detailWindows.open("settings", "actions", "Actions et diagnostics")) return;
+        if (!detailWindows.open("settings", "actions", "Actions and diagnostics")) return;
         renderSettingsDetail(); renderDiagnostics();
       }
 
@@ -2286,6 +2298,7 @@ ${VITAMIN_PLAY_TOKENS}
         document.querySelector(".content").classList.add("side-hidden");
         if (view === "career") careerPage.mount();
         if (view === "priorities") mountPriorities();
+        if (view === "product") productPage.mount();
         vscode?.postMessage({ type: "cockpitPageChanged" });
         if (cockpitRendered) render();
         refreshStalePage();
@@ -2332,6 +2345,7 @@ ${VITAMIN_PLAY_TOKENS}
         if (visible("settings")) { renderSettings(); renderContextScopePanel(); }
         if (visible("workspace")) renderWorkspace();
         if (visible("today")) renderToday();
+        if (activeCockpitView === "product") productPage.render();
         renderTaskDetail(); renderNoteDetail(); renderInboxDetail(); renderSettingsDetail();
         if (visible("settings")) renderDiagnostics();
         renderOperation();
@@ -2590,7 +2604,7 @@ ${VITAMIN_PLAY_TOKENS}
         const perspectiveNodes = focus ? nodesWithinDepth(graph, focus, graphPerspective === "deps" ? 3 : 2) : undefined;
         let nodes = [];
         for (const node of graph.nodes || []) {
-          if (memoryExplorer && !memoryExplorer.matchesNode(node)) { mark(node, "memory", "Filtre de la mémoire"); continue; }
+          if (memoryExplorer && !memoryExplorer.matchesNode(node)) { mark(node, "memory", "Memory filter"); continue; }
           const pinned = graphPinnedNodeIds.has(node.id);
           if (!pinned && !isNodeInContextScope(node)) {
             const viewType = graphViewType(node);
@@ -2778,15 +2792,15 @@ ${VITAMIN_PLAY_TOKENS}
           .slice(0, 12);
         const suggestions = memoryExplorer.suggestSearch(text);
         const suggestionHtml = suggestions.length
-          ? '<div class="graph-search-suggestions" role="listbox" aria-label="Compléter la recherche">' + suggestions.map((item, index) =>
+          ? '<div class="graph-search-suggestions" role="listbox" aria-label="Complete the search">' + suggestions.map((item, index) =>
             '<div class="graph-search-row graph-search-suggestion" role="option" tabindex="0" data-search-suggestion="' + index + '"><span class="graph-search-label">' + escapeHtml(item.label) + '</span><small>' + escapeHtml(item.hint || "") + '</small></div>').join("") + '</div>'
           : "";
         const chips = memoryExplorer.describeSearch(text);
         const headHtml = !search.empty
           ? '<div class="graph-search-head"><div class="graph-search-criteria">' + chips.map((chip) => '<span class="graph-search-criterion' + (chip.negate ? " negate" : "") + '">' + (chip.negate ? "Sauf " : "") + escapeHtml(chip.text) + '</span>').join("") + '</div>' +
-            '<div class="graph-search-summary"><small>' + all.length + (all.length > 1 ? " nœuds" : " nœud") + '</small><button type="button" class="graph-search-pin" data-search-pin title="Garder cette recherche comme filtre de la vue">Épingler dans la vue</button></div></div>'
+            '<div class="graph-search-summary"><small>' + all.length + (all.length === 1 ? " node" : " nodes") + '</small><button type="button" class="graph-search-pin" data-search-pin title="Keep this search as a filter of the view">Pin to the view</button></div></div>'
           : "";
-        const hint = '<div class="graph-search-hint">Combiner : <code>tag:</code> <code>type:</code> <code>équipe:</code> <code>projet:</code> <code>source:</code> · <code>-</code> pour exclure · <code>,</code> pour « ou »</div>';
+        const hint = '<div class="graph-search-hint">Combine: <code>tag:</code> <code>type:</code> <code>team:</code> <code>project:</code> <code>source:</code> · <code>-</code> to exclude · <code>,</code> for “or”</div>';
         const rowsHtml = matches.length ? matches.map((node) => {
           const reason = hiddenReasonForNode(node.id);
           const dot = '<i class="dot" style="background:' + (colors[graphViewType(node)] || "var(--muted)") + (reason ? ";opacity:0.35" : "") + '"></i>';
@@ -2795,8 +2809,8 @@ ${VITAMIN_PLAY_TOKENS}
             ? '<span class="graph-search-reason" title="' + escapeAttr(reason.label) + '">' + escapeHtml(reason.label) + '</span><button type="button" class="graph-search-reveal" data-search-reveal="' + escapeAttr(node.id) + '">Reveal</button>'
             : "";
           return '<div class="graph-search-row' + (reason ? " hidden-node" : "") + '" role="button" tabindex="0" data-search-node="' + escapeAttr(node.id) + '">' + dot + '<span class="graph-search-label">' + escapeHtml(compactLabel(node.label || node.id, 34)) + '</span>' + meta + status + '</div>';
-        }).join("") + (all.length > matches.length ? '<div class="graph-search-empty">… et ' + (all.length - matches.length) + ' autres, affichés dans le graphe</div>' : "")
-          : search.empty ? "" : '<div class="graph-search-empty">Aucun nœud ne correspond</div>';
+        }).join("") + (all.length > matches.length ? '<div class="graph-search-empty">… and ' + (all.length - matches.length) + ' more, shown in the graph</div>' : "")
+          : search.empty ? "" : '<div class="graph-search-empty">No node matches</div>';
         container.innerHTML = suggestionHtml + headHtml + rowsHtml + (structured || suggestions.length || search.empty ? hint : "");
         container.hidden = false;
         container.querySelectorAll("[data-search-suggestion]").forEach((row) => {
@@ -2944,7 +2958,7 @@ ${VITAMIN_PLAY_TOKENS}
           capLimit: visibility.capLimit
         };
         const drawerCount = document.querySelector("#graphFilterPanel .filter-drawer-foot span");
-        if (drawerCount) drawerCount.textContent = lastGraphVisibility.shown + (lastGraphVisibility.shown > 1 ? " nœuds affichés" : " nœud affiché");
+        if (drawerCount) drawerCount.textContent = lastGraphVisibility.shown + (lastGraphVisibility.shown === 1 ? " node shown" : " nodes shown");
         if (selectedNodeId && !nodeIds.has(selectedNodeId)) resetNodeDetail();
         if (selectedRelationId && !edges.some((edge) => String(edge.id || graphRelationMenuTitle(edge)) === selectedRelationId)) resetNodeDetail();
         renderGraphViewControls();
@@ -3073,6 +3087,7 @@ ${VITAMIN_PLAY_TOKENS}
           initiative: "Initiatives",
           feature: "Features",
           feature_request: "Feature requests",
+          problem: "Problems",
           practice: "Practices",
           mission: "Missions",
           okr: "OKRs",
@@ -3448,8 +3463,8 @@ ${VITAMIN_PLAY_TOKENS}
           '<div class="graph-menu-title">' + escapeHtml(compactLabel(node.label || node.name || node.id, 26)) + '</div>' +
           (virtualTypeGroup ? "" : '<button type="button" class="graph-menu-item" data-graph-menu="focus"' + (isFocused ? " disabled" : "") + '>' + (isFocused ? "Current focus" : "Set as focus") + '</button>') +
           (!virtualTypeGroup && focusedNodeId ? '<button type="button" class="graph-menu-item" data-graph-menu="clear">Clear focus</button>' : "") +
-          (contextRef && !virtualTypeGroup ? '<button type="button" class="graph-menu-item" data-graph-menu="perimeter" title="Tout ce qui est rangé sous cette entité, à toute profondeur, et ce qui y est directement rattaché">Afficher le périmètre</button>' : "") +
-          (!contextRef && !virtualTypeGroup && ["capture", "source"].includes(node.type) ? '<button type="button" class="graph-menu-item" data-graph-menu="from-source">Afficher ce qui vient de ce document</button>' : "") +
+          (contextRef && !virtualTypeGroup ? '<button type="button" class="graph-menu-item" data-graph-menu="perimeter" title="Everything filed under this entity, at any depth, and what is directly attached to it">Show the perimeter</button>' : "") +
+          (!contextRef && !virtualTypeGroup && ["capture", "source"].includes(node.type) ? '<button type="button" class="graph-menu-item" data-graph-menu="from-source">Show what comes from this document</button>' : "") +
           (contextRef ? '<button type="button" class="graph-menu-item" data-graph-menu="context">' + (inContext ? "Remove from context" : "Include in context") + '</button>' : "") +
           (contextRef ? '<button type="button" class="graph-menu-item" data-graph-menu="context-pin">Pin in context</button>' : "") +
           (contextRef ? '<button type="button" class="graph-menu-item" data-graph-menu="context-exclude">Exclude from context</button>' : "") +
@@ -3865,7 +3880,7 @@ ${VITAMIN_PLAY_TOKENS}
           }
         }
         if (!opts.restore && graphSelectionMode === "context") { renderGraph(); return; }
-        if (!detailWindows.open("map", node.id, "Fiche de la mémoire")) return;
+        if (!detailWindows.open("map", node.id, "Memory card")) return;
         selectedRelationId = undefined;
         selectedNodeId = node.id;
         document.querySelector("#detailType").textContent = graphViewType(node);
@@ -4560,44 +4575,45 @@ ${VITAMIN_PLAY_TOKENS}
       }
 
       // Entity card (prototypes/ui-proposals.html, screen 3): one structure for
-      // every kind (header, Synthèse, Liens, Activité, Document, counters) and a
+      // every kind (header, Summary, Links, Activity, Document, counters) and a
       // block specific to the kind at the top of the synthesis.
-      const CARD_KIND_LABELS = { domain: "Domaine", subdomain: "Sous-domaine", team: "Équipe", person: "Personne", product: "Produit", repository: "Dépôt", project: "Projet", discovery: "Découverte", initiative: "Initiative", feature: "Fonctionnalité", feature_request: "Demande", practice: "Pratique", mission: "Mission", okr: "OKR", kpi: "KPI", insight: "Insight", oneagent: "OneAgent" };
-      const CARD_STATUS_LABELS = { active: "Actif", inactive: "Inactif", candidate: "À valider", archived: "Archivé" };
+      const CARD_KIND_LABELS = { domain: "Domain", subdomain: "Subdomain", team: "Team", person: "Person", product: "Product", repository: "Repository", project: "Project", discovery: "Discovery", initiative: "Initiative", feature: "Feature", feature_request: "Request", problem: "Problem", practice: "Practice", mission: "Mission", okr: "OKR", kpi: "KPI", insight: "Insight", oneagent: "OneAgent" };
+      const CARD_STATUS_LABELS = { active: "Active", inactive: "Inactive", candidate: "To validate", archived: "Archived" };
       const CARD_BLOCKS = {
-        domain: [["Organisation", ["subdomain", "team"]], ["Produits", ["product"]]],
-        subdomain: [["Équipes", ["team"]], ["Produits", ["product"]]],
-        team: [["Porte", ["product", "project", "feature", "initiative", "repository"]], ["Membres", ["person"]]],
-        person: [["Équipes", ["team", "subdomain", "domain"]], ["Sujets", ["product", "project", "feature", "initiative", "okr", "mission", "discovery"]]],
-        product: [["Équipe", ["team"]], ["Dépôts", ["repository"]], ["Fonctionnalités", ["feature"]], ["Projets", ["project", "initiative"]], ["Demandes", ["feature_request"]]],
-        repository: [["Produit", ["product"]], ["Fonctionnalités", ["feature"]]],
-        project: [["Équipe", ["team"]], ["Concerne", ["product", "feature", "feature_request"]], ["Personnes", ["person"]]],
-        initiative: [["Projets", ["project"]], ["Objectifs", ["okr", "kpi", "mission"]]],
-        feature: [["Produit", ["product"]], ["Demandes traitées", ["feature_request"]], ["Projet", ["project", "initiative"]]],
-        feature_request: [["Produit", ["product"]], ["Demandée par", ["person", "team"]], ["Traitée par", ["feature", "project"]]],
+        domain: [["Organization", ["subdomain", "team"]], ["Products", ["product"]]],
+        subdomain: [["Teams", ["team"]], ["Products", ["product"]]],
+        team: [["Owns", ["product", "project", "feature", "initiative", "repository"]], ["Members", ["person"]]],
+        person: [["Teams", ["team", "subdomain", "domain"]], ["Subjects", ["product", "project", "feature", "initiative", "okr", "mission", "discovery"]]],
+        product: [["Team", ["team"]], ["Repositories", ["repository"]], ["Features", ["feature"]], ["Projects", ["project", "initiative"]], ["Requests", ["feature_request"]]],
+        repository: [["Product", ["product"]], ["Features", ["feature"]]],
+        project: [["Team", ["team"]], ["Concerns", ["product", "feature", "feature_request"]], ["People", ["person"]]],
+        initiative: [["Projects", ["project"]], ["Objectives", ["okr", "kpi", "mission"]]],
+        feature: [["Product", ["product"]], ["Requests handled", ["feature_request"]], ["Project", ["project", "initiative"]]],
+        feature_request: [["Product", ["product"]], ["Requested by", ["person", "team"]], ["Problem", ["problem"]], ["Handled by", ["feature", "project"]]],
+        problem: [["Product", ["product"]], ["Evidence", ["insight", "feature_request"]], ["Solutions", ["feature", "project", "initiative"]], ["Discovery", ["discovery"]], ["Outcome", ["kpi"]]],
         mission: [["KPI", ["kpi"]]],
         okr: [["Mission", ["mission"]], ["KPI", ["kpi"]]],
-        kpi: [["Mesure", ["okr", "product", "project", "feature"]]],
-        practice: [["Appliquée par", ["team", "product", "project", "person"]]],
-        insight: [["Éclaire", ["product", "feature", "feature_request"]], ["Rapporté par", ["person"]]],
+        kpi: [["Measures", ["okr", "product", "project", "feature"]]],
+        practice: [["Applied by", ["team", "product", "project", "person"]]],
+        insight: [["Informs", ["product", "feature", "feature_request"]], ["Reported by", ["person"]]],
         oneagent: []
       };
-      const CARD_RELATIONS = { part_of: ["Fait partie de", "Contient"], contains: ["Contient", "Fait partie de"], owns: ["Possède", "Possédé par"], owned_by: ["Possédé par", "Possède"], depends_on: ["Dépend de", "Requis par"], related_to: ["Lié à", "Lié à"], measured_by: ["Mesuré par", "Mesure"], contributes_to: ["Contribue à", "Contributions"], implements: ["Implémente", "Implémenté par"], requested_by: ["Demandé par", "A demandé"], reported_by: ["Rapporté par", "A rapporté"], scoped_to: ["Rattaché à", "Regroupe"], has_okr: ["OKR", "OKR de"], has_repository: ["Dépôts", "Dépôt de"], supports: ["Soutient", "Soutenu par"], blocks: ["Bloque", "Bloqué par"], impacts: ["Impacte", "Impacté par"], drives: ["Pilote", "Piloté par"], informs: ["Éclaire", "Éclairé par"], informs_mission: ["Éclaire la mission", "Éclairé par"], owner: ["Responsable de", "Responsable"], manager: ["Manage", "Manager"], reviewer: ["Relit", "Relecteurs"], stakeholder_of: ["Partie prenante de", "Parties prenantes"], contributor_to: ["Contribue à", "Contributeurs"], expert_on: ["Expert de", "Experts"], contact_for: ["Contact pour", "Contacts"], decision_maker_for: ["Décide pour", "Décideurs"], validates: ["Valide", "Validé par"], supersedes: ["Remplace", "Remplacé par"], applies_practice: ["Applique", "Appliquée par"], tracks_progress_for: ["Suit", "Suivi par"], discussed_in: ["Discuté dans", "Discute"], subject: ["Sujet de", "Sujet"] };
+      const CARD_RELATIONS = { part_of: ["Part of", "Contains"], contains: ["Contains", "Part of"], owns: ["Owns", "Owned by"], owned_by: ["Owned by", "Owns"], depends_on: ["Depends on", "Required by"], related_to: ["Related to", "Related to"], measured_by: ["Measured by", "Measures"], contributes_to: ["Contributes to", "Contributions"], implements: ["Implements", "Implemented by"], requested_by: ["Requested by", "Requested"], reported_by: ["Reported by", "Reported"], scoped_to: ["Attached to", "Groups"], has_okr: ["OKR", "OKR of"], has_repository: ["Repositories", "Repository of"], supports: ["Supports", "Supported by"], blocks: ["Blocks", "Blocked by"], impacts: ["Impacts", "Impacted by"], drives: ["Drives", "Driven by"], informs: ["Informs", "Informed by"], informs_mission: ["Informs the mission", "Informed by"], owner: ["Responsible for", "Responsible"], manager: ["Manages", "Manager"], reviewer: ["Reviews", "Reviewers"], stakeholder_of: ["Stakeholder of", "Stakeholders"], contributor_to: ["Contributes to", "Contributors"], expert_on: ["Expert on", "Experts"], contact_for: ["Contact for", "Contacts"], decision_maker_for: ["Decides for", "Decision makers"], validates: ["Validates", "Validated by"], supersedes: ["Supersedes", "Superseded by"], addresses: ["Addresses", "Solutions"], applies_practice: ["Applies", "Applied by"], tracks_progress_for: ["Tracks", "Tracked by"], discussed_in: ["Discussed in", "Discusses"], subject: ["Subject of", "Subject"] };
       const NL = String.fromCharCode(10);
       const cardKindLabel = (kind) => CARD_KIND_LABELS[kind] || (customEntityKinds().find((entry) => entry.id === kind) || {}).label || String(kind || "").replace(/_/g, " ");
-      const cardDate = (value) => { const date = value ? new Date(String(value).length === 10 ? value + "T00:00:00" : value) : null; return date && !isNaN(date) ? date.toLocaleDateString("fr-FR") : ""; };
-      const cardNumber = (value) => typeof value === "number" && isFinite(value) ? (Math.round(value * 100) / 100).toLocaleString("fr-FR") : "";
+      const cardDate = (value) => { const date = value ? new Date(String(value).length === 10 ? value + "T00:00:00" : value) : null; return date && !isNaN(date) ? date.toLocaleDateString("en-GB") : ""; };
+      const cardNumber = (value) => typeof value === "number" && isFinite(value) ? (Math.round(value * 100) / 100).toLocaleString("en-GB") : "";
 
       function cardRelationLabel(entry) {
-        if (entry.direction === "capture") return "Mentionné dans";
+        if (entry.direction === "capture") return "Mentioned in";
         const pair = CARD_RELATIONS[entry.relation];
-        if (!pair) return String(entry.relation || "Lié à").replace(/_/g, " ");
+        if (!pair) return String(entry.relation || "Related to").replace(/_/g, " ");
         return entry.direction === "incoming" ? pair[1] : pair[0];
       }
 
       function cardEntityChip(entry) {
         const ref = entry.kind + ":" + entry.id;
-        return '<button type="button" class="ec-ent" data-ec="openEntity" data-target="' + escapeAttr(ref) + '" title="' + escapeAttr(cardKindLabel(entry.kind) + " · ouvrir la fiche") + '"><i class="ep-dot" style="background:' + escapeAttr(entityKindColor(entry.kind)) + '"></i><span>' + escapeHtml(entry.label || entry.id) + '</span></button>';
+        return '<button type="button" class="ec-ent" data-ec="openEntity" data-target="' + escapeAttr(ref) + '" title="' + escapeAttr(cardKindLabel(entry.kind) + " · open the card") + '"><i class="ep-dot" style="background:' + escapeAttr(entityKindColor(entry.kind)) + '"></i><span>' + escapeHtml(entry.label || entry.id) + '</span></button>';
       }
 
       function cardChips(entries, limit = 8) {
@@ -4635,9 +4651,9 @@ ${VITAMIN_PLAY_TOKENS}
         if (chain.length) facts.push(chain.join(" › "));
         const outcome = entity.metadata?.outcome || {};
         if (outcome.periodStart || outcome.periodEnd) facts.push(cardDate(outcome.periodStart) + " → " + cardDate(outcome.periodEnd));
-        if (entity.kind === "kpi" && outcome.unit) facts.push("Unité : " + outcome.unit + (typeof outcome.targetValue === "number" ? " · cible " + cardNumber(outcome.targetValue) : ""));
+        if (entity.kind === "kpi" && outcome.unit) facts.push("Unit: " + outcome.unit + (typeof outcome.targetValue === "number" ? " · target " + cardNumber(outcome.targetValue) : ""));
         const owners = (entity.ownerIds || []).map((id) => cardEntityLabel("person", id));
-        if (owners.length) facts.push("Responsable : " + owners.join(", "));
+        if (owners.length) facts.push("Owner: " + owners.join(", "));
         if (entity.focusLevel === "primary") facts.push("Focus principal");
         return facts;
       }
@@ -4652,9 +4668,9 @@ ${VITAMIN_PLAY_TOKENS}
         const summary = cardOkrSummary(ctx);
         const results = (summary && summary.keyResults) || (ctx.entity.metadata?.outcome?.keyResults) || [];
         if (!results.length) return "";
-        const statusLabels = { not_started: ["Pas démarré", "dim"], on_track: ["En bonne voie", "ok"], at_risk: ["À risque", "warn"], off_track: ["En retard", "bad"], achieved: ["Atteint", "ok"] };
+        const statusLabels = { not_started: ["Not started", "dim"], on_track: ["On track", "ok"], at_risk: ["At risk", "warn"], off_track: ["Off track", "bad"], achieved: ["Achieved", "ok"] };
         const achieved = results.filter((result) => result.status === "achieved").length;
-        return '<div class="ec-sec"><p class="ep-sec-title">Résultats clés · ' + achieved + ' / ' + results.length + ' atteints</p>' + results.map((result) => {
+        return '<div class="ec-sec"><p class="ep-sec-title">Key results · ' + achieved + ' / ' + results.length + ' atteints</p>' + results.map((result) => {
           const span = typeof result.targetValue === "number" && typeof result.baselineValue === "number" ? result.targetValue - result.baselineValue : undefined;
           const progress = typeof result.progress === "number" ? result.progress
             : span && typeof result.currentValue === "number" ? (result.currentValue - result.baselineValue) / span
@@ -4664,7 +4680,7 @@ ${VITAMIN_PLAY_TOKENS}
           const values = typeof result.targetValue === "number" ? cardNumber(typeof result.currentValue === "number" ? result.currentValue : result.baselineValue || 0) + " / " + cardNumber(result.targetValue) + (result.unit ? " " + result.unit : "") : "";
           return '<div class="ec-kr"><div class="ec-kr-top"><strong>' + escapeHtml(result.title || "") + '</strong><span class="ep-pill ' + status[1] + '">' + escapeHtml(status[0]) + '</span></div>' +
             (percent === undefined ? "" : '<div class="ec-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + percent + '"><i style="width:' + percent + '%"></i></div>') +
-            '<small>' + escapeHtml([values, result.dueDate ? "échéance " + cardDate(result.dueDate) : ""].filter(Boolean).join(" · ")) + '</small></div>';
+            '<small>' + escapeHtml([values, result.dueDate ? "due " + cardDate(result.dueDate) : ""].filter(Boolean).join(" · ")) + '</small></div>';
         }).join("") + '</div>';
       }
 
@@ -4672,9 +4688,9 @@ ${VITAMIN_PLAY_TOKENS}
         const kpi = ((ctx.outcomes || {}).kpis || []).find((entry) => entry.id === ctx.entity.id);
         if (!kpi) return "";
         const unit = kpi.definition?.unit ? " " + kpi.definition.unit : "";
-        const trend = { improving: "en amélioration", worsening: "en dégradation", stable: "stable", unknown: "" }[kpi.trend] || "";
-        return '<div class="ec-sec"><p class="ep-sec-title">Dernière mesure</p><div class="ec-kpi"><strong>' + (kpi.latest ? escapeHtml(cardNumber(kpi.latest.value) + unit) : "Aucune mesure") + '</strong>' +
-          '<span>' + escapeHtml([kpi.latest ? "le " + cardDate(kpi.latest.measuredAt) : "", typeof kpi.changePercent === "number" ? (kpi.changePercent > 0 ? "+" : "") + cardNumber(kpi.changePercent) + " %" : "", trend, kpi.targetMet === true ? "cible atteinte" : kpi.targetMet === false ? "cible non atteinte" : "", kpi.stale ? "mesure ancienne" : ""].filter(Boolean).join(" · ")) + '</span></div></div>';
+        const trend = { improving: "improving", worsening: "worsening", stable: "stable", unknown: "" }[kpi.trend] || "";
+        return '<div class="ec-sec"><p class="ep-sec-title">Latest measurement</p><div class="ec-kpi"><strong>' + (kpi.latest ? escapeHtml(cardNumber(kpi.latest.value) + unit) : "No measurement") + '</strong>' +
+          '<span>' + escapeHtml([kpi.latest ? "on " + cardDate(kpi.latest.measuredAt) : "", typeof kpi.changePercent === "number" ? (kpi.changePercent > 0 ? "+" : "") + cardNumber(kpi.changePercent) + " %" : "", trend, kpi.targetMet === true ? "target met" : kpi.targetMet === false ? "target not met" : "", kpi.stale ? "old measurement" : ""].filter(Boolean).join(" · ")) + '</span></div></div>';
       }
 
       function cardMissionHtml(ctx) {
@@ -4682,7 +4698,7 @@ ${VITAMIN_PLAY_TOKENS}
         if (!mission || !(mission.okrs || []).length) return "";
         return '<div class="ec-sec"><p class="ep-sec-title">OKR · ' + mission.okrs.length + '</p>' + mission.okrs.map((okr) => {
           const percent = typeof okr.progress === "number" ? Math.round(Math.max(0, Math.min(1, okr.progress)) * 100) : undefined;
-          return '<div class="ec-kr"><div class="ec-kr-top"><button type="button" class="ec-linkish" data-ec="openEntity" data-target="okr:' + escapeAttr(okr.id) + '">' + escapeHtml(okr.label) + '</button>' + (okr.atRisk ? '<span class="ep-pill warn">À risque</span>' : "") + '</div>' +
+          return '<div class="ec-kr"><div class="ec-kr-top"><button type="button" class="ec-linkish" data-ec="openEntity" data-target="okr:' + escapeAttr(okr.id) + '">' + escapeHtml(okr.label) + '</button>' + (okr.atRisk ? '<span class="ep-pill warn">At risk</span>' : "") + '</div>' +
             (percent === undefined ? "" : '<div class="ec-bar"><i style="width:' + percent + '%"></i></div><small>' + percent + ' %</small>') + '</div>';
         }).join("") + '</div>';
       }
@@ -4713,7 +4729,7 @@ ${VITAMIN_PLAY_TOKENS}
         }
         const markdown = body.join(NL).trim();
         if (!markdown) return "";
-        return '<div class="ec-sec"><p class="ep-sec-title">' + escapeHtml(lines[start].replace(/^#+ /, "")) + '</p><div class="ec-excerpt ep-doc">' + mdToHtml(markdown) + '</div><button type="button" class="ec-linkish" data-ep-tab="content" data-ref="' + escapeAttr(entityPanelUi.ref || "") + '">Lire toute la page →</button></div>';
+        return '<div class="ec-sec"><p class="ep-sec-title">' + escapeHtml(lines[start].replace(/^#+ /, "")) + '</p><div class="ec-excerpt ep-doc">' + mdToHtml(markdown) + '</div><button type="button" class="ec-linkish" data-ep-tab="content" data-ref="' + escapeAttr(entityPanelUi.ref || "") + '">Read the whole page →</button></div>';
       }
 
       // The start of the main page (YAML header and repeated title removed), so
@@ -4732,7 +4748,7 @@ ${VITAMIN_PLAY_TOKENS}
         }
         const markdown = body.join(NL).trim();
         if (!markdown || markdown === String(ctx.entity.description || "").trim()) return "";
-        return '<div class="ec-sec"><p class="ep-sec-title">Extrait de la page</p><div class="ec-excerpt ep-doc">' + mdToHtml(markdown) + '</div><button type="button" class="ec-linkish" data-ep-tab="content" data-ref="' + escapeAttr(ref) + '">Lire toute la page →</button></div>';
+        return '<div class="ec-sec"><p class="ep-sec-title">Page excerpt</p><div class="ec-excerpt ep-doc">' + mdToHtml(markdown) + '</div><button type="button" class="ec-linkish" data-ep-tab="content" data-ref="' + escapeAttr(ref) + '">Read the whole page →</button></div>';
       }
 
       function cardTypeBlocks(ref, ctx, wikiPages, related, used) {
@@ -4766,26 +4782,26 @@ ${VITAMIN_PLAY_TOKENS}
         }
         if (groups.size) {
           const sorted = [...groups].sort((a, b) => b[1].length - a[1].length).slice(0, 6);
-          html += '<div class="ec-sec"><p class="ep-sec-title">Lié à</p>' + sorted.map(([label, entries]) => '<div class="ec-rel"><span>' + escapeHtml(label) + '</span>' + cardChips(entries) + '</div>').join("") +
-            (groups.size > 6 ? '<button type="button" class="ec-linkish" data-ep-tab="relations" data-ref="' + escapeAttr(ref) + '">Voir tous les liens →</button>' : "") + '</div>';
+          html += '<div class="ec-sec"><p class="ep-sec-title">Related to</p>' + sorted.map(([label, entries]) => '<div class="ec-rel"><span>' + escapeHtml(label) + '</span>' + cardChips(entries) + '</div>').join("") +
+            (groups.size > 6 ? '<button type="button" class="ec-linkish" data-ep-tab="relations" data-ref="' + escapeAttr(ref) + '">See all links →</button>' : "") + '</div>';
         }
         const tasks = (Array.isArray(ctx.tasks) ? ctx.tasks : []).filter((task) => task.status !== "done");
         if (tasks.length) {
-          html += '<div class="ec-sec"><p class="ep-sec-title">À faire · ' + tasks.length + '</p>' + tasks.slice(0, 3).map((task) =>
-            '<div class="ec-row"><span class="ec-row-icon">○</span><div><strong>' + escapeHtml(task.title || "") + '</strong><small>' + escapeHtml([taskStatusLabel(task.status), task.priority && task.priority !== "medium" ? ({ critical: "Critique", high: "Haute", low: "Basse" }[task.priority] || task.priority) : "", task.deadline ? cardDate(task.deadline) : ""].filter(Boolean).join(" · ")) + '</small></div></div>').join("") +
-            (tasks.length > 3 ? '<p class="ec-note">+ ' + (tasks.length - 3) + ' autres tâches ouvertes</p>' : "") + '</div>';
+          html += '<div class="ec-sec"><p class="ep-sec-title">To do · ' + tasks.length + '</p>' + tasks.slice(0, 3).map((task) =>
+            '<div class="ec-row"><span class="ec-row-icon">○</span><div><strong>' + escapeHtml(task.title || "") + '</strong><small>' + escapeHtml([taskStatusLabel(task.status), task.priority && task.priority !== "medium" ? ({ critical: "Critical", high: "High", low: "Low" }[task.priority] || task.priority) : "", task.deadline ? cardDate(task.deadline) : ""].filter(Boolean).join(" · ")) + '</small></div></div>').join("") +
+            (tasks.length > 3 ? '<p class="ec-note">+ ' + (tasks.length - 3) + ' more open tasks</p>' : "") + '</div>';
         }
         const attention = [...(Array.isArray(ctx.risks) ? ctx.risks : []).map((item) => ["▲", "Risque", item]), ...(Array.isArray(ctx.questions) ? ctx.questions : []).map((item) => ["?", "Question", item])];
         if (attention.length) {
-          html += '<div class="ec-sec"><p class="ep-sec-title">Points d’attention · ' + attention.length + '</p>' + attention.slice(0, 4).map(([icon, label, item]) =>
+          html += '<div class="ec-sec"><p class="ep-sec-title">Points of attention · ' + attention.length + '</p>' + attention.slice(0, 4).map(([icon, label, item]) =>
             '<div class="ec-row"><span class="ec-row-icon' + (icon === "▲" ? " risk" : "") + '">' + icon + '</span><div><strong>' + escapeHtml(item.title || "") + '</strong><small>' + escapeHtml(label + (item.createdAt ? " · " + cardDate(item.createdAt) : "")) + '</small></div></div>').join("") + '</div>';
         }
         const decisions = Array.isArray(ctx.decisions) ? ctx.decisions : [];
         if (decisions.length) {
-          html += '<div class="ec-sec"><p class="ep-sec-title">Dernières décisions</p>' + decisions.slice(0, 2).map((item) =>
+          html += '<div class="ec-sec"><p class="ep-sec-title">Latest decisions</p>' + decisions.slice(0, 2).map((item) =>
             '<div class="ec-row"><span class="ec-row-icon">◆</span><div><strong>' + escapeHtml(item.title || "") + '</strong><small>' + escapeHtml(cardDate(item.createdAt)) + '</small></div></div>').join("") + '</div>';
         }
-        return html || '<div class="ec-sec"><p class="ec-note">Rien d’autre pour l’instant. Ajoute une note ou une capture pour enrichir cette fiche.</p></div>';
+        return html || '<div class="ec-sec"><p class="ec-note">Nothing else yet. Add a note or a capture to enrich this card.</p></div>';
       }
 
       function cardActivityHtml(ref, ctx) {
@@ -4798,12 +4814,12 @@ ${VITAMIN_PLAY_TOKENS}
         }
         if (captures.length) {
           html += '<div class="ec-sec"><p class="ep-sec-title">Captures · ' + captures.length + '</p>' + captures.slice(0, 8).map((capture) =>
-            '<div class="ep-capture"><b>' + escapeHtml(capture.title) + '</b><span>' + escapeHtml([capture.contentType, cardDate(capture.createdAt)].filter(Boolean).join(" · ")) + '</span>' + (capture.path ? '<button type="button" class="ec-linkish" data-ec="openCapture" data-path="' + escapeAttr(capture.path) + '">Ouvrir ↗</button>' : "") + '</div>').join("") + '</div>';
+            '<div class="ep-capture"><b>' + escapeHtml(capture.title) + '</b><span>' + escapeHtml([capture.contentType, cardDate(capture.createdAt)].filter(Boolean).join(" · ")) + '</span>' + (capture.path ? '<button type="button" class="ec-linkish" data-ec="openCapture" data-path="' + escapeAttr(capture.path) + '">Open ↗</button>' : "") + '</div>').join("") + '</div>';
         }
-        return html || '<div class="ec-sec"><p class="ec-note">Aucune observation ni capture rattachée.</p></div>';
+        return html || '<div class="ec-sec"><p class="ec-note">No observation or capture attached.</p></div>';
       }
 
-      const TASK_STATUS_FR = { open: "À faire", ready: "Prête à démarrer", in_progress: "En cours", pending: "À clarifier", candidate: "À valider", blocked: "En attente", done: "Terminée" };
+      const TASK_STATUS_FR = { open: "To do", ready: "Ready to start", in_progress: "In progress", pending: "To clarify", candidate: "To validate", blocked: "Waiting", done: "Done" };
       const taskStatusLabel = (status) => TASK_STATUS_FR[status] || String(status || "");
       function setMemoryLayoutGraph() { memoryExplorer?.setLayout?.("graph"); }
 
@@ -4831,19 +4847,19 @@ ${VITAMIN_PLAY_TOKENS}
         html += '<div class="ec-head">' +
           '<div class="ec-top"><span class="ep-kind"><i class="ep-dot" style="background:' + escapeAttr(entityKindColor(entity.kind)) + '"></i>' + escapeHtml(cardKindLabel(entity.kind)) + '</span>' +
           (status ? '<span class="ep-pill ' + statusClass + '"><i></i>' + escapeHtml(CARD_STATUS_LABELS[status] || status) + '</span>' : "") + '<span class="ec-grow"></span>' +
-          '<button type="button" class="ec-icon" data-ec="edit" data-ref="' + escapeAttr(ref) + '" title="Modifier" aria-label="Modifier">✎</button>' +
-          '<button type="button" class="ec-icon" data-ec="focus" data-ref="' + escapeAttr(ref) + '" title="Voir dans le graphe" aria-label="Voir dans le graphe">◎</button>' +
-          '<button type="button" class="ec-icon" data-ec="perimeter" data-ref="' + escapeAttr(ref) + '" title="Afficher le périmètre dans le graphe" aria-label="Afficher le périmètre">⊙</button>' +
-          (primaryWikiPage ? '<button type="button" class="ec-icon" data-ec="openWikiPage" data-path="' + escapeAttr(primaryWikiPage.absolutePath) + '" title="Ouvrir la page Markdown" aria-label="Ouvrir la page Markdown">↗</button>' : "") +
-          '<details class="ec-more-menu"><summary class="ec-icon" title="Plus d’actions" aria-label="Plus d’actions">⋯</summary><div class="ec-menu">' +
-          '<button type="button" class="ec-menu-item" data-ec="workspace" data-ref="' + escapeAttr(ref) + '">Espace de travail</button>' +
-          '<button type="button" class="ec-menu-item" data-ec="note" data-ref="' + escapeAttr(ref) + '">Ajouter une note</button>' +
-          '<button type="button" class="ec-menu-item" data-ec="capture" data-ref="' + escapeAttr(ref) + '">Ajouter une capture</button></div></details></div>' +
+          '<button type="button" class="ec-icon" data-ec="edit" data-ref="' + escapeAttr(ref) + '" title="Edit" aria-label="Edit">✎</button>' +
+          '<button type="button" class="ec-icon" data-ec="focus" data-ref="' + escapeAttr(ref) + '" title="Show in the graph" aria-label="Show in the graph">◎</button>' +
+          '<button type="button" class="ec-icon" data-ec="perimeter" data-ref="' + escapeAttr(ref) + '" title="Show the perimeter in the graph" aria-label="Show the perimeter">⊙</button>' +
+          (primaryWikiPage ? '<button type="button" class="ec-icon" data-ec="openWikiPage" data-path="' + escapeAttr(primaryWikiPage.absolutePath) + '" title="Open the Markdown page" aria-label="Open the Markdown page">↗</button>' : "") +
+          '<details class="ec-more-menu"><summary class="ec-icon" title="More actions" aria-label="More actions">⋯</summary><div class="ec-menu">' +
+          '<button type="button" class="ec-menu-item" data-ec="workspace" data-ref="' + escapeAttr(ref) + '">Workspace</button>' +
+          '<button type="button" class="ec-menu-item" data-ec="note" data-ref="' + escapeAttr(ref) + '">Add a note</button>' +
+          '<button type="button" class="ec-menu-item" data-ec="capture" data-ref="' + escapeAttr(ref) + '">Add a capture</button></div></details></div>' +
           '<h3 class="ec-title">' + escapeHtml(entity.label || entity.id) + '</h3>' +
-          (description ? '<p class="ec-lead' + (long && !ui.descExpanded ? " clamped" : "") + '">' + escapeHtml(description) + '</p>' + (long ? '<button type="button" class="ec-linkish" data-ec="toggleDesc" data-ref="' + escapeAttr(ref) + '">' + (ui.descExpanded ? "Afficher moins" : "Afficher plus") + '</button>' : "") : "") +
+          (description ? '<p class="ec-lead' + (long && !ui.descExpanded ? " clamped" : "") + '">' + escapeHtml(description) + '</p>' + (long ? '<button type="button" class="ec-linkish" data-ec="toggleDesc" data-ref="' + escapeAttr(ref) + '">' + (ui.descExpanded ? "Show less" : "Show more") + '</button>' : "") : "") +
           '<div class="ec-facts">' + cardFacts(ctx).map((fact) => '<span class="ec-fact">' + escapeHtml(fact) + '</span>').join("") + '</div>' +
           '</div>';
-        const tabs = [["synthesis", "Synthèse"], ["relations", "Liens", relations.length], ["activity", "Activité", activityCount]];
+        const tabs = [["synthesis", "Summary"], ["relations", "Links", relations.length], ["activity", "Activity", activityCount]];
         if (wikiPages.length) tabs.push(["content", "Document", wikiPages.length > 1 ? wikiPages.length : undefined]);
         html += '<div class="ep-tabs ec-tabs" role="tablist">' + tabs.map((tab) =>
           '<button class="ep-tab' + (ui.tab === tab[0] ? " active" : "") + '" role="tab" aria-selected="' + (ui.tab === tab[0]) + '" data-ep-tab="' + escapeAttr(tab[0]) + '" data-ref="' + escapeAttr(ref) + '">' + escapeHtml(tab[1]) +
@@ -4854,7 +4870,7 @@ ${VITAMIN_PLAY_TOKENS}
         else if (ui.tab === "activity") html += cardActivityHtml(ref, ctx);
         else html += cardSynthesisHtml(ref, ctx, wikiPages);
         html += '</div>';
-        html += '<div class="ec-foot"><span>' + (s.relatedEntities || 0) + ' liens</span><span>' + (s.observations || 0) + ' observations</span><span>' + (s.captures || 0) + ' captures</span>' + (s.tasks ? '<span>' + s.tasks + ' tâches</span>' : "") + '</div>';
+        html += '<div class="ec-foot"><span>' + (s.relatedEntities || 0) + ' liens</span><span>' + (s.observations || 0) + ' observations</span><span>' + (s.captures || 0) + ' captures</span>' + (s.tasks ? '<span>' + s.tasks + ' tasks</span>' : "") + '</div>';
         html += '</div>';
         return html;
       }
@@ -5010,16 +5026,16 @@ ${VITAMIN_PLAY_TOKENS}
             (page.absolutePath ? '<button class="ep-linkish" data-ec="openWikiPage" data-path="' + escapeAttr(page.absolutePath) + '" title="Open the Markdown file in the editor">Open ↗</button>' : "") +
             '</div>' +
             '<div class="ep-doc-wrap' + (long && !expanded ? " clamped" : "") + '"><div class="ep-doc">' + mdToHtml(cardDocBody(page.content)) + '</div></div>' +
-            (long ? '<button class="ep-linkish" data-ec="toggleDoc" data-doc="' + escapeAttr(key) + '" data-ref="' + escapeAttr(ref) + '">' + (expanded ? "Réduire" : "Tout afficher") + '</button>' : "") +
+            (long ? '<button class="ep-linkish" data-ec="toggleDoc" data-doc="' + escapeAttr(key) + '" data-ref="' + escapeAttr(ref) + '">' + (expanded ? "Collapse" : "Show all") + '</button>' : "") +
             (page.truncated ? '<p class="summary" style="margin:4px 0 0">Content truncated — open the file for the full page.</p>' : "") +
             '</div>';
         }).join("") + '</div>';
       }
 
-      // Liens tab (prototypes/ui-proposals.html, screen 4): links grouped by
+      // Links tab (prototypes/ui-proposals.html, screen 4): links grouped by
       // meaning, and a composer that reads as the sentence it creates:
-      // « this entity · link · other entity », ⇄ to swap the direction.
-      const LINK_VERBS = { part_of: "fait partie de", contains: "contient", owns: "possède", owned_by: "est possédé par", scoped_to: "est rattaché à", depends_on: "dépend de", related_to: "est lié à", contributor_to: "est membre de", manager: "manage", contact_for: "est le contact de", requested_by: "est demandé par", reported_by: "est rapporté par", informs: "éclaire", informs_mission: "éclaire la mission", contributes_to: "contribue à", drives: "pilote", supports: "soutient", blocks: "bloque", impacts: "impacte", implements: "implémente", owner: "est responsable de", expert_on: "est expert de", stakeholder_of: "est partie prenante de", decision_maker_for: "décide pour", reviewer: "relit", has_okr: "a pour OKR", has_repository: "a pour dépôt", measured_by: "est mesuré par", validates: "valide", supersedes: "remplace", applies_practice: "applique", tracks_progress_for: "suit", discussed_in: "est discuté dans", development_area: "a pour axe de développement", subject: "a pour sujet" };
+      // "this entity · link · other entity", ⇄ to swap the direction.
+      const LINK_VERBS = { part_of: "is part of", contains: "contains", owns: "owns", owned_by: "is owned by", scoped_to: "is attached to", depends_on: "depends on", related_to: "is related to", contributor_to: "is a member of", manager: "manages", contact_for: "is the contact for", requested_by: "is requested by", reported_by: "is reported by", informs: "informs", informs_mission: "informs the mission", contributes_to: "contributes to", drives: "drives", supports: "supports", blocks: "blocks", impacts: "impacts", implements: "implements", owner: "is responsible for", expert_on: "is an expert on", stakeholder_of: "is a stakeholder of", decision_maker_for: "decides for", reviewer: "reviews", has_okr: "has the OKR", has_repository: "has the repository", measured_by: "is measured by", validates: "validates", supersedes: "supersedes", applies_practice: "applies", tracks_progress_for: "tracks", discussed_in: "is discussed in", development_area: "has the development area", subject: "has the subject" };
       const linkVerb = (type) => LINK_VERBS[type] || String(type || "").replace(/_/g, " ");
       const LINK_WORK_KINDS = ["project", "feature", "initiative", "discovery"];
 
@@ -5027,35 +5043,35 @@ ${VITAMIN_PLAY_TOKENS}
       function usualLinks(selfKind, targetKind) {
         const links = [];
         const add = (label, type, out) => { if (!links.some((link) => link[1] === type && link[2] === out)) links.push([label, type, out]); };
-        if (["domain", "subdomain"].includes(selfKind) && ["subdomain", "team", "product"].includes(targetKind)) add("contient", "contains", true);
-        if (["domain", "subdomain"].includes(targetKind)) add("fait partie de", "part_of", true);
+        if (["domain", "subdomain"].includes(selfKind) && ["subdomain", "team", "product"].includes(targetKind)) add("contains", "contains", true);
+        if (["domain", "subdomain"].includes(targetKind)) add("is part of", "part_of", true);
         if (targetKind === "person") {
-          if (selfKind === "team") { add("a pour membre", "contributor_to", false); add("a pour manager", "manager", false); }
-          if (selfKind === "feature_request") add("demandée par", "requested_by", true);
-          if (selfKind === "insight") add("rapporté par", "reported_by", true);
-          add("a pour responsable", "owner", false); add("a pour contact", "contact_for", false);
+          if (selfKind === "team") { add("has the member", "contributor_to", false); add("has the manager", "manager", false); }
+          if (selfKind === "feature_request") add("requested by", "requested_by", true);
+          if (selfKind === "insight") add("reported by", "reported_by", true);
+          add("has the owner", "owner", false); add("has the contact", "contact_for", false);
         }
         if (selfKind === "person") {
-          if (targetKind === "team") { add("membre de", "contributor_to", true); add("manage", "manager", true); }
-          if (targetKind === "feature_request") add("a demandé", "requested_by", false);
-          add("responsable de", "owner", true); add("contribue à", "contributor_to", true); add("expert de", "expert_on", true);
+          if (targetKind === "team") { add("member of", "contributor_to", true); add("manages", "manager", true); }
+          if (targetKind === "feature_request") add("requested", "requested_by", false);
+          add("responsible for", "owner", true); add("contributes to", "contributor_to", true); add("expert on", "expert_on", true);
         }
-        if (targetKind === "team" && ["product", "repository", ...LINK_WORK_KINDS].includes(selfKind)) add("porté par", "owns", false);
-        if (selfKind === "team" && ["product", "repository", ...LINK_WORK_KINDS, "feature_request"].includes(targetKind)) add(targetKind === "product" ? "possède" : "porte", "owns", true);
-        if (targetKind === "product" && ["feature", "repository"].includes(selfKind)) add("fait partie de", "part_of", true);
-        if (selfKind === "product" && ["feature", "repository"].includes(targetKind)) add("contient", "contains", true);
-        if (LINK_WORK_KINDS.includes(selfKind) && ["product", "team", "project", "initiative"].includes(targetKind)) add("rattaché à", "scoped_to", true);
-        if (selfKind === "feature" && targetKind === "feature_request") add("implémente", "implements", true);
-        if (selfKind === "feature_request" && targetKind === "feature") add("traitée par", "implements", false);
-        if (selfKind === "mission" && targetKind === "okr") add("a pour OKR", "has_okr", true);
-        if (selfKind === "okr" && targetKind === "mission") add("OKR de", "has_okr", false);
-        if (targetKind === "kpi") add("mesuré par", "measured_by", true);
-        if (["okr", "mission", "initiative"].includes(targetKind)) add("contribue à", "contributes_to", true);
-        if (targetKind === "practice") add("applique", "applies_practice", true);
-        if (targetKind === "insight") add("éclairé par", "informs", false);
-        if (selfKind === "insight") add("éclaire", "informs", true);
-        add("dépend de", "depends_on", true);
-        add("lié à", "related_to", true);
+        if (targetKind === "team" && ["product", "repository", ...LINK_WORK_KINDS].includes(selfKind)) add("owned by", "owns", false);
+        if (selfKind === "team" && ["product", "repository", ...LINK_WORK_KINDS, "feature_request"].includes(targetKind)) add(targetKind === "product" ? "owns" : "owns", "owns", true);
+        if (targetKind === "product" && ["feature", "repository"].includes(selfKind)) add("is part of", "part_of", true);
+        if (selfKind === "product" && ["feature", "repository"].includes(targetKind)) add("contains", "contains", true);
+        if (LINK_WORK_KINDS.includes(selfKind) && ["product", "team", "project", "initiative"].includes(targetKind)) add("attached to", "scoped_to", true);
+        if (selfKind === "feature" && targetKind === "feature_request") add("implements", "implements", true);
+        if (selfKind === "feature_request" && targetKind === "feature") add("handled by", "implements", false);
+        if (selfKind === "mission" && targetKind === "okr") add("has the OKR", "has_okr", true);
+        if (selfKind === "okr" && targetKind === "mission") add("OKR of", "has_okr", false);
+        if (targetKind === "kpi") add("measured by", "measured_by", true);
+        if (["okr", "mission", "initiative"].includes(targetKind)) add("contributes to", "contributes_to", true);
+        if (targetKind === "practice") add("applies", "applies_practice", true);
+        if (targetKind === "insight") add("informed by", "informs", false);
+        if (selfKind === "insight") add("informs", "informs", true);
+        add("depends on", "depends_on", true);
+        add("related to", "related_to", true);
         return links.slice(0, 5);
       }
 
@@ -5074,7 +5090,7 @@ ${VITAMIN_PLAY_TOKENS}
           ...entity,
           parent: parentOf(entity),
           linked: linked.has(entity.ref),
-          why: linked.has(entity.ref) ? "déjà lié" : cited.has(entity.ref) ? "cité dans une capture" : entity.parentId && (entity.parentId === self.parentId || entity.parentId === selfId) ? "même rattachement" : recent.includes(entity.ref) ? "consulté récemment" : ""
+          why: linked.has(entity.ref) ? "already linked" : cited.has(entity.ref) ? "cited in a capture" : entity.parentId && (entity.parentId === self.parentId || entity.parentId === selfId) ? "same parent" : recent.includes(entity.ref) ? "viewed recently" : ""
         }));
       }
 
@@ -5087,17 +5103,17 @@ ${VITAMIN_PLAY_TOKENS}
         const chip = (entry) => '<i class="ep-dot" style="background:' + escapeAttr(entityKindColor(entry.kind)) + '"></i><span>' + escapeHtml(entry.label) + '</span>';
         const usual = target ? usualLinks(selfKind, target.kind) : [];
         const relLabel = link.type ? (usual.find((entry) => entry[1] === link.type && entry[2] === link.out) || [])[0] || (link.out ? linkVerb(link.type) : linkVerb(link.type) + " (inverse)") : "";
-        const allLinksHtml = '<div class="lk-relall">' + RELATION_TYPE_GROUPS.map(([group, types]) => '<div class="lk-relgroup"><span>' + escapeHtml({ Structure: "Structure", Work: "Travail", People: "Personnes", "Practice & mission": "Pratique et mission" }[group] || group) + '</span><div class="lk-relchips">' + types.map((type) => '<button type="button" class="lk-relchip' + (link.type === type ? " on" : "") + '" data-lk-type="' + escapeAttr(type) + '" data-lk-out="true">' + escapeHtml(linkVerb(type)) + '</button>').join("") + '</div></div>').join("") + '</div>';
+        const allLinksHtml = '<div class="lk-relall">' + RELATION_TYPE_GROUPS.map(([group, types]) => '<div class="lk-relgroup"><span>' + escapeHtml({ Structure: "Structure", Work: "Work", People: "People", "Practice & mission": "Practice & mission" }[group] || group) + '</span><div class="lk-relchips">' + types.map((type) => '<button type="button" class="lk-relchip' + (link.type === type ? " on" : "") + '" data-lk-type="' + escapeAttr(type) + '" data-lk-out="true">' + escapeHtml(linkVerb(type)) + '</button>').join("") + '</div></div>').join("") + '</div>';
         let html = '<div class="lk-composer" data-detail-transient>' +
-          '<div class="lk-head"><strong>Ajouter un lien</strong><button type="button" class="ec-icon" data-ec="toggleComposer" data-ref="' + escapeAttr(ref) + '" title="Annuler" aria-label="Annuler">✕</button></div>' +
-          '<div class="lk-sentence" aria-label="Lien à créer">' +
+          '<div class="lk-head"><strong>Add a link</strong><button type="button" class="ec-icon" data-ec="toggleComposer" data-ref="' + escapeAttr(ref) + '" title="Cancel" aria-label="Cancel">✕</button></div>' +
+          '<div class="lk-sentence" aria-label="Link to create">' +
             '<span class="lk-ent lk-self">' + chip({ kind: selfKind, label: selfLabel }) + '</span>' +
-            '<button type="button" class="lk-rel' + (link.type ? " set" : "") + '" data-lk="rel" aria-expanded="' + Boolean(link.relOpen || (target && !link.type)) + '">' + escapeHtml(link.type ? relLabel : "choisir un lien") + ' ▾</button>' +
-            '<button type="button" class="lk-ent lk-target' + (target ? "" : " empty") + '" data-lk="target">' + (target ? chip(target) : "choisir une entité ▾") + '</button>' +
-            '<button type="button" class="ec-icon lk-swap" data-lk="swap" title="Inverser le sens" aria-label="Inverser le sens"' + (link.type ? "" : " disabled") + '>⇄</button>' +
+            '<button type="button" class="lk-rel' + (link.type ? " set" : "") + '" data-lk="rel" aria-expanded="' + Boolean(link.relOpen || (target && !link.type)) + '">' + escapeHtml(link.type ? relLabel : "choose a link") + ' ▾</button>' +
+            '<button type="button" class="lk-ent lk-target' + (target ? "" : " empty") + '" data-lk="target">' + (target ? chip(target) : "choose an entity ▾") + '</button>' +
+            '<button type="button" class="ec-icon lk-swap" data-lk="swap" title="Reverse the direction" aria-label="Reverse the direction"' + (link.type ? "" : " disabled") + '>⇄</button>' +
           '</div>';
         if (!target && link.relOpen) {
-          html += '<div class="lk-relpicker"><p class="ep-sec-title">Type de lien</p>' + allLinksHtml + '<p class="ec-note">Choisis ensuite l’entité à relier ; les liens habituels entre les deux types seront proposés.</p></div>';
+          html += '<div class="lk-relpicker"><p class="ep-sec-title">Link type</p>' + allLinksHtml + '<p class="ec-note">Then choose the entity to link; the usual links between the two types are proposed.</p></div>';
         }
         if (!target) {
           const query = normalizeFilterText(link.query.trim());
@@ -5108,17 +5124,17 @@ ${VITAMIN_PLAY_TOKENS}
           if (suggested.length) list = suggested;
           list.sort((a, b) => (normalizeFilterText(a.label).indexOf(query) - normalizeFilterText(b.label).indexOf(query)) || a.label.localeCompare(b.label, "fr"));
           html += '<div class="lk-picker">' +
-            '<input class="control" type="search" id="lkSearch" data-lk="search" placeholder="Chercher une équipe, un produit, une personne…" value="' + escapeAttr(link.query) + '" autocomplete="off" aria-label="Chercher une entité">' +
-            '<div class="lk-kinds">' + ['<button type="button" class="lk-kind' + (!link.kind ? " on" : "") + '" data-lk-kind="">Tous</button>'].concat(kinds.map((kind) => '<button type="button" class="lk-kind' + (link.kind === kind ? " on" : "") + '" data-lk-kind="' + escapeAttr(kind) + '"><i class="ep-dot" style="background:' + escapeAttr(entityKindColor(kind)) + '"></i>' + escapeHtml(cardKindLabel(kind)) + '</button>')).join("") + '</div>' +
-            '<p class="ep-sec-title">' + (suggested.length ? "Suggestions" : list.length + (list.length > 1 ? " entités" : " entité")) + '</p>' +
+            '<input class="control" type="search" id="lkSearch" data-lk="search" placeholder="Search a team, a product, a person…" value="' + escapeAttr(link.query) + '" autocomplete="off" aria-label="Search an entity">' +
+            '<div class="lk-kinds">' + ['<button type="button" class="lk-kind' + (!link.kind ? " on" : "") + '" data-lk-kind="">All</button>'].concat(kinds.map((kind) => '<button type="button" class="lk-kind' + (link.kind === kind ? " on" : "") + '" data-lk-kind="' + escapeAttr(kind) + '"><i class="ep-dot" style="background:' + escapeAttr(entityKindColor(kind)) + '"></i>' + escapeHtml(cardKindLabel(kind)) + '</button>')).join("") + '</div>' +
+            '<p class="ep-sec-title">' + (suggested.length ? "Suggestions" : list.length + (list.length > 1 ? " entities" : " entity")) + '</p>' +
             '<div class="lk-results">' + (list.slice(0, 40).map((entry) => '<button type="button" class="lk-result" data-lk-pick="' + escapeAttr(entry.ref) + '"><i class="ep-dot" style="background:' + escapeAttr(entityKindColor(entry.kind)) + '"></i><span class="lk-result-main"><strong>' + highlightFilterText(entry.label, query) + '</strong><small>' + escapeHtml(cardKindLabel(entry.kind) + (entry.parent ? " · " + entry.parent : "")) + '</small></span>' + (entry.why ? '<span class="lk-why">' + escapeHtml(entry.why) + '</span>' : "") + '</button>').join("") ||
-              '<p class="ec-note">Aucune entité ne correspond.</p>') +
-            (list.length > 40 ? '<p class="ec-note">… ' + (list.length - 40) + ' autres : affine la recherche</p>' : "") + '</div></div>';
+              '<p class="ec-note">No entity matches.</p>') +
+            (list.length > 40 ? '<p class="ec-note">… ' + (list.length - 40) + ' more: refine the search</p>' : "") + '</div></div>';
         } else if (!link.type || link.relOpen) {
-          const article = ["person", "feature", "feature_request", "discovery", "initiative", "mission", "practice"].includes(target.kind) ? "une " : "un ";
-          html += '<div class="lk-relpicker"><p class="ep-sec-title">Liens habituels avec ' + escapeHtml(article + cardKindLabel(target.kind).toLowerCase()) + '</p><div class="lk-relchips">' +
+          const article = ["person", "feature", "feature_request", "discovery", "initiative", "mission", "practice"].includes(target.kind) ? "a " : "a ";
+          html += '<div class="lk-relpicker"><p class="ep-sec-title">Usual links with ' + escapeHtml(article + cardKindLabel(target.kind).toLowerCase()) + '</p><div class="lk-relchips">' +
             usual.map(([label, type, out]) => '<button type="button" class="lk-relchip' + (link.type === type && link.out === out ? " on" : "") + '" data-lk-type="' + escapeAttr(type) + '" data-lk-out="' + out + '">' + escapeHtml(label) + '</button>').join("") + '</div>' +
-            '<details class="lk-more"' + (link.type && !usual.some((entry) => entry[1] === link.type) ? " open" : "") + '><summary>Autre type de lien</summary>' + allLinksHtml + '</details></div>';
+            '<details class="lk-more"' + (link.type && !usual.some((entry) => entry[1] === link.type) ? " open" : "") + '><summary>Other link type</summary>' + allLinksHtml + '</details></div>';
         }
         if (target && link.type) {
           const source = link.out ? ref : target.ref, destination = link.out ? target.ref : ref;
@@ -5127,9 +5143,9 @@ ${VITAMIN_PLAY_TOKENS}
             const from = relation.sourceKind + ":" + relation.sourceId, to = relation.targetKind + ":" + relation.targetId;
             return relation.relationType === link.type && ((from === source && to === destination) || (from === destination && to === source));
           });
-          html += '<div class="lk-recap' + (existing ? " warn" : "") + '"><span>' + (existing ? "⚠ Ce lien existe déjà : " : "✓ ") + '<strong>' + escapeHtml(sourceLabel) + '</strong> <em>' + escapeHtml(linkVerb(link.type)) + '</em> <strong>' + escapeHtml(destinationLabel) + '</strong></span><small>' + escapeHtml(link.type) + '</small></div>' +
-            (link.noteOpen ? '<textarea id="ecLinkDescription" class="control" rows="2" maxlength="1000" placeholder="Pourquoi ce lien ? Ex. « membre de l’équipe depuis 2025 »">' + escapeHtml(link.note || "") + '</textarea>' : '<button type="button" class="ec-linkish" data-lk="note">＋ Ajouter une raison (facultatif)</button>') +
-            '<div class="lk-actions"><button type="button" class="action" data-ec="toggleComposer" data-ref="' + escapeAttr(ref) + '">Annuler</button><button type="button" class="action" data-ec="createRelation" data-more="1" data-ref="' + escapeAttr(ref) + '"' + (existing ? " disabled" : "") + '>Créer et en ajouter un autre</button><button type="button" class="action primary" data-ec="createRelation" data-ref="' + escapeAttr(ref) + '"' + (existing ? " disabled" : "") + '>Créer le lien</button></div>';
+          html += '<div class="lk-recap' + (existing ? " warn" : "") + '"><span>' + (existing ? "⚠ This link already exists: " : "✓ ") + '<strong>' + escapeHtml(sourceLabel) + '</strong> <em>' + escapeHtml(linkVerb(link.type)) + '</em> <strong>' + escapeHtml(destinationLabel) + '</strong></span><small>' + escapeHtml(link.type) + '</small></div>' +
+            (link.noteOpen ? '<textarea id="ecLinkDescription" class="control" rows="2" maxlength="1000" placeholder="Why this link? e.g. “team member since 2025”">' + escapeHtml(link.note || "") + '</textarea>' : '<button type="button" class="ec-linkish" data-lk="note">＋ Add a reason (optional)</button>') +
+            '<div class="lk-actions"><button type="button" class="action" data-ec="toggleComposer" data-ref="' + escapeAttr(ref) + '">Cancel</button><button type="button" class="action" data-ec="createRelation" data-more="1" data-ref="' + escapeAttr(ref) + '"' + (existing ? " disabled" : "") + '>Create and add another</button><button type="button" class="action primary" data-ec="createRelation" data-ref="' + escapeAttr(ref) + '"' + (existing ? " disabled" : "") + '>Create the link</button></div>';
         }
         return html + '</div>';
       }
@@ -5147,15 +5163,15 @@ ${VITAMIN_PLAY_TOKENS}
         }
         const ordered = [...groups.entries()].sort((left, right) => right[1].length - left[1].length || left[0].localeCompare(right[0], "fr"));
         let html = '<div class="ec-sec">' + (ui.composerOpen ? linkComposerHtml(ref, ctx) : "") +
-          '<div class="lk-listhead"><p class="ep-sec-title">Liens · ' + relations.length + '</p>' + (ui.composerOpen ? "" : '<button type="button" class="action" data-ec="toggleComposer" data-ref="' + escapeAttr(ref) + '">＋ Ajouter un lien</button>') + '</div>';
-        if (!ordered.length) html += '<p class="ec-note">Aucun lien pour l’instant.</p>';
+          '<div class="lk-listhead"><p class="ep-sec-title">Links · ' + relations.length + '</p>' + (ui.composerOpen ? "" : '<button type="button" class="action" data-ec="toggleComposer" data-ref="' + escapeAttr(ref) + '">＋ Add a link</button>') + '</div>';
+        if (!ordered.length) html += '<p class="ec-note">No link yet.</p>';
         html += ordered.map(([label, rows]) => '<div class="ec-rel"><span>' + escapeHtml(label) + (rows.length > 1 ? " · " + rows.length : "") + '</span><div class="lk-rows">' + rows.map(({ relation, other }) => {
           const info = entityShortInfo(other);
           const fullLabel = entityDisplayLabel(relation.sourceKind + ":" + relation.sourceId) + " —" + relation.relationType + "→ " + entityDisplayLabel(relation.targetKind + ":" + relation.targetId);
           return '<div class="lk-row"><i class="ep-dot" style="background:' + escapeAttr(entityKindColor(info.kind)) + '"></i>' +
             '<button type="button" class="ec-linkish lk-row-name" data-ec="openEntity" data-target="' + escapeAttr(other) + '">' + escapeHtml(info.label) + '</button>' +
-            '<small>' + escapeHtml(cardKindLabel(info.kind) + (relation.description ? " · « " + relation.description + " »" : "")) + '</small>' +
-            '<button type="button" class="lk-del" data-ec="deleteRelation" data-ref="' + escapeAttr(ref) + '" data-relation-id="' + escapeAttr(relation.id) + '" data-label="' + escapeAttr(fullLabel) + '" title="Supprimer ce lien" aria-label="Supprimer le lien avec ' + escapeAttr(info.label) + '">✕</button></div>';
+            '<small>' + escapeHtml(cardKindLabel(info.kind) + (relation.description ? " · “" + relation.description + "”" : "")) + '</small>' +
+            '<button type="button" class="lk-del" data-ec="deleteRelation" data-ref="' + escapeAttr(ref) + '" data-relation-id="' + escapeAttr(relation.id) + '" data-label="' + escapeAttr(fullLabel) + '" title="Delete this link" aria-label="Delete the link with ' + escapeAttr(info.label) + '">✕</button></div>';
         }).join("") + '</div></div>').join("");
         return html + '</div>';
       }
@@ -5628,12 +5644,12 @@ ${VITAMIN_PLAY_TOKENS}
       // groups, types and values; presets; types as chips grouped by family,
       // with › to pick values; relations and focus folded away.
       const FILTER_GROUPS = [
-        ["Organisation", ["domain", "subdomain", "team", "person", "oneagent"]],
-        ["Produit & delivery", ["product", "repository", "feature", "feature_request", "project", "discovery"]],
+        ["Organization", ["domain", "subdomain", "team", "person", "oneagent"]],
+        ["Product & delivery", ["product", "repository", "feature", "feature_request", "project", "discovery"]],
         ["Pilotage", ["initiative", "okr", "kpi", "mission", "practice"]],
-        ["Connaissance & suivi", null]
+        ["Knowledge & follow-up", null]
       ];
-      const FILTER_TYPE_LABELS = { domain: "Domaines", subdomain: "Sous-domaines", team: "Équipes", person: "Personnes", oneagent: "OneAgent", product: "Produits", repository: "Dépôts", feature: "Fonctionnalités", feature_request: "Demandes", project: "Projets", discovery: "Découvertes", initiative: "Initiatives", okr: "OKR", kpi: "KPI", mission: "Missions", practice: "Pratiques", insight: "Insights", concept: "Concepts", decision: "Décisions", question: "Questions", risk: "Risques", task: "Tâches", source: "Sources et captures" };
+      const FILTER_TYPE_LABELS = { domain: "Domains", subdomain: "Subdomains", team: "Teams", person: "People", oneagent: "OneAgent", product: "Products", repository: "Repositories", feature: "Features", feature_request: "Requests", problem: "Problems", project: "Projects", discovery: "Discoveries", initiative: "Initiatives", okr: "OKRs", kpi: "KPIs", mission: "Missions", practice: "Practices", insight: "Insights", concept: "Concepts", decision: "Decisions", question: "Questions", risk: "Risks", task: "Tasks", source: "Sources and captures" };
       const QUIET_FILTER_TYPES = ["source", "question", "concept", "discovery"];
       let graphFilterQuery = "";
       let graphFilterValuesType = "";
@@ -5654,8 +5670,8 @@ ${VITAMIN_PLAY_TOKENS}
         const name = filterTypeLabel(type);
         const label = query ? highlightFilterText(name, query) : escapeHtml(name);
         return '<span class="type-chip' + (on ? " on" : " off") + (partial ? " partial" : "") + '">' +
-          '<button type="button" class="type-chip-main" data-type-toggle="' + escapeAttr(type) + '" aria-pressed="' + on + '" title="' + (on ? "Masquer " : "Afficher ") + escapeAttr(name) + '"><i class="dot" style="background:' + escapeAttr(graphFilterSectionColor(type)) + '"></i><span>' + label + '</span><small>' + (partial ? checked + "/" + total : total) + '</small></button>' +
-          '<button type="button" class="type-chip-more" data-type-open="' + escapeAttr(type) + '" aria-label="Choisir des ' + escapeAttr(name.toLowerCase()) + '" title="Choisir des valeurs">›</button></span>';
+          '<button type="button" class="type-chip-main" data-type-toggle="' + escapeAttr(type) + '" aria-pressed="' + on + '" title="' + (on ? "Hide " : "Show ") + escapeAttr(name) + '"><i class="dot" style="background:' + escapeAttr(graphFilterSectionColor(type)) + '"></i><span>' + label + '</span><small>' + (partial ? checked + "/" + total : total) + '</small></button>' +
+          '<button type="button" class="type-chip-more" data-type-open="' + escapeAttr(type) + '" aria-label="Choose ' + escapeAttr(name.toLowerCase()) + '" title="Choose values">›</button></span>';
       }
 
       function highlightFilterText(text, query) {
@@ -5665,7 +5681,7 @@ ${VITAMIN_PLAY_TOKENS}
       }
 
       function graphMineNodes() {
-        return (state.graph.nodes || []).filter((node) => memoryExplorer?.matchesSearch?.(node, "moi:"));
+        return (state.graph.nodes || []).filter((node) => memoryExplorer?.matchesSearch?.(node, "me:"));
       }
 
       // What Moi found, by type, and whether the user's own person is known.
@@ -5675,9 +5691,9 @@ ${VITAMIN_PLAY_TOKENS}
         for (const node of mine) counts.set(graphViewType(node), (counts.get(graphViewType(node)) || 0) + 1);
         const found = [...counts].sort((a, b) => b[1] - a[1]).map(([type, count]) => count + " " + filterTypeLabel(type).toLowerCase()).join(", ");
         const self = (state.graph.nodes || []).some((node) => node.meta?.self);
-        return '<p class="filter-preset-help"><strong>Ce qui me concerne</strong> : ' + (found ? escapeHtml(found) + "." : "rien dans ce graphe pour l’instant.") +
-          ' Tes tâches, tes notes, ta mission et ses OKR' + (self ? ", ton périmètre et ce dont tu es responsable ou contributeur" : "") + '. Tes entretiens individuels et ton bilan sont dans la fiche de ta mission (onglet Document) et dans le tableau. Même chose que la recherche <code>moi:</code>.' +
-          (self ? "" : '<br><span class="filter-preset-warn">Ton identité n’est pas déclarée dans cette mémoire : ton périmètre de personne n’est pas inclus. Déclare-la avec <code>wm me set &lt;ta fiche personne&gt;</code>.</span>') + '</p>';
+        return '<p class="filter-preset-help"><strong>What concerns me</strong>: ' + (found ? escapeHtml(found) + "." : "nothing in this graph yet.") +
+          ' Your tasks, your notes, your mission and its OKRs' + (self ? ", your perimeter and what you own or contribute to" : "") + '. Your one-to-ones and your review are in your mission card (Document tab) and in the table. Same as the search <code>me:</code>.' +
+          (self ? "" : '<br><span class="filter-preset-warn">Your identity is not declared in this memory: your personal perimeter is not included. Declare it with <code>wm me set &lt;your person card&gt;</code>.</span>') + '</p>';
       }
 
       function graphFilterPresetState(types) {
@@ -5686,7 +5702,7 @@ ${VITAMIN_PLAY_TOKENS}
         const onlyGroup = (members) => types.every((type) => members.includes(type) === (activeGraphTypes.has(type) && !graphExcludedValues[type]?.size));
         return {
           all: allOn,
-          me: pinned.trim().toLowerCase() === "moi:",
+          me: ["me:", "moi:"].includes(pinned.trim().toLowerCase()),
           org: onlyGroup(FILTER_GROUPS[0][1]),
           product: onlyGroup(FILTER_GROUPS[1][1]),
           steer: onlyGroup(FILTER_GROUPS[2][1]),
@@ -5710,7 +5726,7 @@ ${VITAMIN_PLAY_TOKENS}
             graphDepth = 0;
             const mineTypes = new Set(graphMineNodes().map((node) => graphViewType(node)));
             showOnly((type) => !mineTypes.size || mineTypes.has(type));
-            memoryExplorer?.setPinnedSearch?.("moi:");
+            memoryExplorer?.setPinnedSearch?.("me:");
           }
           renderGraphFilterSurfaces();
           return;
@@ -5730,13 +5746,13 @@ ${VITAMIN_PLAY_TOKENS}
         const checked = graphCheckedCountForType(type);
         const name = filterTypeLabel(type);
         return '<div class="filter-values-page">' +
-          '<button type="button" class="filter-back" data-filter-back>‹ Tous les filtres</button>' +
-          '<p class="filter-values-title"><i class="dot" style="background:' + escapeAttr(graphFilterSectionColor(type)) + '"></i>' + escapeHtml(name) + ' <small>' + checked + ' / ' + values.length + ' affichés</small></p>' +
-          '<input class="control" type="search" data-filter-search="' + escapeAttr(type) + '" placeholder="Chercher dans ' + escapeAttr(name.toLowerCase()) + '…" value="' + escapeAttr(graphFilterSearches[type] || "") + '" aria-label="Chercher dans ' + escapeAttr(name.toLowerCase()) + '">' +
-          '<div class="filter-bulk"><button type="button" class="filter-link" data-filter-bulk="all" data-type="' + escapeAttr(type) + '">Tout cocher</button><button type="button" class="filter-link" data-filter-bulk="none" data-type="' + escapeAttr(type) + '">Tout décocher</button>' + (search ? '<button type="button" class="filter-link" data-filter-bulk="only" data-type="' + escapeAttr(type) + '">Seulement la recherche</button>' : "") + '</div>' +
+          '<button type="button" class="filter-back" data-filter-back>‹ All filters</button>' +
+          '<p class="filter-values-title"><i class="dot" style="background:' + escapeAttr(graphFilterSectionColor(type)) + '"></i>' + escapeHtml(name) + ' <small>' + checked + ' / ' + values.length + ' shown</small></p>' +
+          '<input class="control" type="search" data-filter-search="' + escapeAttr(type) + '" placeholder="Search in ' + escapeAttr(name.toLowerCase()) + '…" value="' + escapeAttr(graphFilterSearches[type] || "") + '" aria-label="Search in ' + escapeAttr(name.toLowerCase()) + '">' +
+          '<div class="filter-bulk"><button type="button" class="filter-link" data-filter-bulk="all" data-type="' + escapeAttr(type) + '">Select all</button><button type="button" class="filter-link" data-filter-bulk="none" data-type="' + escapeAttr(type) + '">Clear all</button>' + (search ? '<button type="button" class="filter-link" data-filter-bulk="only" data-type="' + escapeAttr(type) + '">Only the search</button>' : "") + '</div>' +
           '<div class="filter-values-list">' + (shown.slice(0, 400).map((value) =>
-            '<label class="filter-value-row"><input type="checkbox" data-filter-type="' + escapeAttr(type) + '" data-filter-node="' + escapeAttr(value.id) + '"' + (activeGraphTypes.has(type) && !excluded.has(value.id) ? " checked" : "") + '><span>' + escapeHtml(value.label) + '</span></label>').join("") || '<p class="filter-empty">Aucune valeur</p>') +
-          (shown.length > 400 ? '<p class="filter-empty">… ' + (shown.length - 400) + ' autres : affine la recherche</p>' : "") + '</div></div>';
+            '<label class="filter-value-row"><input type="checkbox" data-filter-type="' + escapeAttr(type) + '" data-filter-node="' + escapeAttr(value.id) + '"' + (activeGraphTypes.has(type) && !excluded.has(value.id) ? " checked" : "") + '><span>' + escapeHtml(value.label) + '</span></label>').join("") || '<p class="filter-empty">No value</p>') +
+          (shown.length > 400 ? '<p class="filter-empty">… ' + (shown.length - 400) + ' more: refine the search</p>' : "") + '</div></div>';
       }
 
       function renderGraphFilterSearchResults(types, counts, query) {
@@ -5746,7 +5762,7 @@ ${VITAMIN_PLAY_TOKENS}
           const typeHits = members.filter((type) => groupHit || normalizeFilterText(filterTypeLabel(type)).includes(query) || normalizeFilterText(type).includes(query));
           if (!typeHits.length) continue;
           html += '<div class="filter-group"><p class="filter-group-head"><span>' + highlightFilterText(group, groupHit ? query : "") + '</span></p><div class="type-chips">' + typeHits.map((type) => graphFilterChipHtml(type, counts, groupHit ? "" : query)).join("") + '</div>' +
-            (!groupHit ? typeHits.map((type) => '<button type="button" class="filter-open-values" data-type-open="' + escapeAttr(type) + '">Choisir parmi les ' + (counts.get(type) || 0) + ' ' + escapeHtml(filterTypeLabel(type).toLowerCase()) + ' ›</button>').join("") : "") + '</div>';
+            (!groupHit ? typeHits.map((type) => '<button type="button" class="filter-open-values" data-type-open="' + escapeAttr(type) + '">Choose among the ' + (counts.get(type) || 0) + ' ' + escapeHtml(filterTypeLabel(type).toLowerCase()) + ' ›</button>').join("") : "") + '</div>';
         }
         const hits = [];
         for (const type of types) for (const value of graphValuesForType(type)) {
@@ -5758,9 +5774,9 @@ ${VITAMIN_PLAY_TOKENS}
           html = '<div class="filter-group"><p class="filter-group-head"><span>Valeurs · ' + hits.length + '</span></p>' + hits.slice(0, 80).map((hit) => {
             const checked = activeGraphTypes.has(hit.type) && !(graphExcludedValues[hit.type] || new Set()).has(hit.value.id);
             return '<label class="filter-value-row filter-value-hit"><input type="checkbox" data-filter-type="' + escapeAttr(hit.type) + '" data-filter-node="' + escapeAttr(hit.value.id) + '"' + (checked ? " checked" : "") + '><span class="filter-value-kind"><i class="dot" style="background:' + escapeAttr(graphFilterSectionColor(hit.type)) + '"></i>' + escapeHtml(filterTypeLabel(hit.type)) + '</span><span>' + highlightFilterText(hit.value.label, query) + '</span></label>';
-          }).join("") + (hits.length > 80 ? '<p class="filter-empty">… ' + (hits.length - 80) + ' autres : affine la recherche</p>' : "") + '</div>' + html;
+          }).join("") + (hits.length > 80 ? '<p class="filter-empty">… ' + (hits.length - 80) + ' more: refine the search</p>' : "") + '</div>' + html;
         }
-        return html || '<p class="filter-empty">Aucun groupe, type ni valeur ne correspond.</p>';
+        return html || '<p class="filter-empty">No group, type or value matches.</p>';
       }
 
       function renderGraphFilterPanel() {
@@ -5772,7 +5788,7 @@ ${VITAMIN_PLAY_TOKENS}
         panel.classList.toggle("collapsed", !graphFilterPanelOpen);
         panel.hidden = !graphFilterPanelOpen;
         panel.setAttribute("role", "dialog");
-        panel.setAttribute("aria-label", "Filtres du graphe");
+        panel.setAttribute("aria-label", "Graph filters");
         if (!graphFilterPanelOpen) { panel.innerHTML = ""; return; }
         const counts = graphTypeCounts();
         const types = graphFilterSectionOrder(counts).filter((type) => type !== RELATION_FILTER_TYPE && ((counts.get(type) || 0) > 0 || graphExcludedValues[type]?.size));
@@ -5780,30 +5796,30 @@ ${VITAMIN_PLAY_TOKENS}
         const presets = graphFilterPresetState(types);
         const anyOn = types.some((type) => activeGraphTypes.has(type) && graphCheckedCountForType(type) > 0);
         const valuesType = graphFilterValuesType && types.includes(graphFilterValuesType) ? graphFilterValuesType : "";
-        const presetButtons = [["all", presets.all ? "Tout ✓" : "Tout"], ["me", "Moi"], ["org", "Organisation"], ["product", "Produit & delivery"], ["steer", "Pilotage"], ["calm", "Sans le bruit"]]
-          .map(([id, label]) => '<button type="button" class="filter-preset' + (presets[id] && (id !== "all" || !Object.entries(presets).some(([key, on]) => key !== "all" && on)) ? " active" : "") + '" data-filter-preset="' + id + '" aria-pressed="' + Boolean(presets[id]) + '"' + (id === "all" ? ' title="Tout afficher ; un second clic masque tout"' : "") + '>' + label + '</button>').join("");
+        const presetButtons = [["all", presets.all ? "All ✓" : "All"], ["me", "Me"], ["org", "Organization"], ["product", "Product & delivery"], ["steer", "Steering"], ["calm", "Without the noise"]]
+          .map(([id, label]) => '<button type="button" class="filter-preset' + (presets[id] && (id !== "all" || !Object.entries(presets).some(([key, on]) => key !== "all" && on)) ? " active" : "") + '" data-filter-preset="' + id + '" aria-pressed="' + Boolean(presets[id]) + '"' + (id === "all" ? ' title="Show everything; a second click hides everything"' : "") + '>' + label + '</button>').join("");
         const presetHelp = presets.me ? graphMineHelp()
-          : presets.calm ? '<p class="filter-preset-help">Masque les sources et captures, questions, concepts et découvertes.</p>' : "";
+          : presets.calm ? '<p class="filter-preset-help">Hides sources and captures, questions, concepts and discoveries.</p>' : "";
         const groups = graphFilterGroups(types).map(([group, members]) =>
-          '<div class="filter-group"><p class="filter-group-head"><span>' + escapeHtml(group) + '</span><span class="filter-group-links"><button type="button" class="filter-link" data-filter-group-all="' + escapeAttr(group) + '">tout</button> · <button type="button" class="filter-link" data-filter-group-none="' + escapeAttr(group) + '">rien</button></span></p>' +
+          '<div class="filter-group"><p class="filter-group-head"><span>' + escapeHtml(group) + '</span><span class="filter-group-links"><button type="button" class="filter-link" data-filter-group-all="' + escapeAttr(group) + '">all</button> · <button type="button" class="filter-link" data-filter-group-none="' + escapeAttr(group) + '">none</button></span></p>' +
           '<div class="type-chips">' + members.map((type) => graphFilterChipHtml(type, counts, "")).join("") + '</div></div>').join("");
         const relationCount = graphRelationValues().length;
         const advanced =
-          (relationCount ? '<details class="filter-adv" data-filter-details="relations"' + (graphFilterOpenDetails.has("relations") ? " open" : "") + '><summary>Relations <small>' + escapeHtml(graphRelationQuickMode === "all" ? "toutes" : graphRelationQuickMode === "important" ? "importantes" : "personnalisées") + '</small></summary>' +
-            '<div class="relation-quick"><span>Préréglage</span>' + [["important", "Importantes"], ["all", "Toutes"], ["custom", "Personnalisées"]].map((entry) => '<button type="button" data-relation-quick="' + entry[0] + '"' + (graphRelationQuickMode === entry[0] ? ' class="active"' : "") + '>' + entry[1] + '</button>').join("") + '</div>' +
+          (relationCount ? '<details class="filter-adv" data-filter-details="relations"' + (graphFilterOpenDetails.has("relations") ? " open" : "") + '><summary>Relations <small>' + escapeHtml(graphRelationQuickMode === "all" ? "all" : graphRelationQuickMode === "important" ? "important" : "custom") + '</small></summary>' +
+            '<div class="relation-quick"><span>Preset</span>' + [["important", "Importantes"], ["all", "All"], ["custom", "Custom"]].map((entry) => '<button type="button" data-relation-quick="' + entry[0] + '"' + (graphRelationQuickMode === entry[0] ? ' class="active"' : "") + '>' + entry[1] + '</button>').join("") + '</div>' +
             renderRelationCategoryFilters() + '</details>' : "") +
-          '<details class="filter-adv" data-filter-details="focus"' + (graphFilterOpenDetails.has("focus") ? " open" : "") + '><summary>Focus et niveau <small>' + (focusedNodeId ? "actif" : "aucun") + '</small></summary>' + renderGraphFocusSection() + '</details>';
+          '<details class="filter-adv" data-filter-details="focus"' + (graphFilterOpenDetails.has("focus") ? " open" : "") + '><summary>Focus and depth <small>' + (focusedNodeId ? "on" : "none") + '</small></summary>' + renderGraphFocusSection() + '</details>';
         const body = valuesType ? renderGraphFilterValuesPage(valuesType)
           : query ? renderGraphFilterSearchResults(types, counts, query)
-          : '<div class="filter-presets">' + presetButtons + '</div>' + presetHelp + (groups || '<p class="filter-empty">Aucun nœud dans ce graphe.</p>') + advanced;
+          : '<div class="filter-presets">' + presetButtons + '</div>' + presetHelp + (groups || '<p class="filter-empty">No node in this graph.</p>') + advanced;
         const shown = lastGraphVisibility?.shown;
         const searchFocused = document.activeElement?.id === "graphFilterSearch";
         const caret = searchFocused ? document.activeElement.selectionStart : null;
         panel.innerHTML =
-          '<div class="filter-drawer-head"><strong>Filtres</strong><button type="button" class="filter-link" data-filter-toggle-all>' + (anyOn ? "Tout masquer" : "Tout réafficher") + '</button><button type="button" class="filter-close" data-filter-close aria-label="Fermer les filtres">✕</button></div>' +
-          (valuesType ? "" : '<div class="filter-drawer-search"><input class="control" type="search" id="graphFilterSearch" placeholder="Filtrer : organisation, personne, OneFF…" value="' + escapeAttr(graphFilterQuery) + '" aria-label="Filtrer les groupes, types et valeurs" autocomplete="off"></div>') +
+          '<div class="filter-drawer-head"><strong>Filters</strong><button type="button" class="filter-link" data-filter-toggle-all>' + (anyOn ? "Hide all" : "Show all again") + '</button><button type="button" class="filter-close" data-filter-close aria-label="Close the filters">✕</button></div>' +
+          (valuesType ? "" : '<div class="filter-drawer-search"><input class="control" type="search" id="graphFilterSearch" placeholder="Filter: organization, person, OneFF…" value="' + escapeAttr(graphFilterQuery) + '" aria-label="Filter groups, types and values" autocomplete="off"></div>') +
           '<div class="filter-drawer-body">' + body + '</div>' +
-          '<div class="filter-drawer-foot"><span>' + (typeof shown === "number" ? shown + (shown > 1 ? " nœuds affichés" : " nœud affiché") : "") + '</span><button type="button" class="primary filter-apply" data-filter-close>Voir le graphe</button></div>';
+          '<div class="filter-drawer-foot"><span>' + (typeof shown === "number" ? shown + (shown === 1 ? " node shown" : " nodes shown") : "") + '</span><button type="button" class="primary filter-apply" data-filter-close>See the graph</button></div>';
         if (searchFocused) { const field = panel.querySelector("#graphFilterSearch"); field?.focus(); if (caret !== null) field?.setSelectionRange(caret, caret); }
         bindGraphFilterDrawer(panel, types);
       }
@@ -5895,7 +5911,7 @@ ${VITAMIN_PLAY_TOKENS}
       }
 
       // Filters that change what the graph shows: hidden or partly filtered
-      // types, a narrowed relation set, a focus level. Shown on the Filtres button.
+      // types, a narrowed relation set, a focus level. Shown on the Filters button.
       function activeGraphFilterCount() {
         const counts = graphTypeCounts();
         let count = 0;
@@ -6541,7 +6557,7 @@ ${VITAMIN_PLAY_TOKENS}
       }
 
       function memoryViewLabel(view) {
-        return /^(all|tout)$/i.test(String(view.name).trim()) ? "Vue générale — " + (view.payload?.memory?.layout === "list" ? "tableau" : "graphe") : view.name;
+        return /^(all|tout)$/i.test(String(view.name).trim()) ? "Overview — " + (view.payload?.memory?.layout === "list" ? "tableau" : "graphe") : view.name;
       }
 
       function renderGraphViewControls() {
@@ -6551,7 +6567,7 @@ ${VITAMIN_PLAY_TOKENS}
           activeGraphViewId = undefined;
         }
         const dirty = graphViewIsDirty();
-        let html = '<option value="">☷ Toute la mémoire</option>';
+        let html = '<option value="">☷ Whole memory</option>';
         for (const view of graphViews) {
           const isActive = view.id === activeGraphViewId;
           html += '<option value="' + escapeAttr(view.id) + '"' + (isActive ? " selected" : "") + '>' + (view.payload?.memory?.layout === "list" ? "☷ " : "⌘ ") + escapeHtml(memoryViewLabel(view)) + (isActive && dirty ? " ●" : "") + '</option>';
@@ -6807,7 +6823,7 @@ ${VITAMIN_PLAY_TOKENS}
 
       function contextBudgetControl(id, draft) {
         const budget = contextTokenBudgetOrDefault(draft.tokenBudget);
-        return '<label class="context-panel-field">Budget de contexte<select id="' + id + 'Mode"><option value="auto"' + (!budget ? ' selected' : '') + '>Automatique</option><option value="manual"' + (budget ? ' selected' : '') + '>Manuel</option></select><input id="' + id + '" type="number" min="1" max="1000000" aria-label="Budget manuel en tokens" value="' + (budget || 128000) + '"' + (!budget ? ' hidden' : '') + '></label>';
+        return '<label class="context-panel-field">Context budget<select id="' + id + 'Mode"><option value="auto"' + (!budget ? ' selected' : '') + '>Automatic</option><option value="manual"' + (budget ? ' selected' : '') + '>Manual</option></select><input id="' + id + '" type="number" min="1" max="1000000" aria-label="Manual budget in tokens" value="' + (budget || 128000) + '"' + (!budget ? ' hidden' : '') + '></label>';
       }
       function bindContextBudget(id, container) {
         container.querySelector("#" + id + "Mode")?.addEventListener("change", event => contextScopeUpdatePolicy("tokenBudget", event.target.value === "auto" ? 0 : 128000));
@@ -6819,7 +6835,7 @@ ${VITAMIN_PLAY_TOKENS}
         if (!body || !contextScopeDraft) return;
         const draft = contextScopeDraft;
         const count = draft.selectedEntities.length;
-        const modeBtn = (mode) => '<button type="button" data-cs-mode="' + mode + '" style="height:26px;padding:0 9px;border:1px solid var(--border);border-radius:6px;font-size:11px;' + (draft.mode === mode ? "background:var(--active-bg);color:var(--active-fg);" : "background:transparent;color:var(--muted);") + '">' + (mode === 'strict' ? 'Limiter à cette sélection' : 'Toute la mémoire') + '</button>';
+        const modeBtn = (mode) => '<button type="button" data-cs-mode="' + mode + '" style="height:26px;padding:0 9px;border:1px solid var(--border);border-radius:6px;font-size:11px;' + (draft.mode === mode ? "background:var(--active-bg);color:var(--active-fg);" : "background:transparent;color:var(--muted);") + '">' + (mode === 'strict' ? 'Limit to this selection' : 'Whole memory') + '</button>';
         const selections = (draft.nodeSelections || []).slice().sort((left, right) => left.role.localeCompare(right.role) || refLabel(left.entity.kind + ":" + left.entity.id).localeCompare(refLabel(right.entity.kind + ":" + right.entity.id)));
         const roleOptions = (selected) => ["pinned", "included", "proposed", "exploratory", "excluded"].map((role) => '<option value="' + role + '"' + (role === selected ? " selected" : "") + '>' + role + '</option>').join("");
         const chips = selections.length === 0
@@ -6912,7 +6928,7 @@ ${VITAMIN_PLAY_TOKENS}
               return '<div class="context-role-row ' + escapeAttr(selection.role) + '"><div class="context-role-main"><span title="' + escapeAttr(ref) + '">' + escapeHtml(refLabel(ref)) + '</span>' + (detail ? '<small title="' + escapeAttr(detail) + '">' + escapeHtml(detail) + '</small>' : '') + '</div><select data-graph-context-role="' + escapeAttr(ref) + '" title="Review Context role">' + roleOptions(selection.role) + '</select><button type="button" data-graph-context-remove="' + escapeAttr(ref) + '" title="Reject or remove">×</button></div>';
             }).join("")
           : '<div class="context-pack-summary">No entity selected. Return to Navigate, prepare the graph, then reopen Context.</div>';
-        const modeButton = (mode) => '<button type="button" data-graph-context-mode="' + mode + '" class="' + (draft.mode === mode ? "active" : "") + '">' + (mode === 'strict' ? 'Limiter à cette sélection' : 'Toute la mémoire') + '</button>';
+        const modeButton = (mode) => '<button type="button" data-graph-context-mode="' + mode + '" class="' + (draft.mode === mode ? "active" : "") + '">' + (mode === 'strict' ? 'Limit to this selection' : 'Whole memory') + '</button>';
         const viewLabel = savedView
           ? savedView.name + " · v" + savedView.version + (viewDirty ? " · modified" : "")
           : "Unsaved ad-hoc view";
@@ -6942,9 +6958,9 @@ ${VITAMIN_PLAY_TOKENS}
         const canCompile = activeCount > 0 && contextScopeActivated && contextPackObjective.trim().length > 0 && !contextPackBusy;
 
         panel.innerHTML =
-          '<div class="graph-context-panel-head"><div class="graph-context-panel-title"><strong>Contexte de la vue</strong><small>' + escapeHtml(viewLabel) + '</small></div><div class="graph-context-panel-head-actions"><button type="button" class="graph-context-close" data-help-guide="context" title="Learn about agent context">?</button><span class="context-status ' + status + '">' + escapeHtml(statusLabel) + '</span><button type="button" class="graph-context-close" id="graphContextPanelClose" title="Close panel">×</button></div></div>'
+          '<div class="graph-context-panel-head"><div class="graph-context-panel-title"><strong>View context</strong><small>' + escapeHtml(viewLabel) + '</small></div><div class="graph-context-panel-head-actions"><button type="button" class="graph-context-close" data-help-guide="context" title="Learn about agent context">?</button><span class="context-status ' + status + '">' + escapeHtml(statusLabel) + '</span><button type="button" class="graph-context-close" id="graphContextPanelClose" title="Close panel">×</button></div></div>'
           + '<div class="graph-context-panel-body">'
-          + '<section class="context-panel-section"><div class="context-panel-section-head"><strong>Context View</strong><small>Accès de l’agent</small></div>'
+          + '<section class="context-panel-section"><div class="context-panel-section-head"><strong>Context View</strong><small>Agent access</small></div>'
           + '<div class="context-panel-metrics"><div class="context-panel-metric"><span>Selected</span><strong>' + activeCount + '</strong></div><div class="context-panel-metric"><span>Resolved</span><strong>' + escapeHtml(counts.entities || 0) + '</strong></div><div class="context-panel-metric"><span>Sources</span><strong>' + escapeHtml(counts.sources || 0) + '</strong></div><div class="context-panel-metric"><span>Observations</span><strong>' + escapeHtml(counts.observations || 0) + '</strong></div></div>'
           + '<div class="context-panel-tabs">' + modeButton("guided") + modeButton("strict") + '</div>'
           + '<div class="context-role-list">' + roleRows + '</div>'
@@ -7469,7 +7485,7 @@ ${VITAMIN_PLAY_TOKENS}
         const assignee = task.assignee || "me";
         const deadline = task.deadline ? "Due " + task.deadline : "No deadline";
         const linkCount = Array.isArray(task.links) ? task.links.length : 0;
-        return '<article class="task' + selected + '" data-task="' + escapeAttr(task.id) + '" role="button" tabindex="0"><strong>' + escapeHtml(task.title) + '</strong><span>' + escapeHtml(task.body || task.source || task.status || "") + '</span><div class="task-meta"><span class="badge priority-' + escapeAttr(priority) + '">' + escapeHtml(priority) + '</span><span class="badge assignee-' + escapeAttr(assignee) + '">' + escapeHtml(assignee === "agent" ? "agent" : "me") + '</span><span class="badge">' + escapeHtml(deadline) + '</span>' + (linkCount ? '<span class="badge">' + linkCount + ' links</span>' : '') + (task.inPriorities ? '<span class="badge">Dans les priorités</span>' : '') + '</div></article>';
+        return '<article class="task' + selected + '" data-task="' + escapeAttr(task.id) + '" role="button" tabindex="0"><strong>' + escapeHtml(task.title) + '</strong><span>' + escapeHtml(task.body || task.source || task.status || "") + '</span><div class="task-meta"><span class="badge priority-' + escapeAttr(priority) + '">' + escapeHtml(priority) + '</span><span class="badge assignee-' + escapeAttr(assignee) + '">' + escapeHtml(assignee === "agent" ? "agent" : "me") + '</span><span class="badge">' + escapeHtml(deadline) + '</span>' + (linkCount ? '<span class="badge">' + linkCount + ' links</span>' : '') + (task.inPriorities ? '<span class="badge">In priorities</span>' : '') + '</div></article>';
       }
 
       function renderTaskDetail() { detailWindows.render("tasks", renderTaskDetailContent); }
@@ -7500,9 +7516,9 @@ ${VITAMIN_PLAY_TOKENS}
           '<div class="field"><label>Deadline</label><input id="taskDeadline" type="date" value="' + escapeAttr(task.deadline || "") + '"></div>' +
           '<div class="field"><label>Notes</label><textarea id="taskNotes" placeholder="Operational notes">' + escapeHtml(task.notes || "") + '</textarea></div>' +
           taskLinkSelectorHtml("edit", taskEditableLinks(task)) +
-          (task.priorityIds?.length ? '<p class="summary">Pour les priorités : ' + task.priorityIds.map(id => escapeHtml(findTask(id)?.title || id)).join(', ') + '</p>' : '') +
-          (task.priorityRevision && task.status !== "archived" ? '<div class="detail-actions"><button class="action" id="taskLinkPriority" type="button">Gérer les priorités liées</button></div>' : '') +
-          '<div class="detail-actions">' + (task.priorityRevision && task.assignee === "me" && task.status !== "archived" ? '<button class="action" id="taskPriorityMembership" type="button">' + (task.inPriorities ? 'Retirer des priorités' : 'Ajouter aux priorités') + '</button>' : '') + '<button class="action" data-career-ref="task:' + escapeAttr(task.id) + '">À valoriser dans un EI</button><button class="action" id="archiveTask">Archive</button><button class="action" id="saveTask">Save</button></div><p class="summary" id="taskPriorityNotice" role="status">' + (task.priorityRevision && task.assignee === "me" ? 'Le suivi dans Priorités est un choix explicite, indépendant du niveau d’urgence de la tâche.' : '') + '</p>' +
+          (task.priorityIds?.length ? '<p class="summary">For priorities: ' + task.priorityIds.map(id => escapeHtml(findTask(id)?.title || id)).join(', ') + '</p>' : '') +
+          (task.priorityRevision && task.status !== "archived" ? '<div class="detail-actions"><button class="action" id="taskLinkPriority" type="button">Manage linked priorities</button></div>' : '') +
+          '<div class="detail-actions">' + (task.priorityRevision && task.assignee === "me" && task.status !== "archived" ? '<button class="action" id="taskPriorityMembership" type="button">' + (task.inPriorities ? 'Remove from priorities' : 'Add to priorities') + '</button>' : '') + '<button class="action" data-career-ref="task:' + escapeAttr(task.id) + '">To highlight in a one-to-one</button><button class="action" id="archiveTask">Archive</button><button class="action" id="saveTask">Save</button></div><p class="summary" id="taskPriorityNotice" role="status">' + (task.priorityRevision && task.assignee === "me" ? 'Tracking in Priorities is an explicit choice, independent of the task’s urgency.' : '') + '</p>' +
           '</div>';
         bindMenus(document.querySelector("#taskDetail"));
         bindTaskLinkSelector("edit");
@@ -7510,20 +7526,20 @@ ${VITAMIN_PLAY_TOKENS}
         const originalDraft = draftSnapshot();
         document.querySelector("#taskLinkPriority")?.addEventListener("click", event => {
           if (draftSnapshot() !== originalDraft) {
-            document.querySelector("#taskPriorityNotice").textContent = "Enregistre les modifications de la fiche avant de changer son rattachement.";
+            document.querySelector("#taskPriorityNotice").textContent = "Save the card’s changes before changing what it is attached to.";
             return;
           }
           for (const id of ["taskLinkPriority", "taskPriorityMembership"]) { const button = document.querySelector("#" + id); if (button) button.disabled = true; }
-          document.querySelector("#taskPriorityNotice").textContent = "Choix de la priorité…";
+          document.querySelector("#taskPriorityNotice").textContent = "Choose the priority…";
           vscode?.postMessage({ type: "setTaskPriorityLink", id: task.id, revision: task.priorityRevision });
         });
         document.querySelector("#taskPriorityMembership")?.addEventListener("click", (event) => {
           if (draftSnapshot() !== originalDraft) {
-            document.querySelector("#taskPriorityNotice").textContent = "Enregistre les modifications de la fiche avant de changer son suivi dans Priorités.";
+            document.querySelector("#taskPriorityNotice").textContent = "Save the card’s changes before changing its tracking in Priorities.";
             return;
           }
           for (const id of ["taskLinkPriority", "taskPriorityMembership"]) { const button = document.querySelector("#" + id); if (button) button.disabled = true; }
-          document.querySelector("#taskPriorityNotice").textContent = "Mise à jour du suivi…";
+          document.querySelector("#taskPriorityNotice").textContent = "Updating tracking…";
           vscode?.postMessage({ type: "setTaskPriorityMembership", id: task.id, revision: task.priorityRevision, inPriorities: !task.inPriorities });
         });
         document.querySelector("#saveTask").addEventListener("click", () => {
@@ -7847,7 +7863,7 @@ ${VITAMIN_PLAY_TOKENS}
       }
 
       function openNewManualNote(primary) {
-        if (!detailWindows.open("notes", "__new__", "Nouvelle note")) return;
+        if (!detailWindows.open("notes", "__new__", "New note")) return;
         const entities = manualNoteWritableEntities();
         const available = new Set(entities.map((entity) => entity.kind + ":" + entity.id));
         noteDraftEntityRef = primary && available.has(primary)
@@ -7890,7 +7906,7 @@ ${VITAMIN_PLAY_TOKENS}
         const statusActions = creating || historical ? "" :
           status === "active"
             ? (type === "question" ? '<button class="action" id="resolveManualNote">Mark resolved</button>' : "") +
-              '<button class="action" data-career-ref="capture:' + escapeAttr(note.id) + '">À valoriser dans un EI</button>' +
+              '<button class="action" data-career-ref="capture:' + escapeAttr(note.id) + '">To highlight in a one-to-one</button>' +
           '<button class="action" id="archiveManualNote">Archive</button>'
             : '<button class="action" id="restoreManualNote">Restore</button>';
         return '<div class="task-detail">' +
@@ -8070,27 +8086,27 @@ ${VITAMIN_PLAY_TOKENS}
           ...packages.map(detail => ({ id: 'package:' + detail.package.id, createdAt: detail.package.createdAt, html: renderCurationPackageCard(detail, false) })),
           ...pendingItems.map(item => ({ id: 'item:' + item.id, createdAt: item.createdAt, html: renderInboxCard(item, false) }))
         ].sort((left, right) => (Date.parse(right.createdAt) || 0) - (Date.parse(left.createdAt) || 0) || left.id.localeCompare(right.id));
-        const packageHtml = '<section id="inboxToReview" aria-labelledby="inboxQueueTitle"><div class="inbox-section-head"><strong id="inboxQueueTitle">À relire · ' + queue.length + '</strong><span>Valide directement, ou relis le détail</span></div>' +
-          (queue.length ? queue.map(entry => entry.html).join("") : '<div class="inbox-history-empty">Aucune proposition en attente de relecture.</div>') + '</section>';
+        const packageHtml = '<section id="inboxToReview" aria-labelledby="inboxQueueTitle"><div class="inbox-section-head"><strong id="inboxQueueTitle">To review · ' + queue.length + '</strong><span>Validate directly, or review the detail</span></div>' +
+          (queue.length ? queue.map(entry => entry.html).join("") : '<div class="inbox-history-empty">No proposal waiting for review.</div>') + '</section>';
         const historyNotice = historyState.available === false
           ? '<div class="inbox-problems"><strong>Review history unavailable</strong><span>' + escapeHtml(historyState.error || "The installed runtime cannot load accepted and rejected packages. Cached details remain read-only; no action is available until the backend is updated.") + '</span></div>'
           : historyState.partial === true
             ? '<div class="inbox-problems"><strong>Recent history only</strong><span>The snapshot reached its 500-package safety cap. Current results remain reviewable, but older packages are not loaded in this Cockpit snapshot.</span></div>'
             : '';
-        const historyHtml = '<div class="inbox-section-head"><strong>Informations relues</strong><span>' + history.length + '</span></div>' +
+        const historyHtml = '<div class="inbox-section-head"><strong>Reviewed information</strong><span>' + history.length + '</span></div>' +
           (history.length
             ? history.map((detail) => renderCurationPackageCard(detail, true)).join("")
-            : '<div class="inbox-history-empty">Aucune information sourcée relue pour l’instant.</div>') + historyNotice;
+            : '<div class="inbox-history-empty">No sourced information reviewed yet.</div>') + historyNotice;
         const graphHistoryHtml = graphHistory.length
-          ? '<div class="inbox-section-head"><strong>Changements du graphe décidés</strong><span>' + graphHistory.length + '</span></div>' + graphHistory.map((item) => renderInboxCard(item, true)).join("")
+          ? '<div class="inbox-section-head"><strong>Graph changes decided</strong><span>' + graphHistory.length + '</span></div>' + graphHistory.map((item) => renderInboxCard(item, true)).join("")
           : '';
         const graphHistoryNotice = graphHistoryState.available === false
           ? '<div class="inbox-problems"><strong>Graph history partially unavailable</strong><span>' + escapeHtml(graphHistoryState.error || "Some reviewed graph transactions could not be loaded.") + '</span></div>'
           : graphHistoryState.partial === true
             ? '<div class="inbox-problems"><strong>Recent graph history only</strong><span>At least one decision list reached its 50-transaction safety cap.</span></div>'
             : '';
-        document.querySelector("#inbox").innerHTML = '<div class="title-row"><div><h1>Inbox</h1><p>Relisez les documents et les changements proposés avant de les valider.</p></div><span class="chip">' + queue.length + ' à revoir</span></div>' +
-          packageHtml + '<details class="inbox-history" id="inboxHistory"' + (inboxHistoryExpanded ? ' open' : '') + '><summary>Historique des informations et du graphe · ' + (history.length + graphHistory.length) + '</summary>' + historyHtml + graphHistoryHtml + graphHistoryNotice + '</details>';
+        document.querySelector("#inbox").innerHTML = '<div class="title-row"><div><h1>Inbox</h1><p>Review the proposed documents and changes before validating them.</p></div><span class="chip">' + queue.length + ' to revisit</span></div>' +
+          packageHtml + '<details class="inbox-history" id="inboxHistory"' + (inboxHistoryExpanded ? ' open' : '') + '><summary>History of information and graph · ' + (history.length + graphHistory.length) + '</summary>' + historyHtml + graphHistoryHtml + graphHistoryNotice + '</details>';
         document.querySelector("#inboxHistory").addEventListener("toggle", event => { if (event.currentTarget.isConnected) inboxHistoryExpanded = event.currentTarget.open; });
         document.querySelectorAll("[data-curation-package-card]").forEach((card) => card.addEventListener("click", () => {
           selectCurationPackage(card.dataset.curationPackageCard);
@@ -8114,28 +8130,28 @@ ${VITAMIN_PLAY_TOKENS}
         const source = detail.source || {};
         const capture = detail.capture || {};
         const pending = Number(counts.proposed || 0) + Number(counts.captured || 0);
-        const progress = Number(counts.accepted || 0) + " acceptée(s) · " + Number(counts.rejected || 0) + " refusée(s) · " + pending + " à décider";
+        const progress = Number(counts.accepted || 0) + " accepted · " + Number(counts.rejected || 0) + " refused · " + pending + " to decide";
         const reviewed = historical ? relativeTime(item.reviewedAt || item.updatedAt) : relativeTime(item.createdAt);
-        const meta = [reviewed ? '<span>' + escapeHtml(historical ? "Relu " + reviewed : reviewed) + '</span>' : "", capture.title ? '<span>Capture : ' + escapeHtml(capture.title) + '</span>' : "", source.revision ? '<span>Révision de la source ' + escapeHtml(source.revision) + '</span>' : "", item.wikiDecision === "suggested" ? '<span>Page wiki suggérée</span>' : ""].filter(Boolean).join('<span aria-hidden="true">·</span>');
+        const meta = [reviewed ? '<span>' + escapeHtml(historical ? "Reviewed " + reviewed : reviewed) + '</span>' : "", capture.title ? '<span>Capture: ' + escapeHtml(capture.title) + '</span>' : "", source.revision ? '<span>Source revision ' + escapeHtml(source.revision) + '</span>' : "", item.wikiDecision === "suggested" ? '<span>Suggested wiki page</span>' : ""].filter(Boolean).join('<span aria-hidden="true">·</span>');
         return '<article class="proposal ib-card curation-package-card' + (historical ? " history" : "") + (item.id === selectedCurationPackageId ? " selected" : "") + '" data-curation-package-card="' + escapeAttr(item.id) + '">' +
-          '<div class="ib-main"><div class="ib-top"><span class="badge inbox-kind">Informations sourcées</span><span class="ib-progress">' + escapeHtml(progress) + '</span></div>' +
+          '<div class="ib-main"><div class="ib-top"><span class="badge inbox-kind">Sourced information</span><span class="ib-progress">' + escapeHtml(progress) + '</span></div>' +
           '<strong class="ib-title">' + escapeHtml(item.title || source.title || item.id) + '</strong>' +
           (item.summary ? '<p class="ib-body">' + escapeHtml(item.summary) + '</p>' : "") +
           (meta ? '<div class="ib-meta">' + meta + '</div>' : "") + '</div>' +
-          '<div class="proposal-actions ib-actions"><button type="button" class="ib-open" data-open-curation-package="' + escapeAttr(item.id) + '">' + (historical ? "Consulter" : "Relire") + ' →</button></div></article>';
+          '<div class="proposal-actions ib-actions"><button type="button" class="ib-open" data-open-curation-package="' + escapeAttr(item.id) + '">' + (historical ? "View" : "Review") + ' →</button></div></article>';
       }
 
       function relativeTime(iso) {
         const time = Date.parse(iso || "");
         if (!Number.isFinite(time)) return "";
         const minutes = Math.round((Date.now() - time) / 60000);
-        if (minutes < 1) return "à l’instant";
-        if (minutes < 60) return "il y a " + minutes + " min";
+        if (minutes < 1) return "just now";
+        if (minutes < 60) return minutes + " min ago";
         const hours = Math.round(minutes / 60);
-        if (hours < 24) return "il y a " + hours + " h";
+        if (hours < 24) return hours + " h ago";
         const days = Math.round(hours / 24);
-        if (days < 7) return "il y a " + days + " j";
-        return new Date(time).toLocaleDateString("fr-FR");
+        if (days < 7) return days + " days ago";
+        return new Date(time).toLocaleDateString("en-GB");
       }
 
       function inboxEntityRefLabel(ref) {
@@ -8173,17 +8189,17 @@ ${VITAMIN_PLAY_TOKENS}
         const quick = historical ? {} : inboxQuickActions(item);
         const meta = [
           when ? '<span title="' + escapeAttr(item.createdAt) + '">' + escapeHtml(when) + '</span>' : "",
-          historical ? '<span>' + escapeHtml({ accepted: "Validée", rejected: "Refusée", applied: "Appliquée" }[item.status] || item.status || "") + '</span>' : "",
-          captureLabel ? '<span>Capture : ' + escapeHtml(captureLabel) + '</span>' : "",
+          historical ? '<span>' + escapeHtml({ accepted: "Validated", rejected: "Refused", applied: "Applied" }[item.status] || item.status || "") + '</span>' : "",
+          captureLabel ? '<span>Capture: ' + escapeHtml(captureLabel) + '</span>' : "",
           target ? '<span class="ib-path" title="' + escapeAttr(target) + '">' + escapeHtml(target) + '</span>' : "",
           typeof payload.primaryEntity === "string" && payload.primaryEntity ? '<span>' + escapeHtml(inboxEntityRefLabel(payload.primaryEntity)) + '</span>' : ""
         ].filter(Boolean).join('<span aria-hidden="true">·</span>');
         const actions = busy
           ? '<span class="ib-busy" role="status">' + escapeHtml(busy) + '</span>'
-          : (quick.accept ? '<button type="button" class="action primary ib-accept" data-quick-accept="' + escapeAttr(item.id) + '">Valider</button>' : "") +
-            (quick.reject ? '<button type="button" class="action ib-reject" data-quick-reject="' + escapeAttr(item.id) + '"' + (quick.rejectNeedsReason ? ' title="Un motif est demandé : la relecture s’ouvre"' : "") + '>Refuser</button>' : "") +
-            (quick.dismiss ? '<button type="button" class="action ib-reject" data-quick-reject="' + escapeAttr(item.id) + '" title="Retirer cet avertissement de la liste">Écarter</button>' : "") +
-            '<button type="button" class="ib-open" data-inspect="' + escapeAttr(item.id) + '">' + (historical ? "Consulter" : "Relire") + ' →</button>';
+          : (quick.accept ? '<button type="button" class="action primary ib-accept" data-quick-accept="' + escapeAttr(item.id) + '">Validate</button>' : "") +
+            (quick.reject ? '<button type="button" class="action ib-reject" data-quick-reject="' + escapeAttr(item.id) + '"' + (quick.rejectNeedsReason ? ' title="A reason is required: the review opens"' : "") + '>Refuse</button>' : "") +
+            (quick.dismiss ? '<button type="button" class="action ib-reject" data-quick-reject="' + escapeAttr(item.id) + '" title="Remove this warning from the list">Dismiss</button>' : "") +
+            '<button type="button" class="ib-open" data-inspect="' + escapeAttr(item.id) + '">' + (historical ? "View" : "Review") + ' →</button>';
         return '<article class="proposal ib-card' + (historical ? " history" : "") + (item.id === selectedInboxId ? " selected" : "") + (busy ? " busy" : "") + '" data-inbox-card="' + escapeAttr(item.id) + '">' +
           '<div class="ib-main"><div class="ib-top"><span class="badge inbox-kind ' + escapeAttr(kind.className) + '">' + escapeHtml(kind.label) + '</span></div>' +
           '<strong class="ib-title">' + escapeHtml(item.title) + '</strong>' +
@@ -8274,7 +8290,7 @@ ${VITAMIN_PLAY_TOKENS}
         const item = findInboxItem(selectedInboxId);
         document.querySelector("#inboxDetailStatus").textContent = item ? inboxProposalKind(item, inboxDetailCache[item.id]).label : "";
         if (!item) {
-          document.querySelector("#inboxDetail").innerHTML = '<p class="summary">Cette proposition n’est plus en attente. Vous pouvez fermer cette fenêtre pour revenir à la liste.</p>';
+          document.querySelector("#inboxDetail").innerHTML = '<p class="summary">This proposal is no longer pending. You can close this window to go back to the list.</p>';
           return;
         }
         const payload = item.payload || {};
@@ -8287,11 +8303,11 @@ ${VITAMIN_PLAY_TOKENS}
         const reviewPath = payload.targetPath || payload.reviewPath;
         const explainer = inboxKindExplainer(payload);
         const metrics = [];
-        if (item.status) metrics.push({ label: "Statut", value: { pending: "En attente", accepted: "Validée", rejected: "Refusée", applied: "Appliquée" }[item.status] || item.status });
-        if (item.createdAt) metrics.push({ label: "Proposée", value: relativeTime(item.createdAt) || item.createdAt, title: item.createdAt });
-        if (item.updatedAt && item.updatedAt !== item.createdAt) metrics.push({ label: "Modifiée", value: relativeTime(item.updatedAt) || item.updatedAt, title: item.updatedAt });
-        if (typeof payload.primaryEntity === "string" && payload.primaryEntity) metrics.push({ label: "Entité principale", value: inboxEntityRefLabel(payload.primaryEntity) });
-        if (item.productId) metrics.push({ label: "Produit", value: item.productId });
+        if (item.status) metrics.push({ label: "Status", value: { pending: "Pending", accepted: "Validated", rejected: "Refused", applied: "Applied" }[item.status] || item.status });
+        if (item.createdAt) metrics.push({ label: "Proposed", value: relativeTime(item.createdAt) || item.createdAt, title: item.createdAt });
+        if (item.updatedAt && item.updatedAt !== item.createdAt) metrics.push({ label: "Edited", value: relativeTime(item.updatedAt) || item.updatedAt, title: item.updatedAt });
+        if (typeof payload.primaryEntity === "string" && payload.primaryEntity) metrics.push({ label: "Primary entity", value: inboxEntityRefLabel(payload.primaryEntity) });
+        if (item.productId) metrics.push({ label: "Product", value: item.productId });
         if (sourceLabel) metrics.push({ label: "Source", value: sourceLabel });
         if (captureLabel) metrics.push({ label: "Capture", value: captureLabel });
         const metricsHtml = metrics.map((metric) =>
@@ -8304,13 +8320,13 @@ ${VITAMIN_PLAY_TOKENS}
           renderInboxProblems(payload) +
           (item.body ? '<p class="summary">' + escapeHtml(item.body) + '</p>' : '') +
           '<div class="metrics">' + metricsHtml + '</div>' +
-          (reviewPath ? '<div class="field"><label>' + escapeHtml(payload.targetPath ? "Chemin du document" : "Chemin de relecture") + '</label><input readonly value="' + escapeAttr(reviewPath) + '"></div>' : '') +
+          (reviewPath ? '<div class="field"><label>' + escapeHtml(payload.targetPath ? "Document path" : "Review path") + '</label><input readonly value="' + escapeAttr(reviewPath) + '"></div>' : '') +
           renderInboxProposedContent(item) +
           renderInboxDecision(item) +
           renderInboxDetailEvidence(detail, loading) +
-          '<details class="field"><summary>Données techniques</summary><textarea readonly>' + escapeHtml(JSON.stringify(payload, null, 2)) + '</textarea></details>' +
-          (isPending ? '<div class="field"><label>Instructions de correction pour l’agent</label><textarea id="inboxFeedback" maxlength="2000" placeholder="Ce qui ne va pas et ce que l’agent doit corriger avant de reproposer (obligatoire pour refuser un changement du graphe).">' + escapeHtml(payload.rejectionFeedback?.message || "") + '</textarea></div>' : '') +
-          '<div class="detail-actions">' + (hasPreviewPatch(item) ? '<button class="action" data-side-preview="' + escapeAttr(item.id) + '">' + escapeHtml(payload.proposalKind === "graph_change" ? "Prévisualiser le graphe" : "Prévisualiser le changement") + '</button>' : '') + (isPending ? '<button class="action" data-side-reject="' + escapeAttr(item.id) + '">Refuser avec instructions</button><button class="action primary" data-side-accept="' + escapeAttr(item.id) + '">Valider</button>' : '') + '</div>' +
+          '<details class="field"><summary>Technical data</summary><textarea readonly>' + escapeHtml(JSON.stringify(payload, null, 2)) + '</textarea></details>' +
+          (isPending ? '<div class="field"><label>Correction instructions for the agent</label><textarea id="inboxFeedback" maxlength="2000" placeholder="What is wrong and what the agent must fix before proposing again (required to refuse a graph change).">' + escapeHtml(payload.rejectionFeedback?.message || "") + '</textarea></div>' : '') +
+          '<div class="detail-actions">' + (hasPreviewPatch(item) ? '<button class="action" data-side-preview="' + escapeAttr(item.id) + '">' + escapeHtml(payload.proposalKind === "graph_change" ? "Preview the graph" : "Preview the change") + '</button>' : '') + (isPending ? '<button class="action" data-side-reject="' + escapeAttr(item.id) + '">Refuse with instructions</button><button class="action primary" data-side-accept="' + escapeAttr(item.id) + '">Validate</button>' : '') + '</div>' +
           '</div>';
         document.querySelectorAll("[data-inbox-open]").forEach((button) => button.addEventListener("click", () => vscode?.postMessage({ type: "openFile", path: button.dataset.inboxOpen })));
         document.querySelectorAll("[data-side-inspect]").forEach((button) => button.addEventListener("click", () => inspectInboxItem(button.dataset.sideInspect)));
@@ -8792,7 +8808,7 @@ ${VITAMIN_PLAY_TOKENS}
           return "Recap of a finished curation run: the agent already wrote the entities, relations and wiki updates summarized below. Accept archives this recap; Reject with instructions asks the agent to redo the curation.";
         }
         if (kind === "wiki_write_review" || kind === "markdown_document_review") {
-          return "L’agent propose un document Markdown. Relisez-le, modifiez-le si nécessaire, puis acceptez-le pour le publier dans votre mémoire privée. Aucun embedding local n’est nécessaire.";
+          return "The agent proposes a Markdown document. Review it, edit it if needed, then accept it to publish it in your private memory. No local embedding is needed.";
         }
         if (kind === "graph_change") {
           return "Reviewable graph transaction backed by accepted observations. Nothing changes before Accept; Accept applies every valid change atomically, while Reject requires an auditable reason.";
@@ -8963,29 +8979,29 @@ ${VITAMIN_PLAY_TOKENS}
         const payload = item?.payload || {};
         const proposalKind = String(payload.proposalKind || "");
         const previewAction = String(detail?.preview?.action || item?.previewAction || "");
-        if (proposalKind === "graph_change") return { label: "Changement du graphe", className: "link" };
-        if (proposalKind === "entity_created") return { label: "Création d’entité", className: "create" };
-        if (proposalKind === "relation_created") return { label: "Création de lien", className: "link" };
-        if (proposalKind === "organization_link_created") return { label: "Lien d’organisation", className: "link" };
+        if (proposalKind === "graph_change") return { label: "Graph change", className: "link" };
+        if (proposalKind === "entity_created") return { label: "Entity creation", className: "create" };
+        if (proposalKind === "relation_created") return { label: "Link creation", className: "link" };
+        if (proposalKind === "organization_link_created") return { label: "Organization link", className: "link" };
         if (proposalKind === "curation_review") {
           // A run that reported violations did NOT deliver clean knowledge —
           // surface it as a problem, not as a routine memory update.
           const violations = Array.isArray(payload.violations) ? payload.violations : [];
-          if (violations.length > 0) return { label: "Curation à corriger", className: "attention" };
-          return { label: "Mise à jour de la mémoire", className: "update" };
+          if (violations.length > 0) return { label: "Curation to fix", className: "attention" };
+          return { label: "Memory update", className: "update" };
         }
-        if (proposalKind === "wiki_lint") return { label: "Entretien du wiki", className: "update" };
-        if (proposalKind === "wiki_write_review") return { label: "Page wiki à valider", className: "update" };
-        if (proposalKind === "markdown_document_review") return { label: "Document à valider", className: "update" };
-        if (proposalKind === "external_wiki_change") return { label: "Changement externe du wiki", className: "update" };
-        if (previewAction === "create") return { label: "Nouvelle page", className: "create" };
-        if (previewAction === "replace") return { label: "Page remplacée", className: "update" };
-        if (previewAction === "append") return { label: "Page complétée", className: "update" };
-        if (typeof payload.targetPath === "string" && payload.targetPath.length > 0) return { label: "Proposition de page", className: "" };
-        if (item?.type === "task") return { label: "Tâche proposée", className: "" };
-        if (item?.type === "open_question") return { label: "Question proposée", className: "" };
-        if (item?.type === "risk") return { label: "Risque proposé", className: "" };
-        if (item?.type === "decision_candidate") return { label: "Décision proposée", className: "" };
+        if (proposalKind === "wiki_lint") return { label: "Wiki maintenance", className: "update" };
+        if (proposalKind === "wiki_write_review") return { label: "Wiki page to validate", className: "update" };
+        if (proposalKind === "markdown_document_review") return { label: "Document to validate", className: "update" };
+        if (proposalKind === "external_wiki_change") return { label: "External wiki change", className: "update" };
+        if (previewAction === "create") return { label: "New page", className: "create" };
+        if (previewAction === "replace") return { label: "Page replaced", className: "update" };
+        if (previewAction === "append") return { label: "Page completed", className: "update" };
+        if (typeof payload.targetPath === "string" && payload.targetPath.length > 0) return { label: "Page proposal", className: "" };
+        if (item?.type === "task") return { label: "Proposed task", className: "" };
+        if (item?.type === "open_question") return { label: "Proposed question", className: "" };
+        if (item?.type === "risk") return { label: "Proposed risk", className: "" };
+        if (item?.type === "decision_candidate") return { label: "Proposed decision", className: "" };
         return { label: "Proposition", className: "" };
       }
 
@@ -9283,15 +9299,16 @@ ${VITAMIN_PLAY_TOKENS}
         const counts = diagnostics.counts || {};
         const version = state.extensionVersion || "unknown";
         document.querySelector("#settings").innerHTML =
-          '<div class="title-row"><div><h1>Settings</h1><p>Runtime health and cockpit configuration.</p></div><button class="action" id="openRuntimeActions">Actions et diagnostics</button></div>' +
+          '<div class="title-row"><div><h1>Settings</h1><p>Runtime health and cockpit configuration.</p></div><button class="action" id="openRuntimeActions">Actions and diagnostics</button></div>' +
           '<div class="list-grid">' +
           '<article class="settings-card"><strong>Version</strong><span>OneAgent ' + escapeHtml(version) + '</span><span>Installed extension package</span><div class="proposal-actions"><button class="action" data-setting-action="checkForUpdates">Check for updates</button></div></article>' +
+          githubBackupCard() +
           '<article class="settings-card"><strong>Help & guides</strong><span>Built-in, searchable documentation</span><span>Ingestion, Graph, views, agent context, Context Packs, notes and local search.</span><div class="proposal-actions"><button class="action" data-help-guide="start">Open help</button><button class="action" data-help-guide="local-ai">Local search</button></div></article>' +
           '<article class="settings-card"><strong>Runtime</strong><span>Markdown + SQLite full-text</span><span>Local knowledge and graph index</span></article>' +
           '<article class="settings-card"><strong>Storage</strong><span>' + escapeHtml((counts.sources || 0) + " sources · " + (counts.chunks || 0) + " chunks") + '</span><span>' + escapeHtml(diagnostics.databasePath || "No database path") + '</span></article>' +
           '<article class="settings-card"><strong>Scope</strong><span>' + escapeHtml(graph.scope || "portfolio") + '</span><span>' + escapeHtml((graph.includedProductIds || []).join(" · ") || "No product configured") + '</span></article>' +
           '<article class="settings-card"><strong>Graph</strong><span>' + escapeHtml((graph.nodes || []).length + " nodes · " + (graph.edges || []).length + " edges") + '</span><span>Graphify diagnostics: ' + escapeHtml((graph.diagnostics || []).length) + '</span></article>' +
-          '<article class="settings-card"><strong>Quick actions</strong><span>Common actions — use Actions et diagnostics for the complete set</span><div class="proposal-actions"><button class="action" data-setting-action="upsertEntity">Add entity</button><button class="action" data-setting-action="showCaptureForm">Capture memory</button><button class="action" data-setting-action="refresh">Refresh</button></div></article>' +
+          '<article class="settings-card"><strong>Quick actions</strong><span>Common actions — use Actions and diagnostics for the complete set</span><div class="proposal-actions"><button class="action" data-setting-action="upsertEntity">Add entity</button><button class="action" data-setting-action="showCaptureForm">Capture memory</button><button class="action" data-setting-action="refresh">Refresh</button></div></article>' +
           '</div>' +
           '<section class="settings-section"><div class="side-head"><h2>Taxonomy</h2><span class="chip">workspace</span></div><div class="side-body" id="taxonomyBody"></div></section>' +
           '<section class="settings-section"><div class="side-head"><h2>Agent context</h2><span class="chip" id="contextScopeStatus">off</span></div><div class="side-body" id="contextScopeBody"></div></section>';
@@ -9588,6 +9605,28 @@ ${VITAMIN_PLAY_TOKENS}
         }));
       }
 
+      function githubBackupCard() {
+        const backup = state.githubBackup || {};
+        const when = (iso) => { const date = iso ? new Date(iso) : null; return date && !isNaN(date) ? date.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : ""; };
+        const frequency = ({ 1: "every hour", 6: "every 6 hours", 12: "every 12 hours", 24: "every day", 72: "every 3 days", 168: "every week" })[backup.everyHours] || (backup.everyHours ? "every " + backup.everyHours + " h" : "");
+        const button = (action, label) => '<button class="action" data-setting-action="' + action + '">' + label + '</button>';
+        if (!backup.configured) {
+          return '<article class="settings-card" id="githubBackupCard"><strong>GitHub backup</strong><span>Not set up</span>' +
+            '<span>Sends the memory to a private GitHub repository automatically, so you get it back if this computer breaks down. Nothing is sent when the memory has not changed.</span>' +
+            '<div class="proposal-actions">' + button("setupGitHubBackup", "Set up") + button("restoreFromGitHub", "Restore from GitHub") + '</div></article>';
+        }
+        const status = backup.status || {};
+        const last = status.lastResult === "failed"
+          ? '<span class="backup-failed" role="status">Failed on ' + escapeHtml(when(status.lastAttemptAt)) + ': ' + escapeHtml(status.lastError || "unknown error") + '</span>'
+          : status.lastSuccessAt ? '<span>Last backup: ' + escapeHtml(when(status.lastSuccessAt)) + (status.lastResult === "unchanged" ? " (nothing new)" : "") + '</span>'
+          : '<span>No successful backup yet.</span>';
+        return '<article class="settings-card" id="githubBackupCard"><strong>GitHub backup</strong>' +
+          '<span>' + escapeHtml(backup.repository || "") + ' · ' + (backup.enabled ? escapeHtml(frequency) : "turned off") + '</span>' + last +
+          (backup.enabled && backup.nextAt ? '<span>Next: ' + escapeHtml(when(backup.nextAt)) + '</span>' : '') +
+          '<div class="proposal-actions">' + button("backupToGitHubNow", "Back up now") + button("setupGitHubBackup", "Edit") +
+          button("toggleGitHubBackup", backup.enabled ? "Turn off" : "Turn on again") + button("restoreFromGitHub", "Restore from GitHub") + '</div></article>';
+      }
+
       function renderSettingsDetail() {
         if (document.querySelector("#captureContent")) return;
         detailWindows.render("settings", renderSettingsDetailContent);
@@ -9676,7 +9715,7 @@ ${VITAMIN_PLAY_TOKENS}
       }
 
       function renderCaptureForm(prefillPrimary) {
-        if (!detailWindows.open("settings", "capture", "Capturer une information")) return;
+        if (!detailWindows.open("settings", "capture", "Capture information")) return;
         const entities = captureEntities();
         const related = [];
         const primaryDefault = prefillPrimary || "oneagent:oneagent";
@@ -10187,9 +10226,13 @@ ${VITAMIN_PLAY_TOKENS}
         graphFilterCount: () => activeGraphFilterCount(),
         open: (entry, action) => vscode?.postMessage({ type: "openMemoryEntry", id: entry.id, action }),
         inspect: (entry) => {
-          const node = state.graph.nodes.find(item => item.id === entry.nodeId || (entry.detailRef && entityRefForNode(item) === entry.detailRef)) || {
+          // A note or capture opens itself, never the fiche of its main entity (its detailRef).
+          const own = /^(note|capture)$/.test(entry.category || "") || String(entry.id || "").startsWith("capture:");
+          const node = state.graph.nodes.find(item => item.id === entry.nodeId || (own && item.id === entry.id) || (!own && entry.detailRef && entityRefForNode(item) === entry.detailRef)) || (own ? {
+            id: entry.id, type: "capture", label: entry.title, status: entry.status, path: entry.file, meta: { contentType: entry.kind, description: entry.description }
+          } : {
             id: entry.id, type: entry.kind, label: entry.title, status: entry.status, meta: entry.detailRef ? { kind: entry.detailRef.split(":")[0], entityId: entry.detailRef.split(":").slice(1).join(":"), description: entry.description } : { description: entry.description }
-          };
+          });
           selectNode(node, { restore: true });
         },
         task: (id) => { setActiveView("tasks"); openTaskDetail(id); },

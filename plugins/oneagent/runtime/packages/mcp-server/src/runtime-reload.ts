@@ -14,14 +14,14 @@ export class RuntimeReload {
   private prepare(): void {
     fs.mkdirSync(this.directory, { recursive: true, mode: 0o700 });
     const stat = fs.lstatSync(this.directory);
-    if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error("Dossier de rechargement OneAgent invalide.");
+    if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error("Invalid OneAgent reload folder.");
   }
   private read(name: string): any {
     const folder = fs.lstatSync(this.directory, { throwIfNoEntry: false });
-    if (folder && (!folder.isDirectory() || folder.isSymbolicLink())) throw new Error("Dossier de rechargement OneAgent invalide.");
+    if (folder && (!folder.isDirectory() || folder.isSymbolicLink())) throw new Error("Invalid OneAgent reload folder.");
     const file = path.join(this.directory, name), stat = fs.lstatSync(file, { throwIfNoEntry: false });
     if (!stat) return undefined;
-    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 4096) throw new Error("État de rechargement OneAgent invalide.");
+    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > 4096) throw new Error("Invalid OneAgent reload state.");
     try { return JSON.parse(fs.readFileSync(file, "utf8")); }
     catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined; throw error; }
   }
@@ -40,7 +40,7 @@ export class RuntimeReload {
     if (!value) return undefined;
     if (typeof value.id !== "string" || !/^[a-f0-9-]{36}$/.test(value.id) || !Number.isFinite(value.requestedAt)
       || !(value.installedVersion === null || typeof value.installedVersion === "string" && /^\d+\.\d+\.\d+$/.test(value.installedVersion))) {
-      throw new Error("Demande de rechargement OneAgent invalide.");
+      throw new Error("Invalid OneAgent reload request.");
     }
     return value;
   }
@@ -52,7 +52,7 @@ export class RuntimeReload {
   installing(): boolean {
     const value = this.read("installing.json");
     if (!value) return false;
-    if (!Number.isSafeInteger(value.pid) || value.pid <= 0 || typeof value.id !== "string") throw new Error("Installation OneAgent invalide.");
+    if (!Number.isSafeInteger(value.pid) || value.pid <= 0 || typeof value.id !== "string") throw new Error("Invalid OneAgent installation.");
     try { process.kill(value.pid, 0); return true; }
     catch (error) { if ((error as NodeJS.ErrnoException).code === "ESRCH") return false; throw error; }
   }
@@ -65,14 +65,14 @@ export class RuntimeReload {
     try { fs.closeSync(fs.openSync(mutex, "wx", 0o600)); }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error; }
     const stat = fs.lstatSync(mutex);
-    if (stat.isSymbolicLink() || !stat.isFile()) throw new Error("Verrou d’installation OneAgent invalide.");
+    if (stat.isSymbolicLink() || !stat.isFile()) throw new Error("Invalid OneAgent installation lock.");
     const lock = new DatabaseSync(mutex);
     try {
       lock.exec("PRAGMA busy_timeout=0; BEGIN EXCLUSIVE");
       this.write("installing.json", { id, pid: process.pid });
     } catch (error) {
       lock.close();
-      if (/locked|busy/i.test(String((error as Error).message))) throw new Error("Une mise à jour OneAgent est déjà en cours.");
+      if (/locked|busy/i.test(String((error as Error).message))) throw new Error("A OneAgent update is already running.");
       throw error;
     }
     return () => {
@@ -97,7 +97,7 @@ export class RuntimeReload {
       if (!/^\d+-[a-f0-9-]{36}\.json$/.test(name)) continue;
       const value = this.read(name);
       if (!value) continue; // Another process may just have drained its lease.
-      if (!Number.isSafeInteger(value.pid) || value.pid <= 0 || !Number.isSafeInteger(value.operations) || value.operations < 1) throw new Error("Opération OneAgent invalide.");
+      if (!Number.isSafeInteger(value.pid) || value.pid <= 0 || !Number.isSafeInteger(value.operations) || value.operations < 1) throw new Error("Invalid OneAgent operation.");
       if (name === this.lease && value.operations <= allowedOwnOperations) continue;
       try { process.kill(value.pid, 0); }
       catch (error) { if ((error as NodeJS.ErrnoException).code === "ESRCH") continue; throw error; }

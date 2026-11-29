@@ -27,9 +27,9 @@ const officialSource = (value: unknown): boolean => {
   return false;
 };
 const version = (value: unknown): number[] => {
-  if (typeof value !== "string" || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value)) throw new Error("Version stable OneAgent invalide.");
+  if (typeof value !== "string" || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value)) throw new Error("Invalid stable OneAgent version.");
   const parts = value.split(".").map(Number);
-  if (parts.some((part) => !Number.isSafeInteger(part))) throw new Error("Version OneAgent invalide.");
+  if (parts.some((part) => !Number.isSafeInteger(part))) throw new Error("Invalid OneAgent version.");
   return parts;
 };
 export const newerVersion = (next: string, current: string): boolean => {
@@ -58,12 +58,12 @@ function catalogueNetworkError(error: unknown): Error {
   const dns = ["ENOTFOUND", "EAI_AGAIN"].find(code => codes.has(code));
   const timeout = ["ETIMEDOUT", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT"].find(code => codes.has(code));
   const network = ["ECONNRESET", "ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH"].find(code => codes.has(code));
-  const detail = certificate ? `Certificat TLS refusé (${certificate}) ; vérifier la confiance du certificat d’entreprise pour Node.js.`
-    : dns ? `Résolution DNS impossible (${dns}) ; vérifier le réseau ou le proxy du poste.`
-    : timeout ? `Délai de connexion dépassé (${timeout}) ; vérifier le réseau ou le proxy du poste.`
-    : network ? `Connexion réseau interrompue (${network}) ; vérifier le réseau ou le proxy du poste.`
-    : "Connexion réseau impossible (fetch failed) ; le détail fourni ne permet pas de distinguer réseau, proxy ou certificat.";
-  return new CatalogueLookupError(`La vérification du catalogue sur api.github.com a échoué avant toute installation. ${detail} Le plugin et la mémoire restent utilisables ; ouvrir un nouveau chat ne répare pas cet accès réseau. La mise à jour peut être demandée directement à Copilot avec oneagent_update_plugin ou les commandes copilot plugin marketplace update oneagent puis copilot plugin update oneagent.`);
+  const detail = certificate ? `TLS certificate refused (${certificate}); check that Node.js trusts the company certificate.`
+    : dns ? `DNS resolution failed (${dns}); check the network or the computer's proxy.`
+    : timeout ? `Connection timed out (${timeout}); check the network or the computer's proxy.`
+    : network ? `Network connection interrupted (${network}); check the network or the computer's proxy.`
+    : "Network connection failed (fetch failed); the detail given does not tell network, proxy or certificate apart.";
+  return new CatalogueLookupError(`Checking the catalog on api.github.com failed before any installation. ${detail} The plugin and the memory stay usable; opening a new chat does not fix this network access. The update can be asked from Copilot directly with oneagent_update_plugin or the commands copilot plugin marketplace update oneagent then copilot plugin update oneagent.`);
 }
 
 /** Installation belongs to Copilot; the running memory server never rewrites its own files. */
@@ -81,7 +81,7 @@ export class PluginUpdates {
     const home = options.home ?? os.homedir();
     const copilotHome = options.copilotHome ?? process.env.COPILOT_HOME ?? path.join(home, ".copilot");
     this.settingsPath = path.join(copilotHome, "settings.json");
-    if (!path.isAbsolute(copilotHome)) throw new Error("COPILOT_HOME doit désigner un dossier absolu.");
+    if (!path.isAbsolute(copilotHome)) throw new Error("COPILOT_HOME must point to an absolute folder.");
     this.manifest = options.manifestPath ?? (options.currentVersion === undefined ? manifestPath : undefined);
     this.currentVersion = options.currentVersion ?? JSON.parse(fs.readFileSync(this.manifest!, "utf8")).version;
     this.reload = new RuntimeReload(path.join(copilotHome, "oneagent-runtime"), this.currentVersion);
@@ -94,10 +94,10 @@ export class PluginUpdates {
         encoding: "utf8", maxBuffer: 1024 * 1024, timeout: 120000
       }, (error, stdout) => {
         if (error) reject(new Error((error as NodeJS.ErrnoException).code === "ENOENT"
-          ? "Copilot CLI est introuvable. Installer le CLI et le rendre accessible à l’application pour utiliser cette commande."
+          ? "Copilot CLI not found. Install the CLI and make it reachable by the app to use this command."
           : args[0] === "plugin" && args[1] === "update"
-            ? "Copilot n’a pas confirmé la fin de l’installation. Consulter le gestionnaire de plugins, puis recharger les plugins dans cette conversation, sans relancer automatiquement l’installation."
-            : "Copilot n’a pas terminé la lecture ou l’actualisation du catalogue, avant installation. Vérifier son accès GitHub et ses règles d’entreprise. Aucun redémarrage de session requis pour cet échec."));
+            ? "Copilot did not confirm the end of the installation. Check the plugin manager, then reload the plugins in this conversation, without restarting the installation automatically."
+            : "Copilot did not finish reading or refreshing the catalog, before installation. Check its GitHub access and company rules. No session restart is needed for this failure."));
         else resolve(stdout);
       });
       child.stdin?.end(); // Host management must not wait for terminal input from MCP.
@@ -115,8 +115,8 @@ export class PluginUpdates {
   }
 
   assertSessionCurrent(): void {
-    if (this.reload.installing()) throw new Error("Mise à jour OneAgent en cours. La mémoire sera de nouveau disponible dans cette conversation après le rechargement automatique.");
-    if (this.reloadRequired()) throw new Error("OneAgent attend son rechargement dans cette conversation. Le plugin prépare et réouvre ses onglets automatiquement. Si nécessaire, utiliser « Réessayer le rechargement » dans OneAgent. Ne pas réinstaller ni fermer le chat.");
+    if (this.reload.installing()) throw new Error("OneAgent update in progress. The memory is available again in this conversation after the automatic reload.");
+    if (this.reloadRequired()) throw new Error("OneAgent is waiting for its reload in this conversation. The plugin prepares and reopens its tabs automatically. If needed, use “Retry the reload” in OneAgent. Do not reinstall or close the chat.");
   }
 
   async run<T>(operation: () => Promise<T>): Promise<T> {
@@ -146,7 +146,7 @@ export class PluginUpdates {
       restartRequired: false, reloadRequired,
       installedVersion: target === null && reloadRequired ? null : installedVersion,
       reloadMode: "current_conversation",
-      automaticUpdateScope: "Préférence utilisateur pour les sessions Copilot CLI compatibles. Les politiques d’entreprise priment. Le déclenchement automatique dans l’application macOS reste à valider.",
+      automaticUpdateScope: "User preference for compatible Copilot CLI sessions. Company policies take precedence. Automatic triggering in the macOS app is still to be validated.",
       globallyDisabled: value.autoUpdate === false || process.env.COPILOT_AUTO_UPDATE === "false"
     };
   }
@@ -154,13 +154,13 @@ export class PluginUpdates {
   configure(automatic: boolean): Record<string, unknown> {
     const { raw, value } = readCopilotSettings(this.settingsPath);
     const markets = value.extraKnownMarketplaces;
-    if (markets !== undefined && !object(markets)) throw new Error("Le catalogue Copilot existant est invalide ; aucun réglage remplacé.");
+    if (markets !== undefined && !object(markets)) throw new Error("The existing Copilot catalog is invalid; no setting replaced.");
     const entry = markets?.[MARKETPLACE];
     if (entry !== undefined && (!object(entry) || !officialSource(entry.source))) {
-      throw new Error("Un autre catalogue utilise déjà le nom oneagent. Vérifier sa source dans Copilot ; il ne sera pas remplacé.");
+      throw new Error("Another catalog already uses the name oneagent. Check its source in Copilot; it is not replaced.");
     }
     saveMarketplace(this.settingsPath, raw, MARKETPLACE, { ...entry, source: entry?.source ?? source, autoUpdate: automatic });
-    return { ...this.status(), saved: true, message: "Préférence OneAgent enregistrée pour les prochaines sessions compatibles. Aucun réglage BMAD, aucune permission ni mémoire modifiés." };
+    return { ...this.status(), saved: true, message: "OneAgent preference saved for the next compatible sessions. No BMAD setting, permission or memory changed." };
   }
 
   async check(): Promise<Record<string, unknown>> {
@@ -171,10 +171,10 @@ export class PluginUpdates {
         signal: AbortSignal.timeout(10000), redirect: "error"
       });
     } catch (error) { throw catalogueNetworkError(error); }
-    if ([403, 429].includes(response.status) || response.status >= 500) throw new CatalogueLookupError(`La vérification du catalogue sur api.github.com a échoué (HTTP ${response.status}), avant installation. Le plugin reste utilisable. Demander la mise à jour directement à Copilot ; aucune nouvelle session n’est nécessaire pour cet échec de vérification.`);
+    if ([403, 429].includes(response.status) || response.status >= 500) throw new CatalogueLookupError(`Checking the catalog on api.github.com failed (HTTP ${response.status}), before installation. The plugin stays usable. Ask Copilot for the update directly; no new session is needed for this check failure.`);
     if (!response.ok) throw new Error(response.status === 404
-      ? "Le catalogue OneAgent n’est pas encore publié. Le plugin installé reste utilisable."
-      : "Impossible de vérifier le catalogue GitHub. Le plugin installé reste utilisable ; réessayer plus tard.");
+      ? "The OneAgent catalog is not published yet. The installed plugin stays usable."
+      : "Cannot check the GitHub catalog. The installed plugin stays usable; try again later.");
     if (!response.body) throw new Error("Catalogue GitHub vide.");
     const chunks: Uint8Array[] = []; let size = 0;
     const tooLarge = new Error("Catalogue GitHub trop volumineux.");
@@ -189,7 +189,7 @@ export class PluginUpdates {
     if (catalogue?.name !== MARKETPLACE || entries?.length !== 1 || !object(plugin?.source)
       || plugin.source.source !== "github" || plugin.source.repo !== RELEASE_REPOSITORY
       || plugin.source.path !== "plugins/oneagent" || !/^[a-f0-9]{40}$/.test(plugin.source.sha)) {
-      throw new Error("Le catalogue publié ne correspond pas à la distribution OneAgent attendue.");
+      throw new Error("The published catalog does not match the expected OneAgent distribution.");
     }
     version(plugin.version);
     return { ...this.status(), latestVersion: plugin.version,
@@ -207,16 +207,16 @@ export class PluginUpdates {
       // operation that crossed the last idle check before touching plugin files.
       const drainDeadline = Date.now() + 30000;
       while (this.reload.busy(1)) {
-        if (Date.now() > drainDeadline) throw new Error("Une opération mémoire est encore en cours. Aucune installation lancée ; réessayer la mise à jour après sa fin.");
+        if (Date.now() > drainDeadline) throw new Error("A memory operation is still running. No installation started; try the update again once it ends.");
         await new Promise(resolve => setTimeout(resolve, 50));
       }
       // The installer owns catalogue refresh and package retrieval. A separate
       // Node fetch to the GitHub API must not block Copilot's network configuration.
-      if (!this.status().officialSourceConfigured) throw new Error("Configurer d’abord les mises à jour OneAgent (automatiques ou manuelles) pour relier le catalogue officiel. Aucun plugin modifié.");
+      if (!this.status().officialSourceConfigured) throw new Error("Set up OneAgent updates first (automatic or manual) to link the official catalog. No plugin changed.");
       const installed = JSON.parse(await this.invoke(["plugin", "list", "--json"]));
       const matches = Array.isArray(installed) ? installed.filter((item) => item.name === "oneagent") : [];
       if (matches.length !== 1 || matches[0].marketplace !== MARKETPLACE || matches[0].enabled === false) {
-        throw new Error("Installer ou activer OneAgent depuis le catalogue officiel avant de le mettre à jour. Pour une ancienne installation ZIP, suivre le passage au catalogue décrit dans le guide ; aucun plugin n’a été désinstallé.");
+        throw new Error("Install or turn on OneAgent from the official catalog before updating it. For an old ZIP installation, follow the move to the catalog described in the guide; no plugin was uninstalled.");
       }
       const beforeVersion = matches[0].version;
       version(beforeVersion);
@@ -229,15 +229,15 @@ export class PluginUpdates {
       const item = candidates[0];
       if (candidates.length !== 1 || item.marketplace !== MARKETPLACE || item.enabled === false ||
         newerVersion(this.currentVersion, item.version) || newerVersion(beforeVersion, item.version)) {
-        throw new Error("Copilot n’a pas confirmé une version valide. Vérifier le gestionnaire de plugins puis recharger les plugins dans ce chat ; ne pas répéter l’installation.");
+        throw new Error("Copilot did not confirm a valid version. Check the plugin manager then reload the plugins in this chat; do not repeat the installation.");
       }
       const updated = newerVersion(item.version, this.currentVersion);
       this.restart = updated;
       if (updated) this.reload.requestReload(item.version);
       return { updated, installedVersion: item.version, runningVersion: this.currentVersion, restartRequired: false, reloadRequired: updated, reloadMode: "current_conversation",
         message: updated
-          ? "Mise à jour installée par Copilot. OneAgent va demander le rechargement des plugins et outils dans cette conversation dès que ses opérations sont terminées et ses éditeurs prêts. Ses onglets seront réouverts automatiquement. Le chat et la liaison de mémoire sont conservés. En cas d’échec, utiliser le bouton « Réessayer le rechargement » dans OneAgent, sans réinstaller."
-          : `Copilot confirme OneAgent ${item.version} déjà installé après actualisation du catalogue. Aucune nouvelle session nécessaire.` };
+          ? "Update installed by Copilot. OneAgent asks to reload the plugins and tools in this conversation as soon as its operations are done and its editors ready. Its tabs reopen automatically. The chat and the memory binding are kept. If it fails, use the “Retry the reload” button in OneAgent, without reinstalling."
+          : `Copilot confirms OneAgent ${item.version} already installed after refreshing the catalog. No new session needed.` };
     } catch (error) {
       if (this.restart) this.reload.requestReload(null);
       throw error;

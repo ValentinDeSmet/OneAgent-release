@@ -9,18 +9,18 @@ import { withEntityPageFields } from "./entity-page.ts";
 export const DOCUMENT_REVIEW_KINDS = ["markdown_document_review", "wiki_write_review"];
 type Input = Record<string, unknown>;
 function fields(raw: unknown, allowed: string[]): Input {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Objet JSON attendu.");
-  for (const key of Object.keys(raw)) if (!allowed.includes(key)) throw new Error(`Champ inconnu : ${key}`);
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("JSON object expected.");
+  for (const key of Object.keys(raw)) if (!allowed.includes(key)) throw new Error(`Unknown field: ${key}`);
   return raw as Input;
 }
 function text(value: unknown, name: string, max: number, optional = false): string {
   if (optional && value === undefined) return "";
-  if (typeof value !== "string" || value.includes("\0") || value.length > max || !value.trim()) throw new Error(`Champ invalide : ${name}`);
+  if (typeof value !== "string" || value.includes("\0") || value.length > max || !value.trim()) throw new Error(`Invalid field: ${name}`);
   return value;
 }
 export function documentEntity(value: unknown): EntityRef {
   const ref = text(value, "entity", 512).trim(), separator = ref.indexOf(":");
-  if (separator <= 0 || separator === ref.length - 1) throw new Error("Une entité existante kind:id est requise.");
+  if (separator <= 0 || separator === ref.length - 1) throw new Error("An existing kind:id entity is required.");
   return { kind: ref.slice(0, separator), id: ref.slice(separator + 1) };
 }
 export function isDocumentReview(item: InboxItem): boolean {
@@ -41,16 +41,16 @@ function safeTarget(config: WorkMemoryConfig, relativePath: string): string {
   // A canonical lexical path alone must not follow a symlink into a product repository.
   for (const part of ["", ...parts]) {
     current = part ? path.join(current, part) : current;
-    if (fs.lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error("Le document cible ne peut pas traverser un lien symbolique.");
+    if (fs.lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error("The target document cannot go through a symbolic link.");
   }
   return current;
 }
 export function documentTarget(config: WorkMemoryConfig, db: WorkMemoryDatabase, item: InboxItem) {
-  if (!isDocumentReview(item)) throw new Error("Cette proposition ne contient pas de document Markdown modifiable.");
+  if (!isDocumentReview(item)) throw new Error("This proposal contains no editable Markdown document.");
   const subject = documentEntity(item.payload.wikiSubject), home = documentEntity(item.payload.wikiHome);
   const page = text(item.payload.wikiPage, "page", 200);
   const relativePath = validateWikiPlacement(config, db, subject, home, page);
-  if (item.payload.targetPath !== relativePath) throw new Error("Le rattachement du document a changé. Prépare une nouvelle proposition après lecture de l’entité.");
+  if (item.payload.targetPath !== relativePath) throw new Error("The document's attachment changed. Prepare a new proposal after reading the entity.");
   const absolutePath = safeTarget(config, relativePath);
   const content = text(item.payload.content, "content", 100000);
   const before = fs.existsSync(absolutePath) ? fs.readFileSync(absolutePath, "utf8") : undefined;
@@ -62,7 +62,7 @@ export function proposeDocument(config: WorkMemoryConfig, db: WorkMemoryDatabase
   const input = fields(raw, ["entity", "home", "page", "title", "content", "summary"]);
   const subject = documentEntity(input.entity);
   const home = input.home === undefined ? resolveWikiHome(config, db, subject).home : documentEntity(input.home);
-  if (!home) throw new Error("L’entité doit avoir un emplacement Wiki défini avant de proposer son document.");
+  if (!home) throw new Error("The entity must have a wiki location before proposing its document.");
   const page = input.page === undefined ? "index.md" : text(input.page, "page", 200).trim();
   const targetPath = validateWikiPlacement(config, db, subject, home, page);
   const target = safeTarget(config, targetPath);
@@ -78,14 +78,14 @@ export function proposeDocument(config: WorkMemoryConfig, db: WorkMemoryDatabase
 
 export function readDocumentProposal(config: WorkMemoryConfig, db: WorkMemoryDatabase, id: string) {
   const item = db.getInboxItem(id);
-  if (!item) throw new Error("Proposition de document introuvable.");
+  if (!item) throw new Error("Document proposal not found.");
   const target = documentTarget(config, db, item);
   const changed = item.status === "pending" && item.payload.proposalKind === "markdown_document_review" && item.payload.baseContentHash !== target.currentHash;
   return { item: withDocumentRevision(item), preview: {
     action: target.before === undefined ? "create" : "replace", targetPath: target.absolutePath, relativePath: target.relativePath,
     content: target.content, beforeContent: target.before?.slice(0, 20000) ?? "", beforeTruncated: (target.before?.length ?? 0) > 20000,
     canAccept: item.status === "pending" && !changed,
-    conflicts: changed ? ["Le document cible a changé depuis la proposition. Lis sa nouvelle version et prépare une nouvelle proposition pour conserver les modifications."] : []
+    conflicts: changed ? ["The target document changed since the proposal. Read its new version and prepare a new proposal to keep the changes."] : []
   } };
 }
 
@@ -95,9 +95,9 @@ export function reviseDocument(config: WorkMemoryConfig, db: WorkMemoryDatabase,
   const content = text(input.content, "content", 100000);
   return db.runInImmediateTransaction(() => {
     const item = db.getInboxItem(id);
-    if (!item || !isDocumentReview(item) || item.status !== "pending") throw new Error("Cette proposition de document n’est plus en attente de validation.");
-    if (documentRevision(item) !== expected) throw new Error("La proposition a changé. Relis-la avant de réappliquer tes modifications ; ton brouillon est conservé.");
-    if ((item.payload.publication as { state?: string } | undefined)?.state === "publishing") throw new Error("La publication est en cours. Termine sa récupération avant de modifier le document.");
+    if (!item || !isDocumentReview(item) || item.status !== "pending") throw new Error("This document proposal is no longer waiting for validation.");
+    if (documentRevision(item) !== expected) throw new Error("The proposal changed. Read it again before applying your changes again; your draft is kept.");
+    if ((item.payload.publication as { state?: string } | undefined)?.state === "publishing") throw new Error("The publication is in progress. Finish its recovery before editing the document.");
     documentTarget(config, db, item);
     db.updateInboxPayload(id, { ...item.payload, content });
     return readDocumentProposal(config, db, id);
@@ -107,8 +107,8 @@ export function reviseDocument(config: WorkMemoryConfig, db: WorkMemoryDatabase,
 /** Check both the exact reviewed draft and the file it will replace, before any write. */
 export function assertDocumentAcceptance(config: WorkMemoryConfig, db: WorkMemoryDatabase, item: InboxItem, expected?: string) {
   if (!isDocumentReview(item)) return;
-  if (item.payload.proposalKind === "markdown_document_review" && !expected) throw new Error("Relis la proposition avant de l’accepter et fournis sa revision.");
-  if (expected && documentRevision(item) !== expected) throw new Error("La proposition a changé depuis sa lecture. Relis-la avant de l’accepter.");
+  if (item.payload.proposalKind === "markdown_document_review" && !expected) throw new Error("Read the proposal before accepting it and give its revision.");
+  if (expected && documentRevision(item) !== expected) throw new Error("The proposal changed since you read it. Read it again before accepting it.");
   const target = documentTarget(config, db, item);
   if (item.payload.proposalKind !== "markdown_document_review" || item.payload.baseContentHash === target.currentHash) return;
   // Recover a human-approved publication interrupted after its file write.
@@ -118,5 +118,5 @@ export function assertDocumentAcceptance(config: WorkMemoryConfig, db: WorkMemor
   if (target.page === "index.md" && entity) published = withEntityPageFields(published, entity);
   if (!published.endsWith("\n")) published += "\n";
   if (publication?.state === "publishing" && target.before === published) return;
-  throw new Error("Le document cible a changé depuis la proposition. Prépare une nouvelle proposition ; aucun fichier n’a été remplacé.");
+  throw new Error("The target document changed since the proposal. Prepare a new proposal; no file was replaced.");
 }

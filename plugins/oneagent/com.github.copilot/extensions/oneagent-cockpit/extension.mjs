@@ -22,7 +22,7 @@ const reload = createSessionReloader({ session: joined, updates, canvasManager, 
 } });
 const session = joinSession({ tools: [reloadTool(reload)], canvases: [createCanvas({
   id: "oneagent-cockpit", displayName: "OneAgent · Cockpit",
-  description: "Interface complète OneAgent, commune avec VS Code : graphe 2D/3D, notes, priorités, tâches, inbox, sources, Today, contexte, aide et réglages. Ouvrir aussi pour configurer la mémoire après installation.",
+  description: "The full OneAgent interface, shared with VS Code: 2D/3D graph, notes, priorities, tasks, inbox, sources, Today, product, context, help and settings. Open it also to set up the memory after installing.",
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
   // UI controller messages and confirmation replies are deliberately not agent-callable actions.
   open: async (ctx) => {
@@ -38,13 +38,13 @@ const session = joinSession({ tools: [reloadTool(reload)], canvases: [createCanv
   onClose: async (ctx) => { const entry = instances.get(ctx.instanceId); try { if (entry) await (await entry).close(); } finally { instances.delete(ctx.instanceId); releases.get(ctx.instanceId)?.(); releases.delete(ctx.instanceId); } }
 }), createCanvas({
   id: "oneagent-document", displayName: "OneAgent · Document",
-  description: "Ouvrir un fichier Markdown de la mémoire OneAgent ou de ses dépôts dans un onglet de lecture formatée, avec édition du fichier original.",
-  inputSchema: { type: "object", properties: { path: { type: "string", description: "Chemin absolu du fichier local." } }, required: ["path"], additionalProperties: false },
+  description: "Open a Markdown file of the OneAgent memory or its repositories in a formatted reading tab, with editing of the original file.",
+  inputSchema: { type: "object", properties: { path: { type: "string", description: "Absolute path of the local file." } }, required: ["path"], additionalProperties: false },
   open: async (ctx) => {
     const document = store.read(ctx.input?.path);
     releases.set(ctx.instanceId, handoff.register(ctx));
     let entry = documentInstances.get(ctx.instanceId);
-    if (entry && entry.file !== document.file) throw new Error("Cet onglet est déjà associé à un autre fichier.");
+    if (entry && entry.file !== document.file) throw new Error("This tab is already bound to another file.");
     if (!entry) {
       const server = startDocumentServer({ connection, updates, retryUpdate: () => reload.request(), file: document.file, assetsRoot: cockpitRoot, openFile: (file) => openFile(ctx.extensionId, file) });
       entry = { file: document.file, server }; documentInstances.set(ctx.instanceId, entry);

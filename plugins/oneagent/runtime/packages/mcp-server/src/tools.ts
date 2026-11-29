@@ -37,6 +37,23 @@ export const mcpTools: Tool[] = [
     status: { type: "string", enum: ["active", "inactive", "candidate", "archived"] }, aliases: list, tags: list,
     parent: { ...id, description: "ID of the parent entity (for example the product of a feature)." }
   }, ["entity"], true),
+  tool("update_product_fields", "Product fields of an existing entity, at the user's request or after they approved your proposal. why: the one-line reason a feature_request, feature or project exists (every request and solution needs one). horizon now|next|later places it on the roadmap. answer (feature_request only): waiting, attached (to a problem), as_asked, alternative, refused, transferred. Problem only (kind problem): workflow chooses its workflow template (see list_product_workflows; the problem starts at its first step) and step moves it to another step of that workflow; the state then follows the step. Without a workflow, state is to_qualify → qualifying → discovery → defined → solution_design → delivery → measuring. Closing works at any step: state closed with closure solved|refused|merged|on_hold|transferred; setting a step reopens it. value and effort low|medium|high|very_high; expected outcome (outcomeLabel, outcomeKpi kpi:id, outcomeBaseline, outcomeTarget, outcomeMeasureAt, guardrails). Only the given fields change; clear lists fields to remove. Workflow, step and state change only on the user's decision.", {
+    entity, why: text(2000), horizon: { type: "string", enum: ["now", "next", "later"] },
+    answer: { type: "string", enum: ["waiting", "attached", "as_asked", "alternative", "refused", "transferred"] },
+    workflow: { ...text(64), pattern: "^[a-z][a-z0-9_-]*$", description: "Workflow id from list_product_workflows." },
+    step: { ...text(64), pattern: "^[a-z][a-z0-9_-]*$", description: "Step id inside the problem's workflow." },
+    state: { type: "string", enum: ["to_qualify", "qualifying", "discovery", "defined", "solution_design", "delivery", "measuring", "closed"] },
+    closure: { type: "string", enum: ["solved", "refused", "merged", "on_hold", "transferred"] },
+    value: { type: "string", enum: ["low", "medium", "high", "very_high"] }, effort: { type: "string", enum: ["low", "medium", "high", "very_high"] },
+    outcomeLabel: text(500), outcomeKpi: { ...text(256), pattern: "^kpi:[A-Za-z0-9][A-Za-z0-9._-]*$" }, outcomeBaseline: text(200), outcomeTarget: text(200), outcomeMeasureAt: text(200),
+    guardrails: { ...text(2000), pattern: "^(?!--)[^\\n]+(?:\\n[^\\n]+)*$", description: "One guardrail per line; replaces the previous list." },
+    clear: { ...list, description: "Comma-separated fields to remove, e.g. horizon,outcomeTarget." }
+  }, ["entity"], true),
+  tool("list_product_workflows", "Read the product workflow templates a problem can follow (built-in full with discovery, direct delivery, fast track, and the user's own): steps with their state, actor, description, agent instructions and criteria, when to use each, and how many open problems follow it. Read-only.", {}, []),
+  tool("get_problem_workflow", "Where a problem stands in its workflow: current step with what you should do (agentInstructions), its criteria (met true/false when OneAgent can check, null when the user judges), previous and next step, linked discoveries with their phase and outcome. Without a workflow it returns the choices to propose while qualifying. Read-only: follow it before proposing the next move.", { entity }, ["entity"]),
+  tool("save_product_workflow", "At the user's explicit request, create or change a product workflow template. definition is JSON: {id?, label, description?, whenToUse?, steps: [{id?, label, state, actor, description?, agentInstructions?, criteria: [\"text\" or {label?, check}]}]}. state is one of qualifying, discovery, defined, solution_design, delivery, measuring; actor you|agent|oneagent|wait|external; check one of statement, evidence, discovery_linked, discovery_concluded, outcome_indicator, outcome_target, outcome_guardrails, outcome_measure_at, value_effort, horizon, solution_linked. Without id a new workflow is created; with a built-in id an editable copy replaces it (reset restores it in the cockpit). Write every label and description in English. Send the complete definition: steps are replaced, not merged.", {
+    definition: { type: "string", minLength: 2, maxLength: 60000 }
+  }, ["definition"], true),
   tool("merge_entities", "At the user's explicit request, merge a duplicate entity (source) into the entity to keep (target). Moves its relations, notes, captures and wiki pages onto the target, drops self-links, then removes the source. Use this to clean duplicates instead of delete_entity, which loses the duplicate's links. Confirm the pair with the user first; irreversible. Respects the active strict context.", {
     source: { ...entity, description: "Duplicate to remove, kind:id." }, target: { ...entity, description: "Entity to keep, kind:id." }
   }, ["source", "target"], true, true),
@@ -47,6 +64,11 @@ export const mcpTools: Tool[] = [
   tool("upsert_relation", "At the user's explicit request, connect two existing private-memory entities with an available relation type from get_taxonomy. Use source/target as exact kind:id values; scoped_to goes from the study/discovery/feature to the product. Preserves existing provenance; repeated identical endpoints/type reuse the same relation. No entity is created implicitly. An active context limited to a selection does not block a link the user asked for.", {
     source: entity, target: entity, type: { ...text(100), pattern: "^(?:[a-z][a-z0-9_-]*|custom:[a-z][a-z0-9_-]*)$" }, description: text(4000)
   }, ["source", "target", "type"], true),
+  tool("memory_backup", "Private GitHub backup of the whole memory, so it survives a broken or replaced computer. action status (read-only) shows the backup repository, frequency, last result and next backup. Only when the user explicitly asks: setup binds the PRIVATE repository the user picked from oneagent_github_account repos (owner/name; never type or guess one; a public repository or one holding other files such as code is refused), with everyHours 1, 6, 12, 24, 72 or 168, and sends the first backup; run backs up now; enable or disable turns the automatic backup on or off (nothing is deleted from the repository). GitHub access is OneAgent's code sign-in (oneagent_github_account). Restoring onto a new computer is oneagent_prepare_memory with mode restore.", {
+    action: { type: "string", enum: ["status", "setup", "run", "enable", "disable"] },
+    repository: { ...text(200), pattern: "^(?!--)[^\\s]+$", description: "setup only: owner/name of the private backup repository named by the user." },
+    everyHours: { type: "integer", minimum: 1, maximum: 168, description: "setup or enable: 1, 6, 12, 24 (default), 72 or 168." }
+  }, ["action"], true),
   tool("memory_health", "Memory maintenance (lint): one read-only health report so the memory does not degrade over time. Returns likely duplicate entities (same or near-identical label, ID or alias, also across kinds), isolated entities (no relation and no parent), contradictions between observations, wiki findings (stale pages, broken references, orphan pages), captures waiting for curation, observations still waiting for the user's decision and stale KPIs, each with the tool that fixes it. Changes nothing: show the user the findings and a plan, then fix only what they approve.", { limit }, []),
   tool("list_curation_queue", "List captures (notes, meetings, documents…) waiting for curation: pending, or failed in an earlier automatic attempt. Each item gives captureId, title, contentType, primaryEntity, curationStatus and ingestionStatus. Curate them with read_note, resolve_entities, propose_observation and finish_curation. Paginated.", { limit, offset }, []),
   tool("reingest_capture", "Index a capture whose ingestionStatus is not 'indexed' (for example not_ingested or failed), so observations can cite it. Does not change its content.", { captureId: id }, ["captureId"], true),
@@ -61,13 +83,13 @@ export const mcpTools: Tool[] = [
   tool("list_observations", "List observations (proposed facts extracted from captures) with their exact excerpt, capture, subject entity and date. Default: those still waiting for the user's decision (proposed), i.e. what remains to validate in the chat or in the Inbox. Filter by capture. Paginated.", {
     captureId: id, status: { type: "string", enum: ["proposed", "accepted", "rejected", "all"] }, limit, offset
   }, []),
-  tool("review_observation", "Apply the user's decision on one observation, ONLY after the user explicitly validated, refused or corrected it in this conversation (e.g. \"1 et 2 ok, 3 non, 4 reformule\"). accept: becomes accepted knowledge. reject: kept as refused, with the reason, so it is not proposed again. edit_and_accept: apply the user's correction (title, body, kind or subject entity), then accept. edit: correct without deciding. Never decide on your own; anything the user did not decide stays proposed in the Inbox.", {
+  tool("review_observation", "Apply the user's decision on one observation, ONLY after the user explicitly validated, refused or corrected it in this conversation (e.g. \"1 and 2 ok, 3 no, rephrase 4\"). accept: becomes accepted knowledge. reject: kept as refused, with the reason, so it is not proposed again. edit_and_accept: apply the user's correction (title, body, kind or subject entity), then accept. edit: correct without deciding. Never decide on your own; anything the user did not decide stays proposed in the Inbox.", {
     observationId: id, decision: { type: "string", enum: ["accept", "reject", "edit_and_accept", "edit"] },
     reason: text(2000), title: text(300), body: text(8000),
     kind: { type: "string", enum: ["claim", "decision", "question", "task", "risk", "feature_request", "insight", "metric", "relationship"] },
     entity: { ...entity, description: "Corrected subject entity kind:id." }
   }, ["observationId", "decision"], true),
-  tool("finish_curation", "Close the curation of a capture once its observations are proposed: status curated with a one-line summary (for example '3 observations proposées'). Use status failed only when the capture cannot be curated, with the reason. Its observations stay proposed until the user decides (review_observation in the chat, or the Inbox).", {
+  tool("finish_curation", "Close the curation of a capture once its observations are proposed: status curated with a one-line summary (for example '3 observations proposed'). Use status failed only when the capture cannot be curated, with the reason. Its observations stay proposed until the user decides (review_observation in the chat, or the Inbox).", {
     captureId: id, summary: text(2000), status: { type: "string", enum: ["curated", "failed"] }
   }, ["captureId", "summary"], true),
   tool("delete_relation", "At the user's explicit request, permanently delete one graph relation by the id returned by list_relations. The two entities stay. Irreversible. Respects the active strict context.", {
@@ -149,6 +171,30 @@ export async function callMemoryTool(configPath: string, name: string, raw: unkn
       if (argv.length === 6) throw new Error("Give at least one field to change.");
       return { updated: true, entity: await run(argv, args.content === undefined ? undefined : String(args.content)) };
     }
+    case "oneagent_update_product_fields": {
+      const change: Record<string, unknown> = {};
+      for (const field of ["why", "horizon", "answer", "workflow", "step", "state", "closure", "value", "effort"]) if (args[field] !== undefined) change[field] = String(args[field]);
+      const outcome: Record<string, unknown> = {};
+      const outcomeFields: Record<string, string> = { outcomeLabel: "label", outcomeKpi: "kpi", outcomeBaseline: "baseline", outcomeTarget: "target", outcomeMeasureAt: "measureAt" };
+      for (const [field, key] of Object.entries(outcomeFields)) if (args[field] !== undefined) outcome[key] = String(args[field]);
+      if (args.guardrails !== undefined) outcome.guardrails = String(args.guardrails).split("\n").map((line) => line.trim()).filter(Boolean);
+      for (const field of String(args.clear ?? "").split(",").map((value) => value.trim()).filter(Boolean)) {
+        if (outcomeFields[field]) outcome[outcomeFields[field]] = null;
+        else if (field === "guardrails") outcome.guardrails = null;
+        else if (["why", "horizon", "answer", "workflow", "step", "state", "closure", "value", "effort", "outcome"].includes(field)) change[field] = null;
+        else throw new Error(`Unknown product field to clear: ${field}`);
+      }
+      if (Object.keys(outcome).length && change.outcome !== null) change.outcome = outcome;
+      if (!Object.keys(change).length) throw new Error("Give at least one product field to change.");
+      return { updated: true, ...(await run(["entity", "pm", String(args.entity), "--set", JSON.stringify(change), "--json"]) as object) };
+    }
+    case "oneagent_list_product_workflows": return { workflows: await run(["workflow", "list", "--json"]) };
+    case "oneagent_get_problem_workflow": return await run(["workflow", "status", String(args.entity), "--json"]);
+    case "oneagent_save_product_workflow": {
+      let definition: unknown;
+      try { definition = JSON.parse(String(args.definition)); } catch { throw new Error("definition must be valid JSON."); }
+      return await run(["workflow", "save", "--stdin", "--json"], JSON.stringify(definition));
+    }
     case "oneagent_merge_entities": {
       if (args.source === args.target) throw new Error("Source and target must be two different entities.");
       return { merged: true, ...(await run(["entity", "merge", String(args.source), "--into", String(args.target)]) as object) };
@@ -158,6 +204,18 @@ export async function callMemoryTool(configPath: string, name: string, raw: unkn
       return await run(["entity", "delete", entityId, "--kind", kind, ...(args.notes === "reassign_to_oneagent" ? ["--reassign-oneagent"] : [])]);
     }
     case "oneagent_memory_health": return memoryHealth(run, Number(args.limit ?? 50));
+    case "oneagent_memory_backup": {
+      // Administration command: never scoped by the agent context.
+      const backup = (argv: string[]) => runMemoryCommand(configPath, ["memory", "github-backup", ...argv]);
+      const hours = args.everyHours !== undefined ? ["--every-hours", String(args.everyHours)] : [];
+      if (args.action === "setup") {
+        if (!args.repository) throw new Error("Give the private GitHub repository the user chose (owner/name).");
+        return backup(["setup", "--repo", String(args.repository), ...hours]);
+      }
+      if (args.action === "run") return backup(["run", "--force"]);
+      if (args.action === "enable" || args.action === "disable") return backup([String(args.action), ...hours]);
+      return backup(["status"]);
+    }
     case "oneagent_list_curation_queue": {
       const queue = await run(["curation", "queue"]) as Array<{ curationStatus?: string }>;
       return page(queue.filter((item) => item.curationStatus === "pending" || item.curationStatus === "failed"));
@@ -184,7 +242,7 @@ export async function callMemoryTool(configPath: string, name: string, raw: unkn
       if (decision === "reject") return { decision, observation: await run(["observation", "reject", observationId, ...(args.reason ? ["--reason", String(args.reason)] : [])]) };
       if (decision.startsWith("edit")) {
         if (!edits.length) throw new Error("Give the corrected title, body, kind or entity.");
-        await run(["observation", "edit", observationId, "--reason", String(args.reason ?? "Corrigé à la demande de l'utilisateur dans la conversation."), ...edits]);
+        await run(["observation", "edit", observationId, "--reason", String(args.reason ?? "Corrected at the user's request in the conversation."), ...edits]);
         if (decision === "edit") return { decision, observation: (await run(["observation", "show", observationId])) };
       } else if (edits.length) throw new Error("Use edit_and_accept to change an observation before accepting it.");
       return { decision, observation: await run(["observation", "accept", observationId]) };

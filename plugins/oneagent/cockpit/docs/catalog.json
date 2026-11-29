@@ -6,7 +6,7 @@
       "summary": "Open your workspace, learn the main screens, and save your first useful item.",
       "category": "Getting started",
       "order": 10,
-      "keywords": ["start", "workspace", "cockpit", "first steps", "chat", "help", "oneagent-help"],
+      "keywords": ["start", "workspace", "cockpit", "first steps", "chat", "help", "oneagent-help", "backup", "sauvegarde", "github", "restore", "restaurer"],
       "file": "start-using-oneagent.md"
     },
     {
@@ -29,8 +29,8 @@
     },
     {
       "id": "graph-views",
-      "title": "Vues de la mémoire",
-      "summary": "Retrouver documents et entités en liste ou en graphe, filtrer et enregistrer des vues.",
+      "title": "Memory views",
+      "summary": "Find documents and entities as a table or a graph, filter and save views.",
       "category": "Organize knowledge",
       "order": 40,
       "keywords": ["graph view", "vue", "vue graphe", "filters", "focus", "dependencies", "layout", "preset", "liste", "recherche", "documents", "Google Sheets", "mémoire"],
@@ -110,8 +110,8 @@
     },
     {
       "id": "mission",
-      "title": "Ma mission, entretiens et bilan",
-      "summary": "Définir la mission, préparer les EI et valoriser les réalisations prévues et hors mission dans le bilan annuel.",
+      "title": "My mission, one-to-ones and annual review",
+      "summary": "Define the mission, prepare the one-to-ones and highlight planned and unplanned achievements in the annual review.",
       "category": "Daily work",
       "order": 75,
       "keywords": ["mission", "EI", "EID", "EIDD", "entretien", "objectifs", "KPI", "bilan", "hors mission", "performance"],

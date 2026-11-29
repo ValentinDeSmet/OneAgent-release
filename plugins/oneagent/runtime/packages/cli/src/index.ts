@@ -17,7 +17,7 @@ import {
   type OkrKeyResult,
   type OkrStatus
 } from "../../impact/src/index.ts";
-import { backupMemory, createRuntime, exportPrivateMemory, inventoryMemory, previewPrivatePublication, publishPrivateMemory, restoreMemoryBackup, restorePrivateMemoryExport, verifyMemoryBackup, verifyPrivateMemoryExport } from "../../core/src/index.ts";
+import { backupMemory, createRuntime, disconnectGitHub, exportPrivateMemory, githubAccountStatus, githubBackupReport, listBackupRepositories, startGitHubLogin, waitGitHubLogin, inventoryMemory, previewPrivatePublication, publishPrivateMemory, restoreGitHubBackup, restoreMemoryBackup, restorePrivateMemoryExport, runGitHubBackup, setGitHubBackupEnabled, setupGitHubBackup, verifyMemoryBackup, verifyPrivateMemoryExport, type GitHubBackupReport } from "../../core/src/index.ts";
 import {
   activateContextView,
   acceptGraphChangeProposal,
@@ -80,6 +80,7 @@ import { archiveTask, createTask, listTaskReadModel, updateTask } from "../../ta
 import { listPriorities, savePriority, reorderPriority, deletePriority, promotePriority } from "../../tasks/src/priorities.ts";
 import { listPriorityTasks, attachPriorityTask, detachPriorityTask, savePriorityTask } from "../../tasks/src/priority-tasks.ts";
 import { listPriorityViews, savePriorityView, deletePriorityView } from "../../tasks/src/priority-views.ts";
+import { applyPmWorkflowChange, getPmWorkflow, listPmWorkflows, pmProblemWorkflowStatus, removePmWorkflow, savePmWorkflow } from "./pm-workflows.ts";
 import type { TaskDraft, TaskReadModelItem } from "../../tasks/src/index.ts";
 import {
   appendWikiLog,
@@ -140,6 +141,7 @@ import {
   isCaptureSourceOrigin,
   isCaptureStatus,
   isPathInside,
+  mergePmMetadata,
   contextScopeInstruction,
   isMetadataOnlyEntityRef,
   isEntityFocusLevel,
@@ -346,7 +348,7 @@ async function executeCommand(argv: string[]): Promise<void> {
     const runtime = createCliRuntime(rest);
     try {
       const scope = activeResolvedContextScope(runtime, rest);
-      if (scope?.scope.mode === "strict") throw new Error("Mission et entretiens utilisent le portfolio. Quitte explicitement le contexte strict pour y accéder.");
+      if (scope?.scope.mode === "strict") throw new Error("Mission and one-to-ones use the portfolio. Leave the strict context explicitly to reach them.");
       console.log(JSON.stringify(careerCommand(runtime.config, runtime.db, positionalValues(rest)[0], input)));
     } finally { runtime.close(); }
     return;
@@ -387,6 +389,11 @@ async function executeCommand(argv: string[]): Promise<void> {
 
   if (command === "product") {
     productCommand(rest);
+    return;
+  }
+
+  if (command === "workflow" || command === "workflows") {
+    await workflowCommand(rest);
     return;
   }
 
@@ -475,8 +482,8 @@ async function executeCommand(argv: string[]): Promise<void> {
     try {
       const id = positionalValues(rest)[0];
       const entry = buildMemoryIndex(runtime.config, runtime.db, activeResolvedContextScope(runtime, rest)).entries.find(item => item.id === id);
-      if (!entry?.file) throw new Error("Document inaccessible dans le contexte actif, ou sans fichier local. Pour une source distante, utiliser sources show.");
-      if (!/\.(md|markdown|txt|json|csv)$/i.test(entry.file)) throw new Error("Ce document n’est pas un fichier texte pris en charge.");
+      if (!entry?.file) throw new Error("Document not accessible in the active context, or without a local file. For a remote source, use sources show.");
+      if (!/\.(md|markdown|txt|json|csv)$/i.test(entry.file)) throw new Error("This document is not a supported text file.");
       const content = fs.readFileSync(entry.file, "utf8");
       console.log(JSON.stringify({ id, title: entry.title, ...readTextSection(content, {
         offset: Number(optionValue(rest, "--offset") ?? 0), maxChars: Number(optionValue(rest, "--max-chars") ?? 32000), revision: optionValue(rest, "--revision")
@@ -805,6 +812,79 @@ function entityResolveCommand(argv: string[]): void {
 }
 
 /** Merge a duplicate entity into a canonical one: graph, captures, wiki and aliases follow. */
+/**
+ * Change the product workflow fields of an entity (metadata.pm): why, horizon,
+ * request answer, problem state, closure, value, effort and expected outcome.
+ * --set merges a JSON object; null or "" removes a field. Other metadata stays.
+ */
+function entityPmCommand(argv: string[]): void {
+  const ref = positionalValues(argv)[1];
+  const raw = optionValue(argv, "--set");
+  if (!ref || raw === undefined) {
+    throw new Error("Usage: pnpm wm entity pm <kind:id> --set '{\"why\":\"…\",\"state\":\"qualifying\"}'.");
+  }
+  const runtime = createCliRuntime(argv);
+  try {
+    const target = parseEntityRef(ref);
+    if (target.kind === "okr" || target.kind === "kpi") throw new Error(`Entity kind ${target.kind} uses its structured outcome workflow.`);
+    const change = parseJsonOption(raw);
+    if (!change || typeof change !== "object" || Array.isArray(change)) throw new Error("--set must be a JSON object.");
+    const existing = runtime.db.getEntity(target.kind, target.id);
+    if (!existing) throw new Error(`Entity does not exist: ${target.kind}:${target.id}`);
+    const contextScope = activeResolvedContextScope(runtime, argv);
+    if (!hasFlag(argv, "--allow-boundary-change")) assertEntityMutationInsideStrictScope(runtime, contextScope, target);
+    const problemOnly = ["state", "closure", "value", "effort", "outcome", "workflow", "step"].filter((key) => key in change && (change as Record<string, unknown>)[key] !== null);
+    if (target.kind !== "problem" && problemOnly.length) {
+      throw new Error(`Only a problem carries ${problemOnly.join(", ")}; give other subjects a why, a horizon or an answer.`);
+    }
+    if (target.kind !== "feature_request" && "answer" in change && (change as Record<string, unknown>).answer !== null) {
+      throw new Error("Only a feature_request carries an answer.");
+    }
+    const previousPm = (existing.metadata?.pm && typeof existing.metadata.pm === "object" ? existing.metadata.pm : {}) as Record<string, unknown>;
+    const ruled = target.kind === "problem" ? applyPmWorkflowChange(runtime.db, previousPm, change as Record<string, unknown>) : change as Record<string, unknown>;
+    const metadata = mergePmMetadata(existing.metadata, ruled);
+    const entity = runtime.db.upsertEntity({ id: existing.id, kind: existing.kind, metadata: metadata ?? null });
+    const pm = entity.metadata?.pm ?? null;
+    console.log(hasFlag(argv, "--json") ? JSON.stringify({ entity: `${entity.kind}:${entity.id}`, pm }, null, 2) : `Updated product fields of ${entity.kind}:${entity.id}`);
+  } finally {
+    runtime.close();
+  }
+}
+
+/**
+ * Product workflow templates: list, get, save (JSON on stdin), delete a custom
+ * one, reset a built-in, and the status of a problem in its workflow.
+ */
+async function workflowCommand(argv: string[]): Promise<void> {
+  const [subcommand = "list", value] = positionalValues(argv);
+  const input = subcommand === "save" ? await readJsonStdin<Record<string, unknown>>() : undefined;
+  const runtime = createCliRuntime(argv);
+  try {
+    let result: unknown;
+    if (subcommand === "list") result = listPmWorkflows(runtime.db);
+    else if (subcommand === "get") {
+      if (!value) throw new Error("Usage: pnpm wm workflow get <id> --json.");
+      result = getPmWorkflow(runtime.db, value);
+      if (!result) throw new Error(`Unknown workflow: ${value}.`);
+    } else if (subcommand === "save") result = savePmWorkflow(runtime.db, input);
+    else if (subcommand === "delete" || subcommand === "reset") {
+      if (!value) throw new Error(`Usage: pnpm wm workflow ${subcommand} <id>.`);
+      result = removePmWorkflow(runtime.db, value, subcommand);
+    } else if (subcommand === "status") {
+      if (!value) throw new Error("Usage: pnpm wm workflow status <problem:id> --json.");
+      const ref = parseEntityRef(value);
+      if (ref.kind !== "problem") throw new Error("Workflow status applies to a problem.");
+      const problem = runtime.db.getEntity("problem", ref.id);
+      if (!problem) throw new Error(`Entity does not exist: problem:${ref.id}`);
+      assertEntityInStrictScope(activeResolvedContextScope(runtime, argv), ref);
+      result = pmProblemWorkflowStatus(runtime.db, problem);
+    } else throw new Error("Use: pnpm wm workflow list|get <id>|save --stdin|delete <id>|reset <id>|status <problem:id> [--json].");
+    console.log(JSON.stringify(result, null, hasFlag(argv, "--json") ? 2 : 0));
+  } finally {
+    runtime.close();
+  }
+}
+
 function entityMergeCommand(argv: string[]): void {
   const fromRef = positionalValues(argv)[1];
   const intoOption = optionValue(argv, "--into");
@@ -922,6 +1002,11 @@ async function entityCommand(argv: string[]): Promise<void> {
 
   if (subcommand === "merge") {
     entityMergeCommand(argv);
+    return;
+  }
+
+  if (subcommand === "pm") {
+    entityPmCommand(argv);
     return;
   }
 
@@ -5406,23 +5491,23 @@ async function inboxCommand(argv: string[]): Promise<void> {
 async function inboxDocumentsCommand(argv: string[]): Promise<void> {
   const operation = positionalValues(argv)[1];
   if (!["propose", "list", "read", "revise"].includes(operation ?? "")) throw new Error("Utilise inbox documents propose|list|read|revise --stdin.");
-  if (!hasFlag(argv, "--stdin")) throw new Error("Le contenu du document doit être envoyé en JSON via --stdin.");
+  if (!hasFlag(argv, "--stdin")) throw new Error("The document content must be sent as JSON through --stdin.");
   const raw = await readStdin();
   if (Buffer.byteLength(raw) > 512000) throw new Error("Proposition trop volumineuse.");
   const input = JSON.parse(raw) as Record<string, unknown>;
-  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Objet JSON attendu.");
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("JSON object expected.");
   const allowed = operation === "propose" ? ["entity", "home", "page", "title", "content", "summary"]
     : operation === "list" ? ["entity", "status", "limit", "offset"] : operation === "read" ? ["itemId"] : ["itemId", "revision", "content"];
-  for (const key of Object.keys(input)) if (!allowed.includes(key)) throw new Error(`Champ inconnu : ${key}`);
+  for (const key of Object.keys(input)) if (!allowed.includes(key)) throw new Error(`Unknown field: ${key}`);
   const runtime = createCliRuntime(argv);
   try {
     const contextScope = activeResolvedContextScope(runtime, argv), access = strictSourceAccessForOutput(contextScope);
-    if (access === "none") throw new Error("Les propositions de document sont masquées par sourceAccess=none.");
+    if (access === "none") throw new Error("Document proposals are hidden by sourceAccess=none.");
     if (operation === "list") {
       const entity = input.entity === undefined ? undefined : documentEntity(input.entity);
       if (entity) assertEntityInStrictScope(contextScope, entity);
       const status = input.status ?? "pending", limit = input.limit ?? 25, offset = input.offset ?? 0;
-      if (!["pending", "accepted", "rejected"].includes(String(status)) || !Number.isInteger(limit) || Number(limit) < 1 || Number(limit) > 100 || !Number.isInteger(offset) || Number(offset) < 0 || Number(offset) > 1000000) throw new Error("Filtre ou pagination invalide.");
+      if (!["pending", "accepted", "rejected"].includes(String(status)) || !Number.isInteger(limit) || Number(limit) < 1 || Number(limit) > 100 || !Number.isInteger(offset) || Number(offset) < 0 || Number(offset) > 1000000) throw new Error("Invalid filter or pagination.");
       const rows = runtime.db.listInboxFiltered({status: status as InboxStatus, types:["wiki_proposal"], proposalKinds:DOCUMENT_REVIEW_KINDS,
         entityRefs: entity ? [entity] : undefined, ids: contextScope?.scope.mode === "strict" ? contextScope.inboxItemIds : undefined});
       console.log(JSON.stringify({items: rows.slice(Number(offset), Number(offset)+Number(limit)).map(item => ({id:item.id,title:item.title,status:item.status,
@@ -5438,9 +5523,9 @@ async function inboxDocumentsCommand(argv: string[]): Promise<void> {
       if (home) assertWritableEntityInStrictScope(contextScope, home);
       result = proposeDocument(runtime.config, runtime.db, input);
     } else {
-      if (typeof input.itemId !== "string" || !input.itemId.trim()) throw new Error("Identifiant de proposition requis.");
+      if (typeof input.itemId !== "string" || !input.itemId.trim()) throw new Error("Proposal id required.");
       const item = requireInboxItem(runtime.db.getInboxItem(input.itemId),input.itemId);
-      if (contextScope?.scope.mode === "strict" && !contextScope.inboxItemIds.includes(item.id)) throw new Error("Proposition hors du contexte strict actif.");
+      if (contextScope?.scope.mode === "strict" && !contextScope.inboxItemIds.includes(item.id)) throw new Error("Proposal outside the active strict context.");
       validateCanonicalWikiTarget(runtime,item.payload,contextScope);
       if (operation === "revise") {
         assertStrictSourceAccess(contextScope, "full", "Editing a complete Markdown proposal");
@@ -5599,7 +5684,7 @@ function inboxAddCommand(argv: string[]): void {
     }
     let productId = optionValue(argv, "--product");
     let inboxId = optionValue(argv, "--id");
-    if (payload.proposalKind === "markdown_document_review") throw new Error("Utilise inbox documents propose --stdin pour créer un document à valider.");
+    if (payload.proposalKind === "markdown_document_review") throw new Error("Use inbox documents propose --stdin to create a document to validate.");
     let wikiValidation: ValidatedWikiWriteProposal | undefined;
     if (type === "wiki_proposal" && isWikiWriteReviewPayload(payload)) {
       if (productId) {
@@ -7304,6 +7389,57 @@ async function memoryCommand(argv: string[]): Promise<void> {
     throw new Error("Memory commands are workspace administration commands; they cannot be used as scoped agent reads.");
   }
   const action = firstPositional(argv);
+  if (action === "github-account") {
+    // Per computer, not per memory: usable before any memory exists (restore on a new Mac).
+    const step = positionalValues(argv)[1] ?? "status";
+    const result = step === "status" ? githubAccountStatus()
+      : step === "connect" ? await startGitHubLogin()
+      : step === "wait" ? await waitGitHubLogin({ timeoutMs: Math.min(Number(optionValue(argv, "--timeout-seconds") ?? 90), 600) * 1000 })
+      : step === "repos" ? await listBackupRepositories()
+      : step === "disconnect" ? disconnectGitHub()
+      : undefined;
+    if (result === undefined) throw new Error("Use: pnpm wm memory github-account status|connect|wait|repos|disconnect [--json].");
+    console.log(hasFlag(argv, "--json") ? JSON.stringify(result, null, 2) : JSON.stringify(result));
+    return;
+  }
+  if (action === "github-restore") {
+    const repository = optionValue(argv, "--repo"), destination = optionValue(argv, "--to");
+    if (!repository || !destination) throw new Error("Use: pnpm wm memory github-restore --repo <owner/name> --to <new-directory> [--branch main] [--json].");
+    const restored = await restoreGitHubBackup({ repository, destination, branch: optionValue(argv, "--branch") });
+    console.log(hasFlag(argv, "--json") ? JSON.stringify(restored, null, 2) : `Memory restored from ${restored.repository} (${restored.revision.slice(0, 7)}) : ${restored.root}\nConfiguration: ${restored.configPath}`);
+    return;
+  }
+  if (action === "github-backup") {
+    const step = positionalValues(argv)[1] ?? "status";
+    const configPath = requireConfigPath(argv);
+    const hours = optionValue(argv, "--every-hours");
+    let report: GitHubBackupReport & { result?: string; error?: string; firstBackup?: unknown };
+    if (step === "setup") {
+      const repository = optionValue(argv, "--repo");
+      if (!repository) throw new Error("Use: pnpm wm memory github-backup setup --repo <owner/name> [--every-hours 24] [--branch main] [--clone <dir>] [--json].");
+      await setupGitHubBackup(configPath, { repository, branch: optionValue(argv, "--branch"), everyHours: hours ? Number(hours) : undefined, clonePath: optionValue(argv, "--clone") });
+      const first = await runGitHubBackup(configPath, { force: true });
+      report = { ...first, firstBackup: first.result };
+    } else if (step === "run") {
+      report = await runGitHubBackup(configPath, { force: hasFlag(argv, "--force") });
+    } else if (step === "enable" || step === "disable") {
+      report = setGitHubBackupEnabled(configPath, step === "enable", hours ? Number(hours) : undefined);
+    } else if (step === "status") {
+      report = githubBackupReport(configPath);
+    } else {
+      throw new Error("Use: pnpm wm memory github-backup setup|run|status|enable|disable [options].");
+    }
+    if (hasFlag(argv, "--json")) { console.log(JSON.stringify(report, null, 2)); return; }
+    if (!report.configured) { console.log("No GitHub backup set up."); return; }
+    console.log([
+      `GitHub backup: ${report.repository} (${report.branch}), ${report.enabled ? `every ${report.everyHours} h` : "turned off"}`,
+      report.result ? `Result: ${report.result}${report.error ? ` — ${report.error}` : ""}` : "",
+      report.status.lastSuccessAt ? `Last successful backup: ${report.status.lastSuccessAt}` : "No successful backup yet.",
+      report.nextAt ? `Next: ${report.nextAt}` : ""
+    ].filter(Boolean).join("\n"));
+    if (report.result === "failed") process.exitCode = 1;
+    return;
+  }
   if (action === "preview-private" || action === "publish-private") {
     const source = optionValue(argv, "--from");
     const branch = optionValue(argv, "--branch");
@@ -7374,7 +7510,7 @@ async function memoryCommand(argv: string[]): Promise<void> {
     return;
   }
   if (action !== "inventory" && action !== "destinations") {
-    throw new Error("Use: pnpm wm memory inventory|destinations|backup|verify|restore|export-private|verify-private|restore-private|preview-private|publish-private [options].");
+    throw new Error("Use: pnpm wm memory inventory|destinations|backup|verify|restore|export-private|verify-private|restore-private|preview-private|publish-private|github-backup|github-restore|github-account [options].");
   }
   const report = inventoryMemory(loadConfig(requireConfigPath(argv)));
   if (action === "destinations") {
@@ -7969,6 +8105,10 @@ function positionalValues(argv: string[]): string[] {
     "--token-budget",
     "--topic",
     "--to",
+    "--every-hours",
+    "--timeout-seconds",
+    "--clone",
+    "--branch",
     "--type",
     "--value",
     "--view",
@@ -8133,6 +8273,11 @@ Commands:
   pnpm wm memory restore-private --from <private-export-directory> --to <new-directory> [--json]
   pnpm wm memory preview-private --from <private-export-directory> --branch <branch> [--json]
   pnpm wm memory publish-private --from <private-export-directory> --branch <branch> --review <digest> [--json]
+  pnpm wm memory github-backup setup --repo <owner/name> [--every-hours 1|6|12|24|72|168] [--branch main] [--clone <dir>] [--json]
+  pnpm wm memory github-backup run [--force] [--json]
+  pnpm wm memory github-backup status|enable|disable [--every-hours <h>] [--json]
+  pnpm wm memory github-restore --repo <owner/name> --to <new-directory> [--branch main] [--json]
+  pnpm wm memory github-account status|connect|wait|repos|disconnect [--timeout-seconds 90] [--json]
   pnpm wm memory destinations [--config <path>] [--json]
   pnpm wm memory inventory [--config <path>] [--json]
   pnpm wm memory backup --out <new-directory> [--config <path>] [--json]
@@ -8157,6 +8302,9 @@ Commands:
   pnpm wm tasks create <title> [--product <id>] [--body <text>] [--status pending|open|in_progress|blocked|ready|done] [--priority low|medium|high|critical] [--assignee me|agent] [--deadline YYYY-MM-DD] [--notes <text>] [--json]
   pnpm wm tasks update <task-id> [--title <text>] [--body <text>] [--status pending|open|in_progress|blocked|ready|done] [--priority low|medium|high|critical] [--assignee me|agent] [--deadline YYYY-MM-DD|none] [--notes <text>] [--json]
   pnpm wm entities [--json]
+  pnpm wm entity pm <kind:id> --set <json>   Product fields: why, horizon now|next|later, answer (feature_request), state/closure/value/effort/outcome (problem)
+  pnpm wm entity pm problem:<id> --set '{"workflow":"full"}'   Choose a workflow (starts at its first step); {"step":"define"} moves the step, the state follows
+  pnpm wm workflow list|get <id>|save --stdin|delete <id>|reset <id>|status <problem:id>   Product workflow templates and where a problem stands
   pnpm wm entity upsert <id> --kind <kind> [--label <label>] [--description <text>] [--body <Markdown> | --stdin] [--fail-if-exists | --require-existing] [--aliases a,b] [--status active|inactive|candidate|archived] [--parent <id>] [--owners a,b] [--contributors a,b] [--tags a,b]
   pnpm wm entity list [--kind <kind>] [--json]
   pnpm wm entity resolve <name> [<name>...] [--names a,b] [--json]

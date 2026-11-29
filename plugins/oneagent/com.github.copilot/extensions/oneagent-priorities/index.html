@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="oneagent-token" content="__ONEAGENT_TOKEN__">
-  <title>OneAgent · Priorités</title>
+  <title>OneAgent · Priorities</title>
   <link rel="stylesheet" href="table-view.css?token=__ONEAGENT_TOKEN__">
   <link rel="stylesheet" href="style.css?token=__ONEAGENT_TOKEN__">
   <script src="table-columns.js?token=__ONEAGENT_TOKEN__" defer></script>
@@ -11,167 +11,167 @@
 </head>
 <body>
 <main>
-  <header><div><h1>Priorités</h1><p class="intro">Qui attend quoi, et pour quand ?</p></div><div class="actions"><button id="manual-order" aria-pressed="true">Mon classement</button><button id="refresh">Actualiser</button><button id="add" class="primary">+ Nouvelle sollicitation</button></div></header>
+  <header><div><h1>Priorities</h1><p class="intro">Who expects what, and by when?</p></div><div class="actions"><button id="manual-order" aria-pressed="true">My ranking</button><button id="refresh">Refresh</button><button id="add" class="primary">+ New request</button></div></header>
   <p id="error" class="error" role="alert" hidden></p>
   <p id="action-feedback" class="hint" role="status" hidden></p>
-  <section class="saved-views" aria-label="Vues enregistrées">
-    <div id="view-tabs" class="view-tabs memory-view-tabs" role="tablist" aria-label="Vues des priorités"></div>
-    <label class="view-picker">Toutes les vues <select id="view-picker" aria-label="Toutes les vues de priorités"></select></label>
-    <button type="button" id="view-new" class="memory-button">+ Vue</button>
-    <span id="view-dirty" class="badge" hidden>Modifiée</span>
+  <section class="saved-views" aria-label="Saved views">
+    <div id="view-tabs" class="view-tabs memory-view-tabs" role="tablist" aria-label="Priority views"></div>
+    <label class="view-picker">All views <select id="view-picker" aria-label="All priority views"></select></label>
+    <button type="button" id="view-new" class="memory-button">+ View</button>
+    <span id="view-dirty" class="badge" hidden>Edited</span>
 
-    <button type="button" id="view-update" hidden>Enregistrer</button>
+    <button type="button" id="view-update" hidden>Save</button>
 
-    <details id="view-actions" class="view-actions" hidden><summary aria-label="Actions de la vue">⋯</summary><div class="view-actions-menu"><button type="button" id="view-save-as">Enregistrer sous…</button><button type="button" id="view-revert" hidden>Rétablir la vue</button>
-      <button type="button" id="view-rename">Renommer</button>
+    <details id="view-actions" class="view-actions" hidden><summary aria-label="View actions">⋯</summary><div class="view-actions-menu"><button type="button" id="view-save-as">Save as…</button><button type="button" id="view-revert" hidden>Restore the view</button>
+      <button type="button" id="view-rename">Rename</button>
       <button type="button" id="view-duplicate">Dupliquer</button>
-      <button type="button" id="view-default">Ouvrir par défaut</button>
-      <button type="button" id="view-delete" class="danger">Supprimer la vue</button>
+      <button type="button" id="view-default">Open by default</button>
+      <button type="button" id="view-delete" class="danger">Delete the view</button>
     </div></details>
     <p id="view-feedback" class="hint" role="status"></p>
   </section>
   <p id="view-error" class="error" role="alert" hidden></p>
-  <section class="toolbar priority-tools" aria-label="Outils du tableau">
-    <label class="search"><span class="sr-only">Rechercher</span><input id="search" type="search" placeholder="Rechercher un sujet, une équipe, une personne ou un lien…" maxlength="500"></label>
-    <details id="columns-menu" class="memory-menu"><summary class="memory-button">Colonnes</summary><div class="columns-popover"><div id="column-settings"></div></div></details>
+  <section class="toolbar priority-tools" aria-label="Table tools">
+    <label class="search"><span class="sr-only">Search</span><input id="search" type="search" placeholder="Search a subject, a team, a person or a link…" maxlength="500"></label>
+    <details id="columns-menu" class="memory-menu"><summary class="memory-button">Columns</summary><div class="columns-popover"><div id="column-settings"></div></div></details>
     <div id="view-scope"></div><div id="attention-filter"></div>
-    <button type="button" id="reset-filters" class="memory-button">Effacer les filtres <span id="filter-count"></span></button>
+    <button type="button" id="reset-filters" class="memory-button">Clear the filters <span id="filter-count"></span></button>
   </section>
-  <div id="column-filter-store" hidden>  <section class="toolbar" aria-label="Filtres">
+  <div id="column-filter-store" hidden>  <section class="toolbar" aria-label="Filters">
 
-    <div class="filter-field"><span>Nature</span><details id="item-type" class="multi-filter"><summary><span id="item-type-summary">Sujets et tâches</span></summary><div class="filter-popover"><label class="sr-only" for="item-type-search">Rechercher dans nature</label><input id="item-type-search" type="search" placeholder="Rechercher une valeur…" maxlength="200"><button id="item-type-clear" type="button" class="filter-clear">Réinitialiser</button><div id="item-type-choices" class="filter-options" role="group" aria-label="Nature"></div></div></details></div>
-    <div class="filter-field"><span>Type de travail</span><details id="work-type-filter" class="multi-filter"><summary><span id="work-type-filter-summary">Tous les types de travail</span></summary><div class="filter-popover"><label class="sr-only" for="work-type-filter-search">Rechercher dans type de travail</label><input id="work-type-filter-search" type="search" placeholder="Rechercher une valeur…" maxlength="200"><button id="work-type-filter-clear" type="button" class="filter-clear">Réinitialiser</button><div id="work-type-filter-choices" class="filter-options" role="group" aria-label="Type de travail"></div></div></details></div>
-    <div class="filter-field"><span>Produit / équipe concerné</span><details id="involved-filter" class="multi-filter"><summary><span id="involved-filter-summary">Tous les produits et équipes</span></summary><div class="filter-popover"><label class="sr-only" for="involved-filter-search">Rechercher dans produit / équipe concerné</label><input id="involved-filter-search" type="search" placeholder="Rechercher une valeur…" maxlength="200"><button id="involved-filter-clear" type="button" class="filter-clear">Réinitialiser</button><div id="involved-filter-choices" class="filter-options" role="group" aria-label="Produit / équipe concerné"></div></div></details></div>
-    <div class="filter-field"><span>Avancement</span><details id="status-filter" class="multi-filter"><summary><span id="status-filter-summary">Tous les avancements</span></summary><div class="filter-popover"><label class="sr-only" for="status-filter-search">Rechercher dans avancement</label><input id="status-filter-search" type="search" placeholder="Rechercher une valeur…" maxlength="200"><button id="status-filter-clear" type="button" class="filter-clear">Réinitialiser</button><div id="status-filter-choices" class="filter-options" role="group" aria-label="Avancement"></div></div></details></div>
-    <label><span class="sr-only">Afficher</span><select id="view" title="Afficher les priorités"><option value="active">Sollicitations actives</option><option value="done">Terminées</option><option value="all">Toutes les priorités</option><option value="excluded">Retirées des priorités</option></select></label>
-    <div class="filter-field"><span class="sr-only">Attention particulière</span><details id="filter" class="multi-filter"><summary title="Attention particulière" aria-label="Attention particulière"><span id="filter-summary">Toutes les priorités</span></summary><div class="filter-popover"><label class="sr-only" for="filter-search">Rechercher dans attention particulière</label><input id="filter-search" type="search" placeholder="Rechercher une valeur…" maxlength="200"><button id="filter-clear" type="button" class="filter-clear">Réinitialiser</button><div id="filter-choices" class="filter-options" role="group" aria-label="Attention particulière"></div></div></details></div>
+    <div class="filter-field"><span>Kind</span><details id="item-type" class="multi-filter"><summary><span id="item-type-summary">Subjects and tasks</span></summary><div class="filter-popover"><label class="sr-only" for="item-type-search">Search in kind</label><input id="item-type-search" type="search" placeholder="Search a value…" maxlength="200"><button id="item-type-clear" type="button" class="filter-clear">Reset</button><div id="item-type-choices" class="filter-options" role="group" aria-label="Kind"></div></div></details></div>
+    <div class="filter-field"><span>Work type</span><details id="work-type-filter" class="multi-filter"><summary><span id="work-type-filter-summary">All work types</span></summary><div class="filter-popover"><label class="sr-only" for="work-type-filter-search">Search in work type</label><input id="work-type-filter-search" type="search" placeholder="Search a value…" maxlength="200"><button id="work-type-filter-clear" type="button" class="filter-clear">Reset</button><div id="work-type-filter-choices" class="filter-options" role="group" aria-label="Work type"></div></div></details></div>
+    <div class="filter-field"><span>Product / team concerned</span><details id="involved-filter" class="multi-filter"><summary><span id="involved-filter-summary">All products and teams</span></summary><div class="filter-popover"><label class="sr-only" for="involved-filter-search">Search in product / team concerned</label><input id="involved-filter-search" type="search" placeholder="Search a value…" maxlength="200"><button id="involved-filter-clear" type="button" class="filter-clear">Reset</button><div id="involved-filter-choices" class="filter-options" role="group" aria-label="Product / team concerned"></div></div></details></div>
+    <div class="filter-field"><span>Progress</span><details id="status-filter" class="multi-filter"><summary><span id="status-filter-summary">All progress</span></summary><div class="filter-popover"><label class="sr-only" for="status-filter-search">Search in progress</label><input id="status-filter-search" type="search" placeholder="Search a value…" maxlength="200"><button id="status-filter-clear" type="button" class="filter-clear">Reset</button><div id="status-filter-choices" class="filter-options" role="group" aria-label="Progress"></div></div></details></div>
+    <label><span class="sr-only">Show</span><select id="view" title="Show the priorities"><option value="active">Active requests</option><option value="done">Done</option><option value="all">All priorities</option><option value="excluded">Removed from priorities</option></select></label>
+    <div class="filter-field"><span class="sr-only">Special attention</span><details id="filter" class="multi-filter"><summary title="Special attention" aria-label="Special attention"><span id="filter-summary">All priorities</span></summary><div class="filter-popover"><label class="sr-only" for="filter-search">Search in special attention</label><input id="filter-search" type="search" placeholder="Search a value…" maxlength="200"><button id="filter-clear" type="button" class="filter-clear">Reset</button><div id="filter-choices" class="filter-options" role="group" aria-label="Special attention"></div></div></details></div>
   </section>
-  <details class="filters"><summary>Filtres par champ </summary>
+  <details class="filters"><summary>Filters by field </summary>
     <div class="filter-grid">
-      <div class="filter-field"><span>Sujets</span><details id="subject-filter" class="multi-filter"><summary><span id="subject-filter-summary">Tous les sujets</span></summary><div class="filter-popover"><label class="sr-only" for="subject-filter-search">Rechercher un sujet</label><input id="subject-filter-search" type="search" placeholder="Rechercher un sujet…" maxlength="300"><button id="subject-filter-clear" type="button" class="filter-clear">Réinitialiser</button><div id="subject-filter-choices" class="filter-options" role="group" aria-label="Sujets"></div></div></details></div>
-      <label>Le titre contient<input id="title-query" type="search" maxlength="500"></label>
+      <div class="filter-field"><span>Subjects</span><details id="subject-filter" class="multi-filter"><summary><span id="subject-filter-summary">All subjects</span></summary><div class="filter-popover"><label class="sr-only" for="subject-filter-search">Search a subject</label><input id="subject-filter-search" type="search" placeholder="Search a subject…" maxlength="300"><button id="subject-filter-clear" type="button" class="filter-clear">Reset</button><div id="subject-filter-choices" class="filter-options" role="group" aria-label="Subjects"></div></div></details></div>
+      <label>Title contains<input id="title-query" type="search" maxlength="500"></label>
       <label>Description<input id="body-query" type="search" maxlength="500"></label>
-      <div class="filter-field"><span>Entité rattachée</span><details id="entity-filter" class="multi-filter"><summary><span id="entity-filter-summary">Toutes les entités</span></summary><div class="filter-popover"><label class="sr-only" for="entity-filter-search">Rechercher dans entité rattachée</label><input id="entity-filter-search" type="search" placeholder="Rechercher une valeur…" maxlength="200"><button id="entity-filter-clear" type="button" class="filter-clear">Réinitialiser</button><div id="entity-filter-choices" class="filter-options" role="group" aria-label="Entité rattachée"></div></div></details></div>
-      <div class="filter-field"><span>Produit principal</span><details id="product-filter" class="multi-filter"><summary><span id="product-filter-summary">Tous les produits</span></summary><div class="filter-popover"><label class="sr-only" for="product-filter-search">Rechercher dans produit principal</label><input id="product-filter-search" type="search" placeholder="Rechercher une valeur…" maxlength="200"><button id="product-filter-clear" type="button" class="filter-clear">Réinitialiser</button><div id="product-filter-choices" class="filter-options" role="group" aria-label="Produit principal"></div></div></details></div>
-      <div class="filter-field"><span>Produit / équipe partenaire</span><details id="related-filter" class="multi-filter"><summary><span id="related-filter-summary">Tous les partenaires</span></summary><div class="filter-popover"><label class="sr-only" for="related-filter-search">Rechercher dans produit / équipe partenaire</label><input id="related-filter-search" type="search" placeholder="Rechercher une valeur…" maxlength="200"><button id="related-filter-clear" type="button" class="filter-clear">Réinitialiser</button><div id="related-filter-choices" class="filter-options" role="group" aria-label="Produit / équipe partenaire"></div></div></details></div>
-      <label>Attendu par<input id="requester-query" type="search" maxlength="300"></label>
-      <div class="filter-field"><span>Priorité</span><details id="priority-filter" class="multi-filter"><summary><span id="priority-filter-summary">Toutes les priorités</span></summary><div class="filter-popover"><label class="sr-only" for="priority-filter-search">Rechercher dans priorité</label><input id="priority-filter-search" type="search" placeholder="Rechercher une valeur…" maxlength="200"><button id="priority-filter-clear" type="button" class="filter-clear">Réinitialiser</button><div id="priority-filter-choices" class="filter-options" role="group" aria-label="Priorité"></div></div></details></div>
-      <label>Deadline à partir du<input id="deadline-from" type="date" min="1900-01-01" max="9999-12-31"></label>
-      <label>Deadline jusqu’au<input id="deadline-to" type="date" min="1900-01-01" max="9999-12-31"></label>
-      <div class="filter-field"><span>Nature de la deadline</span><details id="deadline-kind-filter" class="multi-filter"><summary><span id="deadline-kind-filter-summary">Toutes les échéances</span></summary><div class="filter-popover"><label class="sr-only" for="deadline-kind-filter-search">Rechercher dans nature de la deadline</label><input id="deadline-kind-filter-search" type="search" placeholder="Rechercher une valeur…" maxlength="200"><button id="deadline-kind-filter-clear" type="button" class="filter-clear">Réinitialiser</button><div id="deadline-kind-filter-choices" class="filter-options" role="group" aria-label="Nature de la deadline"></div></div></details></div>
-      <div class="filter-field"><span>Trimestre</span><details id="quarter-filter" class="multi-filter"><summary><span id="quarter-filter-summary">Tous les trimestres</span></summary><div class="filter-popover"><label class="sr-only" for="quarter-filter-search">Rechercher dans trimestre</label><input id="quarter-filter-search" type="search" placeholder="Rechercher une valeur…" maxlength="200"><button id="quarter-filter-clear" type="button" class="filter-clear">Réinitialiser</button><div id="quarter-filter-choices" class="filter-options" role="group" aria-label="Trimestre"></div></div></details></div>
-      <div class="filter-field"><span>Année du trimestre</span><details id="year-filter" class="multi-filter"><summary><span id="year-filter-summary">Toutes les années</span></summary><div class="filter-popover"><label class="sr-only" for="year-filter-search">Rechercher dans année du trimestre</label><input id="year-filter-search" type="search" placeholder="Rechercher une valeur…" maxlength="200"><button id="year-filter-clear" type="button" class="filter-clear">Réinitialiser</button><div id="year-filter-choices" class="filter-options" role="group" aria-label="Année du trimestre"></div></div></details></div>
-      <label>URL documentation<input id="url-query" type="search" maxlength="500" placeholder="Domaine ou partie du lien"></label>
-      <label>URL source<input id="source-url-query" type="search" maxlength="500" placeholder="Google Sheet, domaine ou partie du lien"></label>
+      <div class="filter-field"><span>Attached entity</span><details id="entity-filter" class="multi-filter"><summary><span id="entity-filter-summary">All entities</span></summary><div class="filter-popover"><label class="sr-only" for="entity-filter-search">Search in attached entity</label><input id="entity-filter-search" type="search" placeholder="Search a value…" maxlength="200"><button id="entity-filter-clear" type="button" class="filter-clear">Reset</button><div id="entity-filter-choices" class="filter-options" role="group" aria-label="Attached entity"></div></div></details></div>
+      <div class="filter-field"><span>Main product</span><details id="product-filter" class="multi-filter"><summary><span id="product-filter-summary">All products</span></summary><div class="filter-popover"><label class="sr-only" for="product-filter-search">Search in main product</label><input id="product-filter-search" type="search" placeholder="Search a value…" maxlength="200"><button id="product-filter-clear" type="button" class="filter-clear">Reset</button><div id="product-filter-choices" class="filter-options" role="group" aria-label="Main product"></div></div></details></div>
+      <div class="filter-field"><span>Partner product / team</span><details id="related-filter" class="multi-filter"><summary><span id="related-filter-summary">All partners</span></summary><div class="filter-popover"><label class="sr-only" for="related-filter-search">Search in partner product / team</label><input id="related-filter-search" type="search" placeholder="Search a value…" maxlength="200"><button id="related-filter-clear" type="button" class="filter-clear">Reset</button><div id="related-filter-choices" class="filter-options" role="group" aria-label="Partner product / team"></div></div></details></div>
+      <label>Expected by<input id="requester-query" type="search" maxlength="300"></label>
+      <div class="filter-field"><span>Priority</span><details id="priority-filter" class="multi-filter"><summary><span id="priority-filter-summary">All priorities</span></summary><div class="filter-popover"><label class="sr-only" for="priority-filter-search">Search in priority</label><input id="priority-filter-search" type="search" placeholder="Search a value…" maxlength="200"><button id="priority-filter-clear" type="button" class="filter-clear">Reset</button><div id="priority-filter-choices" class="filter-options" role="group" aria-label="Priority"></div></div></details></div>
+      <label>Deadline from<input id="deadline-from" type="date" min="1900-01-01" max="9999-12-31"></label>
+      <label>Deadline until<input id="deadline-to" type="date" min="1900-01-01" max="9999-12-31"></label>
+      <div class="filter-field"><span>Deadline kind</span><details id="deadline-kind-filter" class="multi-filter"><summary><span id="deadline-kind-filter-summary">All deadlines</span></summary><div class="filter-popover"><label class="sr-only" for="deadline-kind-filter-search">Search in deadline kind</label><input id="deadline-kind-filter-search" type="search" placeholder="Search a value…" maxlength="200"><button id="deadline-kind-filter-clear" type="button" class="filter-clear">Reset</button><div id="deadline-kind-filter-choices" class="filter-options" role="group" aria-label="Deadline kind"></div></div></details></div>
+      <div class="filter-field"><span>Quarter</span><details id="quarter-filter" class="multi-filter"><summary><span id="quarter-filter-summary">All quarters</span></summary><div class="filter-popover"><label class="sr-only" for="quarter-filter-search">Search in quarter</label><input id="quarter-filter-search" type="search" placeholder="Search a value…" maxlength="200"><button id="quarter-filter-clear" type="button" class="filter-clear">Reset</button><div id="quarter-filter-choices" class="filter-options" role="group" aria-label="Quarter"></div></div></details></div>
+      <div class="filter-field"><span>Year of the quarter</span><details id="year-filter" class="multi-filter"><summary><span id="year-filter-summary">All years</span></summary><div class="filter-popover"><label class="sr-only" for="year-filter-search">Search in year of the quarter</label><input id="year-filter-search" type="search" placeholder="Search a value…" maxlength="200"><button id="year-filter-clear" type="button" class="filter-clear">Reset</button><div id="year-filter-choices" class="filter-options" role="group" aria-label="Year of the quarter"></div></div></details></div>
+      <label>Documentation URL<input id="url-query" type="search" maxlength="500" placeholder="Domain or part of the link"></label>
+      <label>Source URL<input id="source-url-query" type="search" maxlength="500" placeholder="Google Sheet, domain or part of the link"></label>
 
     </div>
   </details>
 </div>
   <div id="column-menu" class="memory-column-menu priority-column-menu" role="dialog" hidden>
-    <strong id="column-menu-title"></strong><div class="memory-column-sorts"><button type="button" id="column-sort-asc" class="memory-button">↑ Croissant</button><button type="button" id="column-sort-desc" class="memory-button">↓ Décroissant</button></div><div id="column-filter-content"></div><button type="button" id="column-clear" class="memory-button">Effacer le filtre de cette colonne</button>
+    <strong id="column-menu-title"></strong><div class="memory-column-sorts"><button type="button" id="column-sort-asc" class="memory-button">↑ Ascending</button><button type="button" id="column-sort-desc" class="memory-button">↓ Descending</button></div><div id="column-filter-content"></div><button type="button" id="column-clear" class="memory-button">Clear this column’s filter</button>
   </div>
-  <section class="metrics" aria-label="Vue d’ensemble des sollicitations actives">
-    <button data-filter="all"><strong id="count-active">—</strong><span>En cours de suivi</span></button>
-    <button data-filter="urgent"><strong id="count-urgent">—</strong><span>Priorité haute ou critique</span></button>
-    <button data-filter="overdue"><strong id="count-overdue">—</strong><span>Dates fermes dépassées</span></button>
-    <button data-filter="clarify"><strong id="count-clarify">—</strong><span>À préciser</span></button>
+  <section class="metrics" aria-label="Overview of active requests">
+    <button data-filter="all"><strong id="count-active">—</strong><span>Being tracked</span></button>
+    <button data-filter="urgent"><strong id="count-urgent">—</strong><span>High or critical priority</span></button>
+    <button data-filter="overdue"><strong id="count-overdue">—</strong><span>Firm dates passed</span></button>
+    <button data-filter="clarify"><strong id="count-clarify">—</strong><span>To specify</span></button>
   </section>
-  <p id="rank-help" class="hint rank-help">Glisse la poignée pour classer les priorités.</p>
+  <p id="rank-help" class="hint rank-help">Drag the handle to rank the priorities.</p>
   <p id="rank-feedback" class="sr-only" role="status" aria-live="polite"></p>
-  <div id="priority-table" class="table-wrap" tabindex="0" role="region" aria-label="Tableau des priorités, défilement horizontal disponible"><table class="memory-table"><caption class="sr-only">Cliquer sur un en-tête pour trier ; cliquer à nouveau pour revenir au classement manuel. Choisir le sens du tri dans le menu de la colonne. La poignée se déplace aussi avec les flèches haut et bas.</caption><thead><tr><th scope="col" class="rank-heading">Rang</th><th scope="col" aria-sort="none"><button type="button" data-sort="title">Sujet<span aria-hidden="true"></span></button></th><th scope="col" aria-sort="none"><button type="button" data-sort="body">Description<span aria-hidden="true"></span></button></th><th scope="col" aria-sort="none"><button type="button" data-sort="workType">Type de travail<span aria-hidden="true"></span></button></th><th scope="col" aria-sort="none"><button type="button" data-sort="product">Produit principal<span aria-hidden="true"></span></button></th><th scope="col" aria-sort="none"><button type="button" data-sort="relatedEntities">Autres produits / équipes<span aria-hidden="true"></span></button></th><th scope="col" aria-sort="none"><button type="button" data-sort="requester">Attendu par<span aria-hidden="true"></span></button></th><th scope="col" aria-sort="none"><button type="button" data-sort="priority">Prio<span aria-hidden="true"></span></button></th><th scope="col" aria-sort="none"><button type="button" data-sort="deadline">Deadline<span aria-hidden="true"></span></button></th><th scope="col" aria-sort="none"><button type="button" data-sort="url">Documentation<span aria-hidden="true"></span></button></th><th scope="col" aria-sort="none"><button type="button" data-sort="sourceUrl">Source<span aria-hidden="true"></span></button></th><th scope="col" aria-sort="none"><button type="button" data-sort="status">Avancement<span aria-hidden="true"></span></button></th></tr></thead><tbody id="rows"></tbody></table></div>
-  <section id="empty" class="empty" hidden><h2 id="empty-title">Aucune sollicitation pour le moment</h2><p id="empty-text">Ajoute ce que l’on attend de toi, même si la personne ou la date reste à préciser.</p><button id="empty-add" class="primary">Ajouter une sollicitation</button></section>
-  <footer><span id="summary" aria-live="polite">Chargement…</span><span id="sort-summary">Ordre : mon classement</span><button id="more" hidden>Afficher la suite</button></footer>
+  <div id="priority-table" class="table-wrap" tabindex="0" role="region" aria-label="Priorities table, horizontal scrolling available"><table class="memory-table"><caption class="sr-only">Click a header to sort; click again to go back to the manual ranking. Choose the sort direction in the column menu. The handle also moves with the up and down arrows.</caption><thead><tr><th scope="col" class="rank-heading">Rank</th><th scope="col" aria-sort="none"><button type="button" data-sort="title">Subject<span aria-hidden="true"></span></button></th><th scope="col" aria-sort="none"><button type="button" data-sort="body">Description<span aria-hidden="true"></span></button></th><th scope="col" aria-sort="none"><button type="button" data-sort="workType">Work type<span aria-hidden="true"></span></button></th><th scope="col" aria-sort="none"><button type="button" data-sort="product">Main product<span aria-hidden="true"></span></button></th><th scope="col" aria-sort="none"><button type="button" data-sort="relatedEntities">Other products / teams<span aria-hidden="true"></span></button></th><th scope="col" aria-sort="none"><button type="button" data-sort="requester">Expected by<span aria-hidden="true"></span></button></th><th scope="col" aria-sort="none"><button type="button" data-sort="priority">Prio<span aria-hidden="true"></span></button></th><th scope="col" aria-sort="none"><button type="button" data-sort="deadline">Deadline<span aria-hidden="true"></span></button></th><th scope="col" aria-sort="none"><button type="button" data-sort="url">Documentation<span aria-hidden="true"></span></button></th><th scope="col" aria-sort="none"><button type="button" data-sort="sourceUrl">Source<span aria-hidden="true"></span></button></th><th scope="col" aria-sort="none"><button type="button" data-sort="status">Progress<span aria-hidden="true"></span></button></th></tr></thead><tbody id="rows"></tbody></table></div>
+  <section id="empty" class="empty" hidden><h2 id="empty-title">No request yet</h2><p id="empty-text">Add what is expected from you, even if the person or the date is still to specify.</p><button id="empty-add" class="primary">Add a request</button></section>
+  <footer><span id="summary" aria-live="polite">Loading…</span><span id="sort-summary">Order: my ranking</span><button id="more" hidden>Show more</button></footer>
 </main>
-<div id="row-menu" class="row-menu" role="menu" aria-label="Actions de la priorité" hidden>
-  <button id="row-career" type="button" role="menuitem">À valoriser dans un EI</button>
-  <button id="row-menu-action" type="button" role="menuitem"><span id="row-menu-label">Retirer des priorités</span><small id="row-menu-help">La tâche et ses liens sont conservés.</small></button>
+<div id="row-menu" class="row-menu" role="menu" aria-label="Priority actions" hidden>
+  <button id="row-career" type="button" role="menuitem">To highlight in a one-to-one</button>
+  <button id="row-menu-action" type="button" role="menuitem"><span id="row-menu-label">Remove from priorities</span><small id="row-menu-help">The task and its links are kept.</small></button>
 </div>
 <dialog id="editor" class="sheet" data-vp-native aria-labelledby="editor-title">
   <form id="form" class="sheet-form">
     <div class="sheet-head">
-      <div class="sheet-titlebar"><p id="editor-title" class="sheet-kicker">Nouvelle sollicitation</p><button id="close" type="button" class="sheet-close" aria-label="Fermer">✕</button></div>
-      <input name="title" class="sheet-title" required maxlength="300" placeholder="Ce que tu dois fournir ou faire" aria-label="Sujet (obligatoire)">
-      <div id="editor-summary" class="sheet-pills" aria-label="Résumé"></div>
+      <div class="sheet-titlebar"><p id="editor-title" class="sheet-kicker">New request</p><button id="close" type="button" class="sheet-close" aria-label="Close">✕</button></div>
+      <input name="title" class="sheet-title" required maxlength="300" placeholder="What you must deliver or do" aria-label="Subject (required)">
+      <div id="editor-summary" class="sheet-pills" aria-label="Summary"></div>
     </div>
     <div class="sheet-main">
       <p id="form-error" class="error" role="alert" hidden></p>
-      <label class="next-action-field">Prochaine action<textarea name="nextAction" rows="2" maxlength="2000" placeholder="Une action concrète pour avancer ou relancer"></textarea></label>
-      <label class="sheet-description">Description<textarea name="body" rows="8" maxlength="10000" placeholder="Détails de la demande, origine de la sollicitation…"></textarea></label>
+      <label class="next-action-field">Next action<textarea name="nextAction" rows="2" maxlength="2000" placeholder="A concrete action to move forward or follow up"></textarea></label>
+      <label class="sheet-description">Description<textarea name="body" rows="8" maxlength="10000" placeholder="Details of the request, where it comes from…"></textarea></label>
       <section class="sheet-section" aria-labelledby="sheet-plan">
-        <p id="sheet-plan" class="sheet-eyebrow" role="heading" aria-level="3">Planification</p>
-        <div class="trio"><label>Priorité<select name="priority"><option value="low">Basse</option><option value="medium" selected>Normale</option><option value="high">Haute</option><option value="critical">Critique</option></select></label><label>Avancement<select name="status"><option value="open">À faire</option><option value="in_progress">En cours</option><option value="ready">Prête à démarrer</option><option value="pending">À clarifier</option><option value="candidate">À valider</option><option value="blocked">En attente</option><option value="done">Terminée</option></select></label><label>Attendu par<input name="requester" maxlength="300" placeholder="Personne ou équipe"></label></div>
-        <div class="trio"><label>Échéance<select name="deadlineKind"><option value="unknown">À préciser</option><option value="exact">Date ferme</option><option value="approximate">Trimestre</option></select></label><div id="deadline-fields" class="contents" hidden><label><span id="date-label">Date attendue</span><input name="deadline" type="date" min="1900-01-01" max="9999-12-31"></label></div><div id="period-field" class="contents" hidden><label>Trimestre<select name="deadlineQuarter"><option value="">Choisir…</option><option value="Q1">Q1</option><option value="Q2">Q2</option><option value="Q3">Q3</option><option value="Q4">Q4</option></select></label><label>Année<select name="deadlineYear"><option value="">Choisir l’année…</option></select></label></div></div>
+        <p id="sheet-plan" class="sheet-eyebrow" role="heading" aria-level="3">Planning</p>
+        <div class="trio"><label>Priority<select name="priority"><option value="low">Low</option><option value="medium" selected>Normal</option><option value="high">High</option><option value="critical">Critical</option></select></label><label>Progress<select name="status"><option value="open">To do</option><option value="in_progress">In progress</option><option value="ready">Ready to start</option><option value="pending">To clarify</option><option value="candidate">To validate</option><option value="blocked">Waiting</option><option value="done">Done</option></select></label><label>Expected by<input name="requester" maxlength="300" placeholder="Person or team"></label></div>
+        <div class="trio"><label>Deadline<select name="deadlineKind"><option value="unknown">To specify</option><option value="exact">Firm date</option><option value="approximate">Quarter</option></select></label><div id="deadline-fields" class="contents" hidden><label><span id="date-label">Expected date</span><input name="deadline" type="date" min="1900-01-01" max="9999-12-31"></label></div><div id="period-field" class="contents" hidden><label>Quarter<select name="deadlineQuarter"><option value="">Choose…</option><option value="Q1">Q1</option><option value="Q2">Q2</option><option value="Q3">Q3</option><option value="Q4">Q4</option></select></label><label>Year<select name="deadlineYear"><option value="">Choose the year…</option></select></label></div></div>
         <p id="legacy-period" class="hint" hidden></p>
-        <p id="date-help" class="hint">Une échéance inconnue reste visible comme « À préciser ».</p>
-        <div class="trio"><label>Nature<select name="itemType"><option value="subject">Sujet à développer</option><option value="task">Tâche / action</option></select></label><label>Type de travail<select name="workType"><option value="unspecified">À préciser</option><option value="discovery">Discovery</option><option value="technical_study">Étude technique</option><option value="implementation">Développement / implémentation</option><option value="validation">Validation / recette</option><option value="documentation">Documentation</option><option value="other">Autre</option></select></label></div>
+        <p id="date-help" class="hint">An unknown deadline stays visible as “To specify”.</p>
+        <div class="trio"><label>Kind<select name="itemType"><option value="subject">Subject to develop</option><option value="task">Task / action</option></select></label><label>Work type<select name="workType"><option value="unspecified">To specify</option><option value="discovery">Discovery</option><option value="technical_study">Technical study</option><option value="implementation">Development / implementation</option><option value="validation">Validation / acceptance</option><option value="documentation">Documentation</option><option value="other">Other</option></select></label></div>
       </section>
       <section class="sheet-section" aria-labelledby="sheet-link">
-        <p id="sheet-link" class="sheet-eyebrow" role="heading" aria-level="3">Rattachement</p>
-        <div class="trio"><label>Entité rattachée <span aria-hidden="true">*</span><select name="entity" required><option value="">Choisir une entité…</option></select></label><label>Produit principal<select name="productId"><option value="">Sans produit</option></select></label></div>
-        <p class="hint" id="entity-help">Chaque priorité doit être rattachée à une entité existante.</p>
+        <p id="sheet-link" class="sheet-eyebrow" role="heading" aria-level="3">Attachment</p>
+        <div class="trio"><label>Attached entity <span aria-hidden="true">*</span><select name="entity" required><option value="">Choose an entity…</option></select></label><label>Main product<select name="productId"><option value="">No product</option></select></label></div>
+        <p class="hint" id="entity-help">Each priority must be attached to an existing entity.</p>
         <p class="hint" id="product-help"></p>
-        <fieldset class="partner-picker"><legend>Autres produits et équipes</legend>
+        <fieldset class="partner-picker"><legend>Other products and teams</legend>
           <div id="partner-selection" class="partner-selection" aria-live="polite"></div>
-          <label class="sr-only" for="partner-search">Ajouter un produit ou une équipe</label><input id="partner-search" type="search" maxlength="256" placeholder="＋ Ajouter un produit ou une équipe…" autocomplete="off">
+          <label class="sr-only" for="partner-search">Add a product or a team</label><input id="partner-search" type="search" maxlength="256" placeholder="＋ Add a product or a team…" autocomplete="off">
           <div id="partner-options" class="partner-options"></div>
         </fieldset>
       </section>
       <section class="sheet-section" aria-labelledby="sheet-links">
-        <p id="sheet-links" class="sheet-eyebrow" role="heading" aria-level="3">Liens</p>
-        <div class="trio"><label>Documentation<input name="url" type="url" maxlength="2048" placeholder="Lien vers les documents du sujet"></label><label>Source<input name="sourceUrl" type="url" maxlength="2048" placeholder="Lien vers le Google Sheet d’origine"></label></div>
-        <p class="hint">Le lien source sert à retrouver la liste d’origine pour demander à l’agent une actualisation ultérieure.</p>
+        <p id="sheet-links" class="sheet-eyebrow" role="heading" aria-level="3">Links</p>
+        <div class="trio"><label>Documentation<input name="url" type="url" maxlength="2048" placeholder="Link to the subject’s documents"></label><label>Source<input name="sourceUrl" type="url" maxlength="2048" placeholder="Link to the original Google Sheet"></label></div>
+        <p class="hint">The source link finds the original list again, to ask the agent for a later update.</p>
       </section>
     </div>
     <div class="sheet-foot">
-      <button id="remove" type="button" class="subtle" hidden>Retirer des priorités</button><button id="restore" type="button" hidden>Remettre dans mes priorités</button>
+      <button id="remove" type="button" class="subtle" hidden>Remove from priorities</button><button id="restore" type="button" hidden>Put back in my priorities</button>
       <span class="sheet-spacer"></span>
-      <button id="cancel" type="button">Annuler</button><button id="done" type="button" hidden>Marquer terminée</button><button id="save" type="submit" class="primary">Enregistrer</button>
+      <button id="cancel" type="button">Cancel</button><button id="done" type="button" hidden>Mark done</button><button id="save" type="submit" class="primary">Save</button>
       <p class="hint" id="updated"></p>
     </div>
   </form>
 </dialog>
 <dialog id="view-editor" data-vp-native aria-labelledby="view-editor-title">
   <form id="view-form">
-    <div class="dialog-head"><h2 id="view-editor-title">Enregistrer une vue</h2><button id="view-close" type="button" aria-label="Fermer">✕</button></div>
+    <div class="dialog-head"><h2 id="view-editor-title">Save a view</h2><button id="view-close" type="button" aria-label="Close">✕</button></div>
     <p id="view-form-error" class="error" role="alert" hidden></p>
-    <label>Nom de la vue<input name="name" required maxlength="80" placeholder="Q1 2027 · DKT FF · Discovery…"></label>
-    <label class="view-default-choice"><input name="makeDefault" type="checkbox">Ouvrir cette vue par défaut</label>
-    <p id="view-editor-help" class="hint">Enregistre les filtres, la recherche et le tri actuels. Les priorités restent à jour automatiquement.</p>
-    <div class="dialog-actions"><button id="view-cancel" type="button">Annuler</button><button id="view-submit" type="submit" class="primary">Enregistrer</button></div>
+    <label>View name<input name="name" required maxlength="80" placeholder="Q1 2027 · DKT FF · Discovery…"></label>
+    <label class="view-default-choice"><input name="makeDefault" type="checkbox">Open this view by default</label>
+    <p id="view-editor-help" class="hint">Saves the current filters, search and sort. The priorities stay up to date automatically.</p>
+    <div class="dialog-actions"><button id="view-cancel" type="button">Cancel</button><button id="view-submit" type="submit" class="primary">Save</button></div>
   </form>
 </dialog>
 <dialog id="view-delete-confirm" data-vp-native aria-labelledby="view-delete-title">
-  <div class="dialog-head"><h2 id="view-delete-title">Supprimer cette vue ?</h2></div>
-  <p id="view-delete-name"></p><p class="hint">Les priorités, les tâches et leur classement seront conservés.</p>
+  <div class="dialog-head"><h2 id="view-delete-title">Delete this view?</h2></div>
+  <p id="view-delete-name"></p><p class="hint">The priorities, the tasks and their ranking are kept.</p>
   <p id="view-delete-error" class="error" role="alert" hidden></p>
-  <div class="dialog-actions"><button id="view-delete-cancel" type="button">Annuler</button><button id="view-delete-submit" type="button" class="danger">Supprimer la vue</button></div>
+  <div class="dialog-actions"><button id="view-delete-cancel" type="button">Cancel</button><button id="view-delete-submit" type="button" class="danger">Delete the view</button></div>
 </dialog>
 <dialog id="task-editor" data-vp-native aria-labelledby="task-editor-title">
   <form id="task-form">
-    <div class="dialog-head"><h2 id="task-editor-title">Ajouter une tâche</h2><button id="task-close" type="button" aria-label="Fermer">✕</button></div>
+    <div class="dialog-head"><h2 id="task-editor-title">Add a task</h2><button id="task-close" type="button" aria-label="Close">✕</button></div>
     <p id="task-parent" class="hint"></p><p id="task-error" class="error" role="alert" hidden></p>
-    <label id="task-mode-field">Ajouter<select name="mode"><option value="create">Une nouvelle tâche</option><option value="attach">Une tâche existante</option></select></label>
+    <label id="task-mode-field">Add<select name="mode"><option value="create">A new task</option><option value="attach">An existing task</option></select></label>
     <div id="task-existing-fields" hidden>
-      <label>Rechercher une tâche<input id="task-search" type="search" maxlength="500" placeholder="Titre de la tâche…"></label>
-      <label>Tâche existante<select name="existingTask" disabled><option value="">Choisir une tâche…</option></select></label>
-      <button id="task-more" type="button" hidden>Afficher d’autres tâches</button>
+      <label>Search a task<input id="task-search" type="search" maxlength="500" placeholder="Task title…"></label>
+      <label>Existing task<select name="existingTask" disabled><option value="">Choose a task…</option></select></label>
+      <button id="task-more" type="button" hidden>Show other tasks</button>
     </div>
     <div id="task-new-fields">
-      <label>Titre<input name="title" required maxlength="300"></label>
+      <label>Title<input name="title" required maxlength="300"></label>
       <label>Description<textarea name="body" rows="3" maxlength="10000"></textarea></label>
-      <div class="pair"><label>Avancement<select name="status"><option value="open">À faire</option><option value="in_progress">En cours</option><option value="ready">Prête</option><option value="pending">À clarifier</option><option value="candidate">À valider</option><option value="blocked">En attente</option><option value="done">Terminée</option></select></label><label>Urgence<select name="priority"><option value="low">Basse</option><option value="medium" selected>Normale</option><option value="high">Haute</option><option value="critical">Critique</option></select></label></div>
-      <div class="pair"><label>Assignée à<select name="assignee"><option value="me">Moi</option><option value="agent">Agent</option></select></label><label>Date de la tâche (facultative)<input name="deadline" type="date" min="1900-01-01" max="9999-12-31"></label></div>
+      <div class="pair"><label>Progress<select name="status"><option value="open">To do</option><option value="in_progress">In progress</option><option value="ready">Ready</option><option value="pending">To clarify</option><option value="candidate">To validate</option><option value="blocked">Waiting</option><option value="done">Done</option></select></label><label>Urgency<select name="priority"><option value="low">Low</option><option value="medium" selected>Normal</option><option value="high">High</option><option value="critical">Critical</option></select></label></div>
+      <div class="pair"><label>Assigned to<select name="assignee"><option value="me">Me</option><option value="agent">Agent</option></select></label><label>Task date (optional)<input name="deadline" type="date" min="1900-01-01" max="9999-12-31"></label></div>
       <label>Notes<textarea name="notes" rows="2" maxlength="10000"></textarea></label>
     </div>
-    <p class="hint">La même tâche reste disponible dans Tâches. Le rattachement ne change pas son propre suivi dans Priorités.</p>
-    <div class="dialog-actions"><button id="task-cancel" type="button">Annuler</button><button id="task-save" class="primary" type="submit">Ajouter la tâche</button></div>
+    <p class="hint">The same task stays available in Tasks. Attaching it does not change its own tracking in Priorities.</p>
+    <div class="dialog-actions"><button id="task-cancel" type="button">Cancel</button><button id="task-save" class="primary" type="submit">Add the task</button></div>
   </form>
 </dialog>
 <dialog id="delete-confirm" data-vp-native aria-labelledby="delete-title" aria-describedby="delete-description">
-  <h2 id="delete-title">Retirer cette sollicitation des priorités ?</h2>
+  <h2 id="delete-title">Remove this request from the priorities?</h2>
   <p id="delete-name"></p>
-  <p id="delete-description">Elle ne sera plus affichée dans tes priorités. La tâche restera dans Tâches avec son avancement, ses informations et tous ses liens. Tu pourras la remettre dans les priorités depuis la vue « Retirées des priorités ».</p>
+  <p id="delete-description">It will no longer show in your priorities. The task stays in Tasks with its progress, its details and all its links. You can put it back in the priorities from the “Removed from priorities” view.</p>
   <p id="delete-error" class="error" role="alert" hidden></p>
-  <div class="dialog-actions"><button id="delete-cancel" type="button" autofocus>Annuler</button><button id="delete-submit" type="button" class="primary">Retirer des priorités</button></div>
+  <div class="dialog-actions"><button id="delete-cancel" type="button" autofocus>Cancel</button><button id="delete-submit" type="button" class="primary">Remove from priorities</button></div>
 </dialog>
 </body></html>
