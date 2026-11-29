@@ -1,9 +1,9 @@
 # OneAgent
 
-Deux plugins en parallèle :
+Two plugins side by side:
 
-- [Installer OneAgent dans GitHub Copilot](docs/copilot.md) : ajouter ce dépôt comme catalogue, puis installer OneAgent.
-- Extension VS Code : guide ci-dessous et fichiers VSIX dans les releases.
+- [Install OneAgent in GitHub Copilot](docs/copilot.md): add this repository as a catalog, then install OneAgent.
+- VS Code extension: guide below and VSIX files in the releases.
 
 ---
 
