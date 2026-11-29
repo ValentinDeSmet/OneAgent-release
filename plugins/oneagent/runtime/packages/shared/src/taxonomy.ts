@@ -108,6 +108,25 @@ export const PM_SEVERITIES = ["blocking", "major", "minor"] as const;
 export type PmSeverity = (typeof PM_SEVERITIES)[number];
 /** Where a request goes once its need is understood. */
 export const PM_ROUTES = ["problem", "small_change", "refused", "transferred"] as const;
+/** Priority level inside a planned quarter: P1 critical … P4 low. */
+export const PM_PRIORITY_LEVELS = ["p1", "p2", "p3", "p4"] as const;
+export type PmPriorityLevel = (typeof PM_PRIORITY_LEVELS)[number];
+/** The quarter a day falls in: 2027-02-15 → 2027-Q1. */
+export function pmQuarterOf(day: string): string {
+  return `${day.slice(0, 4)}-Q${Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1}`;
+}
+/** The quarter n quarters after a given one: 2026-Q4 + 1 → 2027-Q1. */
+export function pmShiftQuarter(quarter: string, n: number): string {
+  const index = Number(quarter.slice(0, 4)) * 4 + Number(quarter.slice(6)) - 1 + n;
+  return `${Math.floor(index / 4)}-Q${(index % 4) + 1}`;
+}
+/** Older roadmap horizons read as quarters: now → the current one, next → the following one. */
+export function pmQuarterFromHorizon(horizon: string | undefined, today: string): string | undefined {
+  if (horizon === "now") return pmQuarterOf(today);
+  if (horizon === "next") return pmShiftQuarter(pmQuarterOf(today), 1);
+  if (horizon === "later") return "later";
+  return undefined;
+}
 export type PmRoute = (typeof PM_ROUTES)[number];
 export const isPmWorkItemKind = (kind: unknown): kind is PmWorkItemKind => typeof kind === "string" && (PM_WORK_ITEM_KINDS as readonly string[]).includes(kind);
 /** A deadline is a day (exact) or a quarter (approximate): 2027-03-31 or 2027-Q1. */
@@ -157,6 +176,12 @@ export interface PmMetadata {
   rank?: number;
   /** false: "not my work" — the item leaves the Product space and stays in the memory. */
   tracked?: false;
+  /** The quarter the work is planned for (YYYY-Qn), or "later". Replaces the now/next/later horizon. */
+  quarter?: string;
+  /** Priority level inside the quarter: p1 critical … p4 low. */
+  level?: PmPriorityLevel;
+  /** Criteria the user judged met, per workflow step (step id → criterion labels). */
+  ticks?: Record<string, string[]>;
 }
 
 export interface CustomEntityKindConfig {
@@ -560,6 +585,24 @@ function pmChoice<T extends string>(value: unknown, field: string, allowed: read
   return value as T;
 }
 
+function pmQuarter(value: unknown): string | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "string" || !(/^\d{4}-Q[1-4]$/.test(value) || value === "later")) throw new Error("Product field quarter must be a quarter (YYYY-Qn) or later.");
+  return value;
+}
+
+function pmTicks(value: unknown): Record<string, string[]> | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "object" || Array.isArray(value)) throw new Error("Product field ticks must map a step id to criterion labels.");
+  const entries = Object.entries(value as Record<string, unknown>).map(([step, labels]): [string, string[]] => {
+    if (!PM_WORKFLOW_ID.test(step)) throw new Error(`Invalid step id in ticks: ${step}.`);
+    if (!Array.isArray(labels) || labels.length > 20 || labels.some((label) => typeof label !== "string" || !label.trim() || label.length > 300)) throw new Error(`Ticks of ${step} must be at most 20 criterion labels.`);
+    return [step, [...new Set((labels as string[]).map((label) => label.trim()))]];
+  }).filter(([, labels]) => labels.length);
+  if (entries.length > 30) throw new Error("Too many steps in ticks.");
+  return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
 /**
  * Validate metadata.pm. Empty values drop the field; a closure is only kept on a
  * closed problem. Returns undefined when nothing is left.
@@ -614,7 +657,10 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
     severity: pmChoice(input.severity, "severity", PM_SEVERITIES),
     route: pmChoice(input.route, "route", PM_ROUTES),
     rank,
-    tracked: input.tracked === false || input.tracked === "false" ? false as const : undefined
+    tracked: input.tracked === false || input.tracked === "false" ? false as const : undefined,
+    quarter: pmQuarter(input.quarter),
+    level: pmChoice(input.level, "level", PM_PRIORITY_LEVELS),
+    ticks: pmTicks(input.ticks)
   };
   if (input.tracked !== undefined && input.tracked !== null && input.tracked !== "" && ![true, false, "true", "false"].includes(input.tracked as never)) throw new Error("Product field tracked must be true or false.");
   if (fields.step && !fields.workflow) throw new Error("A workflow step needs its workflow.");

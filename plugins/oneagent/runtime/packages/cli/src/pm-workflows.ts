@@ -9,6 +9,8 @@ import {
   normalizePmWorkflow,
   pmDueDay,
   pmDueKind,
+  pmQuarterFromHorizon,
+  pmQuarterOf,
   pmWorkflowFits,
   pmWorkflowId,
   pmWorkflowPosition,
@@ -27,7 +29,7 @@ import { listPriorities } from "../../tasks/src/priorities.ts";
  * so they live in the memory database and follow its backups; built-ins are
  * code and editing one stores an override that "reset" removes. A work item is
  * a problem, a request, a bug or a commitment: it follows one workflow, sits at
- * one step and, once placed on the roadmap, has one priority (its horizon and
+ * one step and, once planned, has a quarter and a priority level (and an order
  * its order inside it).
  */
 export const PM_WORKFLOWS_UI_KEY = "pmWorkflows";
@@ -266,7 +268,7 @@ export function applyPmWorkflowChange(db: WorkMemoryDatabase, previous: Partial<
 /** Which product fields each kind carries, so a typo or a misplaced field fails loudly. */
 export function assertPmFieldsForKind(kind: string, change: Record<string, unknown>): void {
   const given = Object.keys(change).filter((key) => change[key] !== null && change[key] !== undefined && change[key] !== "");
-  const workOnly = ["state", "closure", "workflow", "step", "due", "rank", "value", "effort", "tracked"];
+  const workOnly = ["state", "closure", "workflow", "step", "due", "rank", "value", "effort", "tracked", "quarter", "level", "ticks", "tick", "untick"];
   const allowed: Record<string, string[]> = {
     problem: [...workOnly, "outcome"],
     feature_request: [...workOnly, "answer", "route"],
@@ -279,9 +281,39 @@ export function assertPmFieldsForKind(kind: string, change: Record<string, unkno
   throw new Error(`A ${KIND_LABELS[kind]?.toLowerCase() ?? kind} does not carry ${misplaced.join(", ")}.`);
 }
 
+/**
+ * Older now/next/later horizons become quarters when an item is written, and
+ * tick/untick add or remove a judged criterion of the current step.
+ */
+function plannedChange(entity: EntityRecord, change: Record<string, unknown>, day: string): Record<string, unknown> {
+  const next = { ...change }, pm = pmOf(entity);
+  if ("horizon" in next) {
+    if (next.horizon) { if (!next.quarter) next.quarter = pmQuarterFromHorizon(String(next.horizon), day); }
+    else if (!("quarter" in next)) next.quarter = null;
+    next.horizon = null;
+  } else if (pm.horizon) {
+    // Any write drops the older horizon, keeping its meaning as a quarter.
+    if (!pm.quarter && !("quarter" in next)) next.quarter = pmQuarterFromHorizon(pm.horizon, day);
+    next.horizon = null;
+  }
+  if (next.tick !== undefined || next.untick !== undefined) {
+    const stepId = String(next.step ?? pm.step ?? "");
+    if (!stepId) throw new Error("Choose a workflow before ticking a criterion of its current step.");
+    const ticks: Record<string, string[]> = { ...(pm.ticks ?? {}) };
+    const labels = new Set(ticks[stepId] ?? []);
+    if (typeof next.tick === "string" && next.tick.trim()) labels.add(next.tick.trim());
+    if (typeof next.untick === "string") labels.delete(next.untick.trim());
+    ticks[stepId] = [...labels];
+    next.ticks = ticks;
+    delete next.tick; delete next.untick;
+  }
+  return next;
+}
+
 /** Validate and apply a product-field change to an existing entity, with the workflow rules. */
-export function updateWorkItemFields(db: WorkMemoryDatabase, entity: EntityRecord, change: Record<string, unknown>): EntityRecord {
+export function updateWorkItemFields(db: WorkMemoryDatabase, entity: EntityRecord, change: Record<string, unknown>, day = today()): EntityRecord {
   assertPmFieldsForKind(entity.kind, change);
+  change = isPmWorkItemKind(entity.kind) ? plannedChange(entity, change, day) : change;
   const ruled = isPmWorkItemKind(entity.kind) ? applyPmWorkflowChange(db, pmOf(entity), change, entity.kind) : change;
   const metadata = mergePmMetadata(entity.metadata, ruled);
   return db.upsertEntity({ id: entity.id, kind: entity.kind, metadata: metadata ?? null });
@@ -294,7 +326,7 @@ export function updateWorkItemFields(db: WorkMemoryDatabase, entity: EntityRecor
  */
 export function retypedPm(db: WorkMemoryDatabase, pm: Partial<PmMetadata>, kind: PmWorkItemKind): Record<string, unknown> | undefined {
   const keep: Record<string, unknown> = {};
-  for (const key of ["why", "horizon", "rank", "due", "value", "effort"] as const) if (pm[key] !== undefined) keep[key] = pm[key];
+  for (const key of ["why", "horizon", "quarter", "level", "rank", "due", "value", "effort"] as const) if (pm[key] !== undefined) keep[key] = pm[key];
   if (kind === "bug" && pm.severity) keep.severity = pm.severity;
   if (kind === "feature_request") { if (pm.answer) keep.answer = pm.answer; if (pm.route) keep.route = pm.route; }
   if (kind === "problem" && pm.outcome) keep.outcome = pm.outcome;
@@ -345,6 +377,8 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
       const workflow = pm.workflow ? workflows.get(pm.workflow) : undefined;
       const position = pmWorkflowPosition(workflow, pm.step, snapshot);
       const dueDay = pmDueDay(pm.due);
+      const quarter = pm.quarter ?? pmQuarterFromHorizon(pm.horizon, day);
+      const plannedAfterDue = Boolean(dueDay && quarter && quarter !== "later" && quarter > pmQuarterOf(dueDay));
       const daysLeft = dueDay ? days(day, dueDay) : undefined;
       const closed = pm.state === "closed";
       const overdue = !closed && daysLeft !== undefined && daysLeft < 0;
@@ -358,6 +392,7 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
         else if (actor === "you") reasons.push(`${position!.step.label}: your step`);
         else if (actor === "agent") reasons.push(`${position!.step.label}: the agent proposes, you decide`);
         if (position && position.step.id === "wait_problem" && snapshot.problems?.length && snapshot.problems.every((problem) => problem.state === "closed")) reasons.push("The problem it waited for is closed: answer the requester");
+        if (plannedAfterDue) reasons.push("Planned after its deadline");
         if (overdue) reasons.push(`Deadline passed ${-daysLeft!} day(s) ago`);
         else if (dueSoon) reasons.push(daysLeft === 0 ? "Due today" : `Due in ${daysLeft} day(s)`);
       }
@@ -367,11 +402,12 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
         kind: item.kind,
         typeLabel: KIND_LABELS[item.kind as PmWorkItemKind],
         label: item.label,
-        ...(item.description ? { description: item.description.slice(0, 500) } : {}),
+        ...(item.description ? { description: item.description.slice(0, 4000) } : {}),
         state: pm.state ?? "to_qualify",
         ...(pm.closure ? { closure: pm.closure } : {}),
         ...(pm.why ? { why: pm.why } : {}),
-        ...(pm.horizon ? { horizon: pm.horizon } : {}),
+        ...(quarter ? { quarter } : {}),
+        ...(pm.level ? { level: pm.level } : {}),
         ...(pm.rank !== undefined ? { rank: pm.rank } : {}),
         ...(pm.due ? { due: pm.due, dueKind: pmDueKind(pm.due), dueDay } : {}),
         ...(pm.severity ? { severity: pm.severity } : {}),
@@ -383,6 +419,7 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
         ...(pm.outcome?.measureAt ? { measureAt: pm.outcome.measureAt } : {}),
         overdue,
         dueSoon,
+        plannedAfterDue,
         workflow: workflow ? { id: workflow.id, label: workflow.label } : null,
         step: position ? { id: position.step.id, label: position.step.label, actor: position.step.actor, state: position.step.state, index: position.index + 1, total: position.total } : null,
         next: position?.next ?? null,
@@ -391,6 +428,10 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
         requesters: snapshot.requesterRefs.map((ref) => ({ ref, label: label(ref) })),
         problems: snapshot.problemRefs.map((ref, index) => ({ ref, label: label(ref), state: snapshot.problems![index].state })),
         evidenceCount: snapshot.evidenceCount,
+        // The page also shows items the memory graph leaves out (not tied to a product).
+        pm,
+        links: neighbours(db, item).map((link) => ({ ...link, label: label(link.ref), createdAt: entities.get(link.ref)?.createdAt })),
+        createdAt: item.createdAt,
         tasks: ownTasks,
         triage,
         waitingOnMe: !closed && !triage && (reasons.length > 0 || ownTasks.length > 0),
@@ -398,11 +439,16 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
         updatedAt: item.updatedAt
       };
     });
-  // One priority: the roadmap. Deadlines and blocking bugs only bring an item forward.
-  const horizonRank = (horizon?: string) => horizon ? PM_HORIZONS.indexOf(horizon as (typeof PM_HORIZONS)[number]) : PM_HORIZONS.length;
+  // Planning: the current quarter (and anything planned earlier) first, then the next
+  // ones in order, "later", then unplanned; inside a quarter, the level then the order.
+  // Deadlines and blocking bugs only bring an item forward.
+  const current = pmQuarterOf(day);
+  const quarterRank = (quarter?: string) => !quarter ? 1e6 : quarter === "later" ? 1e5 : quarter <= current ? 0 : Number(quarter.slice(0, 4)) * 4 + Number(quarter.slice(6)) - (Number(current.slice(0, 4)) * 4 + Number(current.slice(6)));
+  const levelRank = (level?: string) => level ? Number(level.slice(1)) : 5;
   const urgency = (item: (typeof items)[number]) => item.overdue ? 0 : item.dueSoon ? 1 : item.severity === "blocking" ? 2 : 3;
   const sorted = [...items].sort((a, b) => urgency(a) - urgency(b)
-    || horizonRank(a.horizon) - horizonRank(b.horizon)
+    || quarterRank(a.quarter) - quarterRank(b.quarter)
+    || levelRank(a.level) - levelRank(b.level)
     || (a.rank ?? 1e6) - (b.rank ?? 1e6)
     || (a.dueDay ?? "9999").localeCompare(b.dueDay ?? "9999")
     || String(b.updatedAt).localeCompare(String(a.updatedAt)));
@@ -411,6 +457,7 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
   const shown = options.waitingOnMe ? sorted.filter((item) => item.waitingOnMe) : sorted;
   return {
     today: day,
+    currentQuarter: current,
     items: shown,
     order: shown.filter((item) => item.state !== "closed" && !item.triage).map((item) => item.ref),
     tasks: looseTasks,
@@ -420,17 +467,24 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
       overdue: items.filter((item) => item.overdue).length,
       toTriage: items.filter((item) => item.triage).length,
       withoutWorkflow: items.filter((item) => item.triage).length,
-      unprioritized: items.filter((item) => item.state !== "closed" && !item.triage && !item.horizon && !(item.kind === "feature_request" && item.route !== "small_change")).length,
+      unprioritized: items.filter((item) => item.state !== "closed" && !item.triage && !item.quarter && !(item.kind === "feature_request" && item.route !== "small_change")).length,
+      plannedAfterDue: items.filter((item) => item.plannedAfterDue).length,
       // Rows still in the old Priorities list, not yet moved into work items.
       priorities: tasks.filter((task) => !task.tracking?.migratedTo && (task.tracking?.inPriorities === true || (task.tracking?.inPriorities === undefined && task.tracking?.itemType === "subject"))).length
     }
   };
 }
 
-/** Place items in a roadmap horizon in the given order. Items of that horizon left out keep their order after them. */
-export function reorderRoadmap(db: WorkMemoryDatabase, horizon: string, refs: string[]) {
-  if (!(PM_HORIZONS as readonly string[]).includes(horizon)) throw new Error("Horizon must be now, next or later.");
-  if (!refs.length || refs.length > 200 || new Set(refs).size !== refs.length) throw new Error("Give the items of the horizon in order, each once.");
+/**
+ * Order items inside a planned quarter (or "later"). The listed items move to
+ * that quarter in this order; the others of the quarter keep their order after
+ * them. The priority level is not changed: the page orders inside a level.
+ * An older horizon (now, next, later) is read as a quarter.
+ */
+export function reorderRoadmap(db: WorkMemoryDatabase, quarterOrHorizon: string, refs: string[], day = today()) {
+  const quarter = (PM_HORIZONS as readonly string[]).includes(quarterOrHorizon) ? pmQuarterFromHorizon(quarterOrHorizon, day)! : quarterOrHorizon;
+  if (!(/^\d{4}-Q[1-4]$/.test(quarter) || quarter === "later")) throw new Error("Give a quarter (YYYY-Qn) or later.");
+  if (!refs.length || refs.length > 200 || new Set(refs).size !== refs.length) throw new Error("Give the items of the quarter in order, each once.");
   return db.runInImmediateTransaction(() => {
     const chosen = refs.map((ref) => {
       const [kind, ...rest] = ref.split(":");
@@ -438,16 +492,17 @@ export function reorderRoadmap(db: WorkMemoryDatabase, horizon: string, refs: st
       if (!entity) throw new Error(`Entity does not exist: ${ref}`);
       return entity;
     });
+    const plannedIn = (entity: EntityRecord) => (pmOf(entity).quarter ?? pmQuarterFromHorizon(pmOf(entity).horizon, day)) === quarter;
     const others = [...workItems(db), ...[...SOLUTION_KINDS].flatMap((kind) => db.listEntities(kind))]
-      .filter((entity) => pmOf(entity).horizon === horizon && !refs.includes(refOf(entity)))
+      .filter((entity) => plannedIn(entity) && !refs.includes(refOf(entity)))
       .sort((a, b) => (pmOf(a).rank ?? 1e6) - (pmOf(b).rank ?? 1e6) || a.label.localeCompare(b.label));
     const ordered = [...chosen, ...others];
     ordered.forEach((entity, rank) => {
       const pm = pmOf(entity);
-      if (pm.horizon === horizon && pm.rank === rank) return;
-      db.upsertEntity({ id: entity.id, kind: entity.kind, metadata: mergePmMetadata(entity.metadata, { horizon, rank }) ?? null });
+      if (pm.quarter === quarter && pm.rank === rank && !pm.horizon) return;
+      db.upsertEntity({ id: entity.id, kind: entity.kind, metadata: mergePmMetadata(entity.metadata, { quarter, rank, horizon: null }) ?? null });
     });
-    return { horizon, order: ordered.map(refOf) };
+    return { quarter, order: ordered.map(refOf) };
   });
 }
 
@@ -460,6 +515,8 @@ export interface WorkItemProposalInput {
   workflow?: string;
   step?: string;
   horizon?: string;
+  quarter?: string;
+  level?: string;
   rank?: number;
   due?: string;
   severity?: string;
@@ -480,7 +537,7 @@ export interface WorkItemProposalInput {
   existing?: string;
 }
 
-const PROPOSAL_FIELDS = ["kind", "label", "description", "verbatim", "why", "workflow", "step", "horizon", "rank", "due", "severity", "requester", "requesterText", "product", "evidence", "relations", "reason", "captureId", "sourceTaskId", "taskIds", "existing"];
+const PROPOSAL_FIELDS = ["kind", "label", "description", "verbatim", "why", "workflow", "step", "horizon", "quarter", "level", "rank", "due", "severity", "requester", "requesterText", "product", "evidence", "relations", "reason", "captureId", "sourceTaskId", "taskIds", "existing"];
 const RELATION_TYPES = new Set(["informs", "addresses", "requested_by", "reported_by", "scoped_to", "related_to", "contributes_to", "impacts", "depends_on", "blocks", "supports"]);
 
 function checkRef(db: WorkMemoryDatabase, value: unknown, field: string, kinds?: string[]): string {
@@ -519,7 +576,7 @@ export function normalizeWorkItemProposal(db: WorkMemoryDatabase, raw: unknown):
   const step = text(input.step, "step", 64);
   if (step && !workflow.steps.some((candidate) => candidate.id === step)) throw new Error(`Workflow ${workflow.id} has no step ${step}.`);
   // Field values go through the same validation as an edit.
-  mergePmMetadata(undefined, { workflow: workflow.id, ...(step ? { step } : {}), ...Object.fromEntries(["why", "horizon", "rank", "due", "severity"].filter((key) => input[key] !== undefined && input[key] !== null && input[key] !== "").map((key) => [key, input[key]])) });
+  mergePmMetadata(undefined, { workflow: workflow.id, ...(step ? { step } : {}), ...Object.fromEntries(["why", "horizon", "quarter", "level", "rank", "due", "severity"].filter((key) => input[key] !== undefined && input[key] !== null && input[key] !== "").map((key) => [key, input[key]])) });
   if (input.severity && kind !== "bug") throw new Error("Only a bug carries a severity.");
   const list = (value: unknown, field: string) => {
     if (value === undefined || value === null) return [];
@@ -545,7 +602,9 @@ export function normalizeWorkItemProposal(db: WorkMemoryDatabase, raw: unknown):
     ...(text(input.why, "why", 2000) ? { why: text(input.why, "why", 2000) } : {}),
     workflow: workflow.id,
     ...(step ? { step } : {}),
-    ...(text(input.horizon, "horizon", 10) ? { horizon: text(input.horizon, "horizon", 10) } : {}),
+    ...(text(input.horizon, "horizon", 10) && !input.quarter ? { quarter: pmQuarterFromHorizon(text(input.horizon, "horizon", 10), today()) } : {}),
+    ...(text(input.quarter, "quarter", 10) ? { quarter: text(input.quarter, "quarter", 10) } : {}),
+    ...(text(input.level, "level", 4) ? { level: text(input.level, "level", 4) } : {}),
     ...(input.rank !== undefined && input.rank !== null && input.rank !== "" ? { rank: Number(input.rank) } : {}),
     ...(text(input.due, "due", 10) ? { due: text(input.due, "due", 10) } : {}),
     ...(text(input.severity, "severity", 20) ? { severity: text(input.severity, "severity", 20) } : {}),
@@ -570,7 +629,7 @@ function proposalBody(proposal: WorkItemProposalInput): string {
     proposal.reason ?? "",
     proposal.verbatim ? `As said: “${proposal.verbatim}”` : "",
     proposal.requester || proposal.requesterText ? `Asked by: ${proposal.requesterText ?? proposal.requester}` : "",
-    `Workflow: ${proposal.workflow}${proposal.horizon ? ` · horizon ${proposal.horizon}` : ""}${proposal.due ? ` · due ${proposal.due}` : ""}`
+    `Workflow: ${proposal.workflow}${proposal.quarter ? ` · planned ${proposal.quarter}` : ""}${proposal.level ? ` · ${proposal.level.toUpperCase()}` : ""}${proposal.due ? ` · due ${proposal.due}` : ""}`
   ].filter(Boolean).join("\n");
 }
 
@@ -621,7 +680,7 @@ export function createWorkItem(db: WorkMemoryDatabase, raw: unknown) {
     const id = uniqueEntityId(db, proposal.kind, proposal.label);
     const description = [proposal.description, proposal.verbatim && !proposal.description?.includes(proposal.verbatim) ? `As said: “${proposal.verbatim}”` : "", proposal.requesterText && !proposal.requester ? `Asked by: ${proposal.requesterText}` : ""].filter(Boolean).join("\n\n");
     const fields = applyPmWorkflowChange(db, {}, { workflow: proposal.workflow, ...(proposal.step ? { step: proposal.step } : {}) }, proposal.kind);
-    for (const key of ["why", "horizon", "rank", "due", "severity"] as const) if (proposal[key] !== undefined) fields[key] = proposal[key];
+    for (const key of ["why", "quarter", "level", "rank", "due", "severity"] as const) if (proposal[key] !== undefined) fields[key] = proposal[key];
     const entity = db.upsertEntity({
       id, kind: proposal.kind, label: proposal.label, status: "active",
       ...(description ? { description: description.slice(0, 4000) } : {}),
@@ -669,7 +728,8 @@ function takeOnWorkItem(db: WorkMemoryDatabase, proposal: WorkItemProposalInput)
     const change: Record<string, unknown> = {};
     if (!pm.workflow) Object.assign(change, { workflow: proposal.workflow, ...(proposal.step ? { step: proposal.step } : {}) });
     if (pm.tracked === false) change.tracked = null;
-    if (!pm.horizon && proposal.horizon) Object.assign(change, { horizon: proposal.horizon, ...(proposal.rank !== undefined ? { rank: proposal.rank } : {}) });
+    if (!pm.quarter && !pm.horizon && proposal.quarter) Object.assign(change, { quarter: proposal.quarter, ...(proposal.rank !== undefined ? { rank: proposal.rank } : {}) });
+    if (!pm.level && proposal.level) change.level = proposal.level;
     for (const key of ["due", "why", "severity"] as const) if (!pm[key] && proposal[key]) change[key] = proposal[key];
     const updated = Object.keys(change).length ? updateWorkItemFields(db, entity, change) : entity;
     const ref = refOf(updated);
@@ -713,7 +773,7 @@ export function acceptWorkItemProposal(db: WorkMemoryDatabase, item: InboxItem, 
   return { itemId: item.id, status: "accepted", created: created.item };
 }
 
-const LEVEL_TO_HORIZON: Record<string, string> = { critical: "now", high: "now", medium: "next", low: "later" };
+const PRIORITY_TO_LEVEL: Record<string, string> = { critical: "p1", high: "p2", medium: "p3", low: "p4" };
 
 /**
  * Propose every open Priorities subject as a work item in the Inbox. Nothing
@@ -730,7 +790,7 @@ export function migratePriorities(db: WorkMemoryDatabase, options: { dryRun?: bo
   }
   const people = db.listEntities("person");
   const proposals: Array<{ taskId: string; title: string; proposal: WorkItemProposalInput; inboxId?: string; created?: boolean; updated?: boolean; error?: string }> = [];
-  const ranks: Record<string, number> = { now: 0, next: 0, later: 0 };
+  const ranks: Record<string, number> = {};
   for (const row of rows) {
     if (row.itemType !== "subject" || row.status === "done") continue;
     const related: string[] = Array.isArray(row.relatedEntityRefs) ? row.relatedEntityRefs : [];
@@ -742,7 +802,7 @@ export function migratePriorities(db: WorkMemoryDatabase, options: { dryRun?: bo
     const kind: PmWorkItemKind = existing ? existing.kind as PmWorkItemKind
       : ["project", "initiative"].includes(targetKind) ? "commitment"
       : row.workType === "discovery" ? "problem" : related.length ? "commitment" : row.requester ? "feature_request" : "commitment";
-    const horizon = LEVEL_TO_HORIZON[row.priority] ?? "next";
+    const level = PRIORITY_TO_LEVEL[row.priority] ?? "p3";
     const requester = row.requester ? people.find((person) => person.label.trim().toLowerCase() === String(row.requester).trim().toLowerCase()) : undefined;
     const workflow = (existing ? pmOf(existing).workflow : undefined) ?? PM_DEFAULT_WORKFLOWS[kind];
     const steps = getPmWorkflow(db, workflow)?.steps ?? [];
@@ -766,15 +826,16 @@ export function migratePriorities(db: WorkMemoryDatabase, options: { dryRun?: bo
       ...(description && !existing ? { description: description.slice(0, 4000) } : {}),
       workflow,
       ...(stepFor[row.workType] && !(existing && pmOf(existing).workflow) ? { step: stepFor[row.workType] } : {}),
-      horizon,
-      rank: ranks[horizon]++,
+      level,
+      ...(due ? { quarter: pmQuarterOf(pmDueDay(due)!) } : {}),
+      ...(due ? { rank: (ranks[pmQuarterOf(pmDueDay(due)!)] = (ranks[pmQuarterOf(pmDueDay(due)!)] ?? -1) + 1) } : {}),
       ...(due ? { due } : {}),
       ...(requester ? { requester: refOf(requester) } : row.requester ? { requesterText: String(row.requester) } : {}),
       ...(target.startsWith("product:") ? { product: target } : row.productId && db.getEntity("product", row.productId) ? { product: `product:${row.productId}` } : {}),
       relations,
       reason: existing
-        ? `The Priorities row “${String(row.title)}” (level ${row.priority}) is about this existing ${KIND_LABELS[kind].toLowerCase()}: validating takes it on with the row's order, deadline and requester, and attaches the row as a task. Check the type before validating.`
-        : `Moved from Priorities (level ${row.priority}${row.workType && row.workType !== "unspecified" ? `, work type ${row.workType}` : ""}). Check the type before validating.`,
+        ? `The Priorities row “${String(row.title)}” (${row.priority}) is about this existing ${KIND_LABELS[kind].toLowerCase()}: validating takes it on with the row's level, deadline and requester (planned in its deadline's quarter), and attaches the row as a task. Check the type before validating.`
+        : `Moved from Priorities (${row.priority}${row.workType && row.workType !== "unspecified" ? `, work type ${row.workType}` : ""}), planned in its deadline's quarter when it has one. Check the type before validating.`,
       sourceTaskId: String(row.id)
     };
     if (options.dryRun) { proposals.push({ taskId: String(row.id), title: String(row.title), proposal }); continue; }

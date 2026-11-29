@@ -8868,7 +8868,7 @@ ${VITAMIN_PLAY_TOKENS}
           const proposal = payload.proposal || {}, pending = item.status === "pending";
           const facts = [
             ["Existing item", proposal.existing ? inboxEntityRefLabel(proposal.existing) + " — taken on, not duplicated" : ""],
-            ["Workflow", proposal.workflow], ["Roadmap", proposal.horizon], ["Deadline", proposal.due], ["Severity", proposal.severity],
+            ["Workflow", proposal.workflow], ["Planned", proposal.quarter], ["Priority level", proposal.level ? String(proposal.level).toUpperCase() : ""], ["Deadline", proposal.due], ["Severity", proposal.severity],
             ["Asked by", proposal.requester ? inboxEntityRefLabel(proposal.requester) : proposal.requesterText], ["Product", proposal.product ? inboxEntityRefLabel(proposal.product) : ""],
             ["Evidence", Array.isArray(proposal.evidence) && proposal.evidence.length ? proposal.evidence.map(inboxEntityRefLabel).join(", ") : ""],
             ["From Priorities", proposal.sourceTaskId ? "yes: the row leaves Priorities and stays a task attached to the item" : ""]

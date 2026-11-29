@@ -37,8 +37,12 @@ export const mcpTools: Tool[] = [
     status: { type: "string", enum: ["active", "inactive", "candidate", "archived"] }, aliases: list, tags: list,
     parent: { ...id, description: "ID of the parent entity (for example the product of a feature)." }
   }, ["entity"], true),
-  tool("update_product_fields", "Product fields of an existing entity, at the user's request or after they approved your proposal. why: the one-line reason a subject exists. horizon now|next|later places it on the roadmap: the roadmap position is the only priority (use reorder_roadmap for the order inside a horizon). Work items (problem, feature_request, bug, commitment): workflow chooses the workflow (see list_product_workflows: each applies to some kinds; the item starts at its first step) and step moves it inside that workflow; the state then follows the step. Closing works at any step: state closed with closure solved|refused|merged|on_hold|transferred; setting a step reopens it. due is a deadline (YYYY-MM-DD, or YYYY-Qn for a quarter), a constraint and not a priority. value and effort low|medium|high|very_high. Request only: answer (waiting, attached, as_asked, alternative, refused, transferred) and route (problem, small_change, refused, transferred). Bug only: severity blocking|major|minor. tracked false sets an item aside as “not my work”: it leaves the Product space and stays in the memory; choosing a workflow takes it on again. Problem only: its goal (outcomeLabel, outcomeKpi kpi:id, outcomeBaseline, outcomeTarget, outcomeMeasureAt, guardrails). Only the given fields change; clear lists fields to remove. Workflow, step, state, horizon and route change only on the user's decision.", {
-    entity, why: text(2000), horizon: { type: "string", enum: ["now", "next", "later"] },
+  tool("update_product_fields", "Product fields of an existing entity, at the user's request or after they approved your proposal. why: the one-line reason a subject exists. quarter (YYYY-Qn, or later) plans when it is worked on and level p1|p2|p3|p4 sets its priority inside that quarter (use reorder_roadmap for the order inside a quarter); the older horizon now|next|later is turned into a quarter. tick (or untick) marks a criterion the user judges as met at the current step, by its exact label. Work items (problem, feature_request, bug, commitment): workflow chooses the workflow (see list_product_workflows: each applies to some kinds; the item starts at its first step) and step moves it inside that workflow; the state then follows the step. Closing works at any step: state closed with closure solved|refused|merged|on_hold|transferred; setting a step reopens it. due is a deadline (YYYY-MM-DD, or YYYY-Qn for a quarter), a constraint and not a priority. value and effort low|medium|high|very_high. Request only: answer (waiting, attached, as_asked, alternative, refused, transferred) and route (problem, small_change, refused, transferred). Bug only: severity blocking|major|minor. tracked false sets an item aside as “not my work”: it leaves the Product space and stays in the memory; choosing a workflow takes it on again. Problem only: its goal (outcomeLabel, outcomeKpi kpi:id, outcomeBaseline, outcomeTarget, outcomeMeasureAt, guardrails). Only the given fields change; clear lists fields to remove. Workflow, step, state, horizon and route change only on the user's decision.", {
+    entity, why: text(2000), horizon: { type: "string", enum: ["now", "next", "later"], description: "Older roadmap horizon: becomes a quarter." },
+    quarter: { ...text(10), pattern: "^(\\d{4}-Q[1-4]|later)$", description: "Planned quarter, e.g. 2027-Q1, or later." },
+    level: { type: "string", enum: ["p1", "p2", "p3", "p4"], description: "Priority level inside the quarter: p1 critical, p2 high, p3 medium, p4 low." },
+    tick: { ...text(300), description: "Exact label of a judged criterion of the current step to mark as met." },
+    untick: { ...text(300), description: "Exact label of a judged criterion to unmark." },
     answer: { type: "string", enum: ["waiting", "attached", "as_asked", "alternative", "refused", "transferred"] },
     route: { type: "string", enum: ["problem", "small_change", "refused", "transferred"] },
     severity: { type: "string", enum: ["blocking", "major", "minor"] },
@@ -59,15 +63,15 @@ export const mcpTools: Tool[] = [
   tool("list_product_workflows", "Read the product workflow templates: built-in Problem full with discovery, Problem direct, Request, Bug, Commitment, the retired Fast track, and the user's own. Each lists the kinds it applies to, its steps with their state, actor, condition (onlyIf), description, agent instructions and criteria, when to use it, and how many open items follow it. Read-only.", {}, []),
   tool("get_problem_workflow", "Same as get_work_workflow (older name, kept for compatibility).", { entity }, ["entity"]),
   tool("get_work_workflow", "Where a work item (problem, feature_request, bug or commitment) stands in its workflow: current step with what you should do (agentInstructions), its criteria (met true/false when OneAgent can check, null when the user judges), previous and next step (steps whose condition is not met are skipped), linked discoveries, attached problems and requesters. Without a workflow it returns the choices for its kind. Read-only: follow it before proposing the next move.", { entity }, ["entity"]),
-  tool("list_work", "The Product space: every open work item the user took on with its type, workflow step and who acts next, its roadmap position (horizon and order), deadline, severity, products, requesters and attached tasks, plus the user's open tasks. waitingOnMe true keeps what waits on the user, with the reasons. Items already in the memory but never taken on (no workflow) come with triage true and stay out of order: when the user triages them, propose for each a type and workflow, or “not my work” (tracked false). order is the order to follow for \"what should I work on next?\": overdue and due-soon deadlines first, then blocking bugs, then Now in roadmap order, then Next and Later. Answer with two or three suggestions and their reasons. Read-only.", {
+  tool("list_work", "The Product space: every open work item the user took on with its type, workflow step and who acts next, its planned quarter, priority level and order, deadline, severity, products, requesters and attached tasks, plus the user's open tasks. waitingOnMe true keeps what waits on the user, with the reasons. Items already in the memory but never taken on (no workflow) come with triage true and stay out of order: when the user triages them, propose for each a type and workflow, or “not my work” (tracked false). order is the order to follow for \"what should I work on next?\": overdue and due-soon deadlines first, then blocking bugs, then the current quarter by level (p1 first) and order, then the next quarters, later, and unplanned items. plannedAfterDue flags an item planned after its deadline. Answer with two or three suggestions and their reasons. Read-only.", {
     waitingOnMe: { type: "string", enum: ["true", "false"] },
     kind: { type: "string", enum: ["problem", "feature_request", "bug", "commitment"] },
     includeClosed: { type: "string", enum: ["true", "false"] }
   }, []),
-  tool("reorder_roadmap", "Only on the user's decision: place work items in a roadmap horizon (now, next, later) in the given order. This order is the priority. Items already in that horizon and not listed keep their order after them.", {
-    horizon: { type: "string", enum: ["now", "next", "later"] },
+  tool("reorder_roadmap", "Only on the user's decision: plan work items in a quarter (or later) in the given order. Inside a quarter items are shown by level (p1 first), then in this order; the level is not changed. Items already planned in that quarter and not listed keep their order after them.", {
+    quarter: { ...text(10), pattern: "^(\\d{4}-Q[1-4]|later)$", description: "Planned quarter, e.g. 2027-Q1, or later." },
     order: { ...list, description: "Comma-separated kind:id, first is the highest priority." }
-  }, ["horizon", "order"], true),
+  }, ["quarter", "order"], true),
   tool("propose_work_item", "Propose a new work item in the Inbox, for the user to validate (they can change its type, workflow or title there). Use it when curating a document: a clear request is a feature_request (with the verbatim and the requester), something broken is a bug, another team counting on the user is a commitment, a problem only when several signals point to the same need in the user's perimeter. definition is JSON: {kind, label, description?, verbatim?, why?, workflow?, horizon?, due?, severity?, requester? person:id, requesterText?, product? product:id, evidence?: [kind:id], relations?: [{type, target}], reason, captureId?}. Never propose the same subject twice; attach evidence to an existing item instead.", {
     definition: { type: "string", minLength: 2, maxLength: 20000 }
   }, ["definition"], true),
@@ -199,7 +203,7 @@ export async function callMemoryTool(configPath: string, name: string, raw: unkn
     }
     case "oneagent_update_product_fields": {
       const change: Record<string, unknown> = {};
-      for (const field of ["why", "horizon", "answer", "route", "severity", "due", "workflow", "step", "state", "closure", "value", "effort"]) if (args[field] !== undefined) change[field] = String(args[field]);
+      for (const field of ["why", "horizon", "quarter", "level", "tick", "untick", "answer", "route", "severity", "due", "workflow", "step", "state", "closure", "value", "effort"]) if (args[field] !== undefined) change[field] = String(args[field]);
       if (args.tracked !== undefined) change.tracked = args.tracked === "true" ? null : false;
       const outcome: Record<string, unknown> = {};
       const outcomeFields: Record<string, string> = { outcomeLabel: "label", outcomeKpi: "kpi", outcomeBaseline: "baseline", outcomeTarget: "target", outcomeMeasureAt: "measureAt" };
@@ -208,7 +212,7 @@ export async function callMemoryTool(configPath: string, name: string, raw: unkn
       for (const field of String(args.clear ?? "").split(",").map((value) => value.trim()).filter(Boolean)) {
         if (outcomeFields[field]) outcome[outcomeFields[field]] = null;
         else if (field === "guardrails") outcome.guardrails = null;
-        else if (["why", "horizon", "answer", "route", "severity", "due", "workflow", "step", "state", "closure", "value", "effort", "outcome"].includes(field)) change[field] = null;
+        else if (["why", "horizon", "quarter", "level", "answer", "route", "severity", "due", "workflow", "step", "state", "closure", "value", "effort", "outcome"].includes(field)) change[field] = null;
         else throw new Error(`Unknown product field to clear: ${field}`);
       }
       if (Object.keys(outcome).length && change.outcome !== null) change.outcome = outcome;
@@ -220,7 +224,7 @@ export async function callMemoryTool(configPath: string, name: string, raw: unkn
     case "oneagent_get_work_workflow": return await run(["workflow", "status", String(args.entity), "--json"]);
     case "oneagent_change_work_item_type": return await run(["entity", "retype", String(args.entity), "--kind", String(args.kind), "--json"]);
     case "oneagent_list_work": return await run(["work", "list", "--json", ...(args.waitingOnMe === "true" ? ["--waiting-on", "me"] : []), ...(args.kind ? ["--kind", String(args.kind)] : []), ...(args.includeClosed === "true" ? ["--all"] : [])]);
-    case "oneagent_reorder_roadmap": return await run(["work", "reorder", "--horizon", String(args.horizon), "--order", String(args.order), "--json"]);
+    case "oneagent_reorder_roadmap": return await run(["work", "reorder", "--quarter", String(args.quarter), "--order", String(args.order), "--json"]);
     case "oneagent_propose_work_item":
     case "oneagent_create_work_item": {
       let definition: unknown;

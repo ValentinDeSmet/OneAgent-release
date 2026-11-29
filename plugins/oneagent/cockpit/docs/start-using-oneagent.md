@@ -29,8 +29,10 @@ The response includes a button that opens the most relevant guide directly insid
 - **Memory graph** shows entities and how they are related.
 - **Product** (◆) is your work hub: problems, requests, bugs and commitments, each following
   its workflow. **Waiting on me** shows what waits on your decision, in the order to take
-  it; List, Board and Matrix show everything; the **Roadmap** (now, next, later, ordered) is
-  the only priority; **Goals** shows how you will know each problem is solved. New items
+  it; List, Board and Matrix show everything; the **Roadmap** plans each item in a quarter
+  with a priority level (P1 to P4); **Goals** shows how you will know each problem is
+  solved. An item's card starts with what to do now at its step, and **Ask the agent**
+  prepares it for you. New items
   proposed by the agent arrive in the Inbox, where you check their type before validating;
   older items of the memory wait in **To triage**. The workflows, with the instructions the
   agent follows at each step, are edited in **Settings → Product workflows**.

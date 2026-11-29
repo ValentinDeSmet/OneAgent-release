@@ -3,9 +3,9 @@
 // Priorities rows. Every write goes through the memory CLI so the same
 // validation applies to the cockpit, the Copilot agent and the command line.
 
-const OPERATIONS = ["work", "retype", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "workflows", "save-workflow", "delete-workflow", "reset-workflow", "migrate-priorities"];
+const OPERATIONS = ["work", "retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "workflows", "save-workflow", "delete-workflow", "reset-workflow", "migrate-priorities"];
 /** Operations that change entities or relations: the cockpit state is refreshed after them. */
-const GRAPH_OPERATIONS = new Set(["retype", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "migrate-priorities"]);
+const GRAPH_OPERATIONS = new Set(["retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "migrate-priorities"]);
 const LINK_TYPES = new Set(["informs", "addresses", "measured_by", "requested_by", "reported_by", "scoped_to", "related_to", "implements", "contributes_to", "supports"]);
 const REF = /^[a-z][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const WORKFLOW_ID = /^[a-z][a-z0-9_-]{0,63}$/;
@@ -84,7 +84,8 @@ function itemDefinition(input) {
  * - set-fields { ref, change }: merge metadata.pm (null removes a field; workflow/step move an item)
  * - create-item { kind, label, description?, workflow?, requester?, product?, due?, severity?, horizon?, evidence?, relations? }
  * - create-problem: create-item with kind problem (kept for older pages)
- * - reorder { horizon, order: [ref] }: the order inside a roadmap horizon
+ * - reorder { quarter, order: [ref] }: plan items in a quarter (or later) in this order
+ * - describe { ref, description }: the context, or what is expected, of an item
  * - set-discovery { ref, change }: phase, outcome, dates, hypotheses of a discovery
  * - create-discovery { label, problem }: a discovery that addresses the problem
  * - link / unlink { source, target, type }
@@ -118,10 +119,18 @@ async function runProductOperation(cli, operation, input = {}) {
     return cli.json(["entity", operation === "set-fields" ? "pm" : "discovery", target, "--set", JSON.stringify(change), "--json"]);
   }
   if (operation === "reorder") {
-    if (!HORIZONS.has(input.horizon)) throw new Error("Horizon must be now, next or later.");
+    const quarter = String(input.quarter || input.horizon || "");
+    if (!/^(\d{4}-Q[1-4]|later|now|next)$/.test(quarter)) throw new Error("Give a quarter (YYYY-Qn) or later.");
     const order = (Array.isArray(input.order) ? input.order : []).map((value) => ref(value, "order"));
     if (!order.length) throw new Error("Nothing to reorder.");
-    return cli.json(["work", "reorder", "--horizon", input.horizon, "--order", order.join(","), "--json"]);
+    return cli.json(["work", "reorder", "--quarter", quarter, "--order", order.join(","), "--json"]);
+  }
+  if (operation === "describe") {
+    const [kind, ...rest] = ref(input.ref).split(":");
+    const description = String(input.description ?? "").trim();
+    if (description.length > 4000) throw new Error("The text is too long (4000 characters max).");
+    await cli.run(["entity", "upsert", rest.join(":"), "--kind", kind, "--description", description]);
+    return { described: `${kind}:${rest.join(":")}` };
   }
   if (operation === "create-item" || operation === "create-problem") {
     const definition = itemDefinition(operation === "create-problem" ? { ...input, kind: "problem" } : input);

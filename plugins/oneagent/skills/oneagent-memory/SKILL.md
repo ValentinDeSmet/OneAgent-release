@@ -340,21 +340,38 @@ page follow, the item gets a new kind:id and restarts at the first step of the n
 workflow. Fix a wrong link with `oneagent_delete_relation` and `oneagent_upsert_relation`
 when the user asks; the item card also lets them remove and add links.
 
-### One priority: the roadmap
+### Planning: quarter and priority level
 
-The roadmap position is the only priority: the horizon (now, next, later) and the order
-inside it (`oneagent_reorder_roadmap`). A deadline (`due`) is a constraint, value and effort
-and a bug's severity are inputs to the decision, never a second ranking. A request attached
-to a problem has no place of its own on the roadmap. Change a horizon or an order only on
-the user's decision.
+Each item is planned for a **quarter** (`quarter` 2027-Q1, or `later`) and gets a
+**priority level** inside it (`level` p1 critical, p2 high, p3 medium, p4 low); inside a
+level, the user's order (`oneagent_reorder_roadmap`). The roadmap shows one column per
+quarter, with the planned effort, so the user can prepare their quarters. A deadline (`due`)
+is a constraint set by others: `plannedAfterDue` flags an item planned after it. Value,
+effort and a bug's severity are inputs. A request attached to a problem follows that
+problem. Never set or change a quarter, a level or an order without the user's decision;
+when asked to help prepare a quarter, show what is planned, by level, the load, the
+deadlines falling in the quarter that are not planned, and propose.
 
 ### "What should I work on next?"
 
 Read `oneagent_list_work` with waitingOnMe true. Its `order` already applies the rule:
-overdue and due-soon deadlines first, then blocking bugs, then Now in roadmap order, then
-Next and Later. Answer with two or three suggestions, each with its reason from `reasons`
-(its step, its deadline, who waits). Mention answers owed to requesters and items without a
-workflow or not on the roadmap when the counts show some. Never move an item yourself.
+overdue and due-soon deadlines first, then blocking bugs, then the current quarter by level
+and order, then the next quarters. Answer with two or three suggestions, each with its
+reason from `reasons` (its step, its deadline, who waits). Mention answers owed to
+requesters, items to triage, unplanned items and items planned after their deadline when
+the counts show some. Never move an item yourself.
+
+### Preparing a step ("Ask the agent")
+
+When the user asks you to prepare the current step of an item (the card's "Ask the agent"
+button sends this request), you may fill the card yourself: read `oneagent_get_work_workflow`,
+follow the step's agent instructions, search the memory, then set what is missing and well
+supported — who asked or reported it (`oneagent_upsert_relation`), the product or project,
+the deadline, the why, the context or what is expected (`oneagent_update_entity`
+description), value and effort, the goal of a problem, evidence links. Never move the step,
+change the type, the quarter or the level, close the item, or tick a criterion the user
+judges unless they confirm it in the conversation. Then say what you filled, with its
+source, and what is left for the user to decide.
 
 ### Creating and proposing work items
 
@@ -377,13 +394,14 @@ workflow or not on the roadmap when the counts show some. Never move an item you
 
 ### Product fields
 
-`oneagent_update_product_fields` changes only the given fields: `why`, `horizon`, `due`,
-`value` and `effort` (low, medium, high, very_high); for any work item `workflow`, `step`,
-`state` (only without a workflow, or to close), `closure`; for a request `route` and
+`oneagent_update_product_fields` changes only the given fields: `why`, `quarter`, `level`,
+`due`, `value` and `effort` (low, medium, high, very_high); for any work item `workflow`,
+`step`, `state` (only without a workflow, or to close), `closure`, `tick` / `untick` (a
+judged criterion of the current step, by its exact label, only on the user's word); for a request `route` and
 `answer` (waiting, attached, as_asked, alternative, refused, transferred); for a bug
 `severity`; for a problem its goal (`outcomeLabel`, `outcomeKpi`, `outcomeBaseline`,
-`outcomeTarget`, `outcomeMeasureAt`, `guardrails` one per line). You may propose a change,
-never make one on your own.
+`outcomeTarget`, `outcomeMeasureAt`, `guardrails` one per line). Outside "Preparing a step",
+you propose a change and make it once the user agrees.
 
 ## Curating captures in the conversation
 

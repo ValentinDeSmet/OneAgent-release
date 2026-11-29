@@ -32,6 +32,7 @@ export const PM_CHECKS = [
   "outcome_measure_at",
   "value_effort",
   "horizon",
+  "level_set",
   "solution_linked",
   "due_set",
   "severity_set",
@@ -55,7 +56,8 @@ export const PM_CHECK_LABELS: Record<PmCheck, string> = {
   outcome_guardrails: "Guardrails",
   outcome_measure_at: "Measurement dates",
   value_effort: "Value and effort assessed",
-  horizon: "Placed on the roadmap (now, next or later)",
+  horizon: "Planned for a quarter",
+  level_set: "Priority level set (P1 to P4)",
   solution_linked: "A chosen solution addresses the problem",
   due_set: "Deadline known",
   severity_set: "Severity set",
@@ -143,9 +145,9 @@ const PRIORITIZE: PmWorkflowStep = {
   label: "Prioritize",
   state: "defined",
   actor: "you",
-  description: "Assess value and effort, then place the problem on the roadmap: now, next or later. The roadmap position is the only priority.",
-  agentInstructions: "Remind the user of the evidence, requesters, goal and deadline so they can decide, and show where it would sit among the items already in Now. Never set value, effort or horizon without their decision.",
-  criteria: [check("value_effort"), check("horizon")]
+  description: "Assess value and effort, then plan the quarter it is worked on and set its priority level (P1 critical to P4 low).",
+  agentInstructions: "Remind the user of the evidence, requesters, goal and deadline so they can decide, and show what is already planned in that quarter with its levels and effort. Never set the quarter or the level without their decision.",
+  criteria: [check("value_effort"), check("horizon"), check("level_set")]
 };
 const SOLUTION_DESIGN: PmWorkflowStep = {
   id: "solution_design",
@@ -296,8 +298,8 @@ export const BUILT_IN_PM_WORKFLOWS: readonly PmWorkflow[] = [
       },
       {
         id: "commit", label: "Commit or negotiate", state: "defined", actor: "you",
-        description: "Scope and date agreed with the other team, or renegotiated. Place it on the roadmap.",
-        criteria: [{ label: "Scope and date agreed" }, check("horizon")]
+        description: "Scope and date agreed with the other team, or renegotiated. Plan the quarter and set its priority level.",
+        criteria: [{ label: "Scope and date agreed" }, check("horizon"), check("level_set")]
       },
       {
         id: "deliver", label: "Deliver my part", state: "delivery", actor: "external",
@@ -431,7 +433,8 @@ export function evaluatePmCheck(id: PmCheck, item: PmProblemSnapshot): boolean {
     case "outcome_guardrails": return Boolean(outcome.guardrails?.length);
     case "outcome_measure_at": return Boolean(outcome.measureAt);
     case "value_effort": return Boolean(item.pm.value && item.pm.effort);
-    case "horizon": return Boolean(item.pm.horizon);
+    case "horizon": return Boolean(item.pm.quarter || item.pm.horizon);
+    case "level_set": return Boolean(item.pm.level);
     case "solution_linked": return item.solutionCount > 0;
     case "due_set": return Boolean(item.pm.due);
     case "severity_set": return Boolean(item.pm.severity);
@@ -459,9 +462,11 @@ export function pmWorkflowPosition(workflow: PmWorkflow | undefined, stepId: str
   if (!workflow) return undefined;
   const index = Math.max(0, workflow.steps.findIndex((step) => step.id === stepId));
   const step = workflow.steps[index];
+  // A criterion the user judges is met once they ticked it for this step.
+  const ticked = new Set(item.pm.ticks?.[step.id] ?? []);
   const criteria = step.criteria.map((criterion) => ({
     label: criterion.label,
-    ...(criterion.check ? { check: criterion.check, met: evaluatePmCheck(criterion.check, item) } : { met: null as boolean | null })
+    ...(criterion.check ? { check: criterion.check, met: evaluatePmCheck(criterion.check, item) } : { met: ticked.has(criterion.label) ? true : null as boolean | null, judged: true })
   }));
   // Steps whose condition is not met are skipped when moving on or back.
   let nextIndex = index + 1;
@@ -478,6 +483,7 @@ export function pmWorkflowPosition(workflow: PmWorkflow | undefined, stepId: str
     next: next ? { id: next.id, label: next.label, state: next.state } : null,
     skipped: workflow.steps.filter((candidate) => !pmStepApplies(candidate, item)).map((candidate) => candidate.id),
     criteria,
-    automaticCriteriaMet: criteria.every((criterion) => criterion.met !== false)
+    automaticCriteriaMet: criteria.every((criterion) => criterion.met !== false),
+    remaining: criteria.filter((criterion) => criterion.met !== true).length
   };
 }

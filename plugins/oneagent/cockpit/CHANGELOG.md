@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.165
+
+- Copilot 0.6.42 and VS Code 0.1.165: **a new item card, built around what to do now.** The title and one line of facts, then the current step with a progress bar and **To move on**: each criterion has its action right there (add who asked, set the deadline, choose the quarter and level, write the context, route a request, link evidence…). Criteria you judge yourself are ticked and remembered. Then **Move to …**, and **✦ Ask the agent to prepare this step**: the request goes to the chat, the agent fills what is missing and well supported and tells you what is left to decide. Rare actions (change type, open the memory card, not my work, close) are in the ⋯ menu; evidence, discovery, solutions, goal, tasks and the whole workflow are folded below.
+- **Planning by quarter and priority level**, replacing Now / Next / Later: each item is planned for a quarter (or Later) and gets a level, P1 critical to P4 low. The **Roadmap** shows one column per quarter (the current one first), grouped by level, with the planned effort and the deadlines falling in the quarter for work planned elsewhere; items planned after their deadline are flagged. Older Now / Next / Later placements read as the current, next quarter and Later, and become quarters when the item is edited.
+- “What should I work on next?”: deadlines and blocking bugs first, then the current quarter by level and order. Moving Priorities keeps each row's level (critical → P1…) and plans it in its deadline's quarter.
+- The agent may fill an item when you ask it to prepare a step; it never moves the step, changes the type, the quarter or the level, or ticks a criterion you judge. New tool fields `quarter`, `level`, `tick`; `reorder_roadmap` orders a quarter.
+
 ## 0.1.164
 
 - Copilot 0.6.41 and VS Code 0.1.164: **Waiting on me** shows only what you took on. Requests and problems already in the memory but never taken on wait in a folded **To triage** group: open one to choose its type and workflow, or set it aside with **Not my work** (it leaves Product and stays in the memory).

@@ -935,9 +935,9 @@ async function workCommand(argv: string[]): Promise<void> {
         today: optionValue(argv, "--today")
       });
     } else if (subcommand === "reorder") {
-      const horizon = optionValue(argv, "--horizon") ?? "";
+      const quarter = optionValue(argv, "--quarter") ?? optionValue(argv, "--horizon") ?? "";
       const order = parseList(optionValue(argv, "--order")) ?? [];
-      result = reorderRoadmap(runtime.db, horizon, order);
+      result = reorderRoadmap(runtime.db, quarter, order);
     } else if (subcommand === "propose") {
       const proposed = proposeWorkItem(runtime.db, input);
       result = { inboxId: proposed.item.id, created: proposed.created, title: proposed.item.title };
@@ -948,7 +948,7 @@ async function workCommand(argv: string[]): Promise<void> {
       result = normalizeWorkItemProposal(runtime.db, await readJsonStdin<Record<string, unknown>>());
     } else if (subcommand === "migrate-priorities") {
       result = migratePriorities(runtime.db, { dryRun: hasFlag(argv, "--dry-run") });
-    } else throw new Error("Use: pnpm wm work list [--waiting-on me] [--kind k] [--all]|reorder --horizon now --order a,b|propose --stdin|create --stdin|migrate-priorities [--dry-run] [--json].");
+    } else throw new Error("Use: pnpm wm work list [--waiting-on me] [--kind k] [--all]|reorder --quarter 2027-Q1 --order a,b|propose --stdin|create --stdin|migrate-priorities [--dry-run] [--json].");
     console.log(JSON.stringify(result, null, hasFlag(argv, "--json") ? 2 : 0));
   } finally {
     runtime.close();
@@ -8459,7 +8459,7 @@ Commands:
   pnpm wm entity retype <kind:id> --kind problem|feature_request|bug|commitment   Change the type of a work item; links, captures, tasks and page follow
   pnpm wm entity discovery <discovery:id> --set '{"phase":"collecting","hypotheses":[{"statement":"…"}]}'   Phase, outcome, dates and hypotheses of a discovery
   pnpm wm work list [--waiting-on me] [--kind problem|feature_request|bug|commitment] [--all] --json   Work items: step, next actor, roadmap position, deadline
-  pnpm wm work reorder --horizon now|next|later --order kind:id,kind:id   Order inside a roadmap horizon (the only priority)
+  pnpm wm work reorder --quarter 2027-Q1|later --order kind:id,kind:id   Order inside a planned quarter (the level is kept)
   pnpm wm work create|propose --stdin --json   Create a work item, or propose it in the Inbox ({kind,label,workflow?,requester?,product?,due?,…})
   pnpm wm work migrate-priorities [--dry-run] --json   Propose every open Priorities subject as a work item in the Inbox
   pnpm wm entity upsert <id> --kind <kind> [--label <label>] [--description <text>] [--body <Markdown> | --stdin] [--fail-if-exists | --require-existing] [--aliases a,b] [--status active|inactive|candidate|archived] [--parent <id>] [--owners a,b] [--contributors a,b] [--tags a,b]

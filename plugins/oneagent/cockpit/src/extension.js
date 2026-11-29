@@ -2498,6 +2498,10 @@ async function handleCockpitMessage(cli, webview, message) {
     if (message.type === "productRequest") {
       try {
         const product = require("./product-workflow.js");
+        if (message.operation === "ask-agent") {
+          await webview.postMessage({ type: "productResult", requestId: message.requestId, payload: await askAgentToPrepareStep(cli, message.input || {}) });
+          return;
+        }
         const payload = await product.runProductOperation(cli, message.operation, message.input || {});
         if (!["workflows", "work"].includes(message.operation)) await confirmEditorWrite();
         await webview.postMessage({ type: "productResult", requestId: message.requestId, payload });
@@ -4667,6 +4671,32 @@ async function maybeCurateCapture(cli, webview, captureId) {
     return;
   }
   await runCuration(cli, webview, captureId);
+}
+
+/**
+ * "Ask the agent" on a work item card: the conversation agent prepares the
+ * current step — it fills what is missing and well supported, never moves the
+ * step, the type, the quarter or the level. Copilot: the request goes to the
+ * chat the plugin runs in; VS Code: the chat opens with it.
+ */
+async function askAgentToPrepareStep(cli, input) {
+  const ref = String(input.ref || "").trim();
+  if (!/^[a-z][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9._-]*$/.test(ref)) throw new Error("Invalid item reference.");
+  const status = await cli.json(["workflow", "status", ref, "--json"]);
+  const step = status?.position?.step?.label;
+  const prompt = (step ? `Prepare the step “${step}” of ` : "Help me triage ") + `the ${String(status?.kind || "item").replace("feature_request", "request")} “${status?.label || ref}” (${ref}) in OneAgent. ` +
+    "Read oneagent_get_work_workflow and follow the step's agent instructions. Fill what is missing and well supported yourself (who asked, product or project, deadline, why, what is expected, value, effort, evidence), " +
+    "without moving the step, changing the type, the quarter or the priority level, and without ticking a criterion I judge. Then tell me what you filled, with its source, and what I still have to decide.";
+  if (typeof vscode.oneagentAskAgent === "function") {
+    await vscode.oneagentAskAgent(prompt);
+    return { sent: true, where: "conversation" };
+  }
+  try {
+    await vscode.commands.executeCommand("workbench.action.chat.open", { query: prompt });
+    return { sent: true, where: "chat" };
+  } catch {
+    return { sent: false, prompt };
+  }
 }
 
 /**
