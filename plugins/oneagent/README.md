@@ -2,6 +2,7 @@
 
 ## Recent versions
 
+- **0.6.40**: **Product** becomes your work hub, replacing Priorities: problems, requests, bugs and commitments, each with its own workflow; **Waiting on me** shows what waits on your decision in the order to take it, and the agent answers “what should I work on next?” from it; the roadmap (now, next, later, ordered) is the only priority; **Goals** shows how each problem will be measured. The agent proposes new work items in the Inbox, where you check their type; your Priorities rows can be moved there in one click.
 - **0.6.39**: the whole tool is in English. New **Product** page (◆): problems with their evidence, decisions and expected outcome, a workflow chosen while qualifying each problem (full with discovery, direct delivery, fast track, or your own, editable in **Workflows**), a roadmap where every subject keeps its “why”, the requests waiting for an answer and the discoveries by phase. The agent reads where a problem stands in its workflow and proposes the next step. Private GitHub backup of the memory, set up from the settings or by asking the agent.
 - **0.6.38**: what you ask the agent to add (entity, link, note) is no longer blocked when its access is limited to a selection; a banner shows this limited access on every cockpit page; “choose a link” opens and the entity search keeps the focus.
 - **0.6.37**: “Curate” hands the curation to the conversation agent when the app cannot run it itself; redesigned Inbox, with direct validation from the list.

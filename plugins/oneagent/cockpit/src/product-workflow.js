@@ -1,19 +1,22 @@
-// Host side of the Product page: problems, workflows, roadmap, requests and
-// discoveries. Every write goes through the memory CLI so the same validation
-// applies to the cockpit, the Copilot agent and the command line.
+// Host side of the Product page: work items (problems, requests, bugs,
+// commitments), their workflows, the roadmap, discoveries and the move of the
+// Priorities rows. Every write goes through the memory CLI so the same
+// validation applies to the cockpit, the Copilot agent and the command line.
 
-const OPERATIONS = ["set-fields", "create-problem", "link", "unlink", "workflows", "save-workflow", "delete-workflow", "reset-workflow"];
+const OPERATIONS = ["work", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "workflows", "save-workflow", "delete-workflow", "reset-workflow", "migrate-priorities"];
 /** Operations that change entities or relations: the cockpit state is refreshed after them. */
-const GRAPH_OPERATIONS = new Set(["set-fields", "create-problem", "link", "unlink"]);
-const LINK_TYPES = new Set(["informs", "addresses", "measured_by", "requested_by", "scoped_to", "related_to", "implements"]);
+const GRAPH_OPERATIONS = new Set(["set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "migrate-priorities"]);
+const LINK_TYPES = new Set(["informs", "addresses", "measured_by", "requested_by", "reported_by", "scoped_to", "related_to", "implements", "contributes_to", "supports"]);
 const REF = /^[a-z][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const WORKFLOW_ID = /^[a-z][a-z0-9_-]{0,63}$/;
+const KINDS = new Set(["problem", "feature_request", "bug", "commitment"]);
+const HORIZONS = new Set(["now", "next", "later"]);
 
-function slug(value) {
+function slug(value, fallback = "problem") {
   return String(value || "")
     .normalize("NFKD").replace(/[̀-ͯ]/g, "")
     .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
-    .slice(0, 60).replace(/-+$/g, "") || "problem";
+    .slice(0, 60).replace(/-+$/g, "") || fallback;
 }
 
 function ref(value, name = "ref") {
@@ -33,10 +36,10 @@ async function entityExists(cli, kind, id) {
   return (Array.isArray(list) ? list : []).some((entity) => entity?.id === id);
 }
 
-async function uniqueProblemId(cli, label) {
-  const base = slug(label);
+async function uniqueId(cli, kind, label) {
+  const base = slug(label, kind.replace(/_/g, "-"));
   let id = base;
-  for (let index = 2; await entityExists(cli, "problem", id); index += 1) id = `${base}-${index}`;
+  for (let index = 2; await entityExists(cli, kind, id); index += 1) id = `${base}-${index}`;
   return id;
 }
 
@@ -46,17 +49,50 @@ async function link(cli, source, target, type) {
   await cli.run(["relation", "upsert", "--source", source, "--target", target, "--type", type]);
 }
 
+/** A work item definition from the page, checked before it reaches the CLI. */
+function itemDefinition(input) {
+  const kind = String(input.kind || "");
+  if (!KINDS.has(kind)) throw new Error("Choose the type: problem, request, bug or commitment.");
+  const label = String(input.label || "").trim();
+  if (!label) throw new Error("Give the item a title.");
+  const definition = { kind, label };
+  for (const key of ["description", "verbatim", "why", "due", "severity", "requesterText"]) {
+    const value = String(input[key] || "").trim();
+    if (value) definition[key] = value;
+  }
+  if (input.workflow) definition.workflow = workflowId(input.workflow);
+  if (input.horizon) {
+    if (!HORIZONS.has(input.horizon)) throw new Error("Horizon must be now, next or later.");
+    definition.horizon = input.horizon;
+  }
+  if (input.requester) definition.requester = ref(input.requester, "requester");
+  if (input.product) definition.product = ref(input.product, "product");
+  if (Array.isArray(input.evidence) && input.evidence.length) definition.evidence = input.evidence.map((value) => ref(value, "evidence"));
+  if (Array.isArray(input.relations) && input.relations.length) {
+    definition.relations = input.relations.map((entry) => {
+      if (!LINK_TYPES.has(String(entry?.type || ""))) throw new Error(`Link type not supported here: ${entry?.type}.`);
+      return { type: entry.type, target: ref(entry.target, "target") };
+    });
+  }
+  return definition;
+}
+
 /**
  * Run one Product page operation and return what the page needs to confirm it.
- * - set-fields { ref, change }: merge metadata.pm (null removes a field; workflow/step move a problem)
- * - create-problem { label, description?, horizon?, workflow?, links?: [{ source, target, type }] }
- *   "@new" in a link stands for the created problem
+ * - work {}: the work items read model (every item, closed included)
+ * - set-fields { ref, change }: merge metadata.pm (null removes a field; workflow/step move an item)
+ * - create-item { kind, label, description?, workflow?, requester?, product?, due?, severity?, horizon?, evidence?, relations? }
+ * - create-problem: create-item with kind problem (kept for older pages)
+ * - reorder { horizon, order: [ref] }: the order inside a roadmap horizon
+ * - set-discovery { ref, change }: phase, outcome, dates, hypotheses of a discovery
+ * - create-discovery { label, problem }: a discovery that addresses the problem
  * - link / unlink { source, target, type }
- * - workflows {}: the workflow templates
- * - save-workflow { definition } / delete-workflow { id } / reset-workflow { id }
+ * - workflows {} / save-workflow { definition } / delete-workflow { id } / reset-workflow { id }
+ * - migrate-priorities { dryRun? }: propose every open Priorities subject in the Inbox
  */
 async function runProductOperation(cli, operation, input = {}) {
   if (!OPERATIONS.includes(operation)) throw new Error("Unknown action on the Product page.");
+  if (operation === "work") return cli.json(["work", "list", "--all", "--json"]);
   if (operation === "workflows") return { workflows: await cli.json(["workflow", "list", "--json"]) };
   if (operation === "save-workflow") {
     const definition = input.definition && typeof input.definition === "object" && !Array.isArray(input.definition) ? input.definition : undefined;
@@ -66,30 +102,40 @@ async function runProductOperation(cli, operation, input = {}) {
   if (operation === "delete-workflow" || operation === "reset-workflow") {
     return JSON.parse(await cli.run(["workflow", operation === "delete-workflow" ? "delete" : "reset", workflowId(input.id), "--json"], { logOutput: false }));
   }
-  if (operation === "set-fields") {
+  if (operation === "migrate-priorities") {
+    return JSON.parse(await cli.run(["work", "migrate-priorities", "--json", ...(input.dryRun ? ["--dry-run"] : [])], { logOutput: false }));
+  }
+  if (operation === "set-fields" || operation === "set-discovery") {
     const target = ref(input.ref);
     const change = input.change && typeof input.change === "object" && !Array.isArray(input.change) ? input.change : undefined;
     if (!change || !Object.keys(change).length) throw new Error("No field to change.");
-    return cli.json(["entity", "pm", target, "--set", JSON.stringify(change), "--json"]);
+    return cli.json(["entity", operation === "set-fields" ? "pm" : "discovery", target, "--set", JSON.stringify(change), "--json"]);
   }
-  if (operation === "create-problem") {
-    const label = String(input.label || "").trim();
-    if (!label) throw new Error("Give the problem a statement.");
-    const id = await uniqueProblemId(cli, label);
-    const problem = `problem:${id}`;
-    const args = ["entity", "upsert", id, "--kind", "problem", "--label", label, "--status", "active", "--fail-if-exists"];
-    const description = String(input.description || "").trim();
-    if (description) args.push("--description", description);
-    await cli.run(args);
-    const fields = input.workflow ? { workflow: workflowId(input.workflow) } : { state: "to_qualify" };
-    if (input.horizon) fields.horizon = String(input.horizon);
-    await cli.run(["entity", "pm", problem, "--set", JSON.stringify(fields), "--json"]);
+  if (operation === "reorder") {
+    if (!HORIZONS.has(input.horizon)) throw new Error("Horizon must be now, next or later.");
+    const order = (Array.isArray(input.order) ? input.order : []).map((value) => ref(value, "order"));
+    if (!order.length) throw new Error("Nothing to reorder.");
+    return cli.json(["work", "reorder", "--horizon", input.horizon, "--order", order.join(","), "--json"]);
+  }
+  if (operation === "create-item" || operation === "create-problem") {
+    const definition = itemDefinition(operation === "create-problem" ? { ...input, kind: "problem" } : input);
+    // Older callers link through "@new"; turn those into the definition's own links.
     for (const entry of Array.isArray(input.links) ? input.links : []) {
-      const source = entry.source === "@new" ? problem : ref(entry.source, "source");
-      const target = entry.target === "@new" ? problem : ref(entry.target, "target");
-      await link(cli, source, target, String(entry.type || ""));
+      if (entry.target === "@new") (definition.evidence ||= []).push(ref(entry.source, "source"));
+      else if (entry.source === "@new") (definition.relations ||= []).push({ type: String(entry.type || ""), target: ref(entry.target, "target") });
     }
-    return { problem };
+    const created = JSON.parse(await cli.run(["work", "create", "--stdin", "--json"], { input: JSON.stringify(definition), logOutput: false }));
+    return { item: created.item, ...(definition.kind === "problem" ? { problem: created.item } : {}) };
+  }
+  if (operation === "create-discovery") {
+    const label = String(input.label || "").trim();
+    if (!label) throw new Error("Give the discovery a name.");
+    const problem = ref(input.problem, "problem");
+    const id = await uniqueId(cli, "discovery", label);
+    await cli.run(["entity", "upsert", id, "--kind", "discovery", "--label", label, "--status", "active", "--fail-if-exists",
+      "--metadata", JSON.stringify({ discovery: { schemaVersion: 1, phase: "framing", startedAt: new Date().toISOString().slice(0, 10) } })]);
+    await link(cli, `discovery:${id}`, problem, "addresses");
+    return { discovery: `discovery:${id}` };
   }
   const source = ref(input.source, "source"), target = ref(input.target, "target"), type = String(input.type || "");
   if (operation === "link") {

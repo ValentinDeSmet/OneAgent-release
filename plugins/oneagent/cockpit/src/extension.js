@@ -1290,7 +1290,7 @@ async function useFixtureConfig(cli) {
 }
 
 // `initiative` remains readable for legacy workspaces, but new work is always a project.
-const ENTITY_KINDS = ["oneagent", "domain", "subdomain", "team", "product", "repository", "project", "discovery", "feature", "feature_request", "problem", "practice", "mission", "insight", "person"];
+const ENTITY_KINDS = ["oneagent", "domain", "subdomain", "team", "product", "repository", "project", "discovery", "feature", "feature_request", "problem", "bug", "commitment", "practice", "mission", "insight", "person"];
 const ORG_ENTITY_KINDS = new Set(["domain", "subdomain", "team"]);
 const OUTCOME_ENTITY_KINDS = new Set(["okr", "kpi"]);
 const ENTITY_STATUSES = ["active", "inactive", "candidate", "archived"];
@@ -2499,7 +2499,7 @@ async function handleCockpitMessage(cli, webview, message) {
       try {
         const product = require("./product-workflow.js");
         const payload = await product.runProductOperation(cli, message.operation, message.input || {});
-        if (message.operation !== "workflows") await confirmEditorWrite();
+        if (!["workflows", "work"].includes(message.operation)) await confirmEditorWrite();
         await webview.postMessage({ type: "productResult", requestId: message.requestId, payload });
         if (product.productOperationChangesGraph(message.operation)) {
           try { await postCockpitState(cli, webview, { page: "product" }); }
@@ -3104,6 +3104,11 @@ async function handleCockpitMessage(cli, webview, message) {
       const review = await confirmInboxAcceptance(cli, message.id, "Proposal", message.revision);
       if (!review.confirmed) return;
       const args = ["inbox", "accept", message.id, "--context-scope", "active"];
+      // A work item proposal is triaged at validation: the reviewer's type or title.
+      if (review.item.type === "work_item_proposal" && message.set && typeof message.set === "object" && !Array.isArray(message.set)) {
+        const set = Object.fromEntries(Object.entries(message.set).filter(([key, value]) => ["kind", "label"].includes(key) && typeof value === "string" && value.trim()));
+        if (Object.keys(set).length) args.push("--set", JSON.stringify(set));
+      }
       if (review.item.revision) args.push("--revision", review.item.revision);
       if (review.allowBoundaryChange === true) args.push("--allow-boundary-change");
       await cli.run(args);
@@ -5537,6 +5542,8 @@ async function confirmInboxAcceptance(cli, id, fallbackTitle = "Proposal", expec
   const data = await cli.json(["inbox", "preview", id, "--context-scope", "active", "--json"]);
   const item = data?.item;
   if (!item) throw new Error(`Inbox item not found: ${id}`);
+  // Validating a work item in the Inbox is the decision itself: no second dialog.
+  if (item.type === "work_item_proposal") return { confirmed: true, item, preview: data.preview };
   if (["markdown_document_review", "wiki_write_review"].includes(item.payload?.proposalKind)) {
     if (item.documentEditable !== true) throw new Error("Full document access is required before accepting this draft.");
     if (expectedRevision && expectedRevision !== item.revision) throw new Error("The document changed. Review its current version before accepting it.");

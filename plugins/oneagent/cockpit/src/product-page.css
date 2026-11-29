@@ -104,3 +104,8 @@
 .pm-checks legend { padding: 0; margin-bottom: var(--vp-semantic-spacing-3xs); }
 .pm-checks label { display: flex; gap: var(--vp-semantic-spacing-2xs); align-items: center; color: var(--vp-semantic-color-content-neutral); }
 .pm-step-edit { border-left: 3px solid var(--vp-semantic-color-border-brand); }
+/* Work items: a skipped step (its condition is not met), why an item waits on you, folded groups. */
+.pm-steps li.pm-skip { text-decoration: line-through; opacity: .6; }
+.pm-reason { color: var(--vp-semantic-color-content-neutral); font-weight: 600; }
+details.pm-card > summary { cursor: pointer; list-style-position: inside; }
+details.pm-card[open] > summary { margin-bottom: var(--vp-semantic-spacing-2xs); }

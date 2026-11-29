@@ -90,6 +90,8 @@ export interface TaskTracking {
   deadlineLabel?: string;
   targetDate?: string;
   nextAction?: string;
+  /** Set when the Priorities row became a work item in the Product space (kind:id). */
+  migratedTo?: string;
 }
 
 export interface TaskRecord {

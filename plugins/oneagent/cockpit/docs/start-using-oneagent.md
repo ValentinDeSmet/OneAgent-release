@@ -27,10 +27,11 @@ The response includes a button that opens the most relevant guide directly insid
 
 - **Today** shows work and information that need attention.
 - **Memory graph** shows entities and how they are related.
-- **Product** (◆) follows your product work: the problems you own with their evidence,
-  decisions and expected outcome, the workflow each problem follows (full with discovery,
-  direct delivery, fast track, or one you edit), a roadmap (now, next, later) where every
-  subject keeps its "why", the requests waiting for an answer, and the discoveries by phase.
+- **Product** (◆) is your work hub: problems, requests, bugs and commitments, each following
+  its workflow. **Waiting on me** shows what waits on your decision, in the order to take
+  it; List, Board and Matrix show everything; the **Roadmap** (now, next, later, ordered) is
+  the only priority; **Goals** shows how you will know each problem is solved. New items
+  proposed by the agent arrive in the Inbox, where you check their type before validating.
 - **Tasks** is your linked work list.
 - **Notes** keeps manual thoughts and open questions.
 - **Inbox** holds information and changes that need your review.

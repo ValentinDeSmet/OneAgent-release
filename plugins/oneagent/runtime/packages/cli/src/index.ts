@@ -80,7 +80,7 @@ import { archiveTask, createTask, listTaskReadModel, updateTask } from "../../ta
 import { listPriorities, savePriority, reorderPriority, deletePriority, promotePriority } from "../../tasks/src/priorities.ts";
 import { listPriorityTasks, attachPriorityTask, detachPriorityTask, savePriorityTask } from "../../tasks/src/priority-tasks.ts";
 import { listPriorityViews, savePriorityView, deletePriorityView } from "../../tasks/src/priority-views.ts";
-import { applyPmWorkflowChange, getPmWorkflow, listPmWorkflows, pmProblemWorkflowStatus, removePmWorkflow, savePmWorkflow } from "./pm-workflows.ts";
+import { WORK_ITEM_PROPOSAL_TYPE, acceptWorkItemProposal, createWorkItem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, proposeWorkItem, removePmWorkflow, reorderRoadmap, savePmWorkflow, updateWorkItemFields } from "./pm-workflows.ts";
 import type { TaskDraft, TaskReadModelItem } from "../../tasks/src/index.ts";
 import {
   appendWikiLog,
@@ -394,6 +394,10 @@ async function executeCommand(argv: string[]): Promise<void> {
 
   if (command === "workflow" || command === "workflows") {
     await workflowCommand(rest);
+    return;
+  }
+  if (command === "work") {
+    await workCommand(rest);
     return;
   }
 
@@ -833,19 +837,45 @@ function entityPmCommand(argv: string[]): void {
     if (!existing) throw new Error(`Entity does not exist: ${target.kind}:${target.id}`);
     const contextScope = activeResolvedContextScope(runtime, argv);
     if (!hasFlag(argv, "--allow-boundary-change")) assertEntityMutationInsideStrictScope(runtime, contextScope, target);
-    const problemOnly = ["state", "closure", "value", "effort", "outcome", "workflow", "step"].filter((key) => key in change && (change as Record<string, unknown>)[key] !== null);
-    if (target.kind !== "problem" && problemOnly.length) {
-      throw new Error(`Only a problem carries ${problemOnly.join(", ")}; give other subjects a why, a horizon or an answer.`);
-    }
-    if (target.kind !== "feature_request" && "answer" in change && (change as Record<string, unknown>).answer !== null) {
-      throw new Error("Only a feature_request carries an answer.");
-    }
-    const previousPm = (existing.metadata?.pm && typeof existing.metadata.pm === "object" ? existing.metadata.pm : {}) as Record<string, unknown>;
-    const ruled = target.kind === "problem" ? applyPmWorkflowChange(runtime.db, previousPm, change as Record<string, unknown>) : change as Record<string, unknown>;
-    const metadata = mergePmMetadata(existing.metadata, ruled);
-    const entity = runtime.db.upsertEntity({ id: existing.id, kind: existing.kind, metadata: metadata ?? null });
+    const entity = updateWorkItemFields(runtime.db, existing, change as Record<string, unknown>);
     const pm = entity.metadata?.pm ?? null;
     console.log(hasFlag(argv, "--json") ? JSON.stringify({ entity: `${entity.kind}:${entity.id}`, pm }, null, 2) : `Updated product fields of ${entity.kind}:${entity.id}`);
+  } finally {
+    runtime.close();
+  }
+}
+
+/**
+ * Change the structured part of a discovery (metadata.discovery): phase,
+ * outcome, dates, conclusion criteria and hypotheses. --set merges a JSON
+ * object field by field; null removes a field. Other metadata stays.
+ */
+function entityDiscoveryCommand(argv: string[]): void {
+  const ref = positionalValues(argv)[1];
+  const raw = optionValue(argv, "--set");
+  if (!ref || raw === undefined) throw new Error("Usage: pnpm wm entity discovery <discovery:id> --set '{\"phase\":\"collecting\",\"hypotheses\":[…]}'.");
+  const runtime = createCliRuntime(argv);
+  try {
+    const target = parseEntityRef(ref);
+    if (target.kind !== "discovery") throw new Error("entity discovery applies to a discovery.");
+    const change = parseJsonOption(raw);
+    if (!change || typeof change !== "object" || Array.isArray(change)) throw new Error("--set must be a JSON object.");
+    for (const key of Object.keys(change)) if (!["phase", "outcome", "startedAt", "targetEndAt", "concludedAt", "conclusionCriteria", "hypotheses"].includes(key)) throw new Error(`Unknown discovery field: ${key}.`);
+    const existing = runtime.db.getEntity(target.kind, target.id);
+    if (!existing) throw new Error(`Entity does not exist: ${target.kind}:${target.id}`);
+    const contextScope = activeResolvedContextScope(runtime, argv);
+    if (!hasFlag(argv, "--allow-boundary-change")) assertEntityMutationInsideStrictScope(runtime, contextScope, target);
+    const before = (existing.metadata?.discovery && typeof existing.metadata.discovery === "object" ? existing.metadata.discovery : {}) as Record<string, unknown>;
+    const next: Record<string, unknown> = { ...before };
+    for (const [key, value] of Object.entries(change as Record<string, unknown>)) {
+      if (value === null || value === "") delete next[key];
+      else next[key] = value;
+    }
+    // Leaving the concluded phase drops the outcome; concluding stamps the date.
+    if (next.phase !== "concluded") { delete next.outcome; delete next.concludedAt; }
+    else if (!next.concludedAt) next.concludedAt = new Date().toISOString().slice(0, 10);
+    const entity = runtime.db.upsertEntity({ id: existing.id, kind: existing.kind, metadata: { ...(existing.metadata ?? {}), discovery: next } });
+    console.log(hasFlag(argv, "--json") ? JSON.stringify({ entity: `${entity.kind}:${entity.id}`, discovery: entity.metadata?.discovery ?? null }, null, 2) : `Updated discovery ${entity.kind}:${entity.id}`);
   } finally {
     runtime.close();
   }
@@ -871,14 +901,53 @@ async function workflowCommand(argv: string[]): Promise<void> {
       if (!value) throw new Error(`Usage: pnpm wm workflow ${subcommand} <id>.`);
       result = removePmWorkflow(runtime.db, value, subcommand);
     } else if (subcommand === "status") {
-      if (!value) throw new Error("Usage: pnpm wm workflow status <problem:id> --json.");
+      if (!value) throw new Error("Usage: pnpm wm workflow status <kind:id> --json.");
       const ref = parseEntityRef(value);
-      if (ref.kind !== "problem") throw new Error("Workflow status applies to a problem.");
-      const problem = runtime.db.getEntity("problem", ref.id);
-      if (!problem) throw new Error(`Entity does not exist: problem:${ref.id}`);
+      if (!["problem", "feature_request", "bug", "commitment"].includes(ref.kind)) throw new Error("Workflow status applies to a work item: problem, feature_request, bug or commitment.");
+      const item = runtime.db.getEntity(ref.kind, ref.id);
+      if (!item) throw new Error(`Entity does not exist: ${ref.kind}:${ref.id}`);
       assertEntityInStrictScope(activeResolvedContextScope(runtime, argv), ref);
-      result = pmProblemWorkflowStatus(runtime.db, problem);
-    } else throw new Error("Use: pnpm wm workflow list|get <id>|save --stdin|delete <id>|reset <id>|status <problem:id> [--json].");
+      result = pmWorkItemStatus(runtime.db, item);
+    } else throw new Error("Use: pnpm wm workflow list|get <id>|save --stdin|delete <id>|reset <id>|status <kind:id> [--json].");
+    console.log(JSON.stringify(result, null, hasFlag(argv, "--json") ? 2 : 0));
+  } finally {
+    runtime.close();
+  }
+}
+
+/**
+ * Work items in the Product space: the list the agent reads to answer "what
+ * next?", the roadmap order, direct creation, Inbox proposals and the move of
+ * the Priorities rows into work items.
+ */
+async function workCommand(argv: string[]): Promise<void> {
+  const [subcommand = "list"] = positionalValues(argv);
+  const input = subcommand === "propose" || subcommand === "create" ? await readJsonStdin<Record<string, unknown>>() : undefined;
+  const runtime = createCliRuntime(argv);
+  try {
+    let result: unknown;
+    if (subcommand === "list") {
+      result = listWork(runtime.db, {
+        waitingOnMe: optionValue(argv, "--waiting-on") === "me" || hasFlag(argv, "--waiting-on-me"),
+        kind: optionValue(argv, "--kind"),
+        includeClosed: hasFlag(argv, "--all"),
+        today: optionValue(argv, "--today")
+      });
+    } else if (subcommand === "reorder") {
+      const horizon = optionValue(argv, "--horizon") ?? "";
+      const order = parseList(optionValue(argv, "--order")) ?? [];
+      result = reorderRoadmap(runtime.db, horizon, order);
+    } else if (subcommand === "propose") {
+      const proposed = proposeWorkItem(runtime.db, input);
+      result = { inboxId: proposed.item.id, created: proposed.created, title: proposed.item.title };
+    } else if (subcommand === "create") {
+      const created = createWorkItem(runtime.db, input);
+      result = { item: created.item };
+    } else if (subcommand === "check") {
+      result = normalizeWorkItemProposal(runtime.db, await readJsonStdin<Record<string, unknown>>());
+    } else if (subcommand === "migrate-priorities") {
+      result = migratePriorities(runtime.db, { dryRun: hasFlag(argv, "--dry-run") });
+    } else throw new Error("Use: pnpm wm work list [--waiting-on me] [--kind k] [--all]|reorder --horizon now --order a,b|propose --stdin|create --stdin|migrate-priorities [--dry-run] [--json].");
     console.log(JSON.stringify(result, null, hasFlag(argv, "--json") ? 2 : 0));
   } finally {
     runtime.close();
@@ -1007,6 +1076,11 @@ async function entityCommand(argv: string[]): Promise<void> {
 
   if (subcommand === "pm") {
     entityPmCommand(argv);
+    return;
+  }
+
+  if (subcommand === "discovery") {
+    entityDiscoveryCommand(argv);
     return;
   }
 
@@ -5833,6 +5907,11 @@ function inboxPreviewCommand(argv: string[]): void {
     if (access === "none") {
       throw new Error("Inbox preview is disabled by the active strict sourceAccess=none policy.");
     }
+    if (item.type === WORK_ITEM_PROPOSAL_TYPE) {
+      const output = { item, preview: { action: "create", proposal: item.payload.proposal ?? {} } };
+      console.log(hasFlag(argv, "--json") ? JSON.stringify(output, null, 2) : `${id}: create ${String((item.payload.proposal as Record<string, unknown> | undefined)?.kind ?? "work item")}`);
+      return;
+    }
     if (item.type === "graph_change_proposal") {
       const preview = previewGraphChangeProposal(runtime.db, id, graphChangeBoundaryOptions(contextScope, argv));
       const output = sanitizeInboxPreviewForOutput({ item, preview }, access);
@@ -5947,6 +6026,14 @@ async function inboxAcceptCommand(argv: string[]): Promise<void> {
     // Human acceptance must never publish or mutate from a proposal whose
     // substantive content is hidden by the active source policy.
     assertStrictSourceAccess(contextScope, "snippets", "Accepting an Inbox proposal");
+    if (item.type === WORK_ITEM_PROPOSAL_TYPE) {
+      const raw = optionValue(argv, "--set");
+      const overrides = raw === undefined ? {} : parseJsonOption(raw);
+      if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) throw new Error("--set must be a JSON object.");
+      const output = acceptWorkItemProposal(runtime.db, item, overrides as Record<string, unknown>);
+      console.log(hasFlag(argv, "--json") ? JSON.stringify(output, null, 2) : `Accepted ${id}: created ${output.created}.`);
+      return;
+    }
     if (item.type === "graph_change_proposal") {
       const preview = acceptGraphChangeProposal(runtime.db, id, graphChangeBoundaryOptions(contextScope, argv));
       const output = graphChangePreviewForSourceAccess(runtime.db, id, preview, strictSourceAccessForOutput(contextScope));
@@ -8304,7 +8391,12 @@ Commands:
   pnpm wm entities [--json]
   pnpm wm entity pm <kind:id> --set <json>   Product fields: why, horizon now|next|later, answer (feature_request), state/closure/value/effort/outcome (problem)
   pnpm wm entity pm problem:<id> --set '{"workflow":"full"}'   Choose a workflow (starts at its first step); {"step":"define"} moves the step, the state follows
-  pnpm wm workflow list|get <id>|save --stdin|delete <id>|reset <id>|status <problem:id>   Product workflow templates and where a problem stands
+  pnpm wm workflow list|get <id>|save --stdin|delete <id>|reset <id>|status <kind:id>   Product workflow templates and where a work item stands
+  pnpm wm entity discovery <discovery:id> --set '{"phase":"collecting","hypotheses":[{"statement":"…"}]}'   Phase, outcome, dates and hypotheses of a discovery
+  pnpm wm work list [--waiting-on me] [--kind problem|feature_request|bug|commitment] [--all] --json   Work items: step, next actor, roadmap position, deadline
+  pnpm wm work reorder --horizon now|next|later --order kind:id,kind:id   Order inside a roadmap horizon (the only priority)
+  pnpm wm work create|propose --stdin --json   Create a work item, or propose it in the Inbox ({kind,label,workflow?,requester?,product?,due?,…})
+  pnpm wm work migrate-priorities [--dry-run] --json   Propose every open Priorities subject as a work item in the Inbox
   pnpm wm entity upsert <id> --kind <kind> [--label <label>] [--description <text>] [--body <Markdown> | --stdin] [--fail-if-exists | --require-existing] [--aliases a,b] [--status active|inactive|candidate|archived] [--parent <id>] [--owners a,b] [--contributors a,b] [--tags a,b]
   pnpm wm entity list [--kind <kind>] [--json]
   pnpm wm entity resolve <name> [<name>...] [--names a,b] [--json]

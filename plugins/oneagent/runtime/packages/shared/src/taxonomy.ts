@@ -25,6 +25,12 @@ export const ENTITY_KINDS = [
   // discoveries "address" it. Created only when the problem needs a choice: other
   // work keeps a one-line "why" (metadata.pm.why) and can be promoted later.
   "problem",
+  // Something that does not work as expected (reported_by the person). Follows
+  // the Bug workflow: triage, fix, verify, inform the reporters.
+  "bug",
+  // The user's part in someone else's project where they are on the critical
+  // path (requested_by the other team or person, contributes_to their project).
+  "commitment",
   "practice",
   "mission",
   // An OKR is one aggregate graph entity. Its key results remain structured
@@ -62,6 +68,16 @@ export interface DiscoveryMetadata {
   targetEndAt?: string;
   concludedAt?: string;
   conclusionCriteria?: string[];
+  /** Hypotheses about the problem (never about solutions), written at the start. */
+  hypotheses?: DiscoveryHypothesis[];
+}
+
+export const DISCOVERY_HYPOTHESIS_STATUSES = ["open", "supported", "refuted"] as const;
+export type DiscoveryHypothesisStatus = (typeof DISCOVERY_HYPOTHESIS_STATUSES)[number];
+export interface DiscoveryHypothesis {
+  id: string;
+  statement: string;
+  status: DiscoveryHypothesisStatus;
 }
 
 export interface DiscoveryEntityMetadata extends Record<string, unknown> {
@@ -85,6 +101,29 @@ export const PM_REQUEST_ANSWERS = ["waiting", "attached", "as_asked", "alternati
 export type PmRequestAnswer = (typeof PM_REQUEST_ANSWERS)[number];
 export const PM_LEVELS = ["low", "medium", "high", "very_high"] as const;
 export type PmLevel = (typeof PM_LEVELS)[number];
+/** Entity kinds the user works on in the Product space: each follows a workflow. */
+export const PM_WORK_ITEM_KINDS = ["problem", "feature_request", "bug", "commitment"] as const;
+export type PmWorkItemKind = (typeof PM_WORK_ITEM_KINDS)[number];
+export const PM_SEVERITIES = ["blocking", "major", "minor"] as const;
+export type PmSeverity = (typeof PM_SEVERITIES)[number];
+/** Where a request goes once its need is understood. */
+export const PM_ROUTES = ["problem", "small_change", "refused", "transferred"] as const;
+export type PmRoute = (typeof PM_ROUTES)[number];
+export const isPmWorkItemKind = (kind: unknown): kind is PmWorkItemKind => typeof kind === "string" && (PM_WORK_ITEM_KINDS as readonly string[]).includes(kind);
+/** A deadline is a day (exact) or a quarter (approximate): 2027-03-31 or 2027-Q1. */
+export function pmDueKind(value: string | undefined): "exact" | "quarter" | undefined {
+  if (!value) return undefined;
+  if (/^\d{4}-Q[1-4]$/.test(value)) return "quarter";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value) return "exact";
+  return undefined;
+}
+/** The last day a deadline allows: the day itself, or the last day of its quarter. */
+export function pmDueDay(value: string | undefined): string | undefined {
+  const kind = pmDueKind(value);
+  if (kind === "exact") return value;
+  if (kind === "quarter") return `${value!.slice(0, 4)}-${({ Q1: "03-31", Q2: "06-30", Q3: "09-30", Q4: "12-31" } as Record<string, string>)[value!.slice(5)]}`;
+  return undefined;
+}
 
 export interface PmOutcome {
   label?: string;
@@ -108,6 +147,14 @@ export interface PmMetadata {
   /** Workflow template id (see pm-workflows.ts) and the current step in it. */
   workflow?: string;
   step?: string;
+  /** Deadline: a constraint, never a priority (YYYY-MM-DD or YYYY-Qn). */
+  due?: string;
+  /** Bug only: how bad it is. An input to the roadmap decision. */
+  severity?: PmSeverity;
+  /** Request only: where it goes once its need is understood. */
+  route?: PmRoute;
+  /** Order inside its roadmap horizon (0 first). The roadmap is the only priority. */
+  rank?: number;
 }
 
 export interface CustomEntityKindConfig {
@@ -446,6 +493,24 @@ export function normalizeDiscoveryEntityMetadata(
   )) {
     throw new Error("Discovery conclusionCriteria must be an array of non-empty strings.");
   }
+  let hypotheses: DiscoveryHypothesis[] | undefined;
+  if (input.hypotheses !== undefined && input.hypotheses !== null) {
+    if (!Array.isArray(input.hypotheses) || input.hypotheses.length > 30) throw new Error("Discovery hypotheses must be a list of at most 30 items.");
+    const used = new Set<string>();
+    hypotheses = input.hypotheses.map((entry, index) => {
+      const value = typeof entry === "string" ? { statement: entry } : entry;
+      if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`Discovery hypothesis ${index + 1} must be text or an object.`);
+      const item = value as Record<string, unknown>;
+      const statement = typeof item.statement === "string" ? item.statement.trim() : "";
+      if (!statement || statement.length > 500) throw new Error(`Discovery hypothesis ${index + 1} needs a statement of at most 500 characters.`);
+      const status = item.status ?? "open";
+      if (!(DISCOVERY_HYPOTHESIS_STATUSES as readonly unknown[]).includes(status)) throw new Error(`Unknown hypothesis status: ${String(status)}. Allowed: ${DISCOVERY_HYPOTHESIS_STATUSES.join(", ")}.`);
+      let id = typeof item.id === "string" && /^h[0-9]{1,3}$/.test(item.id) && !used.has(item.id) ? item.id : "";
+      for (let n = index + 1; !id || used.has(id); n += 1) id = `h${n}`;
+      used.add(id);
+      return { id, statement, status: status as DiscoveryHypothesisStatus };
+    });
+  }
   for (const key of ["startedAt", "targetEndAt", "concludedAt"] as const) {
     const value = input[key];
     if (value !== undefined && (typeof value !== "string" || !Number.isFinite(Date.parse(value)))) {
@@ -461,7 +526,8 @@ export function normalizeDiscoveryEntityMetadata(
       ...(typeof input.startedAt === "string" ? { startedAt: input.startedAt } : {}),
       ...(typeof input.targetEndAt === "string" ? { targetEndAt: input.targetEndAt } : {}),
       ...(typeof input.concludedAt === "string" ? { concludedAt: input.concludedAt } : {}),
-      ...(Array.isArray(conclusionCriteria) ? { conclusionCriteria: conclusionCriteria.map((criterion) => criterion.trim()) } : {})
+      ...(Array.isArray(conclusionCriteria) ? { conclusionCriteria: conclusionCriteria.map((criterion) => criterion.trim()) } : {}),
+      ...(hypotheses?.length ? { hypotheses } : {})
     }
   };
 }
@@ -502,7 +568,14 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
   const input = value as Record<string, unknown>;
   const state = pmChoice(input.state, "state", PM_PROBLEM_STATES);
   const closure = pmChoice(input.closure, "closure", PM_CLOSURES);
-  if (closure && state !== "closed") throw new Error("A closure is only set on a closed problem (state closed).");
+  if (closure && state !== "closed") throw new Error("A closure is only set on a closed item (state closed).");
+  const due = pmText(input.due, "due");
+  if (due && !pmDueKind(due)) throw new Error("Product field due must be a day (YYYY-MM-DD) or a quarter (YYYY-Qn).");
+  let rank: number | undefined;
+  if (input.rank !== undefined && input.rank !== null && input.rank !== "") {
+    rank = Number(input.rank);
+    if (!Number.isSafeInteger(rank) || rank < 0 || rank > 100000) throw new Error("Product field rank must be a whole number from 0.");
+  }
   let outcome: PmOutcome | undefined;
   if (input.outcome !== undefined && input.outcome !== null) {
     if (typeof input.outcome !== "object" || Array.isArray(input.outcome)) throw new Error("Product outcome must be an object.");
@@ -534,7 +607,11 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
     effort: pmChoice(input.effort, "effort", PM_LEVELS),
     outcome,
     workflow: pmId(input.workflow, "workflow"),
-    step: pmId(input.step, "step")
+    step: pmId(input.step, "step"),
+    due,
+    severity: pmChoice(input.severity, "severity", PM_SEVERITIES),
+    route: pmChoice(input.route, "route", PM_ROUTES),
+    rank
   };
   if (fields.step && !fields.workflow) throw new Error("A workflow step needs its workflow.");
   const kept = Object.fromEntries(Object.entries(fields).filter(([, field]) => field !== undefined));

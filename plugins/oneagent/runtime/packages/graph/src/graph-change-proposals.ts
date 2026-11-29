@@ -504,6 +504,8 @@ const GRAPH_CHANGE_MUTABLE_BUILTIN_KINDS = new Set([
   "feature",
   "feature_request",
   "problem",
+  "bug",
+  "commitment",
   "practice",
   "mission",
   "insight",

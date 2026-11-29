@@ -1605,9 +1605,9 @@ ${VITAMIN_PLAY_TOKENS}
          graph canvas each time the theme changes. */
       const THEMES = { light: { mode: "light" }, dark: { mode: "dark" } };
       let colors = {};
-      const BASE_RAW_TYPE_ORDER = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "problem", "practice", "mission", "okr", "kpi", "person", "oneagent", "capture", "insight", "concept", "decision", "question", "risk", "task", "source"];
-      const BASE_TYPE_ORDER = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "problem", "practice", "mission", "okr", "kpi", "person", "oneagent", "insight", "concept", "decision", "question", "risk", "task", "source"];
-      const BASE_ENTITY_NODE_KINDS = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "problem", "practice", "mission", "okr", "kpi", "insight", "person", "oneagent"];
+      const BASE_RAW_TYPE_ORDER = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "problem", "bug", "commitment", "practice", "mission", "okr", "kpi", "person", "oneagent", "capture", "insight", "concept", "decision", "question", "risk", "task", "source"];
+      const BASE_TYPE_ORDER = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "problem", "bug", "commitment", "practice", "mission", "okr", "kpi", "person", "oneagent", "insight", "concept", "decision", "question", "risk", "task", "source"];
+      const BASE_ENTITY_NODE_KINDS = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "problem", "bug", "commitment", "practice", "mission", "okr", "kpi", "insight", "person", "oneagent"];
       let rawTypeOrder = BASE_RAW_TYPE_ORDER.slice();
       let typeOrder = BASE_TYPE_ORDER.slice();
       let ENTITY_NODE_KINDS = BASE_ENTITY_NODE_KINDS.slice();
@@ -2261,6 +2261,7 @@ ${VITAMIN_PLAY_TOKENS}
       const productPage = (${createProductPage.toString()})({ document,
         postMessage: message => vscode?.postMessage(message), getState: () => state, refOf: node => node.id.startsWith("capture:") ? node.id : entityRefForNode(node),
         openNode: id => { const node = (state.graph?.nodes || []).find(candidate => candidate.id === id); if (node) selectNode(node, { restore: true }); },
+        openTask: id => { setActiveView("tasks"); if (activeCockpitView === "tasks") openTaskDetail(id); },
         icons: ${JSON.stringify(PRODUCT_PAGE_ICONS).replace(/</g, "\\u003c")} });
       document.addEventListener("click", event => {
         const button = event.target.closest?.("[data-career-ref]"); if (!button) return;
@@ -3088,6 +3089,8 @@ ${VITAMIN_PLAY_TOKENS}
           feature: "Features",
           feature_request: "Feature requests",
           problem: "Problems",
+          bug: "Bugs",
+          commitment: "Commitments",
           practice: "Practices",
           mission: "Missions",
           okr: "OKRs",
@@ -4577,7 +4580,7 @@ ${VITAMIN_PLAY_TOKENS}
       // Entity card (prototypes/ui-proposals.html, screen 3): one structure for
       // every kind (header, Summary, Links, Activity, Document, counters) and a
       // block specific to the kind at the top of the synthesis.
-      const CARD_KIND_LABELS = { domain: "Domain", subdomain: "Subdomain", team: "Team", person: "Person", product: "Product", repository: "Repository", project: "Project", discovery: "Discovery", initiative: "Initiative", feature: "Feature", feature_request: "Request", problem: "Problem", practice: "Practice", mission: "Mission", okr: "OKR", kpi: "KPI", insight: "Insight", oneagent: "OneAgent" };
+      const CARD_KIND_LABELS = { domain: "Domain", subdomain: "Subdomain", team: "Team", person: "Person", product: "Product", repository: "Repository", project: "Project", discovery: "Discovery", initiative: "Initiative", feature: "Feature", feature_request: "Request", problem: "Problem", bug: "Bug", commitment: "Commitment", practice: "Practice", mission: "Mission", okr: "OKR", kpi: "KPI", insight: "Insight", oneagent: "OneAgent" };
       const CARD_STATUS_LABELS = { active: "Active", inactive: "Inactive", candidate: "To validate", archived: "Archived" };
       const CARD_BLOCKS = {
         domain: [["Organization", ["subdomain", "team"]], ["Products", ["product"]]],
@@ -4590,7 +4593,9 @@ ${VITAMIN_PLAY_TOKENS}
         initiative: [["Projects", ["project"]], ["Objectives", ["okr", "kpi", "mission"]]],
         feature: [["Product", ["product"]], ["Requests handled", ["feature_request"]], ["Project", ["project", "initiative"]]],
         feature_request: [["Product", ["product"]], ["Requested by", ["person", "team"]], ["Problem", ["problem"]], ["Handled by", ["feature", "project"]]],
-        problem: [["Product", ["product"]], ["Evidence", ["insight", "feature_request"]], ["Solutions", ["feature", "project", "initiative"]], ["Discovery", ["discovery"]], ["Outcome", ["kpi"]]],
+        problem: [["Product", ["product"]], ["Evidence", ["insight", "feature_request", "bug"]], ["Solutions", ["feature", "project", "initiative"]], ["Discovery", ["discovery"]], ["Goal", ["kpi", "okr"]]],
+        bug: [["Product", ["product"]], ["Reported by", ["person", "team"]], ["Problem", ["problem"]]],
+        commitment: [["Requested by", ["person", "team"]], ["Contributes to", ["project", "initiative"]], ["Product", ["product"]]],
         mission: [["KPI", ["kpi"]]],
         okr: [["Mission", ["mission"]], ["KPI", ["kpi"]]],
         kpi: [["Measures", ["okr", "product", "project", "feature"]]],
@@ -5645,11 +5650,11 @@ ${VITAMIN_PLAY_TOKENS}
       // with › to pick values; relations and focus folded away.
       const FILTER_GROUPS = [
         ["Organization", ["domain", "subdomain", "team", "person", "oneagent"]],
-        ["Product & delivery", ["product", "repository", "feature", "feature_request", "project", "discovery"]],
+        ["Product & delivery", ["product", "repository", "feature", "feature_request", "problem", "bug", "commitment", "project", "discovery"]],
         ["Pilotage", ["initiative", "okr", "kpi", "mission", "practice"]],
         ["Knowledge & follow-up", null]
       ];
-      const FILTER_TYPE_LABELS = { domain: "Domains", subdomain: "Subdomains", team: "Teams", person: "People", oneagent: "OneAgent", product: "Products", repository: "Repositories", feature: "Features", feature_request: "Requests", problem: "Problems", project: "Projects", discovery: "Discoveries", initiative: "Initiatives", okr: "OKRs", kpi: "KPIs", mission: "Missions", practice: "Practices", insight: "Insights", concept: "Concepts", decision: "Decisions", question: "Questions", risk: "Risks", task: "Tasks", source: "Sources and captures" };
+      const FILTER_TYPE_LABELS = { domain: "Domains", subdomain: "Subdomains", team: "Teams", person: "People", oneagent: "OneAgent", product: "Products", repository: "Repositories", feature: "Features", feature_request: "Requests", problem: "Problems", bug: "Bugs", commitment: "Commitments", project: "Projects", discovery: "Discoveries", initiative: "Initiatives", okr: "OKRs", kpi: "KPIs", mission: "Missions", practice: "Practices", insight: "Insights", concept: "Concepts", decision: "Decisions", question: "Questions", risk: "Risks", task: "Tasks", source: "Sources and captures" };
       const QUIET_FILTER_TYPES = ["source", "question", "concept", "discovery"];
       let graphFilterQuery = "";
       let graphFilterValuesType = "";
@@ -8249,12 +8254,21 @@ ${VITAMIN_PLAY_TOKENS}
       function runInboxAction(type, id) {
         const item = findInboxItem(id);
         if (!documentReview.allowAction(type, item)) return;
+        // A work item is triaged when it is validated: the reviewer's type and title win.
+        let set;
+        if (type === "acceptInbox" && item?.payload?.proposalKind === "work_item") {
+          const proposal = item.payload.proposal || {};
+          const kind = document.querySelector("#workItemKind")?.value, title = String(document.querySelector("#workItemLabel")?.value || "").trim();
+          set = {};
+          if (kind && kind !== proposal.kind) set.kind = kind;
+          if (title && title !== proposal.label) set.label = title;
+        }
         selectedCurationPackageId = undefined;
         selectedObservationReviewIds.clear();
         selectedInboxId = id;
         renderInbox();
         renderInboxDetail();
-        vscode?.postMessage({ type, id, revision: documentReview.revision(item) });
+        vscode?.postMessage({ type, id, revision: documentReview.revision(item), ...(set && Object.keys(set).length ? { set } : {}) });
       }
 
       function rejectInboxItem(id) {
@@ -8800,6 +8814,9 @@ ${VITAMIN_PLAY_TOKENS}
       // Accept / Reject actually do — review-after-write is not obvious.
       function inboxKindExplainer(payload) {
         const kind = String(payload?.proposalKind || "");
+        if (kind === "work_item") {
+          return "The agent found something to work on in a document. Check its type and title, change them if needed, then validate: the item starts at the first step of its workflow in Product. Changing the type starts it with that type's own workflow; you can choose another workflow later in Product.";
+        }
         if (kind === "curation_review") {
           const violations = Array.isArray(payload.violations) ? payload.violations : [];
           if (violations.length > 0) {
@@ -8840,6 +8857,20 @@ ${VITAMIN_PLAY_TOKENS}
         const documentContent = documentReview.render(item);
         if (documentContent !== null) return documentContent;
         const payload = item?.payload || {};
+        if (payload.proposalKind === "work_item") {
+          const proposal = payload.proposal || {}, pending = item.status === "pending";
+          const facts = [
+            ["Workflow", proposal.workflow], ["Roadmap", proposal.horizon], ["Deadline", proposal.due], ["Severity", proposal.severity],
+            ["Asked by", proposal.requester ? inboxEntityRefLabel(proposal.requester) : proposal.requesterText], ["Product", proposal.product ? inboxEntityRefLabel(proposal.product) : ""],
+            ["Evidence", Array.isArray(proposal.evidence) && proposal.evidence.length ? proposal.evidence.map(inboxEntityRefLabel).join(", ") : ""],
+            ["From Priorities", proposal.sourceTaskId ? "yes: the row leaves Priorities and stays a task attached to the item" : ""]
+          ].filter(([, value]) => value);
+          return '<div class="field"><label for="workItemKind">Type</label><select id="workItemKind"' + (pending ? "" : " disabled") + '>' + WORK_ITEM_TYPES.map(([id, text]) => '<option value="' + escapeAttr(id) + '"' + (id === proposal.kind ? " selected" : "") + '>' + escapeHtml(text) + '</option>').join("") + '</select></div>' +
+            '<div class="field"><label for="workItemLabel">Title</label><input id="workItemLabel" maxlength="300" value="' + escapeAttr(proposal.label || "") + '"' + (pending ? "" : " readonly") + '></div>' +
+            (proposal.verbatim ? '<div class="field"><label>As it was said</label><textarea readonly>' + escapeHtml(proposal.verbatim) + '</textarea></div>' : '') +
+            (proposal.description ? '<div class="field"><label>Context</label><textarea readonly>' + escapeHtml(proposal.description) + '</textarea></div>' : '') +
+            (facts.length ? '<div class="metrics">' + facts.map(([name, value]) => '<div class="metric"><span>' + escapeHtml(name) + '</span><strong>' + escapeHtml(String(value)) + '</strong></div>').join("") + '</div>' : '');
+        }
         if (payload.proposalKind === "graph_change") {
           const evidenceIds = Array.isArray(payload.evidenceObservationIds) ? payload.evidenceObservationIds : [];
           const changes = Array.isArray(payload.changes) ? payload.changes : [];
@@ -8975,11 +9006,13 @@ ${VITAMIN_PLAY_TOKENS}
         return html;
       }
 
+      const WORK_ITEM_TYPES = [["problem", "Problem"], ["feature_request", "Request"], ["bug", "Bug"], ["commitment", "Commitment"]];
       function inboxProposalKind(item, detail) {
         const payload = item?.payload || {};
         const proposalKind = String(payload.proposalKind || "");
         const previewAction = String(detail?.preview?.action || item?.previewAction || "");
         if (proposalKind === "graph_change") return { label: "Graph change", className: "link" };
+        if (proposalKind === "work_item") return { label: "New " + (WORK_ITEM_TYPES.find(([id]) => id === payload.proposal?.kind)?.[1] || "work item").toLowerCase(), className: "create" };
         if (proposalKind === "entity_created") return { label: "Entity creation", className: "create" };
         if (proposalKind === "relation_created") return { label: "Link creation", className: "link" };
         if (proposalKind === "organization_link_created") return { label: "Organization link", className: "link" };

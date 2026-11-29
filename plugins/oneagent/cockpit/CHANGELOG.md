@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.163
+
+- Copilot 0.6.40 and VS Code 0.1.163: **Product becomes the work hub**, replacing Jira Product Discovery and the Priorities page. Four kinds of work item, each with its own workflow: **Problem** (full with discovery, or direct), **Request** (understand → route → small change or wait for the problem → answer the requester), **Bug** (triage → fix → verify → inform; new kind with a severity) and **Commitment** (your part in another team's project: understand → assess → commit → deliver → hand over; new kind). Fast track is retired for new items. A workflow step can apply only when a condition is met.
+- One priority: the roadmap position (now, next, later and the order inside each). Deadlines (a day or a quarter), value, effort and severity are inputs to the decision.
+- New views: **Waiting on me** (default: what waits on your decision, in the order to take it, with the reasons, your tasks and what waits on others), List, Board by phase, Matrix, Roadmap with ↑/↓ ordering, and **Goals** (problem goals, OKRs and KPIs they support). One card for every kind; the discovery tab writes hypotheses, phase, conclusion and decision date. Workflows open from the Workflows button and declare the kinds they apply to.
+- Inbox: the agent proposes work items found in a document; you check the type and title, then validate, and the item starts its workflow.
+- Priorities move to Product: “Move my Priorities here” (or ask the agent) proposes each open row in the Inbox with its order, deadline and requester; a validated row leaves Priorities and stays a task attached to its item.
+- New agent tools: `list_work` (“what should I work on next?”), `reorder_roadmap`, `propose_work_item`, `create_work_item`, `migrate_priorities`, `get_work_workflow`; `update_product_fields` gains `due`, `severity` and `route`. New CLI commands `wm work …` and `wm entity discovery`.
+
 ## 0.1.162
 
 - Copilot 0.6.39 and VS Code 0.1.162: the whole tool is in English — cockpit, Product, Priorities and My mission pages, Copilot host, engine messages, generated mission documents and the built-in help. Search keys are English (`team:`, `project:`, `person:`, `me:`, `in:`); the French keys still work.

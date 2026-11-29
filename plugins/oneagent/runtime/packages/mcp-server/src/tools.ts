@@ -37,21 +37,43 @@ export const mcpTools: Tool[] = [
     status: { type: "string", enum: ["active", "inactive", "candidate", "archived"] }, aliases: list, tags: list,
     parent: { ...id, description: "ID of the parent entity (for example the product of a feature)." }
   }, ["entity"], true),
-  tool("update_product_fields", "Product fields of an existing entity, at the user's request or after they approved your proposal. why: the one-line reason a feature_request, feature or project exists (every request and solution needs one). horizon now|next|later places it on the roadmap. answer (feature_request only): waiting, attached (to a problem), as_asked, alternative, refused, transferred. Problem only (kind problem): workflow chooses its workflow template (see list_product_workflows; the problem starts at its first step) and step moves it to another step of that workflow; the state then follows the step. Without a workflow, state is to_qualify → qualifying → discovery → defined → solution_design → delivery → measuring. Closing works at any step: state closed with closure solved|refused|merged|on_hold|transferred; setting a step reopens it. value and effort low|medium|high|very_high; expected outcome (outcomeLabel, outcomeKpi kpi:id, outcomeBaseline, outcomeTarget, outcomeMeasureAt, guardrails). Only the given fields change; clear lists fields to remove. Workflow, step and state change only on the user's decision.", {
+  tool("update_product_fields", "Product fields of an existing entity, at the user's request or after they approved your proposal. why: the one-line reason a subject exists. horizon now|next|later places it on the roadmap: the roadmap position is the only priority (use reorder_roadmap for the order inside a horizon). Work items (problem, feature_request, bug, commitment): workflow chooses the workflow (see list_product_workflows: each applies to some kinds; the item starts at its first step) and step moves it inside that workflow; the state then follows the step. Closing works at any step: state closed with closure solved|refused|merged|on_hold|transferred; setting a step reopens it. due is a deadline (YYYY-MM-DD, or YYYY-Qn for a quarter), a constraint and not a priority. value and effort low|medium|high|very_high. Request only: answer (waiting, attached, as_asked, alternative, refused, transferred) and route (problem, small_change, refused, transferred). Bug only: severity blocking|major|minor. Problem only: its goal (outcomeLabel, outcomeKpi kpi:id, outcomeBaseline, outcomeTarget, outcomeMeasureAt, guardrails). Only the given fields change; clear lists fields to remove. Workflow, step, state, horizon and route change only on the user's decision.", {
     entity, why: text(2000), horizon: { type: "string", enum: ["now", "next", "later"] },
     answer: { type: "string", enum: ["waiting", "attached", "as_asked", "alternative", "refused", "transferred"] },
+    route: { type: "string", enum: ["problem", "small_change", "refused", "transferred"] },
+    severity: { type: "string", enum: ["blocking", "major", "minor"] },
+    due: { ...text(10), pattern: "^\\d{4}-(\\d{2}-\\d{2}|Q[1-4])$", description: "Deadline: a day YYYY-MM-DD or a quarter YYYY-Qn." },
     workflow: { ...text(64), pattern: "^[a-z][a-z0-9_-]*$", description: "Workflow id from list_product_workflows." },
-    step: { ...text(64), pattern: "^[a-z][a-z0-9_-]*$", description: "Step id inside the problem's workflow." },
+    step: { ...text(64), pattern: "^[a-z][a-z0-9_-]*$", description: "Step id inside the item's workflow." },
     state: { type: "string", enum: ["to_qualify", "qualifying", "discovery", "defined", "solution_design", "delivery", "measuring", "closed"] },
     closure: { type: "string", enum: ["solved", "refused", "merged", "on_hold", "transferred"] },
     value: { type: "string", enum: ["low", "medium", "high", "very_high"] }, effort: { type: "string", enum: ["low", "medium", "high", "very_high"] },
     outcomeLabel: text(500), outcomeKpi: { ...text(256), pattern: "^kpi:[A-Za-z0-9][A-Za-z0-9._-]*$" }, outcomeBaseline: text(200), outcomeTarget: text(200), outcomeMeasureAt: text(200),
     guardrails: { ...text(2000), pattern: "^(?!--)[^\\n]+(?:\\n[^\\n]+)*$", description: "One guardrail per line; replaces the previous list." },
-    clear: { ...list, description: "Comma-separated fields to remove, e.g. horizon,outcomeTarget." }
+    clear: { ...list, description: "Comma-separated fields to remove, e.g. horizon,due,outcomeTarget." }
   }, ["entity"], true),
-  tool("list_product_workflows", "Read the product workflow templates a problem can follow (built-in full with discovery, direct delivery, fast track, and the user's own): steps with their state, actor, description, agent instructions and criteria, when to use each, and how many open problems follow it. Read-only.", {}, []),
-  tool("get_problem_workflow", "Where a problem stands in its workflow: current step with what you should do (agentInstructions), its criteria (met true/false when OneAgent can check, null when the user judges), previous and next step, linked discoveries with their phase and outcome. Without a workflow it returns the choices to propose while qualifying. Read-only: follow it before proposing the next move.", { entity }, ["entity"]),
-  tool("save_product_workflow", "At the user's explicit request, create or change a product workflow template. definition is JSON: {id?, label, description?, whenToUse?, steps: [{id?, label, state, actor, description?, agentInstructions?, criteria: [\"text\" or {label?, check}]}]}. state is one of qualifying, discovery, defined, solution_design, delivery, measuring; actor you|agent|oneagent|wait|external; check one of statement, evidence, discovery_linked, discovery_concluded, outcome_indicator, outcome_target, outcome_guardrails, outcome_measure_at, value_effort, horizon, solution_linked. Without id a new workflow is created; with a built-in id an editable copy replaces it (reset restores it in the cockpit). Write every label and description in English. Send the complete definition: steps are replaced, not merged.", {
+  tool("list_product_workflows", "Read the product workflow templates: built-in Problem full with discovery, Problem direct, Request, Bug, Commitment, the retired Fast track, and the user's own. Each lists the kinds it applies to, its steps with their state, actor, condition (onlyIf), description, agent instructions and criteria, when to use it, and how many open items follow it. Read-only.", {}, []),
+  tool("get_problem_workflow", "Same as get_work_workflow (older name, kept for compatibility).", { entity }, ["entity"]),
+  tool("get_work_workflow", "Where a work item (problem, feature_request, bug or commitment) stands in its workflow: current step with what you should do (agentInstructions), its criteria (met true/false when OneAgent can check, null when the user judges), previous and next step (steps whose condition is not met are skipped), linked discoveries, attached problems and requesters. Without a workflow it returns the choices for its kind. Read-only: follow it before proposing the next move.", { entity }, ["entity"]),
+  tool("list_work", "The Product space: every open work item with its type, workflow step and who acts next, its roadmap position (horizon and order), deadline, severity, products, requesters and attached tasks, plus the user's open tasks. waitingOnMe true keeps what waits on the user, with the reasons. order is the order to follow for \"what should I work on next?\": overdue and due-soon deadlines first, then blocking bugs, then Now in roadmap order, then Next and Later. Answer with two or three suggestions and their reasons. Read-only.", {
+    waitingOnMe: { type: "string", enum: ["true", "false"] },
+    kind: { type: "string", enum: ["problem", "feature_request", "bug", "commitment"] },
+    includeClosed: { type: "string", enum: ["true", "false"] }
+  }, []),
+  tool("reorder_roadmap", "Only on the user's decision: place work items in a roadmap horizon (now, next, later) in the given order. This order is the priority. Items already in that horizon and not listed keep their order after them.", {
+    horizon: { type: "string", enum: ["now", "next", "later"] },
+    order: { ...list, description: "Comma-separated kind:id, first is the highest priority." }
+  }, ["horizon", "order"], true),
+  tool("propose_work_item", "Propose a new work item in the Inbox, for the user to validate (they can change its type, workflow or title there). Use it when curating a document: a clear request is a feature_request (with the verbatim and the requester), something broken is a bug, another team counting on the user is a commitment, a problem only when several signals point to the same need in the user's perimeter. definition is JSON: {kind, label, description?, verbatim?, why?, workflow?, horizon?, due?, severity?, requester? person:id, requesterText?, product? product:id, evidence?: [kind:id], relations?: [{type, target}], reason, captureId?}. Never propose the same subject twice; attach evidence to an existing item instead.", {
+    definition: { type: "string", minLength: 2, maxLength: 20000 }
+  }, ["definition"], true),
+  tool("create_work_item", "At the user's explicit request (\"X asked me Y for Friday\"), create a work item directly, without the Inbox: same JSON definition as propose_work_item. It starts at the first step of its workflow (the default one for its kind when none is given).", {
+    definition: { type: "string", minLength: 2, maxLength: 20000 }
+  }, ["definition"], true),
+  tool("migrate_priorities", "At the user's explicit request, move Priorities into the Product space: every open Priorities subject is proposed in the Inbox as a work item (type proposed from its structured fields, level turned into a horizon, order, deadline, requester and links kept). Nothing changes until the user validates each proposal; the original task then leaves Priorities and stays attached to the item. dryRun true only shows what would be proposed.", {
+    dryRun: { type: "string", enum: ["true", "false"] }
+  }, [], true),
+  tool("save_product_workflow", "At the user's explicit request, create or change a product workflow template. definition is JSON: {id?, label, description?, whenToUse?, appliesTo: [problem|feature_request|bug|commitment], steps: [{id?, label, state, actor, onlyIf?, description?, agentInstructions?, criteria: [\"text\" or {label?, check}]}]}. state is one of qualifying, discovery, defined, solution_design, delivery, measuring; actor you|agent|oneagent|wait|external; check (and onlyIf) one of statement, evidence, discovery_linked, hypotheses_written, discovery_concluded, outcome_indicator, outcome_target, outcome_guardrails, outcome_measure_at, value_effort, horizon, solution_linked, due_set, severity_set, requester_linked, route_chosen, routed_to_problem, small_change, problem_closed, requester_answered. Without id a new workflow is created; with a built-in id an editable copy replaces it (reset restores it in the cockpit). Write every label and description in English. Send the complete definition: steps are replaced, not merged.", {
     definition: { type: "string", minLength: 2, maxLength: 60000 }
   }, ["definition"], true),
   tool("merge_entities", "At the user's explicit request, merge a duplicate entity (source) into the entity to keep (target). Moves its relations, notes, captures and wiki pages onto the target, drops self-links, then removes the source. Use this to clean duplicates instead of delete_entity, which loses the duplicate's links. Confirm the pair with the user first; irreversible. Respects the active strict context.", {
@@ -173,7 +195,7 @@ export async function callMemoryTool(configPath: string, name: string, raw: unkn
     }
     case "oneagent_update_product_fields": {
       const change: Record<string, unknown> = {};
-      for (const field of ["why", "horizon", "answer", "workflow", "step", "state", "closure", "value", "effort"]) if (args[field] !== undefined) change[field] = String(args[field]);
+      for (const field of ["why", "horizon", "answer", "route", "severity", "due", "workflow", "step", "state", "closure", "value", "effort"]) if (args[field] !== undefined) change[field] = String(args[field]);
       const outcome: Record<string, unknown> = {};
       const outcomeFields: Record<string, string> = { outcomeLabel: "label", outcomeKpi: "kpi", outcomeBaseline: "baseline", outcomeTarget: "target", outcomeMeasureAt: "measureAt" };
       for (const [field, key] of Object.entries(outcomeFields)) if (args[field] !== undefined) outcome[key] = String(args[field]);
@@ -181,7 +203,7 @@ export async function callMemoryTool(configPath: string, name: string, raw: unkn
       for (const field of String(args.clear ?? "").split(",").map((value) => value.trim()).filter(Boolean)) {
         if (outcomeFields[field]) outcome[outcomeFields[field]] = null;
         else if (field === "guardrails") outcome.guardrails = null;
-        else if (["why", "horizon", "answer", "workflow", "step", "state", "closure", "value", "effort", "outcome"].includes(field)) change[field] = null;
+        else if (["why", "horizon", "answer", "route", "severity", "due", "workflow", "step", "state", "closure", "value", "effort", "outcome"].includes(field)) change[field] = null;
         else throw new Error(`Unknown product field to clear: ${field}`);
       }
       if (Object.keys(outcome).length && change.outcome !== null) change.outcome = outcome;
@@ -189,7 +211,17 @@ export async function callMemoryTool(configPath: string, name: string, raw: unkn
       return { updated: true, ...(await run(["entity", "pm", String(args.entity), "--set", JSON.stringify(change), "--json"]) as object) };
     }
     case "oneagent_list_product_workflows": return { workflows: await run(["workflow", "list", "--json"]) };
-    case "oneagent_get_problem_workflow": return await run(["workflow", "status", String(args.entity), "--json"]);
+    case "oneagent_get_problem_workflow":
+    case "oneagent_get_work_workflow": return await run(["workflow", "status", String(args.entity), "--json"]);
+    case "oneagent_list_work": return await run(["work", "list", "--json", ...(args.waitingOnMe === "true" ? ["--waiting-on", "me"] : []), ...(args.kind ? ["--kind", String(args.kind)] : []), ...(args.includeClosed === "true" ? ["--all"] : [])]);
+    case "oneagent_reorder_roadmap": return await run(["work", "reorder", "--horizon", String(args.horizon), "--order", String(args.order), "--json"]);
+    case "oneagent_propose_work_item":
+    case "oneagent_create_work_item": {
+      let definition: unknown;
+      try { definition = JSON.parse(String(args.definition)); } catch { throw new Error("definition must be valid JSON."); }
+      return await run(["work", name === "oneagent_propose_work_item" ? "propose" : "create", "--stdin", "--json"], JSON.stringify(definition));
+    }
+    case "oneagent_migrate_priorities": return await run(["work", "migrate-priorities", "--json", ...(args.dryRun === "true" ? ["--dry-run"] : [])]);
     case "oneagent_save_product_workflow": {
       let definition: unknown;
       try { definition = JSON.parse(String(args.definition)); } catch { throw new Error("definition must be valid JSON."); }
