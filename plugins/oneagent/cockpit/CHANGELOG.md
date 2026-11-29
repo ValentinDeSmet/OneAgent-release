@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.164
+
+- Copilot 0.6.41 and VS Code 0.1.164: **Waiting on me** shows only what you took on. Requests and problems already in the memory but never taken on wait in a folded **To triage** group: open one to choose its type and workflow, or set it aside with **Not my work** (it leaves Product and stays in the memory).
+- **Change the type** of an item from its card (Request, Bug, Commitment, Problem / opportunity): its links, captures, tasks and page follow, and it restarts at the first step of that type's workflow. The agent can do it on your decision (`change_work_item_type`).
+- **Links editable from the card**: remove a link, add who asked, link a product, project or problem.
+- **Moving Priorities no longer duplicates**: a row about an existing request, problem, bug or commitment takes that item on (order, deadline, requester, task), and changing its type in the Inbox converts it. Proposals filed before are refreshed when you move again.
+- **Settings → Product workflows**: the workflow templates and the instructions the agent follows at each step, editable there; the Workflows button in Product opens it. The workflow choice on a card draws each workflow.
+
 ## 0.1.163
 
 - Copilot 0.6.40 and VS Code 0.1.163: **Product becomes the work hub**, replacing Jira Product Discovery and the Priorities page. Four kinds of work item, each with its own workflow: **Problem** (full with discovery, or direct), **Request** (understand → route → small change or wait for the problem → answer the requester), **Bug** (triage → fix → verify → inform; new kind with a severity) and **Commitment** (your part in another team's project: understand → assess → commit → deliver → hand over; new kind). Fast track is retired for new items. A workflow step can apply only when a condition is met.

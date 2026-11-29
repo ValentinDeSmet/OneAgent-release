@@ -254,8 +254,8 @@ but never run merges or deletions without the user's go-ahead.
 
 The cockpit's **Product** page (◆ in the rail) is the user's work hub: it replaces Jira
 Product Discovery and the old Priorities page. Its views: **Waiting on me** (default),
-List, Board, Matrix, Roadmap, Goals; the workflow templates sit behind its Workflows
-button. Everything the tool defines is in English: write labels, descriptions, why lines,
+List, Board, Matrix, Roadmap, Goals. The workflow templates, with the instructions you
+follow at each step, are edited in **Settings → Product workflows**. Everything the tool defines is in English: write labels, descriptions, why lines,
 workflow steps and criteria in English, even when you talk to the user in another
 language. Verbatims (what someone said) stay as they were said.
 
@@ -327,6 +327,19 @@ step.
 - When a problem closes, propose moving its attached requests to **Answer the requester**,
   with a draft answer the user sends.
 
+### Triage, type and "not my work"
+
+Requests and problems created by earlier curations were never taken on: without a
+workflow they come with `triage` true in `oneagent_list_work`, stay out of its `order`
+and sit in the page's "To triage" group. When the user triages, propose for each one:
+its type (an item filed as a request can be the user's own opportunity: a problem),
+its workflow, or "not my work" (`oneagent_update_product_fields` `tracked` false: it
+leaves Product and stays in the memory). Change a type with
+`oneagent_change_work_item_type` only on the user's decision: links, captures, tasks and
+page follow, the item gets a new kind:id and restarts at the first step of the new type's
+workflow. Fix a wrong link with `oneagent_delete_relation` and `oneagent_upsert_relation`
+when the user asks; the item card also lets them remove and add links.
+
 ### One priority: the roadmap
 
 The roadmap position is the only priority: the horizon (now, next, later) and the order
@@ -355,10 +368,12 @@ workflow or not on the roadmap when the counts show some. Never move an item you
 - When the user tells you directly ("X asked me Y for Friday"), create it with
   `oneagent_create_work_item`, without the Inbox.
 - To move the old Priorities into this space, at the user's request, run
-  `oneagent_migrate_priorities` (dryRun true first if they want to see the list). Every open
-  row is proposed in the Inbox with a type read from its structured fields: tell the user to
-  check each type before validating. A validated row leaves Priorities and stays a task
-  attached to the new item.
+  `oneagent_migrate_priorities` (dryRun true first if they want to see the list). A row
+  about an existing request, problem, bug or commitment takes that item on (no duplicate):
+  it gets the row's order, deadline and requester when it has none. Other rows are proposed
+  as new items, with a type read from their structured fields. Tell the user to check each
+  type in the Inbox before validating: changing it there converts the existing item. A
+  validated row leaves Priorities and stays a task attached to its item.
 
 ### Product fields
 

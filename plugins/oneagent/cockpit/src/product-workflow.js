@@ -3,9 +3,9 @@
 // Priorities rows. Every write goes through the memory CLI so the same
 // validation applies to the cockpit, the Copilot agent and the command line.
 
-const OPERATIONS = ["work", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "workflows", "save-workflow", "delete-workflow", "reset-workflow", "migrate-priorities"];
+const OPERATIONS = ["work", "retype", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "workflows", "save-workflow", "delete-workflow", "reset-workflow", "migrate-priorities"];
 /** Operations that change entities or relations: the cockpit state is refreshed after them. */
-const GRAPH_OPERATIONS = new Set(["set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "migrate-priorities"]);
+const GRAPH_OPERATIONS = new Set(["retype", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "migrate-priorities"]);
 const LINK_TYPES = new Set(["informs", "addresses", "measured_by", "requested_by", "reported_by", "scoped_to", "related_to", "implements", "contributes_to", "supports"]);
 const REF = /^[a-z][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const WORKFLOW_ID = /^[a-z][a-z0-9_-]{0,63}$/;
@@ -80,6 +80,7 @@ function itemDefinition(input) {
 /**
  * Run one Product page operation and return what the page needs to confirm it.
  * - work {}: the work items read model (every item, closed included)
+ * - retype { ref, kind }: change the type of a work item; returns its new ref as item
  * - set-fields { ref, change }: merge metadata.pm (null removes a field; workflow/step move an item)
  * - create-item { kind, label, description?, workflow?, requester?, product?, due?, severity?, horizon?, evidence?, relations? }
  * - create-problem: create-item with kind problem (kept for older pages)
@@ -104,6 +105,11 @@ async function runProductOperation(cli, operation, input = {}) {
   }
   if (operation === "migrate-priorities") {
     return JSON.parse(await cli.run(["work", "migrate-priorities", "--json", ...(input.dryRun ? ["--dry-run"] : [])], { logOutput: false }));
+  }
+  if (operation === "retype") {
+    if (!KINDS.has(String(input.kind || ""))) throw new Error("Choose the type: problem, request, bug or commitment.");
+    const result = JSON.parse(await cli.run(["entity", "retype", ref(input.ref), "--kind", input.kind, "--json"], { logOutput: false }));
+    return { item: result.item };
   }
   if (operation === "set-fields" || operation === "set-discovery") {
     const target = ref(input.ref);
@@ -142,7 +148,8 @@ async function runProductOperation(cli, operation, input = {}) {
     await link(cli, source, target, type);
     return { linked: { source, target, type } };
   }
-  if (!LINK_TYPES.has(type)) throw new Error(`Link type not supported here: ${type}.`);
+  // Any existing link can be removed from the card, including those made elsewhere.
+  if (!/^(?:custom:)?[a-z][a-z0-9_]*$/.test(type)) throw new Error(`Invalid link type: ${type}.`);
   const relations = await cli.json(["relation", "list", "--entity", source, "--json"]);
   const match = (Array.isArray(relations) ? relations : []).find((relation) =>
     `${relation.sourceKind}:${relation.sourceId}` === source && `${relation.targetKind}:${relation.targetId}` === target && relation.relationType === type);

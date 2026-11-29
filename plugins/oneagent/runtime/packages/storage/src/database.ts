@@ -2573,6 +2573,12 @@ export class WorkMemoryDatabase {
     }
   }
 
+  /** Refresh the title and body of a pending proposal that was filed again with a newer shape. */
+  updateInboxText(id: string, title: string, body: string): void {
+    const result = this.db.prepare("UPDATE memory_inbox SET title = ?, body = ?, updated_at = ? WHERE id = ?").run(title, body, nowIso(), id);
+    if (result.changes === 0) throw new Error(`Inbox item not found: ${id}`);
+  }
+
   updateInboxPayload(id: string, payload: Record<string, unknown>): void {
     this.transaction(() => {
       const result = this.db

@@ -1,7 +1,7 @@
 /* Produit page. Controls are Vitamin Play components (vp-button, vp-chip,
    vp-sticker, vp-tabs, vp-input, vp-select, vp-textarea, vp-link); cards,
    tables, boards, the matrix and the timeline are layout built from tokens. */
-#product { container-type: inline-size; min-width: 0; }
+#product, #workflowSettings { container-type: inline-size; min-width: 0; }
 .pm-page { max-width: 1320px; margin: 0 auto; display: grid; gap: var(--vp-semantic-spacing-xs); padding-bottom: var(--vp-semantic-spacing-3xl); min-width: 0; }
 .pm-tabs { overflow-x: auto; }
 .pm-head { display: grid; gap: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-xs) 0; border-bottom: 1px solid var(--vp-semantic-color-border-quiet); }
@@ -109,3 +109,4 @@
 .pm-reason { color: var(--vp-semantic-color-content-neutral); font-weight: 600; }
 details.pm-card > summary { cursor: pointer; list-style-position: inside; }
 details.pm-card[open] > summary { margin-bottom: var(--vp-semantic-spacing-2xs); }
+.settings-workflows #workflowSettings .pm-page { padding-bottom: 0; }

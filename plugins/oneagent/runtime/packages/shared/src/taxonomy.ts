@@ -155,6 +155,8 @@ export interface PmMetadata {
   route?: PmRoute;
   /** Order inside its roadmap horizon (0 first). The roadmap is the only priority. */
   rank?: number;
+  /** false: "not my work" — the item leaves the Product space and stays in the memory. */
+  tracked?: false;
 }
 
 export interface CustomEntityKindConfig {
@@ -611,8 +613,10 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
     due,
     severity: pmChoice(input.severity, "severity", PM_SEVERITIES),
     route: pmChoice(input.route, "route", PM_ROUTES),
-    rank
+    rank,
+    tracked: input.tracked === false || input.tracked === "false" ? false as const : undefined
   };
+  if (input.tracked !== undefined && input.tracked !== null && input.tracked !== "" && ![true, false, "true", "false"].includes(input.tracked as never)) throw new Error("Product field tracked must be true or false.");
   if (fields.step && !fields.workflow) throw new Error("A workflow step needs its workflow.");
   const kept = Object.fromEntries(Object.entries(fields).filter(([, field]) => field !== undefined));
   return Object.keys(kept).length ? { schemaVersion: 1, ...kept } as PmMetadata : undefined;

@@ -80,7 +80,7 @@ import { archiveTask, createTask, listTaskReadModel, updateTask } from "../../ta
 import { listPriorities, savePriority, reorderPriority, deletePriority, promotePriority } from "../../tasks/src/priorities.ts";
 import { listPriorityTasks, attachPriorityTask, detachPriorityTask, savePriorityTask } from "../../tasks/src/priority-tasks.ts";
 import { listPriorityViews, savePriorityView, deletePriorityView } from "../../tasks/src/priority-views.ts";
-import { WORK_ITEM_PROPOSAL_TYPE, acceptWorkItemProposal, createWorkItem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, proposeWorkItem, removePmWorkflow, reorderRoadmap, savePmWorkflow, updateWorkItemFields } from "./pm-workflows.ts";
+import { WORK_ITEM_PROPOSAL_TYPE, retypedPm, acceptWorkItemProposal, createWorkItem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, proposeWorkItem, removePmWorkflow, reorderRoadmap, savePmWorkflow, updateWorkItemFields } from "./pm-workflows.ts";
 import type { TaskDraft, TaskReadModelItem } from "../../tasks/src/index.ts";
 import {
   appendWikiLog,
@@ -97,6 +97,7 @@ import {
   applyGlobalWikiPatch,
   applyWikiPatch,
   ensureWikiScaffold,
+  entityPagePath,
   entityWikiDir,
   globalWikiRoot,
   lintWiki,
@@ -991,6 +992,62 @@ function entityMergeCommand(argv: string[]): void {
   }
 }
 
+/**
+ * Change the type of a work item (problem, request, bug, commitment). The item
+ * is recreated under its new kind and the old one is merged into it, so its
+ * links, captures, tasks and page follow; it starts at the first step of the
+ * new type's default workflow.
+ */
+function retypeWorkItem(runtime: ReturnType<typeof createCliRuntime>, from: EntityRef, kind: string): EntityRef {
+  const workKinds = ["problem", "feature_request", "bug", "commitment"];
+  if (!workKinds.includes(from.kind) || !workKinds.includes(kind)) throw new Error("Only a problem, a request, a bug or a commitment changes type, into one of these.");
+  const existing = runtime.db.getEntity(from.kind, from.id);
+  if (!existing) throw new Error(`Entity does not exist: ${from.kind}:${from.id}`);
+  if (kind === from.kind) return from;
+  let id = from.id;
+  for (let n = 2; runtime.db.getEntity(kind, id); n += 1) id = `${from.id}-${n}`;
+  const oldPage = entityPagePath(runtime.config, runtime.db, from);
+  const pm = retypedPm(runtime.db, (existing.metadata?.pm ?? {}) as Record<string, unknown>, kind as "problem");
+  const metadata = { ...(existing.metadata ?? {}) } as Record<string, unknown>;
+  if (pm) metadata.pm = pm; else delete metadata.pm;
+  const into: EntityRef = { kind: kind as EntityRef["kind"], id };
+  runtime.db.upsertEntity({
+    id, kind: into.kind, label: existing.label, description: existing.description, aliases: existing.aliases, status: existing.status,
+    parentId: existing.parentId, ownerIds: existing.ownerIds, contributorIds: existing.contributorIds, tags: existing.tags, focusLevel: existing.focusLevel,
+    metadata
+  });
+  mergeEntityIntoTarget(runtime, from, into);
+  // The old page is the item's page: put it back in place of the one generated for the new kind.
+  const newPage = entityPagePath(runtime.config, runtime.db, into);
+  const parsed = path.parse(newPage);
+  const moved = path.join(parsed.dir, `${path.parse(oldPage).name}-merged-from-${from.id}${path.parse(oldPage).ext}`);
+  if (fs.existsSync(moved)) fs.renameSync(moved, newPage);
+  // Priorities rows keep their partner references as text.
+  const oldRef = `${from.kind}:${from.id}`, newRef = `${into.kind}:${into.id}`;
+  for (const task of runtime.db.listTasks()) {
+    const refs = task.tracking?.relatedEntityRefs;
+    if (Array.isArray(refs) && refs.includes(oldRef)) runtime.db.updateTask({ taskId: task.id, tracking: { ...task.tracking, relatedEntityRefs: refs.map((ref) => ref === oldRef ? newRef : ref) } });
+  }
+  return into;
+}
+
+function entityRetypeCommand(argv: string[]): void {
+  const ref = positionalValues(argv)[1];
+  const kind = optionValue(argv, "--kind");
+  if (!ref || !kind) throw new Error("Usage: pnpm wm entity retype <kind:id> --kind problem|feature_request|bug|commitment [--json].");
+  const runtime = createCliRuntime(argv);
+  try {
+    const from = parseEntityRef(ref);
+    const contextScope = activeResolvedContextScope(runtime, argv);
+    if (!hasFlag(argv, "--allow-boundary-change")) assertEntityMutationInsideStrictScope(runtime, contextScope, from);
+    const into = retypeWorkItem(runtime, from, kind);
+    const item = `${into.kind}:${into.id}`;
+    console.log(hasFlag(argv, "--json") ? JSON.stringify({ from: `${from.kind}:${from.id}`, item }, null, 2) : `Changed ${from.kind}:${from.id} into ${item}.`);
+  } finally {
+    runtime.close();
+  }
+}
+
 /** Shared merge engine: repoint graph, captures (files included) and wiki from one entity onto another. */
 function mergeEntityIntoTarget(
   runtime: ReturnType<typeof createCliRuntime>,
@@ -1081,6 +1138,11 @@ async function entityCommand(argv: string[]): Promise<void> {
 
   if (subcommand === "discovery") {
     entityDiscoveryCommand(argv);
+    return;
+  }
+
+  if (subcommand === "retype") {
+    entityRetypeCommand(argv);
     return;
   }
 
@@ -6030,7 +6092,9 @@ async function inboxAcceptCommand(argv: string[]): Promise<void> {
       const raw = optionValue(argv, "--set");
       const overrides = raw === undefined ? {} : parseJsonOption(raw);
       if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) throw new Error("--set must be a JSON object.");
-      const output = acceptWorkItemProposal(runtime.db, item, overrides as Record<string, unknown>);
+      const output = acceptWorkItemProposal(runtime.db, item, overrides as Record<string, unknown>, {
+        retype: (ref, kind) => { const into = retypeWorkItem(runtime, parseEntityRef(ref), kind); return `${into.kind}:${into.id}`; }
+      });
       console.log(hasFlag(argv, "--json") ? JSON.stringify(output, null, 2) : `Accepted ${id}: created ${output.created}.`);
       return;
     }
@@ -8392,6 +8456,7 @@ Commands:
   pnpm wm entity pm <kind:id> --set <json>   Product fields: why, horizon now|next|later, answer (feature_request), state/closure/value/effort/outcome (problem)
   pnpm wm entity pm problem:<id> --set '{"workflow":"full"}'   Choose a workflow (starts at its first step); {"step":"define"} moves the step, the state follows
   pnpm wm workflow list|get <id>|save --stdin|delete <id>|reset <id>|status <kind:id>   Product workflow templates and where a work item stands
+  pnpm wm entity retype <kind:id> --kind problem|feature_request|bug|commitment   Change the type of a work item; links, captures, tasks and page follow
   pnpm wm entity discovery <discovery:id> --set '{"phase":"collecting","hypotheses":[{"statement":"…"}]}'   Phase, outcome, dates and hypotheses of a discovery
   pnpm wm work list [--waiting-on me] [--kind problem|feature_request|bug|commitment] [--all] --json   Work items: step, next actor, roadmap position, deadline
   pnpm wm work reorder --horizon now|next|later --order kind:id,kind:id   Order inside a roadmap horizon (the only priority)

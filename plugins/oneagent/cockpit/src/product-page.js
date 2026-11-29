@@ -8,9 +8,11 @@
  * links, and writes through productRequest too. Stringified into the cockpit
  * webview: keep it self-contained (no imports, no closures).
  */
-function createProductPage({ document, postMessage, getState, refOf, openNode, openTask, icons }) {
-  const root = document.querySelector('#product'), win = document.defaultView;
-  const TYPES = [['problem', 'Problem', 'Problems'], ['feature_request', 'Request', 'Requests'], ['bug', 'Bug', 'Bugs'], ['commitment', 'Commitment', 'Commitments']];
+function createProductPage({ document, postMessage, getState, refOf, openNode, openTask, openWorkflows, icons, rootSelector = '#product', mode = 'product' }) {
+  // mode "workflows": the same page reduced to the workflow templates, for Settings.
+  const root = document.querySelector(rootSelector), win = document.defaultView;
+  const settingsMode = mode === 'workflows';
+  const TYPES = [['problem', 'Problem / opportunity', 'Problems & opportunities'], ['feature_request', 'Request', 'Requests'], ['bug', 'Bug', 'Bugs'], ['commitment', 'Commitment', 'Commitments']];
   const WORK_KINDS = new Set(TYPES.map(([id]) => id));
   const STATES = [['to_qualify', 'To qualify', 'neutral'], ['qualifying', 'Qualifying', 'warning'], ['discovery', 'Discovery', 'info'], ['defined', 'Defined', 'secondary'], ['solution_design', 'Solution design', 'secondary'], ['delivery', 'Delivery', 'secondary'], ['measuring', 'Measuring', 'positive'], ['closed', 'Closed', 'quiet']];
   // Board columns: the phase every step maps to, named for any type of item.
@@ -138,7 +140,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (!dates.length && node.meta?.createdAt) dates.push(node.meta.createdAt);
     const workflow = pm.workflow ? workflowOf(pm.workflow) : undefined;
     const stepIndex = workflow ? Math.max(0, workflow.steps.findIndex((step) => step.id === pm.step)) : -1;
-    return { node, kind, ref, pm, state: pm.state || 'to_qualify', evidence, requests, requesters, solutions, discoveries, products, problems, others, last: dates[dates.length - 1], workflow, stepIndex, step: workflow ? workflow.steps[stepIndex] : undefined, row: rowOf(ref) };
+    return { node, kind, ref, pm, links: around, state: pm.state || 'to_qualify', evidence, requests, requesters, solutions, discoveries, products, problems, others, last: dates[dates.length - 1], workflow, stepIndex, step: workflow ? workflow.steps[stepIndex] : undefined, row: rowOf(ref) };
   }
 
   function snapshotOf(p) {
@@ -180,7 +182,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   /** Open items of the chosen type matching the search, as item infos. */
   function items(m, { closed = ui.showClosed } = {}) {
     const query = ui.search.trim().toLowerCase();
-    return m.nodes.filter((node) => WORK_KINDS.has(kindOf(node)) && node.status !== 'archived')
+    return m.nodes.filter((node) => WORK_KINDS.has(kindOf(node)) && node.status !== 'archived' && pmOf(node).tracked !== false)
       .filter((node) => ui.kind === 'all' || kindOf(node) === ui.kind)
       .map((node) => itemInfo(m, node))
       .filter((p) => closed || p.state !== 'closed')
@@ -192,7 +194,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   function filters(extra = '') {
     const kinds = [['all', 'All'], ...TYPES.map(([id, , many]) => [id, many])].map(([id, text]) => chip(text, ui.kind === id, `data-pm-kind="${id}"`)).join('');
     return `<div class="pm-row">${kinds}${extra}</div>
-      <div class="pm-row"><div class="vp-input-container pm-grow"><input class="vp-input vp-input--small" type="search" data-pm-search placeholder="Search work items…" aria-label="Search work items" value="${esc(ui.search)}"></div>${btn('New item', '', 'data-pm-action="new-item"')}${btn('Workflows', 'tertiary', 'data-pm-action="open-workflows" title="Settings: the workflow templates"')}</div>`;
+      <div class="pm-row"><div class="vp-input-container pm-grow"><input class="vp-input vp-input--small" type="search" data-pm-search placeholder="Search work items…" aria-label="Search work items" value="${esc(ui.search)}"></div>${btn('New item', '', 'data-pm-action="new-item"')}${btn('Workflows', 'tertiary', 'data-pm-action="open-workflows" title="Settings → Workflows: the templates and the agent instructions"')}</div>`;
   }
 
   /** The card of a work item in a list or a board column. */
@@ -206,19 +208,22 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   }
 
   function emptyNote(total) {
-    return total ? '' : agent('Nothing here yet. Give the agent a meeting note or a document: it proposes requests, bugs, commitments or problems in the Inbox, and you validate them there. You can also create an item here, or move your Priorities into this space.', `${btn('New item', 'secondary', 'data-pm-action="new-item"')}${btn('Move my Priorities here', 'tertiary', 'data-pm-action="migrate"')}`);
+    // The move of Priorities has its own note when rows are left: no second button.
+    const migrate = ui.work?.counts?.priorities ? '' : btn('Move my Priorities here', 'tertiary', 'data-pm-action="migrate"');
+    return total ? '' : agent('Nothing here yet. Give the agent a meeting note or a document: it proposes requests, bugs, commitments or problems in the Inbox, and you validate them there. You can also create an item here, or move your Priorities into this space.', `${btn('New item', 'secondary', 'data-pm-action="new-item"')}${migrate}`);
   }
 
   function mineScreen(m) {
     const all = items(m, { closed: false });
     const waiting = byOrder(all.filter((p) => p.row?.waitingOnMe));
-    const others = byOrder(all.filter((p) => p.row && !p.row.waitingOnMe));
+    const others = byOrder(all.filter((p) => p.row && !p.row.waitingOnMe && !p.row.triage));
+    const triage = all.filter((p) => p.row?.triage).sort((a, b) => String(b.last || '').localeCompare(String(a.last || '')));
     const tasks = Array.isArray(ui.work?.tasks) ? ui.work.tasks : [];
     const counts = ui.work?.counts || {};
     const loading = ui.work === undefined ? `<p class="pm-quiet">${ui.workError ? esc(ui.workError) : 'Loading your work…'}</p>${ui.workError ? btn('Retry', 'secondary', 'data-pm-action="reload-work"') : ''}` : '';
     const notes = [
       counts.overdue ? plural(counts.overdue, 'item is past its deadline', 'items are past their deadline') : '',
-      counts.withoutWorkflow ? `${plural(counts.withoutWorkflow, 'item has', 'items have')} no workflow yet` : '',
+      counts.toTriage ? `${plural(counts.toTriage, 'item', 'items')} from your memory to triage` : '',
       counts.unprioritized ? `${plural(counts.unprioritized, 'item is', 'items are')} not on the roadmap` : ''
     ].filter(Boolean);
     const taskLine = (task) => `<div class="pm-line"><button type="button" class="vp-link vp-link--small pm-left" data-pm-task="${esc(task.id)}">${esc(task.title)}</button><span class="pm-caption">${esc([task.deadline ? `due ${day(task.deadline)}` : '', task.nextAction || ''].filter(Boolean).join(' · '))}</span></div>`;
@@ -228,6 +233,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       ${counts.priorities ? agent(`${plural(counts.priorities, 'row is', 'rows are')} still in Priorities. Move them here: each is proposed in the Inbox as a work item with its order, deadline and requester, and you check its type before validating.`, btn('Move my Priorities here', 'secondary', 'data-pm-action="migrate"')) : ''}
       ${waiting.map((p) => itemCard(p)).join('')}
       ${tasks.length ? `<details class="pm-card"${ui.showTasks ? ' open' : ''} data-pm-details="tasks"><summary class="pm-label">Your other tasks · ${tasks.length}</summary>${tasks.slice(0, 50).map(taskLine).join('')}</details>` : ''}
+      ${triage.length ? `<details class="pm-card"${ui.showTriage ? ' open' : ''} data-pm-details="triage"><summary class="pm-label">To triage · ${triage.length}</summary><span class="pm-caption">Requests and problems already in your memory, never taken on. Open one to choose its type and workflow, or set it aside: it stays in the memory.</span>${triage.map((p) => `<div class="pm-line"><button type="button" class="vp-link vp-link--small pm-left" data-pm-open="${esc(p.ref)}">${esc(p.node.label)}</button><div class="pm-row">${typeSticker(p.kind)}${p.requesters.length ? `<span class="pm-caption">${esc(p.requesters.map((r) => r.label).join(', '))}</span>` : ''}${btn('Not my work', 'tertiary', `data-pm-dismiss="${esc(p.ref)}"`)}</div></div>`).join('')}</details>` : ''}
       ${others.length ? `<details class="pm-card"${ui.showOthers ? ' open' : ''} data-pm-details="others"><summary class="pm-label">Waiting on others · ${others.length}</summary><div class="pm-body">${others.map((p) => itemCard(p)).join('')}</div></details>` : ''}</div>`;
   }
 
@@ -280,7 +286,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       }).join('');
       return `<section class="pm-col" data-pm-column="${id}"><header><span>${text}</span><span>${inColumn.length}</span></header>${cards || '<span class="pm-caption">—</span>'}</section>`;
     }).join('');
-    const unplaced = entries.filter((entry) => !entry.legacy && !entry.pm.horizon);
+    const unplaced = entries.filter((entry) => !entry.legacy && !entry.pm.horizon && entry.pm.workflow);
     return head('Roadmap', 'The only priority: the horizon, then the order inside it. Deadlines and severity are inputs to this decision.', filters()) +
       `<div class="pm-body">${ui.creating ? createForm(m) : ''}${agent('Placing an item in Now is the prioritization decision of its workflow. Move it up or down to set the order the agent follows when you ask what to do next. A request attached to a problem follows that problem: it has no place of its own.')}
       <div class="pm-board">${columns}</div>
@@ -334,12 +340,13 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   function picker(kind, p) {
     const m = model();
     // Captures attach through their own entities (curation), not graph relations.
-    const kinds = kind === 'evidence' ? ['insight', 'feature_request', 'bug', 'decision', 'question', 'risk'] : kind === 'solution' ? ['feature', 'project', 'initiative'] : kind === 'problem' ? ['problem'] : kind === 'goal' ? ['okr', 'kpi'] : ['discovery'];
-    const linked = new Set([...p.evidence, ...p.solutions, ...p.discoveries, ...p.problems].map((node) => node.id));
+    const kinds = kind === 'evidence' ? ['insight', 'feature_request', 'bug', 'decision', 'question', 'risk'] : kind === 'solution' ? ['feature', 'project', 'initiative'] : kind === 'problem' ? ['problem']
+      : kind === 'goal' ? ['okr', 'kpi'] : kind === 'requester' ? ['person', 'team'] : kind === 'context' ? (p.kind === 'problem' ? ['product', 'project', 'initiative'] : ['product', 'project', 'initiative', 'problem']) : ['discovery'];
+    const linked = new Set(m.around(p.node).map((link) => link.node.id));
     const options = m.nodes.filter((node) => kinds.includes(kindOf(node)) && !linked.has(node.id) && node.id !== p.node.id && pmOf(node).state !== 'closed')
       .sort((a, b) => String(b.meta?.createdAt || '').localeCompare(String(a.meta?.createdAt || '')))
       .map((node) => [node.id, `${KIND_LABELS[kindOf(node)] || kindOf(node)} · ${node.label}`]);
-    if (!options.length) return `<p class="pm-caption">Nothing to link: no free ${kind === 'evidence' ? 'insight or request' : kind === 'solution' ? 'solution or project' : kind === 'goal' ? 'OKR or KPI' : kind}.</p>`;
+    if (!options.length) return `<p class="pm-caption">Nothing to link: no free ${kind === 'evidence' ? 'insight or request' : kind === 'solution' ? 'solution or project' : kind === 'goal' ? 'OKR or KPI' : kind === 'requester' ? 'person or team' : kind === 'context' ? 'product, project or problem' : kind}.</p>`;
     return `<form class="pm-row" data-pm-form="link" data-pm-kind="${kind}">${select('name="node" class="pm-grow" aria-label="Item to link"', options, undefined)}${btn('Link', '', 'type="submit"')}${btn('Cancel', 'tertiary', 'data-pm-action="close-picker"')}</form>`;
   }
 
@@ -348,7 +355,8 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const choices = workflowList().filter((workflow) => fits(workflow, p.kind, p.pm.workflow));
     return `<div class="pm-card"><span class="pm-label">Choose the workflow</span>
       <span class="pm-caption">The agent then knows which steps follow${p.kind === 'problem' ? ', for example whether a discovery comes first' : ''}.</span>
-      <div class="pm-grid2">${choices.map((workflow) => `<article class="pm-card pm-choice"><h3>${esc(workflow.label)}</h3>${workflow.whenToUse ? `<span class="pm-caption">When: ${esc(workflow.whenToUse)}</span>` : ''}<span class="pm-caption">${esc(workflow.steps.map((step) => step.label).join(' → '))}</span><div class="pm-row">${btn('Use this workflow', 'secondary', `data-pm-use-workflow="${esc(workflow.id)}"`)}</div></article>`).join('') || '<span class="pm-quiet">No workflow applies to this type yet. Create one in Workflows.</span>'}</div></div>`;
+      ${choices.map((workflow) => `<article class="pm-card pm-choice"><h3>${esc(workflow.label)}</h3>${workflow.whenToUse ? `<span class="pm-caption">When: ${esc(workflow.whenToUse)}</span>` : ''}${flow(workflow)}<div class="pm-row">${btn('Use this workflow', 'secondary', `data-pm-use-workflow="${esc(workflow.id)}"`)}</div></article>`).join('') || '<span class="pm-quiet">No workflow applies to this type yet. Create one in Workflows.</span>'}
+      <span class="pm-caption">Not the right type? Change it under Decisions below. Not yours to handle?</span><div class="pm-row">${btn('Not my work', 'tertiary', `data-pm-dismiss="${esc(p.ref)}"`)}</div></div>`;
   }
 
   /** The request-specific part of its Route and Answer steps. */
@@ -432,6 +440,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       content = `${workflowCard(m, p)}
         <div class="pm-card"><span class="pm-label">${p.kind === 'problem' ? 'Context' : 'As it was said, and the context'}</span><div class="pm-pre">${node.meta?.description ? esc(node.meta.description) : '<span class="pm-quiet">No context yet. Open the memory card to write it.</span>'}</div>${p.pm.why ? `<span class="pm-caption">Why: ${esc(p.pm.why)}</span>` : ''}<div class="pm-row">${btn(p.pm.why ? 'Edit the why' : 'Write the why', 'tertiary', `data-pm-why="${esc(p.ref)}"`)}</div>${ui.picker === 'why:' + p.ref ? whyForm(p.ref, p.pm.why) : ''}</div>
         <div class="pm-card"><span class="pm-label">Decisions</span><div class="pm-fields">
+          <label class="pm-field"><span>Type</span>${select('data-pm-retype aria-label="Type"', TYPES.map(([id, text]) => [id, text]), p.kind)}</label>
           ${p.workflow ? '' : `<label class="pm-field"><span>State</span>${select('data-pm-field="state"', STATES, p.state)}</label>`}
           ${p.state === 'closed' ? `<label class="pm-field"><span>Closure</span>${select('data-pm-field="closure"', CLOSURES, p.pm.closure, '—')}</label>` : ''}
           <label class="pm-field"><span>Roadmap</span>${select('data-pm-field="horizon"', HORIZONS, p.pm.horizon, 'Not on the roadmap')}</label>
@@ -439,9 +448,8 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
           ${p.kind === 'bug' ? `<label class="pm-field"><span>Severity</span>${select('data-pm-field="severity"', SEVERITIES, p.pm.severity, 'To assess')}</label>` : ''}
           <label class="pm-field"><span>Value</span>${select('data-pm-field="value"', LEVELS, p.pm.value, 'To assess')}</label>
           <label class="pm-field"><span>Effort</span>${select('data-pm-field="effort"', LEVELS, p.pm.effort, 'To assess')}</label>
-        </div><span class="pm-caption">${p.workflow ? 'The state follows the workflow step. ' : ''}The roadmap is the priority; the deadline, value, effort${p.kind === 'bug' ? ' and severity' : ''} help you decide. Nothing changes without your decision; the agent can propose.</span></div>
-        <div class="pm-grid2"><div class="pm-card"><span class="pm-label">${p.kind === 'bug' ? 'Reported by' : p.kind === 'problem' ? 'Requesters' : 'Asked by'}</span>${p.requesters.length ? p.requesters.map((person) => nodeLine(person)).join('') : '<span class="pm-quiet">Nobody linked.</span>'}</div>
-        <div class="pm-card"><span class="pm-label">${p.kind === 'problem' ? 'Solutions' : 'Linked'}</span>${(p.kind === 'problem' ? p.solutions : [...p.problems, ...p.others, ...p.solutions]).map((item) => nodeLine(item)).join('') || '<span class="pm-quiet">Nothing linked.</span>'}${p.kind !== 'problem' && !p.problems.length && p.kind !== 'feature_request' ? `<div class="pm-row">${btn('Start a problem from it', 'tertiary', `data-pm-promote="${esc(p.ref)}"`)}</div>` : ''}</div></div>`;
+        </div><span class="pm-caption">${p.workflow ? 'The state follows the workflow step. ' : ''}The roadmap is the priority; the deadline, value, effort${p.kind === 'bug' ? ' and severity' : ''} help you decide. Changing the type keeps the links, captures, tasks and page, and restarts at the first step of that type's workflow. Nothing changes without your decision; the agent can propose.</span></div>
+        ${linkCards(m, p)}`;
     } else if (ui.detailTab === 'workflow') {
       content = p.workflow ? `${flow(p.workflow, p.state === 'closed' ? -1 : p.stepIndex)}${p.workflow.description ? `<p class="pm-quiet">${esc(p.workflow.description)}</p>` : ''}<div class="pm-row">${btn('Edit this workflow', 'tertiary', `data-pm-edit-workflow="${esc(p.workflow.id)}"`)}</div>` : workflowChooser(p);
     } else if (ui.detailTab === 'evidence') {
@@ -474,10 +482,29 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
         <div class="pm-card"><span class="pm-label">Supports</span>${linkedGoals.map((goal) => nodeLine(goal)).join('') || '<span class="pm-quiet">No OKR or KPI linked.</span>'}<div class="pm-row">${ui.picker === 'goal' ? '' : btn('Link an OKR or a KPI', 'tertiary', 'data-pm-picker="goal"')}</div>${ui.picker === 'goal' ? picker('goal', p) : ''}</div>`;
     }
     return `<header class="pm-head"><button type="button" class="vp-link vp-link--small pm-left" data-pm-action="back">${icon('arrow-left')} ${esc(label(VIEWS, ui.view) || 'Back')}</button>
-      <div class="pm-row">${typeSticker(p.kind)}${stateSticker(p)}${horizonSticker(p.pm.horizon)}${severitySticker(p.pm.severity)}${dueSticker(p.row)}${p.products.map((product) => sticker(product.label, 'quiet')).join('')}</div>
+      <div class="pm-row">${typeSticker(p.kind)}${p.pm.tracked === false ? sticker('Not my work', 'quiet') : stateSticker(p)}${horizonSticker(p.pm.horizon)}${severitySticker(p.pm.severity)}${dueSticker(p.row)}${p.products.map((product) => sticker(product.label, 'quiet')).join('')}</div>
       <h1>${esc(node.label)}</h1><p>${esc([p.workflow ? stepCaption(p) : '', plural(p.evidence.length, 'piece of evidence', 'pieces of evidence'), p.requesters.length ? plural(p.requesters.length, 'requester', 'requesters') : ''].filter(Boolean).join(' · '))}</p>
-      <div class="pm-row">${btn('Open the memory card', 'tertiary', `data-pm-node="${esc(node.id)}"`)}</div></header>
+      <div class="pm-row">${btn('Open the memory card', 'tertiary', `data-pm-node="${esc(node.id)}"`)}${p.pm.tracked === false ? btn('Take it on again', 'secondary', `data-pm-retake="${esc(p.ref)}"`) : ''}</div></header>
       <div class="pm-body">${detailTabs}${content}</div>`;
+  }
+
+  /** A direct link of the item, with a button that removes it. */
+  function linkLine(p, link) {
+    const source = link.out ? p.ref : refOf(link.node), target = link.out ? refOf(link.node) : p.ref;
+    return nodeLine(link.node, `<div class="pm-row"><span class="pm-caption">${esc(String(link.predicate || '').replace(/_/g, ' '))}</span>${btn('Remove', 'tertiary', `data-pm-unlink="${esc(JSON.stringify({ source, target, type: link.predicate }))}" aria-label="Remove the link to ${esc(link.node.label)}"`)}</div>`);
+  }
+
+  /** Who asked and what the item is linked to, each link removable, with pickers to add one. */
+  function linkCards(m, p) {
+    const asked = p.links.filter((link) => ['person', 'team'].includes(kindOf(link.node)) && ['requested_by', 'reported_by'].includes(link.predicate));
+    const viaRequests = p.requesters.filter((person) => !asked.some((link) => link.node.id === person.id));
+    const contextKinds = p.kind === 'problem' ? ['product', 'project', 'initiative', 'feature'] : ['product', 'project', 'initiative', 'feature', 'problem', 'commitment', 'bug', 'feature_request'];
+    const linked = p.links.filter((link) => contextKinds.includes(kindOf(link.node)) && !(p.kind === 'problem' && link.predicate === 'informs'));
+    const askedTitle = p.kind === 'bug' ? 'Reported by' : p.kind === 'problem' ? 'Requesters' : 'Asked by';
+    return `<div class="pm-grid2"><div class="pm-card"><span class="pm-label">${askedTitle}</span>${asked.map((link) => linkLine(p, link)).join('')}${viaRequests.map((person) => nodeLine(person, '<span class="pm-caption">through a linked request</span>')).join('')}${asked.length || viaRequests.length ? '' : '<span class="pm-quiet">Nobody linked.</span>'}
+        <div class="pm-row">${ui.picker === 'requester' ? '' : btn(p.kind === 'bug' ? 'Add a reporter' : 'Add who asked', 'tertiary', 'data-pm-picker="requester"')}</div>${ui.picker === 'requester' ? picker('requester', p) : ''}</div>
+      <div class="pm-card"><span class="pm-label">${p.kind === 'problem' ? 'Product and solutions' : 'Linked'}</span>${linked.map((link) => linkLine(p, link)).join('') || '<span class="pm-quiet">Nothing linked.</span>'}
+        <div class="pm-row">${ui.picker === 'context' ? '' : btn(p.kind === 'problem' ? 'Link a product or project' : 'Link a product, project or problem', 'tertiary', 'data-pm-picker="context"')}${p.kind !== 'problem' && !p.problems.length && p.kind !== 'feature_request' ? btn('Start a problem from it', 'tertiary', `data-pm-promote="${esc(p.ref)}"`) : ''}</div>${ui.picker === 'context' ? picker('context', p) : ''}</div></div>`;
   }
 
   function whyForm(ref, why) {
@@ -501,7 +528,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       <h3>${esc(workflow.label)}</h3>${workflow.whenToUse ? `<span class="pm-caption">When: ${esc(workflow.whenToUse)}</span>` : ''}${workflow.description ? `<span class="pm-caption">${esc(workflow.description)}</span>` : ''}
       ${flow(workflow)}
       <div class="pm-row">${btn('Edit', 'secondary', `data-pm-edit-workflow="${esc(workflow.id)}"`)}${btn('Duplicate', 'tertiary', `data-pm-duplicate-workflow="${esc(workflow.id)}"`)}</div></article>`).join('');
-    return `<header class="pm-head"><button type="button" class="vp-link vp-link--small pm-left" data-pm-action="close-workflows">${icon('arrow-left')} ${esc(label(VIEWS, ui.view))}</button><h1>Workflows</h1><p>Settings: the paths each type of item follows. The agent follows their steps and criteria.</p>${tools}</header>` +
+    return `<header class="pm-head">${settingsMode ? '' : `<button type="button" class="vp-link vp-link--small pm-left" data-pm-action="close-workflows">${icon('arrow-left')} ${esc(label(VIEWS, ui.view))}</button>`}${settingsMode ? '' : '<h1>Workflows</h1>'}<p>The paths each type of item follows. At every step the agent reads its instructions and checks its criteria before proposing anything.</p>${tools}</header>` +
       `<div class="pm-body">${agent('Closing (solved, refused, merged, on hold, transferred) is possible at any step, so it is not a step of its own. A step can apply only when a condition is met, like a request routed as a small change. You can also describe a workflow in words and ask the agent to draft it.')}${content}</div>`;
   }
 
@@ -573,7 +600,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   }
 
   function screen(m) {
-    if (ui.workflowsOpen) return workflowsScreen();
+    if (settingsMode || ui.workflowsOpen) return workflowsScreen();
     if (ui.current) return detailScreen(m);
     return { list: listScreen, board: boardScreen, matrix: matrixScreen, roadmap: roadmapScreen, goals: goalsScreen }[ui.view]?.(m) ?? mineScreen(m);
   }
@@ -584,12 +611,12 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     queued = false;
     // The work list follows the graph: read it again when the memory changed.
     const key = graphKey();
-    if (key !== ui.workKey && !loadingWork) { ui.workKey = key; void loadWork(); }
+    if (!settingsMode && key !== ui.workKey && !loadingWork) { ui.workKey = key; void loadWork(); }
     const m = model();
     const scroll = root.querySelector('.pm-page')?.scrollTop || 0;
     const content = screen(m);
     const focused = document.activeElement?.matches?.('[data-pm-search]');
-    root.innerHTML = `<div class="pm-page">${viewTabs()}<div data-pm-error>${ui.error ? `<div class="pm-error" role="alert">${esc(ui.error)}</div>` : ''}${ui.notice ? `<div class="pm-agent" role="status">${esc(ui.notice)}</div>` : ''}</div>${content}</div>`;
+    root.innerHTML = `<div class="pm-page">${settingsMode ? '' : viewTabs()}<div data-pm-error>${ui.error ? `<div class="pm-error" role="alert">${esc(ui.error)}</div>` : ''}${ui.notice ? `<div class="pm-agent" role="status">${esc(ui.notice)}</div>` : ''}</div>${content}</div>`;
     root.querySelector('.pm-page').scrollTop = scroll;
     if (focused) { const field = root.querySelector('[data-pm-search]'); field?.focus(); field?.setSelectionRange(field.value.length, field.value.length); }
   }
@@ -611,6 +638,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     } catch (error) {
       ui.workflowsError = `Workflows unavailable: ${error.message || error}`;
     }
+    if (ui.pendingEdit !== undefined) { const id = ui.pendingEdit; ui.pendingEdit = undefined; if (workflowOf(id)) { editWorkflow(id); return; } }
     render();
   }
 
@@ -635,7 +663,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       const result = await api(operation, payload);
       ui.dirty = false;
       if (after) await after(result);
-      if (operation !== 'workflows') void loadWork();
+      if (operation !== 'workflows' && !settingsMode) void loadWork();
     } catch (error) {
       ui.error = error.message || String(error);
     } finally {
@@ -695,7 +723,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const target = event.target.closest('button, [data-pm-open], summary');
     if (!target || !root.contains(target) || target.disabled) return;
     const data = target.dataset;
-    if (target.tagName === 'SUMMARY') { const details = target.closest('[data-pm-details]'); if (details) { const key = details.dataset.pmDetails === 'tasks' ? 'showTasks' : 'showOthers'; ui[key] = !details.open; } return; }
+    if (target.tagName === 'SUMMARY') { const details = target.closest('[data-pm-details]'); if (details) { const key = { tasks: 'showTasks', triage: 'showTriage' }[details.dataset.pmDetails] || 'showOthers'; ui[key] = !details.open; } return; }
     if (target.type === 'submit') return;
     if (data.pmTab) { if (ui.editing !== undefined) leaveEditor(); ui.view = data.pmTab; ui.current = undefined; ui.workflowsOpen = false; ui.picker = undefined; ui.error = ''; render(true); return; }
     if (data.pmKind) { ui.kind = data.pmKind; render(); return; }
@@ -704,12 +732,15 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (data.pmPicker) { ui.picker = data.pmPicker; render(); return; }
     if (data.pmWhy) { ui.picker = 'why:' + data.pmWhy; render(); root.querySelector('[data-pm-form="why"] textarea')?.focus(); return; }
     if (data.pmPromote) { promote(data.pmPromote); return; }
+    if (data.pmDismiss) { setFields(data.pmDismiss, { tracked: false }); return; }
+    if (data.pmRetake) { setFields(data.pmRetake, { tracked: null }); return; }
+    if (data.pmUnlink) { let link; try { link = JSON.parse(data.pmUnlink); } catch { return; } void run('unlink', link); return; }
     if (data.pmUseWorkflow) { const p = currentItem(); if (p) switchWorkflow(p, data.pmUseWorkflow); return; }
     if (data.pmStep) { setFields(ui.current, { step: data.pmStep }); return; }
     if (data.pmClose) { setFields(ui.current, { state: 'closed', closure: data.pmClose }); return; }
     if (data.pmRank) { const [horizon, index, delta] = data.pmRank.split(':'); moveRank(horizon, Number(index), Number(delta)); return; }
     if (data.pmHypothesisRemove) { const [ref, index] = data.pmHypothesisRemove.split(/:(?=\d+$)/); updateHypotheses(ref, (list) => list.splice(Number(index), 1)); return; }
-    if (data.pmEditWorkflow) { editWorkflow(data.pmEditWorkflow); return; }
+    if (data.pmEditWorkflow) { if (!settingsMode && openWorkflows) openWorkflows(data.pmEditWorkflow); else editWorkflow(data.pmEditWorkflow); return; }
     if (data.pmDuplicateWorkflow) { editWorkflow(data.pmDuplicateWorkflow, true); return; }
     if (data.pmStepMove) { const [index, delta] = data.pmStepMove.split(':').map(Number), steps = readDraft().steps, to = index + delta; if (steps[to]) { [steps[index], steps[to]] = [steps[to], steps[index]]; render(true); } return; }
     if (data.pmStepRemove !== undefined) { const steps = readDraft().steps; if (steps.length > 1) { steps.splice(Number(data.pmStepRemove), 1); render(true); } return; }
@@ -723,7 +754,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     else if (action === 'close-picker') { ui.picker = undefined; ui.dirty = false; render(); }
     else if (action === 'reload-workflows') { ui.workflows = undefined; render(); void loadWorkflows(); }
     else if (action === 'reload-work') { ui.work = undefined; render(); void loadWork(); }
-    else if (action === 'open-workflows') { ui.workflowsOpen = true; ui.current = undefined; render(); }
+    else if (action === 'open-workflows') { if (openWorkflows) openWorkflows(); else { ui.workflowsOpen = true; ui.current = undefined; render(); } }
     else if (action === 'close-workflows') { ui.workflowsOpen = false; leaveEditor(); render(true); }
     else if (action === 'migrate') {
       void run('migrate-priorities', {}, (result) => {
@@ -756,6 +787,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     }
     if (control.closest('form')) return;
     const value = control.value || null;
+    if (data.pmRetype !== undefined) { if (value) void run('retype', { ref: ui.current, kind: value }, (payload) => { if (payload?.item) openItem(payload.item); }); return; }
     if (data.pmField) setFields(ui.current, data.pmField === 'state' && value !== 'closed' ? { state: value, closure: null } : { [data.pmField]: value });
     else if (data.pmDue !== undefined) setFields(ui.current, { due: String(control.value || '').trim() || null });
     else if (data.pmHorizon) setFields(data.pmHorizon, { horizon: value, ...(value ? {} : { rank: null }) });
@@ -792,7 +824,10 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       const m = model(), node = m.byId.get(values.node), source = node && refOf(node);
       if (!source) return;
       const picked = form.dataset.pmKind;
+      const item = currentItem(), pickedKind = kindOf(node);
       const link = picked === 'evidence' ? { source, target: ui.current, type: 'informs' }
+        : picked === 'requester' ? { source: ui.current, target: source, type: item?.kind === 'bug' ? 'reported_by' : 'requested_by' }
+        : picked === 'context' ? { source: ui.current, target: source, type: pickedKind === 'product' ? 'scoped_to' : pickedKind === 'problem' ? 'informs' : item?.kind === 'commitment' ? 'contributes_to' : 'related_to' }
         : picked === 'goal' ? { source: ui.current, target: source, type: 'supports' }
         : picked === 'problem' ? { source: ui.current, target: source, type: 'informs' }
         : { source, target: ui.current, type: 'addresses' };
@@ -831,9 +866,16 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
         root.addEventListener('change', onChange);
         root.addEventListener('submit', onSubmit);
         root.addEventListener('input', onInput);
-        void loadWorkflows();
       }
+      // Workflows can change from Settings or the agent: read them again on every visit.
+      if (!ui.dirty) void loadWorkflows();
       render();
+    },
+    /** Settings: show the workflow list, or open one in the editor. */
+    openWorkflow(id) {
+      if (id) { if (workflowOf(id)) editWorkflow(id); else ui.pendingEdit = id; }
+      else if (ui.editing === undefined) render(true);
+      root.scrollIntoView?.({ block: 'start' });
     },
     render() { if (mounted) render(); },
     /** True when the page has an unsaved form the user is typing in. */
@@ -841,7 +883,8 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     receive(message) {
       if (message?.type !== 'productResult') return false;
       const entry = pending.get(message.requestId);
-      if (!entry) return true;
+      // Another page instance (Product or Settings) sent it.
+      if (!entry) return false;
       pending.delete(message.requestId); win.clearTimeout(entry.timer);
       message.error ? entry.reject(new Error(message.error)) : entry.resolve(message.payload);
       if (queued && !ui.busy) render();

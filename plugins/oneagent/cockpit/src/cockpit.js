@@ -1435,7 +1435,7 @@ ${VITAMIN_PLAY_TOKENS}
             <section class="panel list-panel" data-panel="inbox"><div id="inbox"></div></section>
             <section class="panel list-panel" data-panel="sources"><div id="sources"></div></section>
             <section class="panel list-panel help-panel" data-panel="help"><div id="help"></div></section>
-            <section class="panel list-panel" data-panel="settings"><div id="settings"></div></section>
+            <section class="panel list-panel" data-panel="settings"><div id="settings"></div><section class="settings-section settings-workflows"><div class="side-head"><h2>Product workflows</h2><span class="chip">agent instructions</span></div><div class="side-body" id="workflowSettings"></div></section></section>
             <section class="panel list-panel" data-panel="workspace"><div id="workspace"></div></section>
             <section class="panel list-panel" data-panel="today"><div id="today"></div></section>
           </section>
@@ -1763,6 +1763,7 @@ ${VITAMIN_PLAY_TOKENS}
       window.addEventListener("message", (event) => {
         if (typeof careerPage !== "undefined" && careerPage.receive(event.data)) return;
         if (typeof productPage !== "undefined" && productPage.receive(event.data)) return;
+        if (typeof workflowsPage !== "undefined" && workflowsPage.receive(event.data)) return;
         if (detailWindows.receive(event.data)) return;
         if (event.data?.type === "cockpitInvalidated") { invalidateCockpitPages(event.data.except); refreshStalePage(); return; }
         if (event.data?.type === "pageRefreshFailed") {
@@ -2262,7 +2263,12 @@ ${VITAMIN_PLAY_TOKENS}
         postMessage: message => vscode?.postMessage(message), getState: () => state, refOf: node => node.id.startsWith("capture:") ? node.id : entityRefForNode(node),
         openNode: id => { const node = (state.graph?.nodes || []).find(candidate => candidate.id === id); if (node) selectNode(node, { restore: true }); },
         openTask: id => { setActiveView("tasks"); if (activeCockpitView === "tasks") openTaskDetail(id); },
+        openWorkflows: id => { setActiveView("settings"); workflowsPage.openWorkflow(id); },
         icons: ${JSON.stringify(PRODUCT_PAGE_ICONS).replace(/</g, "\\u003c")} });
+      // Settings → Product workflows: the same page, reduced to the workflow templates.
+      const workflowsPage = (${createProductPage.toString()})({ document, rootSelector: "#workflowSettings", mode: "workflows",
+        postMessage: message => vscode?.postMessage(message), getState: () => state, refOf: node => node.id.startsWith("capture:") ? node.id : entityRefForNode(node),
+        openNode: () => undefined, icons: ${JSON.stringify(PRODUCT_PAGE_ICONS).replace(/</g, "\\u003c")} });
       document.addEventListener("click", event => {
         const button = event.target.closest?.("[data-career-ref]"); if (!button) return;
         const ref = button.dataset.careerRef, note = ref.startsWith("capture:") ? findManualNote(ref.slice(8)) : undefined;
@@ -2300,6 +2306,7 @@ ${VITAMIN_PLAY_TOKENS}
         if (view === "career") careerPage.mount();
         if (view === "priorities") mountPriorities();
         if (view === "product") productPage.mount();
+        if (view === "settings") workflowsPage.mount();
         vscode?.postMessage({ type: "cockpitPageChanged" });
         if (cockpitRendered) render();
         refreshStalePage();
@@ -8860,13 +8867,14 @@ ${VITAMIN_PLAY_TOKENS}
         if (payload.proposalKind === "work_item") {
           const proposal = payload.proposal || {}, pending = item.status === "pending";
           const facts = [
+            ["Existing item", proposal.existing ? inboxEntityRefLabel(proposal.existing) + " — taken on, not duplicated" : ""],
             ["Workflow", proposal.workflow], ["Roadmap", proposal.horizon], ["Deadline", proposal.due], ["Severity", proposal.severity],
             ["Asked by", proposal.requester ? inboxEntityRefLabel(proposal.requester) : proposal.requesterText], ["Product", proposal.product ? inboxEntityRefLabel(proposal.product) : ""],
             ["Evidence", Array.isArray(proposal.evidence) && proposal.evidence.length ? proposal.evidence.map(inboxEntityRefLabel).join(", ") : ""],
             ["From Priorities", proposal.sourceTaskId ? "yes: the row leaves Priorities and stays a task attached to the item" : ""]
           ].filter(([, value]) => value);
           return '<div class="field"><label for="workItemKind">Type</label><select id="workItemKind"' + (pending ? "" : " disabled") + '>' + WORK_ITEM_TYPES.map(([id, text]) => '<option value="' + escapeAttr(id) + '"' + (id === proposal.kind ? " selected" : "") + '>' + escapeHtml(text) + '</option>').join("") + '</select></div>' +
-            '<div class="field"><label for="workItemLabel">Title</label><input id="workItemLabel" maxlength="300" value="' + escapeAttr(proposal.label || "") + '"' + (pending ? "" : " readonly") + '></div>' +
+            '<div class="field"><label for="workItemLabel">Title</label><input id="workItemLabel" maxlength="300" value="' + escapeAttr(proposal.label || "") + '"' + (pending && !proposal.existing ? "" : " readonly") + '></div>' +
             (proposal.verbatim ? '<div class="field"><label>As it was said</label><textarea readonly>' + escapeHtml(proposal.verbatim) + '</textarea></div>' : '') +
             (proposal.description ? '<div class="field"><label>Context</label><textarea readonly>' + escapeHtml(proposal.description) + '</textarea></div>' : '') +
             (facts.length ? '<div class="metrics">' + facts.map(([name, value]) => '<div class="metric"><span>' + escapeHtml(name) + '</span><strong>' + escapeHtml(String(value)) + '</strong></div>').join("") + '</div>' : '');
@@ -9006,13 +9014,13 @@ ${VITAMIN_PLAY_TOKENS}
         return html;
       }
 
-      const WORK_ITEM_TYPES = [["problem", "Problem"], ["feature_request", "Request"], ["bug", "Bug"], ["commitment", "Commitment"]];
+      const WORK_ITEM_TYPES = [["problem", "Problem / opportunity"], ["feature_request", "Request"], ["bug", "Bug"], ["commitment", "Commitment"]];
       function inboxProposalKind(item, detail) {
         const payload = item?.payload || {};
         const proposalKind = String(payload.proposalKind || "");
         const previewAction = String(detail?.preview?.action || item?.previewAction || "");
         if (proposalKind === "graph_change") return { label: "Graph change", className: "link" };
-        if (proposalKind === "work_item") return { label: "New " + (WORK_ITEM_TYPES.find(([id]) => id === payload.proposal?.kind)?.[1] || "work item").toLowerCase(), className: "create" };
+        if (proposalKind === "work_item") return { label: (payload.proposal?.existing ? "Take on " : "New ") + (WORK_ITEM_TYPES.find(([id]) => id === payload.proposal?.kind)?.[1] || "work item").toLowerCase(), className: "create" };
         if (proposalKind === "entity_created") return { label: "Entity creation", className: "create" };
         if (proposalKind === "relation_created") return { label: "Link creation", className: "link" };
         if (proposalKind === "organization_link_created") return { label: "Organization link", className: "link" };
