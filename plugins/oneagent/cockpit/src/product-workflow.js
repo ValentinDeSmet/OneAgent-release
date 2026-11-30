@@ -3,7 +3,7 @@
 // Priorities rows. Every write goes through the memory CLI so the same
 // validation applies to the cockpit, the Copilot agent and the command line.
 
-const OPERATIONS = ["work", "retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "workflows", "save-workflow", "delete-workflow", "reset-workflow", "migrate-priorities", "attach-task"];
+const OPERATIONS = ["work", "retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "workflows", "save-workflow", "delete-workflow", "reset-workflow", "migrate-priorities", "attach-task", "capacity"];
 /** Operations that change entities or relations: the cockpit state is refreshed after them. */
 const GRAPH_OPERATIONS = new Set(["retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "migrate-priorities", "attach-task"]);
 const LINK_TYPES = new Set(["informs", "addresses", "measured_by", "requested_by", "reported_by", "scoped_to", "related_to", "implements", "contributes_to", "supports"]);
@@ -92,6 +92,7 @@ function itemDefinition(input) {
  * - workflows {} / save-workflow { definition } / delete-workflow { id } / reset-workflow { id }
  * - migrate-priorities { dryRun? }: propose every open Priorities subject in the Inbox
  * - attach-task { taskId, ref }: attach one of the user's tasks to a work item
+ * - capacity { quarter, points }: the user's capacity for a quarter in effort points (null removes it)
  */
 async function runProductOperation(cli, operation, input = {}) {
   if (!OPERATIONS.includes(operation)) throw new Error("Unknown action on the Product page.");
@@ -112,6 +113,13 @@ async function runProductOperation(cli, operation, input = {}) {
     const taskId = String(input.taskId || "");
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/.test(taskId)) throw new Error("Invalid task.");
     return cli.json(["work", "attach-task", "--task", taskId, "--to", ref(input.ref), "--json"]);
+  }
+  if (operation === "capacity") {
+    const quarter = String(input.quarter || "");
+    if (!/^\d{4}-Q[1-4]$/.test(quarter)) throw new Error("Give a quarter (YYYY-Qn).");
+    const points = input.points === null || input.points === undefined || input.points === "" ? "none" : Number(input.points);
+    if (points !== "none" && (!Number.isInteger(points) || points < 1 || points > 1000)) throw new Error("Give the capacity as a whole number of effort points, from 1 to 1000.");
+    return cli.json(["work", "capacity", "--quarter", quarter, "--points", String(points), "--json"]);
   }
   if (operation === "retype") {
     if (!KINDS.has(String(input.kind || ""))) throw new Error("Choose the type: problem, request, bug or commitment.");

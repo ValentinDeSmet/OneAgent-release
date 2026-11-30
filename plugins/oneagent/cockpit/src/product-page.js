@@ -66,9 +66,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   const SOLUTION_KINDS = new Set(['feature', 'project', 'initiative']);
   const KIND_LABELS = { insight: 'Insight', feature_request: 'Request', bug: 'Bug', commitment: 'Commitment', capture: 'Capture', decision: 'Decision', question: 'Question', risk: 'Risk', concept: 'Concept', feature: 'Solution', project: 'Project', initiative: 'Initiative', discovery: 'Discovery', kpi: 'KPI', okr: 'OKR', problem: 'Problem', person: 'Person', team: 'Team', product: 'Product' };
   const VIEWS = [['mine', 'Waiting on me'], ['list', 'All topics'], ['board', 'Board'], ['matrix', 'Matrix'], ['roadmap', 'Roadmap'], ['goals', 'Goals']];
-  const ui = { wmKinds: {}, wmOpen: { others: false, tasks: false }, wmFilter: '', wmHidePriorities: false, wmTriageAll: false, wmTasksAll: false, mxPending: new Map(), mxExpanded: new Set(), mxColour: 'priority', mxGoal: '', mxQuarter: '', mxProduct: '', mxPinned: undefined, mxUndo: undefined, mxFlash: undefined, mxFocus: undefined, listSort: undefined, listFilters: {}, listGroup: 'none', openFilter: undefined, canvases: {}, views: {}, cvSelected: undefined, folds: new Set(), view: 'mine', kind: 'all', current: undefined, search: '', showClosed: false, creating: false, createKind: 'feature_request', picker: undefined, dirty: false, busy: false, error: '', notice: '', workflows: undefined, workflowsError: '', work: undefined, workError: '', workKey: '', editing: undefined, draft: undefined, showOthers: false, showTasks: false };
+  const ui = { wmKinds: {}, wmOpen: { others: false, tasks: false }, wmFilter: '', wmHidePriorities: false, wmTriageAll: false, wmTasksAll: false, mxPending: new Map(), mxExpanded: new Set(), mxColour: 'priority', mxGoal: '', mxQuarter: '', mxPinned: undefined, mxUndo: undefined, mxFlash: undefined, mxFocus: undefined, listSort: undefined, listFilters: {}, listGroup: 'none', openFilter: undefined, canvases: {}, views: {}, cvSelected: undefined, folds: new Set(), view: 'mine', filters: { type: [], product: [], level: [] }, filterOpen: false, keepX: {}, rmView: 'quarters', rmGroup: 'level', rmSort: 'rank', rmColour: 'priority', rmZoom: 'months', rmPending: new Map(), rmUndo: undefined, rmCapEdit: undefined, rmFlash: undefined, rmFocus: undefined, current: undefined, search: '', showClosed: false, creating: false, createKind: 'feature_request', picker: undefined, dirty: false, busy: false, error: '', notice: '', workflows: undefined, workflowsError: '', work: undefined, workError: '', workKey: '', editing: undefined, draft: undefined, showOthers: false, showTasks: false };
   const pending = new Map();
-  let mounted = false, queued = false, loadingWork = false, cvDrag = null, mxDrag = null;
+  let mounted = false, queued = false, loadingWork = false, cvDrag = null, mxDrag = null, rmDrag = null;
 
   const label = (list, value) => (list.find(([id]) => id === value) || [])[1] || '';
   const variantOf = (list, value, fallback = 'neutral') => (list.find(([id]) => id === value) || [])[2] || fallback;
@@ -76,6 +76,8 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   const icon = (name) => icons[name] || '';
   const sticker = (text, variant = 'neutral') => `<span class="vp-sticker vp-sticker--small vp-sticker--${variant}">${esc(text)}</span>`;
   const btn = (text, variant, attrs = '') => `<button type="button" class="vp-button vp-button--small${variant ? ' vp-button--' + variant : ''}" ${attrs}>${esc(text)}</button>`;
+  // A single choice (or an on/off toggle): a segmented control, the chosen option filled in the brand colour.
+  const seg = (name, options, current, attr) => `<span class="pm-seg" role="group" aria-label="${esc(name)}">${options.map(([id, text]) => `<button type="button" class="pm-seg-b" ${attr}="${esc(id)}" aria-pressed="${id === current}">${esc(text)}</button>`).join('')}</span>`;
   const chip = (text, pressed, attrs = '') => `<button type="button" class="vp-chip vp-chip--small" aria-pressed="${pressed ? 'true' : 'false'}" ${attrs}>${esc(text)}</button>`;
   const select = (attrs, options, value, empty) => `<select ${attrs}>${empty !== undefined ? `<option value="">${esc(empty)}</option>` : ''}${options.map(([id, text]) => `<option value="${esc(id)}"${id === value ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select>`;
   const input = (attrs, value = '') => `<div class="vp-input-container"><input class="vp-input vp-input--small" ${attrs} value="${esc(value)}"></div>`;
@@ -243,22 +245,59 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   const head = (title, sub, tools = '') => `<header class="pm-head"><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}${tools}</header>`;
   const viewTabs = () => `<div class="vp-tabs pm-tabs"><div class="vp-tabs__list" role="tablist">${VIEWS.map(([id, text]) => `<button type="button" class="vp-tabs__trigger" role="tab" data-pm-tab="${id}" ${ui.view === id && !ui.current ? 'data-selected aria-selected="true"' : 'aria-selected="false"'}>${text}</button>`).join('')}</div></div>`;
 
-  /** Open items of the chosen type matching the search, as item infos. */
-  function items(m, { closed = ui.showClosed } = {}) {
-    const query = ui.search.trim().toLowerCase();
+  /** Every work item taken into the Product space, as item infos, before the filters. */
+  function allItems(m, { closed = ui.showClosed } = {}) {
     return m.nodes.filter((node) => WORK_KINDS.has(kindOf(node)) && node.status !== 'archived' && pmOf(node).tracked !== false)
-      .filter((node) => ui.kind === 'all' || kindOf(node) === ui.kind)
       .map((node) => itemInfo(m, node))
-      .filter((p) => closed || p.state !== 'closed')
-      .filter((p) => !query || [p.node.label, p.node.meta?.description, p.pm.why, p.requesters.map((r) => r.label).join(' ')].join(' ').toLowerCase().includes(query));
+      .filter((p) => closed || p.state !== 'closed');
+  }
+  /** The items the filters and the search keep. */
+  const items = (m, options) => allItems(m, options).filter((p) => passes(p) && searched(p));
+
+  // Filters shared by every view: type, product and priority, in one menu.
+  const FILTER_GROUPS = [['type', 'Type'], ['product', 'Product'], ['level', 'Priority']];
+  const filterCount = () => FILTER_GROUPS.reduce((sum, [group]) => sum + ui.filters[group].length, 0);
+  function passes(p, pm = p.pm) {
+    const chosen = ui.filters, products = p.products || [];
+    return (!chosen.type.length || chosen.type.includes(p.kind))
+      && (!chosen.product.length || (products.length ? products.some((product) => chosen.product.includes(refOf(product))) : chosen.product.includes('')))
+      && (!chosen.level.length || chosen.level.includes(pm.level || ''));
+  }
+  function searched(p) {
+    const query = ui.search.trim().toLowerCase();
+    return !query || [p.node.label, p.node.meta?.description, p.pm.why, (p.requesters || []).map((r) => r.label).join(' ')].join(' ').toLowerCase().includes(query);
+  }
+  /** The products of the work items, for the filter and the lanes. */
+  function productChoices() {
+    const seen = new Map();
+    for (const row of workRows()) for (const product of row.products || []) if (product?.ref && !seen.has(product.ref)) seen.set(product.ref, product.label || product.ref);
+    return [...seen].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+  }
+  function filterText(group, value) {
+    if (group === 'type') return typeLabel(value);
+    if (group === 'product') return value ? (productChoices().find(([ref]) => ref === value) || [])[1] || value : 'No product';
+    return value ? value.toUpperCase() : 'no level';
+  }
+  function filterMenu() {
+    const chosen = ui.filters, count = filterCount();
+    const box = (group, value, text, mark = '') => `<label><input type="checkbox" data-vp-native data-pm-f="${group}" value="${esc(value)}"${chosen[group].includes(value) ? ' checked' : ''}>${mark}<span>${esc(text)}</span></label>`;
+    return `<div class="pm-fmenu" data-pm-fmenu><button type="button" class="pm-fbtn${count ? ' pm-fbtn-on' : ''}" data-pm-fopen aria-haspopup="true" aria-expanded="${ui.filterOpen}" aria-label="${count ? `Filter, ${plural(count, 'filter', 'filters')} on` : 'Filter'}">${icon('filter')}<span>Filter${count ? ` · ${count}` : ''}</span><span aria-hidden="true">▾</span></button>
+      <div class="pm-fpop" data-pm-fpop${ui.filterOpen ? '' : ' hidden'}><div class="pm-fgroups">
+        <div><span class="pm-caps">Type</span>${TYPES.map(([id, text]) => box('type', id, text, `<span class="pm-sq pm-sq-${id}"></span>`)).join('')}</div>
+        <div><span class="pm-caps">Product</span>${productChoices().map(([ref, name]) => box('product', ref, name)).join('')}${box('product', '', 'No product')}</div>
+        <div><span class="pm-caps">Priority</span>${LEVEL_LIST.map(([id, text]) => box('level', id, text, priorityIcon(id))).join('')}${box('level', '', 'No level yet', priorityIcon(''))}</div></div>
+        <div class="pm-ffoot"><button type="button" class="pm-flink" data-pm-fclear>Clear all</button></div></div></div>`;
+  }
+  function activeFilters() {
+    if (!filterCount()) return '';
+    return `<div class="pm-factive">${FILTER_GROUPS.flatMap(([group, name]) => ui.filters[group].map((value) => `<button type="button" class="pm-fchip" data-pm-fremove="${group}|${esc(value)}" aria-label="Remove the filter ${esc(name)}: ${esc(filterText(group, value))}">${esc(`${name}: ${filterText(group, value)}`)} ×</button>`)).join('')}<button type="button" class="pm-flink" data-pm-fclear>Clear all</button></div>`;
   }
   const orderIndex = () => new Map((ui.work?.order || []).map((ref, index) => [ref, index]));
   const byOrder = (list) => { const order = orderIndex(); return [...list].sort((a, b) => (order.get(a.ref) ?? 1e6) - (order.get(b.ref) ?? 1e6) || String(b.last || '').localeCompare(String(a.last || ''))); };
 
-  function filters(extra = '') {
-    const kinds = [['all', 'All'], ...TYPES.map(([id, , many]) => [id, many])].map(([id, text]) => chip(text, ui.kind === id, `data-pm-kind="${id}"`)).join('');
-    return `<div class="pm-row">${kinds}${extra}</div>
-      <div class="pm-row"><div class="vp-input-container pm-grow"><input class="vp-input vp-input--small" type="search" data-pm-search placeholder="Search topics…" aria-label="Search topics" value="${esc(ui.search)}"></div>${btn('New topic', '', 'data-pm-action="new-item"')}${btn('Workflows', 'tertiary', 'data-pm-action="open-workflows" title="Settings → Workflows: the templates and the agent instructions"')}</div>`;
+  /** The toolbar of a view: its own controls first, then the Filter menu, the search and the actions; the active filters below. */
+  function filters(extra = '', { lead = '', tail = '' } = {}) {
+    return `<div class="pm-toolbar">${lead}${filterMenu()}${extra}<input class="pm-search" type="search" data-vp-native data-pm-search placeholder="Search topics…" aria-label="Search topics" value="${esc(ui.search)}">${tail}<span class="pm-toolbar-end">${btn('New topic', '', 'data-pm-action="new-item"')}${btn('Workflows', 'tertiary', 'data-pm-action="open-workflows" title="Settings → Workflows: the templates and the agent instructions"')}</span></div>${activeFilters()}`;
   }
 
   /** The card of a work item in a list or a board column. */
@@ -473,9 +512,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const groupKey = { product: productOf, type: (p) => typeLabel(p.kind, true), quarter: (p) => shortQuarter(plannedQuarter(p.pm)) }[ui.listGroup];
     const groups = groupKey ? [...list.reduce((map, p) => map.set(groupKey(p), [...(map.get(groupKey(p)) || []), p]), new Map())] : [['', list]];
     const active = Object.entries(ui.listFilters).filter(([, chosen]) => chosen?.length);
-    const chips = active.map(([key, chosen]) => { const column = columnOfKey(key); return chip(`${column.label}: ${chosen.map((value) => column.text ? column.text(value) : value).join(', ')} ×`, true, `data-pm-filter-clear="${key}"`); }).join('');
-    const tools = `<div class="pm-row"><span class="pm-caption">Group by</span>${[['none', 'None'], ['product', 'Product'], ['type', 'Type'], ['quarter', 'Quarter']].map(([id, text]) => chip(text, ui.listGroup === id, `data-pm-group="${id}"`)).join('')}${ui.listSort ? btn('Roadmap order', 'tertiary', 'data-pm-sort-reset') : ''}</div>
-      ${active.length ? `<div class="pm-row">${chips}${btn('Clear all filters', 'tertiary', 'data-pm-filter-clear="*"')}</div>` : ''}`;
+    const chips = active.map(([key, chosen]) => { const column = columnOfKey(key); return `<button type="button" class="pm-fchip" data-pm-filter-clear="${key}">${esc(`${column.label}: ${chosen.map((value) => column.text ? column.text(value) : value).join(', ')}`)} ×</button>`; }).join('');
+    const tools = `<div class="pm-row"><span class="pm-inline-field">Group by ${seg('Group by', [['none', 'None'], ['product', 'Product'], ['type', 'Type'], ['quarter', 'Quarter']], ui.listGroup, 'data-pm-group')}</span>${ui.listSort ? btn('Roadmap order', 'tertiary', 'data-pm-sort-reset') : ''}</div>
+      ${active.length ? `<div class="pm-factive">${chips}<button type="button" class="pm-flink" data-pm-filter-clear="*">Clear all filters</button></div>` : ''}`;
     const legend = `<div class="pm-legend"><span class="pm-label">Priority</span>${LEVEL_LIST.map(([id, text]) => `<span>${priorityIcon(id)}${esc(text)}</span>`).join('')}<span>${priorityIcon('')}No level yet</span><span class="pm-label">Impact</span><span>${segments('high', 'impact')} your call</span><span class="pm-label">Demand</span><span>who asked + evidence</span><span class="pm-label">Effort</span><span>${segments('medium', 'effort')} estimate</span></div>`;
     let content;
     if (!pool.length) content = total ? `<p class="pm-quiet">No topic matches.</p>` : '';
@@ -484,7 +523,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       content = `<div class="pm-wide-wrap"><table class="pm-table pm-topics pm-wide"><thead><tr>${LIST_COLUMNS.map((column) => columnHeader(column, pool)).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${LIST_COLUMNS.length}"><span class="pm-quiet">No topic matches these filters.</span></td></tr>`}</tbody></table></div>
         <div class="pm-narrow"><div class="pm-row"><label class="pm-inline-field">Sort by ${select('data-pm-sort-select aria-label="Sort by"', [['', 'Roadmap order'], ...LIST_COLUMNS.map((column) => [column.key, column.label])], ui.listSort?.key)}</label></div>${groups.map(([name, group]) => (name ? `<p class="pm-group">${esc(name)} · ${group.length}</p>` : '') + group.map(topicCard).join('')).join('') || '<p class="pm-quiet">No topic matches these filters.</p>'}</div>`;
     }
-    return head('All topics', 'Problems, requests, bugs and commitments, in roadmap order: quarter, then priority. Click a column to sort it, ▾ to filter it.', filters(chip('Closed', ui.showClosed, 'data-pm-toggle="closed"'))) + `<div class="pm-body">${ui.creating ? createForm(m) : ''}${emptyNote(total)}${pool.length ? tools + legend : ''}${content}</div>`;
+    return head('All topics', 'Problems, requests, bugs and commitments, in roadmap order: quarter, then priority. Click a column to sort it, ▾ to filter it.', filters(seg('Show closed topics', [['closed', 'Closed']], ui.showClosed ? 'closed' : '', 'data-pm-toggle'))) + `<div class="pm-body">${ui.creating ? createForm(m) : ''}${emptyNote(total)}${pool.length ? tools + legend : ''}${content}</div>`;
   }
 
   function boardScreen(m) {
@@ -493,7 +532,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       const inColumn = list.filter((p) => p.state === id);
       return `<section class="pm-col"><header><span>${text}</span><span>${inColumn.length}</span></header>${inColumn.map((p) => itemCard(p)).join('') || '<span class="pm-caption">—</span>'}</section>`;
     }).join('');
-    return head('Board', 'Every item by the phase of its current step', filters(chip('Closed', ui.showClosed, 'data-pm-toggle="closed"'))) + `<div class="pm-body">${ui.creating ? createForm(m) : ''}<div class="pm-board">${columns}</div></div>`;
+    return head('Board', 'Every item by the phase of its current step', filters(seg('Show closed topics', [['closed', 'Closed']], ui.showClosed ? 'closed' : '', 'data-pm-toggle'))) + `<div class="pm-body">${ui.creating ? createForm(m) : ''}<div class="pm-board">${columns}</div></div>`;
   }
 
   // Matrix: impact against effort, in the manner of the Productboard matrix. A bubble's colour is
@@ -545,14 +584,11 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const goals = new Map(pool.map((p) => [p.ref, goalsOf(m, p)]));
     const goalKeys = [...new Set(pool.flatMap((p) => [...goals.get(p.ref)]))].sort((a, b) => goalName(m, a).localeCompare(goalName(m, b)));
     if (ui.mxGoal && !goalKeys.includes(ui.mxGoal)) ui.mxGoal = '';
-    const products = unique(pool.flatMap((p) => p.products)).sort((a, b) => a.label.localeCompare(b.label));
     const quarters = [...new Set(pool.map((p) => plannedQuarter(p.pm)).filter(Boolean))].sort((a, b) => quarterRank(a) - quarterRank(b));
-    const query = ui.search.trim().toLowerCase();
-    const matches = (p) => (ui.kind === 'all' || p.kind === ui.kind)
+    // The filters dim what they leave out: the matrix keeps every topic in place.
+    const matches = (p) => passes(p, mxPm(p)) && searched(p)
       && (!ui.mxGoal || goals.get(p.ref).has(ui.mxGoal))
-      && (!ui.mxQuarter || (ui.mxQuarter === 'none' ? !plannedQuarter(p.pm) : plannedQuarter(p.pm) === ui.mxQuarter))
-      && (!ui.mxProduct || p.products.some((product) => refOf(product) === ui.mxProduct))
-      && (!query || [p.node.label, p.node.meta?.description, p.pm.why, p.requesters.map((r) => r.label).join(' ')].join(' ').toLowerCase().includes(query));
+      && (!ui.mxQuarter || (ui.mxQuarter === 'none' ? !plannedQuarter(p.pm) : plannedQuarter(p.pm) === ui.mxQuarter));
     const ordered = (list) => [...list].sort((a, b) => Number(matches(b)) - Number(matches(a)) || levelRank(mxPm(a)) - levelRank(mxPm(b)) || demandOf(b) - demandOf(a));
     const placed = pool.filter((p) => mxPlaced(mxPm(p))), waiting = ordered(pool.filter((p) => !mxPlaced(mxPm(p))));
     const perCell = root.clientWidth && root.clientWidth < 760 ? 4 : 3;
@@ -569,8 +605,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const tools = `<div class="pm-row pm-mx-tools">
         <label class="pm-mx-goal"><span class="pm-prio pm-mx-goal-icon" aria-hidden="true">${TARGET(false)}</span><select data-pm-mx-goal aria-label="Goal">${option('', 'All goals', ui.mxGoal)}${goalKeys.map((key) => option(key, goalName(m, key), ui.mxGoal)).join('')}</select></label>
         <label class="pm-inline-field">Quarter <select data-pm-mx-quarter>${option('', 'All', ui.mxQuarter)}${quarters.map((q) => option(q, q === currentQuarter() ? `${shortQuarter(q)} · now` : shortQuarter(q), ui.mxQuarter)).join('')}${option('none', 'Not planned', ui.mxQuarter)}</select></label>
-        ${products.length ? `<label class="pm-inline-field">Product <select data-pm-mx-product>${option('', 'All', ui.mxProduct)}${products.map((product) => option(refOf(product), product.label, ui.mxProduct)).join('')}</select></label>` : ''}
-        <span class="pm-inline-field">Colour ${chip('Priority', ui.mxColour !== 'type', 'data-pm-mx-colour="priority"')}${chip('Type', ui.mxColour === 'type', 'data-pm-mx-colour="type"')}</span></div>`;
+        <span class="pm-inline-field">Colour ${seg('Colour', [['priority', 'Priority'], ['type', 'Type']], ui.mxColour === 'type' ? 'type' : 'priority', 'data-pm-mx-colour')}</span></div>`;
     const swatch = (cls, size = 12, dashed) => `<i class="pm-mx-swatch ${cls}" style="--d:${size}px"${dashed ? ' data-dashed' : ''}></i>`;
     const legend = `<div class="pm-legend pm-mx-legend"><span class="pm-label">Colour</span>${ui.mxColour === 'type'
       ? TYPES.map(([id, text]) => `<span>${swatch(`pm-mx-${id}`)}${esc(text)}</span>`).join('')
@@ -659,57 +694,310 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     win.clearTimeout(mxToastTimer);
     if (undo) mxToastTimer = win.setTimeout(() => { ui.mxUndo = undefined; root.querySelector('.pm-mx-toast')?.remove(); }, 8000);
     render(true);
-    void setFields(ref, change).then(() => { if (ui.error) { ui.mxPending.delete(ref); ui.mxUndo = undefined; render(true); } });
+    whenFree(() => void setFields(ref, change).then(() => { if (ui.error) { ui.mxPending.delete(ref); ui.mxUndo = undefined; render(true); } }));
   }
 
-  /** Roadmap entries: open work items and, from before work items existed, solutions placed on the roadmap. */
+  // Roadmap: two views of one plan with the same grouping, sort, colour and filters. Quarters is a
+  // board (a column per quarter, a lane per group) against a capacity; Timeline draws the planned
+  // dates as bars to move and stretch. The quarter always follows the end date.
+  const RM_SORTS = [['rank', 'Your order'], ['due', 'Deadline'], ['start', 'Start date'], ['effort', 'Effort, smallest first'], ['demand', 'Demand, highest first']];
+  const RM_WEEKS = { low: 2, medium: 4, high: 8, very_high: 12 };
+  const rmPm = (entry) => ({ ...entry.pm, ...(ui.rmPending.get(entry.ref)?.change || {}) });
+  const addDays = (iso, n) => { const date = new Date(`${iso}T00:00:00Z`); date.setUTCDate(date.getUTCDate() + n); return date.toISOString().slice(0, 10); };
+  const daysBetween = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000);
+  const isQuarter = (q) => /^\d{4}-Q[1-4]$/.test(q || '');
+  const quarterStart = (q) => `${q.slice(0, 4)}-${String((Number(q.slice(6)) - 1) * 3 + 1).padStart(2, '0')}-01`;
+  const quarterEnd = (q) => new Date(Date.UTC(Number(q.slice(0, 4)), Number(q.slice(6)) * 3, 0)).toISOString().slice(0, 10);
+  const shortDay = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const shortTitle = (text) => text.length > 40 ? `${text.slice(0, 39)}…` : text;
+  /** Planned dates moved into a quarter, keeping their length: they end in it (same rule as the CLI). */
+  function datesInQuarter(start, end, q) {
+    const length = Math.max(0, daysBetween(start, end)), last = quarterEnd(q), later = addDays(quarterStart(q), length);
+    const to = last < end ? last : later < last ? later : last;
+    return { start: addDays(to, -length), end: to };
+  }
+
+  /** Roadmap entries: open work items and, from before work items existed, solutions placed on the roadmap. Before the filters. */
   function roadmapEntries(m) {
-    const open = items(m, { closed: false }).filter((p) => p.pm.workflow && !(p.kind === 'feature_request' && p.pm.route !== 'small_change' && !plannedQuarter(p.pm)));
+    const open = allItems(m, { closed: false }).filter((p) => p.pm.workflow && !(p.kind === 'feature_request' && p.pm.route !== 'small_change' && !plannedQuarter(p.pm)));
     const legacy = m.nodes.filter((node) => SOLUTION_KINDS.has(kindOf(node)) && plannedQuarter(pmOf(node)) && node.status !== 'archived').map((node) => ({ node, kind: kindOf(node), ref: refOf(node), pm: pmOf(node), legacy: true }));
     return [...open, ...legacy];
   }
-  const rankOf = (entry) => Number.isInteger(entry.pm.rank) ? entry.pm.rank : 1e6;
-  const levelIndex = (entry) => entry.pm.level ? Number(entry.pm.level.slice(1)) : 5;
-  /** The roadmap column of an entry: a past quarter shows in the current one, a far one in Later. */
-  function columnOf(entry) {
-    const q = plannedQuarter(entry.pm), current = currentQuarter(), last = shiftQuarter(current, 3);
-    if (!q) return undefined;
-    if (q === 'later' || q > last) return 'later';
+  /** The board column of an entry: a past quarter shows in the current one, a far one in Later. */
+  function rmColumn(pm) {
+    const q = plannedQuarter(pm), current = currentQuarter();
+    if (!q) return '';
+    if (q === 'later' || q > shiftQuarter(current, 3)) return 'later';
     return q < current ? current : q;
   }
-  const byLevel = (list) => [...list].sort((a, b) => levelIndex(a) - levelIndex(b) || rankOf(a) - rankOf(b) || a.node.label.localeCompare(b.node.label));
+  const rmRank = (pm) => Number.isInteger(pm.rank) ? pm.rank : 1e6;
+  const rmDemand = (entry) => (entry.requesters?.length || 0) + (entry.evidence?.length || 0);
+  const rmAfterDue = (entry, pm) => { const due = entry.row?.dueDay, q = plannedQuarter(pm); return Boolean(due && (pm.end ? pm.end > due : isQuarter(q) && q > quarterOf(due))); };
+  const rmColour = (entry, pm) => ui.rmColour === 'type' ? `pm-mx-${WORK_KINDS.has(entry.kind) ? entry.kind : 'none'}` : `pm-mx-${pm.level || 'none'}`;
+  const RM_GROUPS = {
+    level: { name: 'priority level', lanes: () => [...LEVEL_LIST.map(([id, text]) => [id, text]), ['', 'No level yet']], key: (entry, pm) => pm.level || '', head: (key) => priorityIcon(key), keepEmpty: true },
+    product: { name: 'product', lanes: () => [...productChoices(), ['', 'No product']], key: (entry) => (entry.products || [])[0] ? refOf(entry.products[0]) : '', head: () => '' },
+    type: { name: 'type', lanes: () => [...TYPES.map(([id, , many]) => [id, many]), ['solution', 'Solutions']], key: (entry) => WORK_KINDS.has(entry.kind) ? entry.kind : 'solution', head: (key) => key === 'solution' ? '' : `<span class="pm-sq pm-sq-${key}"></span>` }
+  };
+  const rmGroup = () => RM_GROUPS[ui.rmGroup] || RM_GROUPS.level;
+  const rmLaneOf = (entry) => rmGroup().key(entry, rmPm(entry));
+  function rmLanes(list) {
+    const group = rmGroup(), keys = new Set(list.map(rmLaneOf));
+    let lanes = group.lanes();
+    if (ui.rmGroup === 'product') {
+      // Every product of the topics shown, by name, then the topics without one.
+      const names = new Map(lanes.filter(([key]) => key));
+      for (const entry of list) { const product = (entry.products || [])[0]; if (product && !names.has(refOf(product))) names.set(refOf(product), product.label); }
+      lanes = [...[...names].sort((a, b) => String(a[1]).localeCompare(String(b[1]))), ['', 'No product']];
+    }
+    return lanes.filter(([key]) => (group.keepEmpty && key !== 'solution') || keys.has(key));
+  }
+  /** Inside a cell or a group: your order is the level, then the order you gave; the other sorts come first. */
+  function rmSorted(list) {
+    const first = {
+      due: (entry) => entry.row?.dueDay || '9999',
+      start: (entry, pm) => pm.start || (isQuarter(plannedQuarter(pm)) ? quarterStart(plannedQuarter(pm)) : '9999'),
+      effort: (entry, pm) => LEVEL_POINTS[pm.effort] || 9,
+      demand: (entry) => -rmDemand(entry)
+    }[ui.rmSort];
+    return list.map((entry) => { const pm = rmPm(entry); return [entry, [...(first ? [first(entry, pm)] : []), levelRank(pm), rmRank(pm)]]; })
+      .sort(([a, x], [b, y]) => { for (let i = 0; i < x.length; i += 1) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; return a.node.label.localeCompare(b.node.label); })
+      .map(([entry]) => entry);
+  }
+  const rmManual = () => ui.rmGroup === 'level' && ui.rmSort === 'rank';
+  /** A planned quarter in the order the agent follows: the level, then your order. */
+  const rmQuarterList = (entries, q, skip) => entries.filter((entry) => !entry.legacy && entry.ref !== skip && plannedQuarter(rmPm(entry)) === q)
+    .sort((a, b) => levelRank(rmPm(a)) - levelRank(rmPm(b)) || rmRank(rmPm(a)) - rmRank(rmPm(b)) || a.node.label.localeCompare(b.node.label));
+  /** Where an item goes in a quarter: before the one it was dropped on, else after the topics of its level. */
+  function rmOrderWith(entries, entry, q, level, before) {
+    const list = rmQuarterList(entries, q, entry.ref);
+    let at = before ? list.findIndex((other) => other.ref === before) : -1;
+    if (at < 0) { at = list.findIndex((other) => levelRank(rmPm(other)) > levelRank({ level })); if (at < 0) at = list.length; }
+    list.splice(at, 0, entry);
+    return list.map((other) => other.ref);
+  }
+
+  function rmCard(entry) {
+    const pm = rmPm(entry), q = plannedQuarter(pm), column = rmColumn(pm), row = entry.row;
+    const from = q && column !== q ? `<span class="pm-rm-from">${esc(q < currentQuarter() ? `From ${shortQuarter(q)}` : shortQuarter(q))}</span>` : '';
+    const due = row?.due ? `<span class="pm-rm-due${rmAfterDue(entry, pm) ? ' pm-rm-late' : ''}" title="${esc(rmAfterDue(entry, pm) ? 'Deadline · planned after it' : 'Deadline')}">⚑ ${esc(row.dueKind === 'exact' && row.dueDay ? shortDay(row.dueDay) : dueText(row.due))}</span>` : '';
+    const dates = pm.start && pm.end ? `<span class="pm-rm-dates">${esc(shortDay(pm.start))} → ${esc(shortDay(pm.end))}</span>` : '';
+    const people = (entry.requesters || []).length ? `<span class="pm-people">${entry.requesters.slice(0, 2).map((person) => `<span class="pm-person pm-c-${personColour(person.label)}" title="${esc(person.label)}">${esc(initials(person.label))}</span>`).join('')}</span>` : '';
+    const flash = ui.rmFlash === entry.ref ? ' pm-rm-flash' : '';
+    if (entry.legacy) return `<button type="button" class="pm-rm-card pm-rm-legacy ${rmColour(entry, pm)}" data-pm-node="${esc(entry.node.id)}"><span class="pm-rm-title">${esc(entry.node.label)}</span><span class="pm-rm-foot"><span>${esc(KIND_LABELS[entry.kind] || entry.kind)}, planned before topics</span>${from}</span></button>`;
+    const name = `${entry.node.label} · ${typeLabel(entry.kind)} · ${shortQuarter(q)} · ${pm.level ? label(LEVEL_LIST, pm.level) : 'no level'}`;
+    return `<div class="pm-rm-card ${rmColour(entry, pm)}${flash}" data-rm-ref="${esc(entry.ref)}" data-pm-open="${esc(entry.ref)}" tabindex="0" role="button" aria-label="${esc(name)}. Drag it, or use the arrow keys, to plan it.">
+      <span class="pm-rm-title">${esc(entry.node.label)}</span>
+      <span class="pm-rm-foot"><span class="pm-sq pm-sq-${esc(entry.kind)}" title="${esc(typeLabel(entry.kind))}"></span>${segments(pm.effort, 'effort')}<span title="Demand: who asked + evidence">◔ ${rmDemand(entry)}</span>${due}${dates}${from}${people}</span></div>`;
+  }
+
+  function rmQuarters(m, entries, shown) {
+    const current = currentQuarter(), group = rmGroup(), columns = ['', ...quarterChoices(), 'later'];
+    const open = allItems(m, { closed: false });
+    let html = `<div class="pm-rm-wrap" data-pm-keep-x="rm-board"><div class="pm-rm-board" style="--cols:${columns.length}"><div class="pm-rm-corner"></div>`;
+    for (const q of columns) {
+      const all = entries.filter((entry) => rmColumn(rmPm(entry)) === q), inView = shown.filter((entry) => rmColumn(rmPm(entry)) === q);
+      const name = q === current ? `${shortQuarter(q)} · now` : shortQuarter(q);
+      let load = `<span class="pm-rm-load"><span>${q ? 'No dates yet' : 'Drag into a quarter to plan it'}</span></span>`;
+      if (isQuarter(q)) {
+        const points = all.reduce((sum, entry) => sum + (EFFORT_POINTS[rmPm(entry).effort] || 0), 0), unsized = all.filter((entry) => !entry.legacy && !rmPm(entry).effort).length, cap = ui.work?.capacity?.[q];
+        const control = ui.rmCapEdit === q
+          ? `<form class="pm-rm-capform" data-pm-form="capacity" data-pm-quarter="${esc(q)}"><input type="number" name="points" min="1" max="1000" step="1" value="${esc(cap || '')}" aria-label="${esc(`Capacity of ${name}, in effort points`)}" placeholder="pts"><button type="submit" class="pm-rm-capok">Set</button></form>`
+          : `<button type="button" class="pm-rm-cap" data-pm-rm-cap="${esc(q)}" title="Your capacity for the quarter, in effort points: low 1, medium 2, high 3, very high 5">${cap ? `${cap} pts` : 'set a capacity'}</button>`;
+        load = `<span class="pm-rm-load${cap && points > cap ? ' pm-rm-over' : ''}"><span>Effort <b>${points}</b>${cap || ui.rmCapEdit === q ? ' of ' : ' pts · '}${control}</span>${cap ? `<span class="pm-rm-track"><i style="width:${Math.min(100, Math.round(points / cap * 100))}%"></i></span>` : ''}${unsized ? `<small>${esc(plural(unsized, 'topic', 'topics'))} not sized</small>` : ''}</span>`;
+      }
+      // Deadlines falling in this quarter for open topics planned elsewhere, or not planned.
+      const elsewhere = isQuarter(q) ? open.filter((p) => p.row?.dueDay && quarterOf(p.row.dueDay) === q && rmColumn(rmPm(p)) !== q) : [];
+      const warn = elsewhere.length ? `<span class="pm-rm-warn" title="${esc(elsewhere.map((p) => `${p.node.label} (${shortQuarter(plannedQuarter(rmPm(p)))})`).join('\n'))}">⚑ ${esc(plural(elsewhere.length, 'deadline', 'deadlines'))} planned elsewhere</span>` : '';
+      html += `<div class="pm-rm-colhead${q === current ? ' pm-rm-now' : ''}${!q ? ' pm-rm-backlog' : ''}" data-rm-col="${esc(q)}"><span class="pm-rm-name">${esc(name)}<small>${inView.length}${inView.length !== all.length ? ` of ${all.length}` : ''}</small></span>${load}${warn}</div>`;
+    }
+    for (const [key, name] of rmLanes(shown)) {
+      const inLane = shown.filter((entry) => rmLaneOf(entry) === key);
+      html += `<div class="pm-rm-lanehead"><span>${group.head(key)}<span>${esc(name).replace(' · ', '<br>')}</span></span><small>${esc(plural(inLane.length, 'topic', 'topics'))}</small></div>`;
+      for (const q of columns) {
+        const cell = rmSorted(inLane.filter((entry) => rmColumn(rmPm(entry)) === q));
+        html += `<div class="pm-rm-cell${q === current ? ' pm-rm-now' : ''}${!q ? ' pm-rm-backlog' : ''}" data-rm-cell="${esc(q)}|${esc(key)}">${cell.map(rmCard).join('')}</div>`;
+      }
+    }
+    const lanes = ui.rmGroup === 'level' ? 'Drag a card to another quarter, or to another priority lane to change its level' : `Drag a card to another quarter: its lane is its ${group.name}, so it stays in it`;
+    const order = rmManual() ? 'the order in a cell is your order, the one the agent follows' : ui.rmSort === 'rank' ? 'cells show your order; group by Priority to change it by hand' : `cells are sorted by ${label(RM_SORTS, ui.rmSort).toLowerCase()}: choose “Your order” and group by Priority to order by hand`;
+    return `${html}</div></div><p class="pm-rm-note">${esc(lanes)}; ${esc(order)}. A card dropped in Not planned leaves the roadmap. ⚑ is the deadline, in red when the topic is planned after it. Click a capacity to change it; the effort counts every topic of the quarter, filtered or not. With the keyboard: ← → change the quarter${rmManual() ? ', ↑ ↓ the order' : ''}, Enter opens.</p>`;
+  }
+
+  /** A bar: the planned dates, or the whole quarter (dashed) when it has none yet. */
+  function rmBarOf(pm) {
+    const q = plannedQuarter(pm);
+    if (pm.start && pm.end) return { s: pm.start, e: pm.end, dated: true };
+    return isQuarter(q) ? { s: quarterStart(q), e: quarterEnd(q), dated: false } : undefined;
+  }
+  function rmTimeline(m, entries, shown) {
+    const current = currentQuarter(), group = rmGroup(), ppd = ui.rmZoom === 'quarters' ? 2.6 : 6, today = todayIso();
+    const planned = shown.filter((entry) => !entry.legacy && rmBarOf(rmPm(entry)));
+    // From the current quarter (or the earliest bar, up to a year back) to three quarters ahead (or the latest bar): twelve quarters at most.
+    let first = current, last = shiftQuarter(current, 3);
+    for (const entry of planned) { const bar = rmBarOf(rmPm(entry)); if (quarterOf(bar.s) < first) first = quarterOf(bar.s); if (quarterOf(bar.e) > last) last = quarterOf(bar.e); }
+    if (first < shiftQuarter(current, -4)) first = shiftQuarter(current, -4);
+    if (last > shiftQuarter(first, 11)) last = shiftQuarter(first, 11);
+    const from = quarterStart(first), to = quarterEnd(last), x = (iso) => daysBetween(from, iso) * ppd, width = (daysBetween(from, to) + 1) * ppd;
+    let head = '', lines = '';
+    for (let q = first; q <= last; q = shiftQuarter(q, 1)) {
+      const left = x(quarterStart(q)), size = (daysBetween(quarterStart(q), quarterEnd(q)) + 1) * ppd;
+      head += `<span class="pm-rm-q${q === current ? ' pm-rm-qnow' : ''}" style="left:${left}px;width:${size}px"><span class="pm-rm-stick">${esc(shortQuarter(q))}${q === current ? ' · now' : ''}</span></span>`;
+      lines += `<span class="pm-rm-gl pm-rm-glq" style="left:${left}px"></span>${q === current ? `<span class="pm-rm-shade" style="left:${left}px;width:${size}px"></span>` : ''}`;
+      for (let month = 0; month < 3; month += 1) {
+        const day = new Date(Date.UTC(Number(q.slice(0, 4)), (Number(q.slice(6)) - 1) * 3 + month, 1)), iso = day.toISOString().slice(0, 10);
+        head += `<span class="pm-rm-mo" style="left:${x(iso)}px">${esc(day.toLocaleDateString('en-GB', { month: ui.rmZoom === 'quarters' ? 'narrow' : 'short', timeZone: 'UTC' }))}</span>`;
+        if (month) lines += `<span class="pm-rm-gl" style="left:${x(iso)}px"></span>`;
+      }
+    }
+    let names = '<div class="pm-rm-tlhead"><span class="pm-caps">Topic</span></div>', rows = '';
+    for (const [key, name] of rmLanes(planned)) {
+      const list = rmSorted(planned.filter((entry) => rmLaneOf(entry) === key));
+      if (!list.length) continue;
+      names += `<div class="pm-rm-grp">${group.head(key)}<span>${esc(name)} · ${list.length}</span></div>`;
+      rows += '<div class="pm-rm-grp"></div>';
+      for (const entry of list) {
+        const pm = rmPm(entry), bar = rmBarOf(pm), due = entry.row?.dueDay, after = rmAfterDue(entry, pm);
+        const long = (daysBetween(bar.s, bar.e) + 1) * ppd, late = after && pm.end ? Math.min(daysBetween(due, pm.end) * ppd, long) : 0;
+        const text = bar.dated ? entry.node.label : `${entry.node.label} · ${shortQuarter(plannedQuarter(pm))}, no dates yet`;
+        names += `<div class="pm-rm-row" data-rm-row="${esc(entry.ref)}"><span class="pm-sq pm-sq-${esc(entry.kind)}" title="${esc(typeLabel(entry.kind))}"></span><button type="button" class="vp-link vp-link--small pm-left" data-pm-open="${esc(entry.ref)}" title="${esc(entry.node.label)}">${esc(entry.node.label)}</button>${ui.rmGroup === 'level' ? '' : priorityIcon(pm.level)}</div>`;
+        rows += `<div class="pm-rm-lane" data-rm-row="${esc(entry.ref)}"><div class="pm-rm-bar ${rmColour(entry, pm)}${bar.dated ? '' : ' pm-rm-qonly'}${late ? ' pm-rm-barlate' : ''}${ui.rmFlash === entry.ref ? ' pm-rm-flash' : ''}" data-rm-bar="${esc(entry.ref)}" data-pm-open="${esc(entry.ref)}" data-s="${bar.s}" data-e="${bar.e}" tabindex="0" role="button" aria-label="${esc(`${entry.node.label}: ${bar.dated ? `${shortDay(bar.s)} to ${shortDay(bar.e)}` : `${shortQuarter(plannedQuarter(pm))}, no dates yet`}. Drag it or stretch its edges; with the keyboard, ← → move it and Shift + ← → change its end.`)}" style="left:${x(bar.s)}px;width:${Math.max(16, long)}px;--late:${late}px"><span class="pm-rm-h pm-rm-hs" data-rm-h="l"></span><span class="pm-rm-bartext">${esc(text)}</span><span class="pm-rm-h pm-rm-he" data-rm-h="r"></span></div>${due && due >= from && due <= to ? `<span class="pm-rm-deadline" style="left:${x(due)}px" title="${esc(`Deadline ${dueText(entry.row.due)}${after ? ' · planned after it' : ''}`)}"></span>` : ''}</div>`;
+      }
+    }
+    if (!rows) rows = '<p class="pm-quiet pm-rm-empty">Nothing planned in a quarter yet: drag a topic from below onto the timeline.</p>';
+    const tray = rmSorted(shown.filter((entry) => !entry.legacy && !rmBarOf(rmPm(entry))));
+    return `<div class="pm-rm-tl"><div class="pm-rm-names">${names}</div>
+      <div class="pm-rm-scroll" data-rm-scroll data-pm-keep-x="rm-tl-${ui.rmZoom}"><div class="pm-rm-canvas" data-rm-canvas data-from="${from}" data-ppd="${ppd}" style="width:${width}px"><div class="pm-rm-tlhead">${head}</div>${lines}${today >= from && today <= to ? `<span class="pm-rm-today" style="left:${x(today)}px"><b>Today</b></span>` : ''}${rows}</div></div></div>
+      <div class="pm-rm-tray"><p><b>Not planned or later · ${tray.length}</b> Drag one onto the timeline: it gets dates (their length from its effort) and the quarter they end in.</p>${tray.map((entry) => `<button type="button" class="pm-rm-chip" data-rm-chip="${esc(entry.ref)}" data-pm-open="${esc(entry.ref)}"><span class="pm-sq pm-sq-${esc(entry.kind)}"></span><span>${esc(entry.node.label)}</span></button>`).join('')}</div>
+      <p class="pm-rm-note">Drag a bar to move it, stretch an edge to change its start or its end (by day in Months, by week in Quarters). The quarter follows the end date. A dashed bar is planned in a quarter without dates yet: drag or stretch it to give it dates. ◆ is the deadline; the part of a bar after it turns red.</p>`;
+  }
 
   function roadmapScreen(m) {
-    const entries = roadmapEntries(m), current = currentQuarter();
-    const columns = [...quarterChoices(), 'later'].map((column) => {
-      const inColumn = byLevel(entries.filter((entry) => columnOf(entry) === column));
-      const points = inColumn.reduce((sum, entry) => sum + (EFFORT_POINTS[entry.pm.effort] || 0), 0), unsized = inColumn.filter((entry) => !entry.pm.effort).length;
-      // Deadlines falling in this quarter for items planned elsewhere, or not planned.
-      const missing = column === 'later' ? [] : items(m, { closed: false }).filter((p) => p.row?.dueDay && quarterOf(p.row.dueDay) === column && columnOf(p) !== column);
-      let lastLevel = null;
-      const cards = inColumn.map((entry) => {
-        const level = entry.pm.level || '';
-        const group = level !== lastLevel ? `<span class="pm-level-head">${esc(level ? label(LEVEL_LIST, level) : 'No level yet')}</span>` : '';
-        lastLevel = level;
-        const sameLevel = inColumn.filter((other) => (other.pm.level || '') === level);
-        const position = sameLevel.indexOf(entry);
-        const moves = `<div class="pm-row">${btn('↑', 'tertiary', `data-pm-rank="${esc(column)}|${esc(entry.ref)}|-1" aria-label="Move up"${position === 0 ? ' disabled' : ''}`)}${btn('↓', 'tertiary', `data-pm-rank="${esc(column)}|${esc(entry.ref)}|1" aria-label="Move down"${position === sameLevel.length - 1 ? ' disabled' : ''}`)}${select(`data-pm-level-ref="${esc(entry.ref)}" aria-label="Priority level"`, LEVEL_LIST, entry.pm.level, 'Level…')}${select(`data-pm-quarter-ref="${esc(entry.ref)}" aria-label="Quarter"`, [...quarterChoices(), 'later'].map((id) => [id, quarterName(id)]), plannedQuarter(entry.pm), 'Not planned')}</div>`;
-        const past = plannedQuarter(entry.pm) && plannedQuarter(entry.pm) !== 'later' && plannedQuarter(entry.pm) < current ? sticker(`From ${quarterName(plannedQuarter(entry.pm))}`, 'warning') : '';
-        const far = column === 'later' && plannedQuarter(entry.pm) !== 'later' ? sticker(quarterName(plannedQuarter(entry.pm)), 'quiet') : '';
-        if (entry.legacy) return `${group}<article class="pm-card"><div class="pm-row">${sticker(KIND_LABELS[entry.kind] || entry.kind, 'quiet')}${past}${far}</div><button type="button" class="vp-link vp-link--small pm-left pm-title" data-pm-node="${esc(entry.node.id)}">${esc(entry.node.label)}</button>${moves}</article>`;
-        return `${group}<article class="pm-card"><div class="pm-row">${typeSticker(entry.kind)}${stateSticker(entry)}${dueSticker(entry.row)}${entry.row?.plannedAfterDue ? sticker('After its deadline', 'negative') : ''}${past}${far}</div><button type="button" class="vp-link vp-link--small pm-left pm-title" data-pm-open="${esc(entry.ref)}">${esc(entry.node.label)}</button>${entry.pm.effort ? `<span class="pm-caption">Effort ${esc(label(LEVELS, entry.pm.effort).toLowerCase())}</span>` : ''}${moves}</article>`;
-      }).join('');
-      const name = column === current ? `${quarterName(column)} · now` : quarterName(column);
-      return `<section class="pm-col" data-pm-column="${esc(column)}"><header><span>${esc(name)}</span><span>${inColumn.length}</span></header>
-        <span class="pm-caption">${inColumn.length ? `Effort ${points} pts${unsized ? ` · ${plural(unsized, 'item', 'items')} not sized` : ''}` : 'Nothing planned'}</span>
-        ${missing.length ? `<div class="pm-alert">${esc(plural(missing.length, 'deadline falls', 'deadlines fall'))} in this quarter for work planned elsewhere: ${missing.map((p) => `<button type="button" class="vp-link vp-link--small" data-pm-open="${esc(p.ref)}">${esc(p.node.label)}</button>`).join(', ')}</div>` : ''}
-        ${cards || '<span class="pm-caption">—</span>'}</section>`;
-    }).join('');
-    const unplanned = entries.filter((entry) => !entry.legacy && !plannedQuarter(entry.pm));
-    return head('Roadmap', 'What you plan each quarter, by priority level. Deadlines and effort help you decide; the order inside a level is yours.', filters()) +
-      `<div class="pm-body">${ui.creating ? createForm(m) : ''}${agent('Plan an item in a quarter and give it a level (P1 critical to P4 low); move it up or down inside its level. The agent follows this order when you ask what to do next. Ask it to help prepare a quarter: it shows the load, the deadlines and what is not planned.')}
-      <div class="pm-board">${columns}</div>
-      ${unplanned.length ? `<p class="pm-group">Not planned · ${unplanned.length}</p>${unplanned.map((p) => `<div class="pm-line"><button type="button" class="vp-link vp-link--small pm-left" data-pm-open="${esc(p.ref)}">${esc(`${typeLabel(p.kind)} · ${p.node.label}`)}</button><div class="pm-row">${levelSticker(p.pm.level)}${dueSticker(p.row)}${select(`data-pm-quarter-ref="${esc(p.ref)}" aria-label="Quarter"`, [...quarterChoices(), 'later'].map((id) => [id, quarterName(id)]), undefined, 'Plan…')}</div></div>`).join('')}` : ''}</div>`;
+    const entries = roadmapEntries(m), now = Date.now();
+    // A move is shown at once; it is forgotten when the memory says the same (or after 20 seconds).
+    for (const [ref, pending] of ui.rmPending) {
+      const entry = entries.find((candidate) => candidate.ref === ref);
+      const settled = entry && Object.entries(pending.change).every(([key, value]) => (key === 'quarter' ? plannedQuarter(entry.pm) ?? null : entry.pm[key] ?? null) === (value ?? null));
+      if (!entry || settled || now - pending.at > 20000) ui.rmPending.delete(ref);
+    }
+    const shown = entries.filter((entry) => passes(entry, rmPm(entry)) && searched(entry));
+    const views = `<div class="pm-rm-views" role="tablist" aria-label="Roadmap view">${[['quarters', '▦ Quarters'], ['timeline', '▤ Timeline']].map(([id, text]) => `<button type="button" class="pm-rm-view" role="tab" data-pm-rm-view="${id}" aria-selected="${ui.rmView === id}">${text}</button>`).join('')}</div>`;
+    const lead = `<span class="pm-inline-field">Group by ${seg('Group by', [['level', 'Priority'], ['product', 'Product'], ['type', 'Type']], ui.rmGroup, 'data-pm-rm-group')}</span>
+      <label class="pm-inline-field">Sort ${select('class="pm-sel" data-vp-native data-pm-rm-sort aria-label="Sort"', RM_SORTS, ui.rmSort)}</label>
+      <span class="pm-inline-field">Colour ${seg('Colour', [['priority', 'Priority'], ['type', 'Type']], ui.rmColour === 'type' ? 'type' : 'priority', 'data-pm-rm-colour')}</span>`;
+    const zoom = ui.rmView === 'timeline' ? `<span class="pm-inline-field">Zoom ${seg('Zoom', [['months', 'Months'], ['quarters', 'Quarters']], ui.rmZoom === 'quarters' ? 'quarters' : 'months', 'data-pm-rm-zoom')}</span>` : '';
+    const swatch = (cls, dashed) => `<i class="pm-rm-sw ${cls}"${dashed ? ' data-dashed' : ''}></i>`;
+    const colours = ui.rmColour === 'type'
+      ? TYPES.map(([id, text]) => `<span>${swatch(`pm-mx-${id}`)}${esc(text)}</span>`).join('')
+      : `${LEVEL_LIST.map(([id, text]) => `<span>${swatch(`pm-mx-${id}`)}${esc(text)}</span>`).join('')}<span>${swatch('pm-mx-none', true)}No level yet</span>`;
+    const legend = `<div class="pm-rm-legend"><span class="pm-caps">Colour</span>${colours}${ui.rmView === 'timeline'
+      ? `<span class="pm-caps">Bar</span><span>${swatch('pm-mx-none pm-rm-swq', true)}quarter, no dates</span><span><i class="pm-rm-dl" aria-hidden="true"></i>deadline</span>`
+      : `<span class="pm-caps">Card</span><span>${segments('medium', 'effort')} effort</span><span>◔ demand</span><span>⚑ deadline</span>`}</div>`;
+    const toast = ui.rmUndo ? `<div class="pm-mx-toast" role="status"><span>${esc(ui.rmUndo.text)}</span><button type="button" class="pm-mx-undo" data-pm-rm-undo>Undo</button></div>` : '';
+    const sub = ui.rmView === 'timeline'
+      ? 'When each topic starts and ends. Drag a bar to move it, stretch its edges to refine the dates; the quarter follows the end date.'
+      : 'What you plan each quarter, against your capacity. Drag a card to another quarter or level. Grouping, sort and filters are the same in both views.';
+    // As in the mockup: the view switch on the right of the title, then one toolbar for both views.
+    return `<header class="pm-head"><div class="pm-rm-top"><div><h1>Roadmap</h1><p>${esc(sub)}</p></div>${views}</div>${filters('', { lead, tail: zoom })}</header>` +
+      `<div class="pm-body">${ui.creating ? createForm(m) : ''}${legend}${ui.rmView === 'timeline' ? rmTimeline(m, entries, shown) : rmQuarters(m, entries, shown)}${toast}</div>`;
+  }
+
+  /** Shows a move at once, saves it (fields, then the order of the quarter) and offers to undo it. */
+  let rmToastTimer;
+  function rmCommit(ref, fields, reorder, undo) {
+    const at = Date.now();
+    ui.rmPending.set(ref, { change: { ...(ui.rmPending.get(ref)?.change || {}), ...fields, ...(reorder ? { rank: reorder.order.indexOf(ref) } : {}) }, at });
+    if (reorder) reorder.order.forEach((other, rank) => { if (other !== ref) ui.rmPending.set(other, { change: { ...(ui.rmPending.get(other)?.change || {}), rank }, at }); });
+    ui.rmUndo = undo; ui.rmFlash = ref; ui.rmFocus = ref; ui.mxPinned = undefined;
+    win.clearTimeout(rmToastTimer);
+    if (undo) rmToastTimer = win.setTimeout(() => { ui.rmUndo = undefined; root.querySelector('.pm-mx-toast')?.remove(); }, 8000);
+    render(true);
+    const step = reorder ? () => api('reorder', reorder) : undefined;
+    whenFree(() => {
+      const saved = Object.keys(fields).length ? setFields(ref, fields, step) : run('reorder', reorder);
+      void saved.then(() => { if (ui.error) { ui.rmPending.clear(); ui.rmUndo = undefined; render(true); } });
+    });
+  }
+
+  /** Plans a card in a board cell: its quarter, its level when grouped by priority, and its place. */
+  function rmPlace(ref, column, lane, beforeRef) {
+    const entries = roadmapEntries(model()), entry = entries.find((candidate) => candidate.ref === ref);
+    if (!entry || entry.legacy) return;
+    const pm = rmPm(entry), q = plannedQuarter(pm) || '', manual = rmManual(), change = {}, texts = [];
+    let quarter = q;
+    if (column !== rmColumn(pm)) quarter = column;
+    // Ordered by hand in the current quarter while still planned in a past one: it joins the current one.
+    else if (manual && isQuarter(column) && q !== column) quarter = column;
+    if (quarter !== q) {
+      change.quarter = quarter || null;
+      texts.push(`${shortQuarter(q)} → ${shortQuarter(quarter)}`);
+      if (pm.start && pm.end) Object.assign(change, isQuarter(quarter) ? (quarterOf(pm.end) === quarter ? {} : datesInQuarter(pm.start, pm.end, quarter)) : { start: null, end: null });
+      if (!quarter) change.rank = null;
+    }
+    if (ui.rmGroup === 'level' && (pm.level || '') !== lane) {
+      change.level = lane || null;
+      texts.push(`${pm.level ? pm.level.toUpperCase() : 'no level'} → ${lane ? lane.toUpperCase() : 'no level'}`);
+    }
+    const target = quarter;
+    const level = change.level !== undefined ? change.level || '' : pm.level || '';
+    let reorder, previous;
+    // A far quarter shown in Later keeps its quarter: it is only ordered once planned in later.
+    if (target && (target !== 'later' || q === 'later') && (change.quarter !== undefined || change.level !== undefined || manual)) {
+      const order = rmOrderWith(entries, entry, target, level, manual ? beforeRef : undefined);
+      previous = rmQuarterList(entries, target).map((other) => other.ref);
+      if (change.quarter !== undefined || change.level !== undefined || order.join() !== previous.join()) reorder = { quarter: target, order };
+    }
+    if (!Object.keys(change).length && !reorder) { render(true); return; }
+    const before = Object.fromEntries(Object.keys(change).map((key) => [key, key === 'quarter' ? q || null : pm[key] ?? null]));
+    // Undo: back to the old quarter at its old rank, or the old order of the same quarter.
+    const sameQuarter = change.quarter === undefined && reorder;
+    if (!sameQuarter && Number.isInteger(pm.rank)) before.rank = pm.rank;
+    const fields = { ...change };
+    if (reorder) delete fields.rank;
+    rmCommit(ref, fields, reorder, { ref, before, order: sameQuarter ? { quarter: target, order: previous } : undefined, text: `${shortTitle(entry.node.label)}: ${texts.join(', ') || 'new order'}` });
+  }
+
+  /** Sets the planned dates of a topic: the quarter follows the end, and a new quarter puts it after its level. */
+  function rmSetDates(ref, start, end, weeks) {
+    const entries = roadmapEntries(model()), entry = entries.find((candidate) => candidate.ref === ref);
+    if (!entry || entry.legacy) return;
+    const pm = rmPm(entry), q = plannedQuarter(pm) || '', quarter = quarterOf(end);
+    if (pm.start === start && pm.end === end) { render(true); return; }
+    const before = { start: pm.start || null, end: pm.end || null, quarter: q || null };
+    let reorder;
+    if (quarter !== q) {
+      reorder = { quarter, order: rmOrderWith(entries, entry, quarter, pm.level || '') };
+      if (Number.isInteger(pm.rank)) before.rank = pm.rank;
+    }
+    const text = `${shortTitle(entry.node.label)}: ${shortDay(start)} → ${shortDay(end)}${weeks ? ` (${weeks} weeks from its effort)` : ''}${quarter !== q ? `, planned in ${shortQuarter(quarter)}` : ''}`;
+    rmCommit(ref, { start, end, quarter }, reorder, { ref, before, text });
+  }
+
+  function rmUndo() {
+    const undo = ui.rmUndo;
+    if (!undo) return;
+    ui.rmUndo = undefined;
+    const fields = { ...undo.before };
+    if (undo.order) delete fields.rank;
+    if (!Object.keys(fields).length && !undo.order) { render(true); return; }
+    rmCommit(undo.ref, fields, undo.order, undefined);
+  }
+
+  /** After a render: the timeline opens on the current quarter, the moved card or bar flashes and keeps the focus. */
+  function rmAfterRender() {
+    if (ui.view !== 'roadmap' || ui.current) return;
+    const scroller = root.querySelector('[data-rm-scroll]');
+    if (scroller && ui.keepX[scroller.dataset.pmKeepX] === undefined) {
+      const canvas = scroller.querySelector('[data-rm-canvas]');
+      scroller.scrollLeft = Math.max(0, daysBetween(canvas.dataset.from, quarterStart(currentQuarter())) * Number(canvas.dataset.ppd));
+      ui.keepX[scroller.dataset.pmKeepX] = scroller.scrollLeft;
+    }
+    if (ui.rmFlash) { ui.rmFlash = undefined; win.setTimeout(() => root.querySelectorAll('.pm-rm-flash').forEach((el) => el.classList.remove('pm-rm-flash')), 1600); }
+    if (ui.rmFocus) {
+      const ref = ui.rmFocus, focused = [...root.querySelectorAll('[data-rm-ref], [data-rm-bar]')].find((el) => (el.dataset.rmRef || el.dataset.rmBar) === ref);
+      if (!ui.busy) ui.rmFocus = undefined;
+      focused?.focus?.({ preventScroll: true });
+    }
   }
 
   function goalsScreen(m) {
@@ -721,7 +1009,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       .filter((entry) => entry.problems.length || withGoal.some((p) => p.pm.outcome?.kpi === refOf(entry.node)));
     const goalRow = (p) => { const o = p.pm.outcome || {}; return `<tr class="pm-click" data-pm-open="${esc(p.ref)}"><td><button type="button" class="vp-link vp-link--small pm-left" data-pm-open="${esc(p.ref)}">${esc(p.node.label)}</button></td><td>${esc(o.label || '')}</td><td>${esc([o.baseline || '?', o.target || '?'].join(' → '))}</td><td>${esc(o.measureAt || '—')}</td><td>${stateSticker(p)}</td></tr>`; };
     const goalCard = (p) => { const o = p.pm.outcome || {}; return `<article class="pm-card pm-click" data-pm-open="${esc(p.ref)}"><div class="pm-row">${stateSticker(p)}</div><h3>${esc(p.node.label)}</h3><span class="pm-caption">${esc(o.label || '')}: ${esc([o.baseline || '?', o.target || '?'].join(' → '))}${o.measureAt ? ` · measure ${esc(o.measureAt)}` : ''}</span></article>`; };
-    return head('Goals', 'How you will know each problem is solved, and the OKRs and KPIs they support', `<div class="pm-row">${chip('Closed', ui.showClosed, 'data-pm-toggle="closed"')}</div>`) +
+    return head('Goals', 'How you will know each problem is solved, and the OKRs and KPIs they support', `<div class="pm-row">${seg('Show closed topics', [['closed', 'Closed']], ui.showClosed ? 'closed' : '', 'data-pm-toggle')}</div>`) +
       `<div class="pm-body">${measuring.length ? agent(`${plural(measuring.length, 'problem is', 'problems are')} at the measure step: record the indicator and the guardrails, then close and answer the requesters.`) : ''}
       ${missing.length ? `<div class="pm-card"><span class="pm-label">Goal to define · ${missing.length}</span>${missing.map((p) => `<button type="button" class="vp-link vp-link--small pm-left" data-pm-open="${esc(p.ref)}">${esc(p.node.label)}</button>`).join('')}</div>` : ''}
       ${withGoal.length ? `<table class="pm-table pm-wide"><thead><tr><th>Problem</th><th>Goal</th><th>Baseline → target</th><th>Measure</th><th>Step</th></tr></thead><tbody>${withGoal.map(goalRow).join('')}</tbody></table><div class="pm-narrow">${withGoal.map(goalCard).join('')}</div>` : `<p class="pm-quiet">No problem has a goal yet. A goal is written at the Define step: indicator, baseline, target, measurement dates and guardrails.</p>`}
@@ -1109,7 +1397,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       const draft = JSON.parse(JSON.stringify({ id: source.id, label: source.label, description: source.description || '', whenToUse: source.whenToUse || '', appliesTo: source.appliesTo || ['problem'], ...(source.retired ? { retired: true } : {}), nodes: source.nodes, edges: source.edges }));
       ui.draft = copy ? { ...draft, id: undefined, retired: undefined, label: `${source.label} (copy)` } : draft;
     } else {
-      ui.draft = { label: 'New workflow', description: '', whenToUse: '', appliesTo: [ui.kind !== 'all' ? ui.kind : 'problem'],
+      ui.draft = { label: 'New workflow', description: '', whenToUse: '', appliesTo: [ui.filters.type.length === 1 ? ui.filters.type[0] : 'problem'],
         nodes: [{ id: 'start', type: 'start', label: 'Start', x: 0, y: 40 }, { id: 'first_step', type: 'step', label: 'First step', x: CV.COL, y: 20, actor: 'you', state: 'qualifying', criteria: [] }, { id: 'done', type: 'end', label: 'Done', x: 2 * CV.COL, y: 30, closure: 'solved' }],
         edges: [{ from: 'start', output: 'next', to: 'first_step' }, { from: 'first_step', output: 'next', to: 'done' }] };
     }
@@ -1207,12 +1495,16 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (!settingsMode && key !== ui.workKey && !loadingWork) { ui.workKey = key; void loadWork(); }
     const m = model();
     const scroll = root.querySelector('.pm-page')?.scrollTop || 0;
+    // Boards and timelines keep their horizontal scroll across renders and views.
+    root.querySelectorAll('[data-pm-keep-x]').forEach((el) => { ui.keepX[el.dataset.pmKeepX] = el.scrollLeft; });
     const content = screen(m);
     const focused = document.activeElement?.matches?.('[data-pm-search]');
     root.innerHTML = `<div class="pm-page">${settingsMode ? '' : viewTabs()}<div data-pm-error>${ui.error ? `<div class="pm-error" role="alert">${esc(ui.error)}</div>` : ''}${ui.notice ? `<div class="pm-agent" role="status">${esc(ui.notice)}</div>` : ''}</div>${content}</div>`;
     root.querySelector('.pm-page').scrollTop = scroll;
+    root.querySelectorAll('[data-pm-keep-x]').forEach((el) => { if (ui.keepX[el.dataset.pmKeepX] !== undefined) el.scrollLeft = ui.keepX[el.dataset.pmKeepX]; });
     applyViews();
     mxAfterRender();
+    rmAfterRender();
     if (focused) { const field = root.querySelector('[data-pm-search]'); field?.focus(); field?.setSelectionRange(field.value.length, field.value.length); }
   }
 
@@ -1250,9 +1542,13 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     render();
   }
 
+  // A save asked while another runs (an undo right after a move) waits for it.
+  const afterSave = [];
+  const whenFree = (save) => { if (ui.busy) afterSave.push(save); else save(); };
   async function run(operation, payload, after) {
     ui.busy = true; ui.error = ''; ui.notice = '';
-    const controls = [...root.querySelectorAll('button, select, input, textarea')].filter((control) => !control.disabled);
+    // The undo of a toast stays usable while the move it undoes is saved.
+    const controls = [...root.querySelectorAll('button, select, input, textarea')].filter((control) => !control.disabled && !control.closest('.pm-mx-toast'));
     controls.forEach((control) => { control.disabled = true; });
     try {
       const result = await api(operation, payload);
@@ -1269,6 +1565,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
         const slot = root.querySelector('[data-pm-error]');
         if (slot) slot.innerHTML = `<div class="pm-error" role="alert">${esc(ui.error)}</div>`;
       } else render(true);
+      if (afterSave.length) afterSave.shift()();
     }
   }
 
@@ -1293,17 +1590,6 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (!target) return;
     const step = target.nodes.find((s) => s.id === p.pm.step && s.type !== 'start' && s.type !== 'end') || target.nodes.find((s) => s.type === 'step' && s.state === p.state) || firstNode(target);
     setFields(p.ref, { workflow: target.id, step: step.id });
-  }
-
-  /** Move an item up or down inside its level, in a roadmap column: the whole column order is sent. */
-  function moveRank(column, ref, delta) {
-    const m = model();
-    const list = byLevel(roadmapEntries(m).filter((entry) => columnOf(entry) === column));
-    const index = list.findIndex((entry) => entry.ref === ref);
-    const target = list[index + delta];
-    if (index < 0 || !target || (target.pm.level || '') !== (list[index].pm.level || '')) return;
-    [list[index], list[index + delta]] = [list[index + delta], list[index]];
-    void run('reorder', { quarter: column, order: list.map((entry) => entry.ref) });
   }
 
   function updateHypotheses(ref, change) {
@@ -1379,6 +1665,16 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
 
   // Canvas gestures: pan the background, drag a node, pull a wire from an output to a node.
   function onPointerDown(event) {
+    // Roadmap: a card onto a cell, a bar along the timeline (or one of its edges), a topic from the tray onto the timeline.
+    const rmEl = event.target.closest?.('[data-rm-ref], [data-rm-bar], [data-rm-chip]');
+    if (rmEl && root.contains(rmEl)) {
+      // Moves can follow each other: each is shown at once and saved after the one before.
+      if (event.button !== 0) return;
+      const bar = rmEl.dataset.rmBar;
+      rmDrag = { kind: bar ? 'bar' : rmEl.dataset.rmChip ? 'chip' : 'card', ref: bar || rmEl.dataset.rmChip || rmEl.dataset.rmRef, el: rmEl, x: event.clientX, y: event.clientY, moved: false };
+      if (bar) { Object.assign(rmDrag, { mode: event.target.closest('[data-rm-h]')?.dataset.rmH || 'move', s: rmEl.dataset.s, e: rmEl.dataset.e }); event.preventDefault(); }
+      return;
+    }
     // Matrix: a bubble or a topic to assess is dragged onto a cell.
     const mxEl = event.target.closest?.('[data-mx-ref]');
     if (mxEl && root.contains(mxEl)) { if (event.button === 0 && !ui.busy) mxDrag = { ref: mxEl.dataset.mxRef, el: mxEl, x: event.clientX, y: event.clientY, moved: false }; return; }
@@ -1394,6 +1690,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     canvas.classList.add('pm-cv--panning');
   }
   function onPointerMove(event) {
+    if (rmDrag) { rmDragMove(event); return; }
     if (mxDrag) { mxDragMove(event); return; }
     if (!cvDrag) return;
     if (cvDrag.kind === 'pan') { ui.views[cvDrag.key] = { ...ui.views[cvDrag.key], x: cvDrag.vx + event.clientX - cvDrag.sx, y: cvDrag.vy + event.clientY - cvDrag.sy }; cvDrag.moved = true; applyView(cvDrag.canvas); return; }
@@ -1407,6 +1704,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (cvDrag.kind === 'wire') { cvDrag.ghost = { a: cvDrag.a, b: toWorld(cvDrag.canvas, event) }; redrawWires(cvDrag.canvas); }
   }
   function onPointerUp(event) {
+    if (rmDrag) { rmDragEnd(event); return; }
     if (mxDrag) { mxDragEnd(); return; }
     const drag = cvDrag;
     if (!drag) return;
@@ -1458,7 +1756,127 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     win.setTimeout(() => { if (mxDrag === drag) mxDrag = null; }, 0);
     if (cell) { cell.classList.remove('pm-mx-target'); const [value, effort] = cell.dataset.mxCell.split('|'); mxMove(drag.ref, value, effort); }
   }
+  function rmTip(text, event) {
+    let tip = root.querySelector('.pm-rm-tip');
+    if (!tip && text) { tip = document.createElement('div'); tip.className = 'pm-rm-tip'; root.appendChild(tip); }
+    if (!tip) return;
+    tip.textContent = text; tip.hidden = !text;
+    if (event) { tip.style.left = `${event.clientX + 14}px`; tip.style.top = `${event.clientY + 14}px`; }
+  }
+  function rmDragMove(event) {
+    const drag = rmDrag;
+    if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) return;
+    const started = !drag.moved;
+    drag.moved = true;
+    if (drag.kind === 'bar') {
+      const canvas = root.querySelector('[data-rm-canvas]');
+      if (!canvas) return;
+      const ppd = Number(canvas.dataset.ppd) || 6, step = ui.rmZoom === 'quarters' ? 7 : 1, length = daysBetween(drag.s, drag.e);
+      const delta = Math.round((event.clientX - drag.x) / ppd / step) * step;
+      let start = drag.s, end = drag.e;
+      if (drag.mode === 'move') { start = addDays(drag.s, delta); end = addDays(drag.e, delta); }
+      else if (drag.mode === 'l') start = addDays(drag.s, Math.min(delta, length));
+      else end = addDays(drag.e, Math.max(delta, -length));
+      drag.start = start; drag.end = end;
+      drag.el.classList.add('pm-rm-active');
+      drag.el.style.left = `${daysBetween(canvas.dataset.from, start) * ppd}px`;
+      drag.el.style.width = `${Math.max(16, (daysBetween(start, end) + 1) * ppd)}px`;
+      rmTip(`${shortDay(start)} → ${shortDay(end)} · ${plural(Math.max(1, Math.round((daysBetween(start, end) + 1) / 7)), 'week', 'weeks')} · ${shortQuarter(quarterOf(end))}`, event);
+      return;
+    }
+    if (started) {
+      const ghost = document.createElement('div');
+      ghost.className = 'pm-rm-ghost';
+      ghost.innerHTML = drag.el.outerHTML;
+      ghost.querySelectorAll('[data-rm-ref], [data-rm-chip], [data-pm-open]').forEach((el) => { el.removeAttribute('data-rm-ref'); el.removeAttribute('data-rm-chip'); el.removeAttribute('data-pm-open'); });
+      root.appendChild(ghost);
+      drag.ghost = ghost;
+      drag.el.classList.add('pm-rm-dragging');
+      const key = drag.el.closest('[data-rm-cell]')?.dataset.rmCell || '';
+      drag.lane = key.slice(key.indexOf('|') + 1);
+    }
+    drag.ghost.style.left = `${event.clientX - 18}px`; drag.ghost.style.top = `${event.clientY - 14}px`;
+    root.querySelectorAll('.pm-rm-target').forEach((el) => el.classList.remove('pm-rm-target'));
+    root.querySelectorAll('.pm-rm-dropline').forEach((el) => el.remove());
+    const under = document.elementFromPoint?.(event.clientX, event.clientY);
+    if (drag.kind === 'card') {
+      let cell = under?.closest?.('[data-rm-cell]');
+      if (cell && !root.contains(cell)) cell = null;
+      // Lanes by product or type: the card changes quarter, never its lane.
+      if (cell && ui.rmGroup !== 'level') { const column = cell.dataset.rmCell.slice(0, cell.dataset.rmCell.indexOf('|')); cell = [...root.querySelectorAll('[data-rm-cell]')].find((candidate) => candidate.dataset.rmCell === `${column}|${drag.lane}`) || null; }
+      drag.cell = cell?.dataset.rmCell; drag.before = undefined;
+      if (cell) {
+        cell.classList.add('pm-rm-target');
+        if (rmManual()) {
+          const after = [...cell.querySelectorAll('[data-rm-ref]:not(.pm-rm-dragging)')].find((card) => { const box = card.getBoundingClientRect(); return box.top + box.height / 2 > event.clientY; });
+          const line = document.createElement('div');
+          line.className = 'pm-rm-dropline';
+          if (after) cell.insertBefore(line, after); else cell.appendChild(line);
+          drag.before = after?.dataset.rmRef;
+        }
+      }
+    } else {
+      const scroller = under?.closest?.('[data-rm-scroll]');
+      drag.over = Boolean(scroller && root.contains(scroller));
+      root.querySelector('[data-rm-scroll]')?.classList.toggle('pm-rm-target', drag.over);
+    }
+    // Near an edge, the board or the timeline scrolls.
+    const wrap = root.querySelector(drag.kind === 'card' ? '.pm-rm-wrap' : '[data-rm-scroll]');
+    if (wrap) {
+      const box = wrap.getBoundingClientRect();
+      if (event.clientY >= box.top && event.clientY <= box.bottom) { if (event.clientX < box.left + 40) wrap.scrollLeft -= 16; else if (event.clientX > box.right - 40) wrap.scrollLeft += 16; }
+    }
+  }
+  function rmDragEnd(event) {
+    const drag = rmDrag;
+    drag.ghost?.remove();
+    drag.el.classList.remove('pm-rm-dragging', 'pm-rm-active');
+    root.querySelectorAll('.pm-rm-target').forEach((el) => el.classList.remove('pm-rm-target'));
+    root.querySelectorAll('.pm-rm-dropline').forEach((el) => el.remove());
+    rmTip('');
+    if (!drag.moved) { rmDrag = null; return; }
+    // Leave the flag for the click that follows a drag, then clear it.
+    win.setTimeout(() => { if (rmDrag === drag) rmDrag = null; }, 0);
+    if (drag.kind === 'bar') {
+      if (drag.start && (drag.start !== drag.s || drag.end !== drag.e)) rmSetDates(drag.ref, drag.start, drag.end); else render(true);
+      return;
+    }
+    if (drag.kind === 'chip') {
+      const canvas = root.querySelector('[data-rm-canvas]');
+      if (!drag.over || !canvas) return;
+      const box = canvas.getBoundingClientRect(), ppd = Number(canvas.dataset.ppd) || 6;
+      const node = model().byRef.get(drag.ref), weeks = RM_WEEKS[pmOf(node).effort] || 4;
+      const start = addDays(canvas.dataset.from, Math.max(0, Math.round((event.clientX - box.left) / ppd)));
+      rmSetDates(drag.ref, start, addDays(start, weeks * 7 - 1), weeks);
+      return;
+    }
+    if (drag.cell) { const at = drag.cell.indexOf('|'); rmPlace(drag.ref, drag.cell.slice(0, at), drag.cell.slice(at + 1), drag.before); }
+  }
+  /** The keyboard on the roadmap: Enter opens; ← → plan a card in the next quarter, ↑ ↓ order it; a bar moves (Shift: its end). */
+  function rmKey(event, el) {
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openItem(el.dataset.rmRef || el.dataset.rmBar); render(); return; }
+    if (!event.key.startsWith('Arrow')) return;
+    event.preventDefault();
+    if (el.dataset.rmBar) {
+      const step = ui.rmZoom === 'quarters' ? 7 : 1, by = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0, s = el.dataset.s, e = el.dataset.e;
+      if (!by) return;
+      if (!event.shiftKey) rmSetDates(el.dataset.rmBar, addDays(s, by), addDays(e, by));
+      else if (addDays(e, by) >= s) rmSetDates(el.dataset.rmBar, s, addDays(e, by));
+      return;
+    }
+    const cell = el.closest('[data-rm-cell]'), key = cell?.dataset.rmCell || '', at = key.indexOf('|'), column = key.slice(0, at), lane = key.slice(at + 1);
+    const columns = ['', ...quarterChoices(), 'later'], index = columns.indexOf(column);
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { const next = columns[index + (event.key === 'ArrowLeft' ? -1 : 1)]; if (index >= 0 && next !== undefined) rmPlace(el.dataset.rmRef, next, lane); return; }
+    if (!rmManual()) return;
+    const cards = [...cell.querySelectorAll('[data-rm-ref]')], position = cards.indexOf(el);
+    if (event.key === 'ArrowUp' && position > 0) rmPlace(el.dataset.rmRef, column, lane, cards[position - 1].dataset.rmRef);
+    if (event.key === 'ArrowDown' && position < cards.length - 1) rmPlace(el.dataset.rmRef, column, lane, cards[position + 2]?.dataset.rmRef);
+  }
   function onKeyDown(event) {
+    if (event.key === 'Escape' && ui.filterOpen) { ui.filterOpen = false; root.querySelector('[data-pm-fpop]')?.setAttribute('hidden', ''); root.querySelector('[data-pm-fopen]')?.setAttribute('aria-expanded', 'false'); root.querySelector('[data-pm-fopen]')?.focus(); return; }
+    if (event.key === 'Escape' && ui.rmCapEdit) { ui.rmCapEdit = undefined; ui.dirty = false; render(true); return; }
+    const rmEl = event.target.closest?.('[data-rm-ref], [data-rm-bar]');
+    if (rmEl && root.contains(rmEl) && event.target === rmEl) { rmKey(event, rmEl); return; }
     if (event.key === 'Escape' && ui.mxPinned) { ui.mxPinned = undefined; mxHideCard(); return; }
     const bubble = event.target.closest?.('.pm-mx-b[data-mx-ref]');
     if (!bubble || !root.contains(bubble) || !event.key.startsWith('Arrow') || ui.busy) return;
@@ -1472,6 +1890,13 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   }
   /** Hovering a bubble shows its card; the card stays while the pointer is on it. */
   function onHover(event) {
+    // Roadmap timeline: a topic's name and its bar light up together.
+    if (ui.view === 'roadmap' && !ui.current) {
+      const ref = event.type === 'mouseover' && !rmDrag ? event.target.closest?.('[data-rm-row]')?.dataset.rmRow : undefined;
+      root.querySelectorAll('.pm-rm-hl').forEach((el) => { if (el.dataset.rmRow !== ref) el.classList.remove('pm-rm-hl'); });
+      if (ref) root.querySelectorAll('[data-rm-row]').forEach((el) => { if (el.dataset.rmRow === ref) el.classList.add('pm-rm-hl'); });
+      return;
+    }
     if (mxDrag?.moved || ui.mxPinned) return;
     const bubble = event.target.closest?.('.pm-mx-b[data-mx-ref]');
     const into = event.relatedTarget?.closest?.('[data-mx-pop], .pm-mx-b');
@@ -1488,7 +1913,8 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   }
 
   function onClick(event) {
-    if (mxDrag?.moved) return;
+    if (mxDrag?.moved || rmDrag?.moved) return;
+    if (ui.filterOpen && !event.target.closest?.('[data-pm-fmenu]')) { ui.filterOpen = false; root.querySelector('[data-pm-fpop]')?.setAttribute('hidden', ''); root.querySelector('[data-pm-fopen]')?.setAttribute('aria-expanded', 'false'); }
     if (ui.mxPinned && !event.target.closest?.('[data-mx-ref], [data-mx-pop]')) { ui.mxPinned = undefined; mxHideCard(); }
     // A click on a node of the editable canvas selects it (dragging is handled by the pointer events).
     const cvNodeEl = event.target.closest?.('.pm-cv--edit [data-cv-node]');
@@ -1510,7 +1936,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (data.cvAction && ui.draft) { editorAction(data.cvAction); return; }
     if (data.cvOutRemove !== undefined && ui.draft) { const node = ui.draft.nodes.find((candidate) => candidate.id === ui.cvSelected); if (node?.outputs?.length > 2) { const [removed] = node.outputs.splice(Number(data.cvOutRemove), 1); ui.draft.edges = ui.draft.edges.filter((edge) => !(edge.from === node.id && edge.output === removed.id)); ui.dirty = true; render(true); } return; }
     if (data.pmTab) { if (ui.editing !== undefined) leaveEditor(); ui.view = data.pmTab; ui.current = undefined; ui.workflowsOpen = false; ui.picker = undefined; ui.error = ''; render(true); return; }
-    if (data.pmKind) { ui.kind = data.pmKind; render(); return; }
+    if (data.pmFopen !== undefined) { ui.filterOpen = !ui.filterOpen; root.querySelector('[data-pm-fpop]')?.toggleAttribute('hidden', !ui.filterOpen); target.setAttribute('aria-expanded', String(ui.filterOpen)); return; }
+    if (data.pmFclear !== undefined) { ui.filters = { type: [], product: [], level: [] }; render(); return; }
+    if (data.pmFremove) { const at = data.pmFremove.indexOf('|'), group = data.pmFremove.slice(0, at), value = data.pmFremove.slice(at + 1); if (ui.filters[group]) ui.filters[group] = ui.filters[group].filter((chosen) => chosen !== value); render(); return; }
     if (data.pmSort) { const same = ui.listSort?.key === data.pmSort; ui.listSort = !same ? { key: data.pmSort, dir: 'asc' } : ui.listSort.dir === 'asc' ? { key: data.pmSort, dir: 'desc' } : undefined; render(); return; }
     if (data.pmSortReset !== undefined) { ui.listSort = undefined; render(); return; }
     if (data.pmGroup) { ui.listGroup = data.pmGroup; render(); return; }
@@ -1536,6 +1964,12 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       return;
     }
     if (data.mxRef) { const pin = ui.mxPinned !== data.mxRef; mxHideCard(); ui.mxPinned = pin ? data.mxRef : undefined; if (pin) { if (target.classList.contains('pm-mx-b')) target.classList.add('pm-mx-on'); mxShowCard(data.mxRef, target); } return; }
+    if (data.pmRmView) { ui.rmView = data.pmRmView; render(); return; }
+    if (data.pmRmGroup) { ui.rmGroup = data.pmRmGroup; render(); return; }
+    if (data.pmRmColour) { ui.rmColour = data.pmRmColour; render(); return; }
+    if (data.pmRmZoom) { ui.rmZoom = data.pmRmZoom; render(); return; }
+    if (data.pmRmCap) { ui.rmCapEdit = data.pmRmCap; render(true); const field = root.querySelector('[data-pm-form="capacity"] input'); field?.focus(); field?.select?.(); return; }
+    if (data.pmRmUndo !== undefined) { rmUndo(); return; }
     if (data.pmMxMore) { ui.mxExpanded.add(data.pmMxMore); render(); return; }
     if (data.pmMxColour) { ui.mxColour = data.pmMxColour; render(); return; }
     if (data.pmMxUndo !== undefined) { const undo = ui.mxUndo; if (undo) mxSave(undo.ref, undo.before); return; }
@@ -1566,7 +2000,6 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (data.pmUseWorkflow) { const p = currentItem(); if (p) switchWorkflow(p, data.pmUseWorkflow); return; }
     if (data.pmStep) { setFields(ui.current, { step: data.pmStep }); return; }
     if (data.pmClose) { setFields(ui.current, { state: 'closed', closure: data.pmClose }); return; }
-    if (data.pmRank) { const [column, ref, delta] = data.pmRank.split('|'); moveRank(column, ref, Number(delta)); return; }
     if (data.pmSet) { let change; try { change = JSON.parse(data.pmSet); } catch { return; } setFields(data.pmRef || ui.current, change); return; }
     if (data.pmOpenFold) { ui.folds.add(data.pmOpenFold); if (data.pmThenPicker) ui.picker = data.pmThenPicker; render(); root.querySelector(`[data-pm-fold="${data.pmOpenFold}"]`)?.scrollIntoView?.({ block: 'start' }); return; }
     if (data.pmHypothesisRemove) { const [ref, index] = data.pmHypothesisRemove.split(/:(?=\d+$)/); updateHypotheses(ref, (list) => list.splice(Number(index), 1)); return; }
@@ -1577,7 +2010,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (data.pmOpen) { event.preventDefault(); openItem(data.pmOpen); render(); root.querySelector('.pm-page')?.scrollTo?.(0, 0); return; }
     const action = data.pmAction;
     if (action === 'back') { ui.current = undefined; ui.picker = undefined; render(); }
-    else if (action === 'new-item') { ui.creating = true; if (ui.kind !== 'all') ui.createKind = ui.kind; render(); root.querySelector('[data-pm-form="create"] input[name="label"]')?.focus(); }
+    else if (action === 'new-item') { ui.creating = true; if (ui.filters.type.length === 1) ui.createKind = ui.filters.type[0]; render(); root.querySelector('[data-pm-form="create"] input[name="label"]')?.focus(); }
     else if (action === 'cancel-create') { ui.creating = false; ui.createDraft = undefined; ui.dirty = false; render(); }
     else if (action === 'close-picker') { ui.picker = undefined; ui.dirty = false; render(); }
     else if (action === 'reload-workflows') { ui.workflows = undefined; render(); void loadWorkflows(); }
@@ -1622,6 +2055,16 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       root.querySelector('[data-pm-form="create"] input[name="label"]')?.focus();
       return;
     }
+    if (data.pmF) {
+      const chosen = new Set(ui.filters[data.pmF] || []);
+      if (control.checked) chosen.add(control.value); else chosen.delete(control.value);
+      ui.filters[data.pmF] = [...chosen];
+      ui.filterOpen = true;
+      render();
+      [...root.querySelectorAll('[data-pm-f]')].find((box) => box.dataset.pmF === data.pmF && box.value === control.value)?.focus();
+      return;
+    }
+    if (data.pmRmSort !== undefined) { ui.rmSort = control.value || 'rank'; render(); return; }
     if (control.closest('form')) return;
     const value = control.value || null;
     if (data.pmRetype !== undefined) { if (value) void run('retype', { ref: ui.current, kind: value }, (payload) => { if (payload?.item) openItem(payload.item); }); return; }
@@ -1637,12 +2080,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (data.pmWmAttach) { if (value) void run('attach-task', { taskId: data.pmWmAttach, ref: value }, () => { ui.notice = 'Task attached: it now shows on the topic.'; }); return; }
     if (data.pmMxGoal !== undefined) { ui.mxGoal = control.value; render(); return; }
     if (data.pmMxQuarter !== undefined) { ui.mxQuarter = control.value; render(); return; }
-    if (data.pmMxProduct !== undefined) { ui.mxProduct = control.value; render(); return; }
     if (data.pmSortSelect !== undefined) { ui.listSort = control.value ? { key: control.value, dir: 'asc' } : undefined; render(); return; }
     if (data.pmTick !== undefined) { setFields(ui.current, control.checked ? { tick: data.pmTick } : { untick: data.pmTick }); return; }
     if (data.pmDueDate !== undefined) { setFields(ui.current, { due: control.value || null }); return; }
-    if (data.pmLevelRef) { setFields(data.pmLevelRef, { level: value }); return; }
-    if (data.pmQuarterRef) { setFields(data.pmQuarterRef, { quarter: value }); return; }
     if (data.pmField) setFields(ui.current, data.pmField === 'state' && value !== 'closed' ? { state: value, closure: null } : { [data.pmField]: value });
     else if (data.pmDue !== undefined) setFields(ui.current, { due: String(control.value || '').trim() || null });
     else if (data.pmHorizon) setFields(data.pmHorizon, { horizon: value, ...(value ? {} : { rank: null }) });
@@ -1659,6 +2099,11 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     event.preventDefault();
     const values = Object.fromEntries(new win.FormData(form).entries());
     const kind = form.dataset.pmForm;
+    if (kind === 'capacity') {
+      const points = String(values.points || '').trim();
+      void run('capacity', { quarter: form.dataset.pmQuarter, points: points ? Number(points) : null }, () => { ui.rmCapEdit = undefined; });
+      return;
+    }
     if (kind === 'create') {
       if (!String(values.label || '').trim()) return;
       const definition = { kind: values.kind || ui.createKind, label: values.label, description: values.description, workflow: values.workflow, requester: values.requester, product: values.product, due: values.due, severity: values.severity };

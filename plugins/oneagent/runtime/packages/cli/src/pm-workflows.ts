@@ -284,7 +284,7 @@ export function applyPmWorkflowChange(db: WorkMemoryDatabase, previous: Partial<
 /** Which product fields each kind carries, so a typo or a misplaced field fails loudly. */
 export function assertPmFieldsForKind(kind: string, change: Record<string, unknown>): void {
   const given = Object.keys(change).filter((key) => change[key] !== null && change[key] !== undefined && change[key] !== "");
-  const workOnly = ["state", "closure", "workflow", "step", "due", "rank", "value", "effort", "tracked", "quarter", "level", "ticks", "tick", "untick"];
+  const workOnly = ["state", "closure", "workflow", "step", "due", "rank", "value", "effort", "tracked", "quarter", "level", "start", "end", "ticks", "tick", "untick"];
   const allowed: Record<string, string[]> = {
     problem: [...workOnly, "outcome"],
     feature_request: [...workOnly, "answer", "route"],
@@ -312,6 +312,16 @@ function plannedChange(entity: EntityRecord, change: Record<string, unknown>, da
     if (!pm.quarter && !("quarter" in next)) next.quarter = pmQuarterFromHorizon(pm.horizon, day);
     next.horizon = null;
   }
+  // Planned dates: the quarter follows the end. Leaving the dated quarters (later, not
+  // planned) drops the dates; a move to another quarter carries them into it, same length.
+  if ("start" in next || "end" in next) {
+    const end = "end" in next ? next.end : pm.end;
+    if (end && !("quarter" in next)) next.quarter = pmQuarterOf(String(end));
+  } else if ("quarter" in next && pm.start && pm.end) {
+    const quarter = next.quarter ? String(next.quarter) : "";
+    if (!/^\d{4}-Q[1-4]$/.test(quarter)) { next.start = null; next.end = null; }
+    else if (pmQuarterOf(pm.end) !== quarter) Object.assign(next, datesInQuarter(pm.start, pm.end, quarter));
+  }
   if (next.tick !== undefined || next.untick !== undefined) {
     const stepId = String(next.step ?? pm.step ?? "");
     if (!stepId) throw new Error("Choose a workflow before ticking a criterion of its current step.");
@@ -324,6 +334,18 @@ function plannedChange(entity: EntityRecord, change: Record<string, unknown>, da
     delete next.tick; delete next.untick;
   }
   return next;
+}
+
+const addDays = (day: string, n: number) => { const date = new Date(`${day}T00:00:00Z`); date.setUTCDate(date.getUTCDate() + n); return date.toISOString().slice(0, 10); };
+const quarterStart = (quarter: string) => `${quarter.slice(0, 4)}-${String((Number(quarter.slice(6)) - 1) * 3 + 1).padStart(2, "0")}-01`;
+const quarterEnd = (quarter: string) => new Date(Date.UTC(Number(quarter.slice(0, 4)), Number(quarter.slice(6)) * 3, 0)).toISOString().slice(0, 10);
+
+/** Planned dates moved into a quarter, keeping their length: they end in that quarter. */
+export function datesInQuarter(start: string, end: string, quarter: string): { start: string; end: string } {
+  const length = Math.max(0, Math.round((Date.parse(end) - Date.parse(start)) / 86400000));
+  const last = quarterEnd(quarter), later = addDays(quarterStart(quarter), length);
+  const newEnd = last < end ? last : later < last ? later : last;
+  return { start: addDays(newEnd, -length), end: newEnd };
 }
 
 /** Validate and apply a product-field change to an existing entity, with the workflow rules. */
@@ -342,7 +364,7 @@ export function updateWorkItemFields(db: WorkMemoryDatabase, entity: EntityRecor
  */
 export function retypedPm(db: WorkMemoryDatabase, pm: Partial<PmMetadata>, kind: PmWorkItemKind): Record<string, unknown> | undefined {
   const keep: Record<string, unknown> = {};
-  for (const key of ["why", "horizon", "quarter", "level", "rank", "due", "value", "effort"] as const) if (pm[key] !== undefined) keep[key] = pm[key];
+  for (const key of ["why", "horizon", "quarter", "level", "rank", "start", "end", "due", "value", "effort"] as const) if (pm[key] !== undefined) keep[key] = pm[key];
   if (kind === "bug" && pm.severity) keep.severity = pm.severity;
   if (kind === "feature_request") { if (pm.answer) keep.answer = pm.answer; if (pm.route) keep.route = pm.route; }
   if (kind === "problem" && pm.outcome) keep.outcome = pm.outcome;
@@ -394,7 +416,8 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
       const position = pmWorkflowPosition(workflow, pm.step, snapshot);
       const dueDay = pmDueDay(pm.due);
       const quarter = pm.quarter ?? pmQuarterFromHorizon(pm.horizon, day);
-      const plannedAfterDue = Boolean(dueDay && quarter && quarter !== "later" && quarter > pmQuarterOf(dueDay));
+      // Planned after its deadline: its end date is past it, or (without dates) its quarter is.
+      const plannedAfterDue = Boolean(dueDay && (pm.end ? pm.end > dueDay : quarter && quarter !== "later" && quarter > pmQuarterOf(dueDay)));
       const daysLeft = dueDay ? days(day, dueDay) : undefined;
       const closed = pm.state === "closed";
       const overdue = !closed && daysLeft !== undefined && daysLeft < 0;
@@ -431,6 +454,7 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
         ...(quarter ? { quarter } : {}),
         ...(pm.level ? { level: pm.level } : {}),
         ...(pm.rank !== undefined ? { rank: pm.rank } : {}),
+        ...(pm.start && pm.end ? { start: pm.start, end: pm.end } : {}),
         ...(pm.due ? { due: pm.due, dueKind: pmDueKind(pm.due), dueDay } : {}),
         ...(pm.severity ? { severity: pm.severity } : {}),
         ...(pm.route ? { route: pm.route } : {}),
@@ -480,6 +504,8 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
   return {
     today: day,
     currentQuarter: current,
+    // The effort points the user plans per quarter (low 1, medium 2, high 3, very high 5).
+    capacity: roadmapCapacity(db),
     items: shown,
     order: shown.filter((item) => item.state !== "closed" && !item.triage).map((item) => item.ref),
     tasks: looseTasks,
@@ -495,6 +521,31 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
       priorities: tasks.filter((task) => !task.tracking?.migratedTo && (task.tracking?.inPriorities === true || (task.tracking?.inPriorities === undefined && task.tracking?.itemType === "subject"))).length
     }
   };
+}
+
+export const PM_CAPACITY_UI_KEY = "pmCapacity";
+
+/** The capacity the user set per quarter, in effort points. */
+export function roadmapCapacity(db: WorkMemoryDatabase): Record<string, number> {
+  const stored = db.getUiState<{ version?: number; quarters?: Record<string, unknown> }>(PM_CAPACITY_UI_KEY);
+  const quarters = stored?.quarters && typeof stored.quarters === "object" && !Array.isArray(stored.quarters) ? stored.quarters : {};
+  return Object.fromEntries(Object.entries(quarters).filter(([quarter, points]) => /^\d{4}-Q[1-4]$/.test(quarter) && typeof points === "number" && points > 0 && points <= 1000)) as Record<string, number>;
+}
+
+/** Set (or remove, with none) the capacity of a quarter in effort points. */
+export function setRoadmapCapacity(db: WorkMemoryDatabase, quarter: string, points: unknown) {
+  if (!/^\d{4}-Q[1-4]$/.test(String(quarter || ""))) throw new Error("Give a quarter (YYYY-Qn).");
+  const none = points === undefined || points === null || points === "" || points === "none";
+  const value = none ? undefined : Number(points);
+  if (value !== undefined && (!Number.isInteger(value) || value < 1 || value > 1000)) throw new Error("Give the capacity as a whole number of effort points, from 1 to 1000, or none.");
+  return db.runInImmediateTransaction(() => {
+    const next = { ...roadmapCapacity(db) };
+    if (value === undefined) delete next[quarter]; else next[quarter] = value;
+    // Keep the most recent 40 quarters.
+    const kept = Object.fromEntries(Object.entries(next).sort(([a], [b]) => b.localeCompare(a)).slice(0, 40));
+    db.setUiState(PM_CAPACITY_UI_KEY, { version: 1, quarters: kept });
+    return { quarter, points: value ?? null, capacity: kept };
+  });
 }
 
 /**
@@ -522,7 +573,9 @@ export function reorderRoadmap(db: WorkMemoryDatabase, quarterOrHorizon: string,
     ordered.forEach((entity, rank) => {
       const pm = pmOf(entity);
       if (pm.quarter === quarter && pm.rank === rank && !pm.horizon) return;
-      db.upsertEntity({ id: entity.id, kind: entity.kind, metadata: mergePmMetadata(entity.metadata, { quarter, rank, horizon: null }) ?? null });
+      // Planned dates follow the item into its new quarter (or are dropped for later).
+      const dates = pm.start && pm.end && pm.quarter !== quarter ? (quarter === "later" ? { start: null, end: null } : pmQuarterOf(pm.end) !== quarter ? datesInQuarter(pm.start, pm.end, quarter) : {}) : {};
+      db.upsertEntity({ id: entity.id, kind: entity.kind, metadata: mergePmMetadata(entity.metadata, { quarter, rank, horizon: null, ...dates }) ?? null });
     });
     return { quarter, order: ordered.map(refOf) };
   });

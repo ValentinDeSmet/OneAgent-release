@@ -260,7 +260,10 @@ lists them with step, quarter, priority level (a coloured target icon), impact a
 and filters. The **Matrix** places topics by impact (`value`) and effort, coloured by
 level and sized by demand; the user drags a topic to set both. When asked to assess the topics
 “To assess”, set `value` and `effort` only where the evidence supports it, say why with the source,
-and leave the rest for the user. **Waiting on me** numbers what waits on the user in the
+and leave the rest for the user. The **Roadmap** has two views with the same grouping, sort and
+filters: **Quarters** (a board, one column per quarter and one lane per level, with the planned
+effort against the capacity the user set) and **Timeline** (a bar per topic from `start` to `end`;
+a topic with a quarter but no dates shows as a dashed bar over the quarter). **Waiting on me** numbers what waits on the user in the
 `list_work` order (deadlines, blocking bugs, then the roadmap) and shows why now for each; when
 the user asks “what should I work on next?”, answer with the first topics in that order, why now
 and the action, and change nothing. The workflow templates, with the instructions you
@@ -369,11 +372,15 @@ when the user asks; the item card also lets them remove and add links.
 
 Each item is planned for a **quarter** (`quarter` 2027-Q1, or `later`) and gets a
 **priority level** inside it (`level` p1 critical, p2 high, p3 medium, p4 low); inside a
-level, the user's order (`oneagent_reorder_roadmap`). The roadmap shows one column per
-quarter, with the planned effort, so the user can prepare their quarters. A deadline (`due`)
-is a constraint set by others: `plannedAfterDue` flags an item planned after it. Value,
+level, the user's order (`oneagent_reorder_roadmap`). An item may also have **planned dates**
+(`start` and `end`, given together, YYYY-MM-DD): the quarter follows the end date, moving an
+item to another quarter carries its dates into it, and `later` drops them. The roadmap shows
+one column per quarter, with the planned effort (low 1, medium 2, high 3, very high 5) against
+the user's `capacity` for that quarter (`list_work`), so the user can prepare their quarters.
+A deadline (`due`) is a constraint set by others, distinct from the planned dates:
+`plannedAfterDue` flags an item whose end date (or quarter) is after it. Value,
 effort and a bug's severity are inputs. A request attached to a problem follows that
-problem. Never set or change a quarter, a level or an order without the user's decision;
+problem. Never set or change a quarter, a level, planned dates or an order without the user's decision;
 when asked to help prepare a quarter, show what is planned, by level, the load, the
 deadlines falling in the quarter that are not planned, and propose.
 

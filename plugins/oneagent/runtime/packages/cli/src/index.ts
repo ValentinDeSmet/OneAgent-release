@@ -80,7 +80,7 @@ import { archiveTask, createTask, listTaskReadModel, updateTask } from "../../ta
 import { listPriorities, savePriority, reorderPriority, deletePriority, promotePriority } from "../../tasks/src/priorities.ts";
 import { listPriorityTasks, attachPriorityTask, detachPriorityTask, savePriorityTask } from "../../tasks/src/priority-tasks.ts";
 import { listPriorityViews, savePriorityView, deletePriorityView } from "../../tasks/src/priority-views.ts";
-import { WORK_ITEM_PROPOSAL_TYPE, retypedPm, acceptWorkItemProposal, attachTaskToWorkItem, createWorkItem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, proposeWorkItem, removePmWorkflow, reorderRoadmap, savePmWorkflow, updateWorkItemFields } from "./pm-workflows.ts";
+import { WORK_ITEM_PROPOSAL_TYPE, retypedPm, acceptWorkItemProposal, attachTaskToWorkItem, createWorkItem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, proposeWorkItem, removePmWorkflow, reorderRoadmap, roadmapCapacity, savePmWorkflow, setRoadmapCapacity, updateWorkItemFields } from "./pm-workflows.ts";
 import type { TaskDraft, TaskReadModelItem } from "../../tasks/src/index.ts";
 import {
   appendWikiLog,
@@ -950,7 +950,10 @@ async function workCommand(argv: string[]): Promise<void> {
       result = migratePriorities(runtime.db, { dryRun: hasFlag(argv, "--dry-run") });
     } else if (subcommand === "attach-task") {
       result = attachTaskToWorkItem(runtime.db, optionValue(argv, "--task") ?? "", optionValue(argv, "--to") ?? "");
-    } else throw new Error("Use: pnpm wm work list [--waiting-on me] [--kind k] [--all]|reorder --quarter 2027-Q1 --order a,b|propose --stdin|create --stdin|migrate-priorities [--dry-run]|attach-task --task <id> --to <kind:id> [--json].");
+    } else if (subcommand === "capacity") {
+      const quarter = optionValue(argv, "--quarter");
+      result = quarter ? setRoadmapCapacity(runtime.db, quarter, optionValue(argv, "--points")) : { capacity: roadmapCapacity(runtime.db) };
+    } else throw new Error("Use: pnpm wm work list [--waiting-on me] [--kind k] [--all]|reorder --quarter 2027-Q1 --order a,b|propose --stdin|create --stdin|migrate-priorities [--dry-run]|attach-task --task <id> --to <kind:id>|capacity [--quarter 2027-Q1 --points 10|none] [--json].");
     console.log(JSON.stringify(result, null, hasFlag(argv, "--json") ? 2 : 0));
   } finally {
     runtime.close();
@@ -8455,7 +8458,7 @@ Commands:
   pnpm wm tasks create <title> [--product <id>] [--body <text>] [--status pending|open|in_progress|blocked|ready|done] [--priority low|medium|high|critical] [--assignee me|agent] [--deadline YYYY-MM-DD] [--notes <text>] [--json]
   pnpm wm tasks update <task-id> [--title <text>] [--body <text>] [--status pending|open|in_progress|blocked|ready|done] [--priority low|medium|high|critical] [--assignee me|agent] [--deadline YYYY-MM-DD|none] [--notes <text>] [--json]
   pnpm wm entities [--json]
-  pnpm wm entity pm <kind:id> --set <json>   Product fields: why, horizon now|next|later, answer (feature_request), state/closure/value/effort/outcome (problem)
+  pnpm wm entity pm <kind:id> --set <json>   Product fields: why, quarter, level, start/end (planned dates, the quarter follows the end), due, answer (feature_request), state/closure/value/effort/outcome (problem)
   pnpm wm entity pm problem:<id> --set '{"workflow":"full"}'   Choose a workflow (starts at its first step); {"step":"define"} moves the step, the state follows
   pnpm wm workflow list|get <id>|save --stdin|delete <id>|reset <id>|status <kind:id>   Product workflow templates and where a work item stands
   pnpm wm entity retype <kind:id> --kind problem|feature_request|bug|commitment   Change the type of a work item; links, captures, tasks and page follow
@@ -8465,6 +8468,7 @@ Commands:
   pnpm wm work create|propose --stdin --json   Create a work item, or propose it in the Inbox ({kind,label,workflow?,requester?,product?,due?,…})
   pnpm wm work migrate-priorities [--dry-run] --json   Propose every open Priorities subject as a work item in the Inbox
   pnpm wm work attach-task --task <id> --to <kind:id> --json   Attach one of your tasks to a work item (its other links stay)
+  pnpm wm work capacity [--quarter 2027-Q1 --points 10|none] --json   Your capacity per quarter in effort points (low 1, medium 2, high 3, very high 5)
   pnpm wm entity upsert <id> --kind <kind> [--label <label>] [--description <text>] [--body <Markdown> | --stdin] [--fail-if-exists | --require-existing] [--aliases a,b] [--status active|inactive|candidate|archived] [--parent <id>] [--owners a,b] [--contributors a,b] [--tags a,b]
   pnpm wm entity list [--kind <kind>] [--json]
   pnpm wm entity resolve <name> [<name>...] [--names a,b] [--json]

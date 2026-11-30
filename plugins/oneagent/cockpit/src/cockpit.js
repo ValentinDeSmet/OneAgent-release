@@ -1,7 +1,7 @@
 const { createCareerPage } = require("./career-page.js");
 const { createProductPage } = require("./product-page.js");
 const { vpIcon } = require("./vitamin-icons.js");
-const PRODUCT_PAGE_ICONS = Object.fromEntries(["sparkles", "arrow-left", "check-circle", "warning-error", "user", "settings", "time", "external-link"].map((name) => [name, vpIcon(name, 16)]));
+const PRODUCT_PAGE_ICONS = Object.fromEntries(["sparkles", "arrow-left", "check-circle", "warning-error", "user", "settings", "time", "external-link", "filter"].map((name) => [name, vpIcon(name, 16)]));
 const { createTableColumns } = require("./table-columns.js");
 const { createMemoryTable } = require("./memory-table.js");
 const { createMemoryExplorer } = require("./memory-explorer.js");

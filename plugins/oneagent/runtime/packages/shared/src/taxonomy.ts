@@ -180,6 +180,9 @@ export interface PmMetadata {
   quarter?: string;
   /** Priority level inside the quarter: p1 critical … p4 low. */
   level?: PmPriorityLevel;
+  /** Planned dates of the work (YYYY-MM-DD), set together; the quarter follows the end. Distinct from the deadline. */
+  start?: string;
+  end?: string;
   /** Criteria the user judged met, per workflow step (step id → criterion labels). */
   ticks?: Record<string, string[]>;
   /** The workflow nodes the item went through, oldest first (for "back" and the path drawn on the canvas). */
@@ -593,6 +596,12 @@ function pmQuarter(value: unknown): string | undefined {
   return value;
 }
 
+function pmDay(value: unknown, field: string): string | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`)) || new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) !== value) throw new Error(`Product field ${field} must be a day (YYYY-MM-DD).`);
+  return value;
+}
+
 function pmTrail(value: unknown): string[] | undefined {
   if (value === undefined || value === null) return undefined;
   if (!Array.isArray(value) || value.some((id) => typeof id !== "string" || !PM_WORKFLOW_ID.test(id))) throw new Error("Product field trail must be a list of workflow node ids.");
@@ -625,6 +634,10 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
   if (closure && state !== "closed") throw new Error("A closure is only set on a closed item (state closed).");
   const due = pmText(input.due, "due");
   if (due && !pmDueKind(due)) throw new Error("Product field due must be a day (YYYY-MM-DD) or a quarter (YYYY-Qn).");
+  const start = pmDay(input.start, "start"), end = pmDay(input.end, "end");
+  if (Boolean(start) !== Boolean(end)) throw new Error("Product fields start and end go together: give both planned dates.");
+  if (start && end && start > end) throw new Error("Product field start must be on or before end.");
+  if (start && end && Date.parse(end) - Date.parse(start) > 3 * 366 * 86400000) throw new Error("Planned dates cannot span more than three years.");
   let rank: number | undefined;
   if (input.rank !== undefined && input.rank !== null && input.rank !== "") {
     rank = Number(input.rank);
@@ -669,6 +682,8 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
     tracked: input.tracked === false || input.tracked === "false" ? false as const : undefined,
     quarter: pmQuarter(input.quarter),
     level: pmChoice(input.level, "level", PM_PRIORITY_LEVELS),
+    start,
+    end,
     ticks: pmTicks(input.ticks),
     trail: pmTrail(input.trail)
   };

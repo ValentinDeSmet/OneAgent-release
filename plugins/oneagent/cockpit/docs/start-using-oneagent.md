@@ -34,8 +34,12 @@ The response includes a button that opens the most relevant guide directly insid
   effort and deadline (sort or filter any column, group by product, type or quarter);
   Board shows every topic by phase; the **Matrix** places them by impact and effort (drag a
   topic to change both); the **Roadmap** plans each item in a quarter
-  with a priority level (P1 to P4); **Goals** shows how you will know each problem is
-  solved. An item's card starts with what to do now at its step, and **Ask the agent**
+  with a priority level (P1 to P4), in two views with the same grouping, sort and filters:
+  **Quarters**, a board you drag cards across, with the effort of each quarter against
+  the capacity you set, and **Timeline**, where you move a bar or stretch its edges to set
+  its start and end dates (the quarter follows the end date); **Goals** shows how you will
+  know each problem is solved. The **Filter** menu (type, product, priority) and the search
+  stay the same from one view to the next. An item's card starts with what to do now at its step, and **Ask the agent**
   prepares it for you. New items
   proposed by the agent arrive in the Inbox, where you check their type before validating;
   older items of the memory wait in **To triage**. The workflows are graphs (steps, decisions,
