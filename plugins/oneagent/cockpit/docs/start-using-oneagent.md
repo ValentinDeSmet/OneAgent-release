@@ -29,18 +29,24 @@ The response includes a button that opens the most relevant guide directly insid
 - **Memory graph** shows entities and how they are related.
 - **Product** (◆) is your work hub: problems, requests, bugs and commitments, each following
   its workflow. **Waiting on me** shows what waits on your decision, in the order to take
-  it; List, Board and Matrix show everything; the **Roadmap** plans each item in a quarter
+  it, with why now and the action for each, and lets you triage in place the topics already
+  in your memory; **All topics** lists every topic with its step, quarter, priority, impact, demand,
+  effort and deadline (sort or filter any column, group by product, type or quarter);
+  Board shows every topic by phase; the **Matrix** places them by impact and effort (drag a
+  topic to change both); the **Roadmap** plans each item in a quarter
   with a priority level (P1 to P4); **Goals** shows how you will know each problem is
   solved. An item's card starts with what to do now at its step, and **Ask the agent**
   prepares it for you. New items
   proposed by the agent arrive in the Inbox, where you check their type before validating;
-  older items of the memory wait in **To triage**. The workflows, with the instructions the
-  agent follows at each step, are edited in **Settings → Product workflows**.
+  older items of the memory wait in **To triage**. The workflows are graphs (steps, decisions,
+  waits, ends) edited on a canvas in **Settings → Product workflows**, with the
+  instructions the agent follows at each node.
 - **Tasks** is your linked work list.
 - **Notes** keeps manual thoughts and open questions.
 - **Inbox** holds information and changes that need your review.
 - **Sources** shows saved captures and indexed documents.
-- **Settings** shows health, configuration, and common actions.
+- **Settings** has one tab per area: General, Product workflows, Memory types, Agent context
+  and System.
 
 ## Save something useful
 

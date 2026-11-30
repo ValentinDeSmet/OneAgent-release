@@ -11,6 +11,7 @@ import {
   pmDueKind,
   pmQuarterFromHorizon,
   pmQuarterOf,
+  pmFirstNode,
   pmWorkflowFits,
   pmWorkflowId,
   pmWorkflowPosition,
@@ -44,8 +45,11 @@ interface Store { version: 1; items: PmWorkflow[] }
 function store(db: WorkMemoryDatabase): Store {
   const value = db.getUiState<Store>(PM_WORKFLOWS_UI_KEY) ?? { version: 1, items: [] };
   if (value.version !== 1 || !Array.isArray(value.items) || value.items.length > 100) throw new Error("Stored workflows are invalid; they were not replaced.");
-  // Workflows stored before work item kinds existed applied to problems only.
-  return { version: 1, items: value.items.map((item) => ({ ...item, appliesTo: Array.isArray(item.appliesTo) && item.appliesTo.length ? item.appliesTo : ["problem"] })) };
+  // Workflows stored as a list of steps, or before work item kinds existed, are read as graphs for problems.
+  return { version: 1, items: value.items.flatMap((item) => {
+    try { return [{ ...normalizePmWorkflow({ ...item, builtIn: undefined, modified: undefined, usedBy: undefined }), ...(item.createdAt ? { createdAt: item.createdAt } : {}), ...(item.updatedAt ? { updatedAt: item.updatedAt } : {}) }]; }
+    catch { return []; }
+  }) };
 }
 
 const builtIn = (id: string) => BUILT_IN_PM_WORKFLOWS.find((workflow) => workflow.id === id);
@@ -82,7 +86,7 @@ export function getPmWorkflow(db: WorkMemoryDatabase, id: string): PmWorkflow | 
 
 /** Open items a new definition would strand: at a removed step, or of a kind it no longer applies to. */
 function stranded(db: WorkMemoryDatabase, workflow: PmWorkflow): string[] {
-  const steps = new Set(workflow.steps.map((step) => step.id));
+  const steps = new Set(workflow.nodes.filter((node) => node.type !== "start").map((node) => node.id));
   return workItems(db).filter((item) => {
     const pm = pmOf(item);
     return pm.workflow === workflow.id && isOpen(item) && ((pm.step && !steps.has(pm.step)) || !(workflow.appliesTo as string[]).includes(item.kind));
@@ -210,6 +214,9 @@ export function pmWorkItemStatus(db: WorkMemoryDatabase, item: EntityRecord) {
       total: position.total,
       previous: position.previous,
       next: position.next,
+      // Where it can go from here: one move after a step or a wait, one per answer at a decision.
+      moves: position.moves,
+      trail: position.trail,
       skipped: position.skipped,
       criteria: position.criteria,
       automaticCriteriaMet: position.automaticCriteriaMet
@@ -252,13 +259,22 @@ export function applyPmWorkflowChange(db: WorkMemoryDatabase, previous: Partial<
       : `The ${workflow.label} workflow does not apply to a ${kind}. It applies to: ${workflow.appliesTo.join(", ")}.`);
   }
   const sameWorkflow = workflowId === previous.workflow;
-  const stepId = typeof change.step === "string" ? change.step : sameWorkflow && previous.step ? previous.step : workflow.steps[0].id;
-  const step = workflow.steps.find((candidate) => candidate.id === stepId);
-  if (!step) throw new Error(`Workflow ${workflow.id} has no step ${stepId}. Steps: ${workflow.steps.map((candidate) => candidate.id).join(", ")}.`);
+  const stepId = typeof change.step === "string" ? change.step : sameWorkflow && previous.step ? previous.step : pmFirstNode(workflow).id;
+  const step = workflow.nodes.find((candidate) => candidate.id === stepId && candidate.type !== "start");
+  if (!step) throw new Error(`Workflow ${workflow.id} has no node ${stepId}. Nodes: ${workflow.nodes.filter((candidate) => candidate.type !== "start").map((candidate) => candidate.id).join(", ")}.`);
   next.workflow = workflow.id;
   next.step = step.id;
   // Choosing a workflow takes the item on, even if it was set aside as "not my work".
   if (!sameWorkflow) next.tracked = null;
+  // The path taken: going back to the last node removes it, moving on adds the node left.
+  const trail = sameWorkflow ? [...(previous.trail ?? [])] : [];
+  if (sameWorkflow && previous.step && previous.step !== step.id) {
+    if (trail[trail.length - 1] === step.id) trail.pop();
+    else trail.push(previous.step);
+  }
+  next.trail = trail.length ? trail.slice(-30) : null;
+  // Reaching an end closes the item with that end's closure.
+  if (step.type === "end") { next.state = "closed"; next.closure = step.closure ?? "solved"; return next; }
   if (change.state === "closed") return next;
   next.state = step.state;
   next.closure = null;
@@ -331,7 +347,7 @@ export function retypedPm(db: WorkMemoryDatabase, pm: Partial<PmMetadata>, kind:
   if (kind === "feature_request") { if (pm.answer) keep.answer = pm.answer; if (pm.route) keep.route = pm.route; }
   if (kind === "problem" && pm.outcome) keep.outcome = pm.outcome;
   const workflow = getPmWorkflow(db, PM_DEFAULT_WORKFLOWS[kind]);
-  if (workflow) Object.assign(keep, { workflow: workflow.id, step: workflow.steps[0].id, state: workflow.steps[0].state });
+  if (workflow) { const first = pmFirstNode(workflow); Object.assign(keep, { workflow: workflow.id, step: first.id, state: first.state ?? "qualifying" }); }
   return mergePmMetadata(undefined, keep)?.pm as Record<string, unknown> | undefined;
 }
 
@@ -389,7 +405,13 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
       const triage = !closed && !pm.workflow;
       if (!closed && !triage) {
         if (!workflow) reasons.push("Its workflow no longer exists: choose another one");
-        else if (actor === "you") reasons.push(`${position!.step.label}: your step`);
+        else if (position!.node.type === "decision") {
+          const ready = position!.moves.find((move) => move.met);
+          if (ready) reasons.push(`${position!.node.label}: ${ready.label}, move on`);
+          else if (position!.moves.some((move) => move.yourCall || move.when?.startsWith("route_"))) reasons.push(`${position!.node.label}: your decision`);
+        } else if (position!.node.type === "wait") {
+          if (position!.moves.some((move) => move.met)) reasons.push(`${position!.node.label}: ready to move on`);
+        } else if (actor === "you") reasons.push(`${position!.step.label}: your step`);
         else if (actor === "agent") reasons.push(`${position!.step.label}: the agent proposes, you decide`);
         if (position && position.step.id === "wait_problem" && snapshot.problems?.length && snapshot.problems.every((problem) => problem.state === "closed")) reasons.push("The problem it waited for is closed: answer the requester");
         if (plannedAfterDue) reasons.push("Planned after its deadline");
@@ -421,7 +443,7 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
         dueSoon,
         plannedAfterDue,
         workflow: workflow ? { id: workflow.id, label: workflow.label } : null,
-        step: position ? { id: position.step.id, label: position.step.label, actor: position.step.actor, state: position.step.state, index: position.index + 1, total: position.total } : null,
+        step: position ? { id: position.step.id, type: position.node.type, label: position.step.label, actor: position.step.actor, state: position.step.state, index: position.index + 1, total: position.total } : null,
         next: position?.next ?? null,
         criteria: position ? { met: position.criteria.filter((criterion) => criterion.met === true).length, missing: position.criteria.filter((criterion) => criterion.met === false).length, judged: position.criteria.filter((criterion) => criterion.met === null).length } : null,
         products: snapshot.productRefs.map((ref) => ({ ref, label: label(ref) })),
@@ -574,7 +596,7 @@ export function normalizeWorkItemProposal(db: WorkMemoryDatabase, raw: unknown):
   const workflow = getPmWorkflow(db, workflowId);
   if (!workflow || !pmWorkflowFits(workflow, kind, existingEntity ? pmOf(existingEntity).workflow : undefined)) throw new Error(`The workflow ${workflowId} cannot be used for a ${KIND_LABELS[kind].toLowerCase()}.`);
   const step = text(input.step, "step", 64);
-  if (step && !workflow.steps.some((candidate) => candidate.id === step)) throw new Error(`Workflow ${workflow.id} has no step ${step}.`);
+  if (step && !workflow.nodes.some((candidate) => candidate.id === step && candidate.type !== "start" && candidate.type !== "end")) throw new Error(`Workflow ${workflow.id} has no step ${step}.`);
   // Field values go through the same validation as an edit.
   mergePmMetadata(undefined, { workflow: workflow.id, ...(step ? { step } : {}), ...Object.fromEntries(["why", "horizon", "quarter", "level", "rank", "due", "severity"].filter((key) => input[key] !== undefined && input[key] !== null && input[key] !== "").map((key) => [key, input[key]])) });
   if (input.severity && kind !== "bug") throw new Error("Only a bug carries a severity.");
@@ -708,6 +730,17 @@ export function createWorkItem(db: WorkMemoryDatabase, raw: unknown) {
   });
 }
 
+/** Attaches one of the user's tasks to a work item, keeping the task's other links. */
+export function attachTaskToWorkItem(db: WorkMemoryDatabase, taskId: string, ref: string) {
+  const [kind, ...rest] = String(ref || "").split(":"), id = rest.join(":");
+  if (!isPmWorkItemKind(kind) || !id) throw new Error("Give a work item: problem, feature_request, bug or commitment, as kind:id.");
+  if (!db.getEntity(kind, id)) throw new Error(`Entity does not exist: ${ref}`);
+  const task = db.getTask(String(taskId || ""));
+  if (!task) throw new Error(`Task not found: ${taskId}`);
+  db.upsertTaskLink({ taskId: task.id, relationType: "about", targetKind: kind, targetId: id, metadata: { workItem: true } });
+  return { task: task.id, item: `${kind}:${id}` };
+}
+
 function linkRefs(db: WorkMemoryDatabase, sourceRef: string, targetRef: string, type: string) {
   const [sourceKind, ...source] = sourceRef.split(":"), [targetKind, ...target] = targetRef.split(":");
   if (sourceRef === targetRef) return;
@@ -805,7 +838,7 @@ export function migratePriorities(db: WorkMemoryDatabase, options: { dryRun?: bo
     const level = PRIORITY_TO_LEVEL[row.priority] ?? "p3";
     const requester = row.requester ? people.find((person) => person.label.trim().toLowerCase() === String(row.requester).trim().toLowerCase()) : undefined;
     const workflow = (existing ? pmOf(existing).workflow : undefined) ?? PM_DEFAULT_WORKFLOWS[kind];
-    const steps = getPmWorkflow(db, workflow)?.steps ?? [];
+    const steps = (getPmWorkflow(db, workflow)?.nodes ?? []).filter((node) => node.type === "step");
     const stepFor: Record<string, string | undefined> = {
       discovery: steps.find((step) => step.state === "discovery")?.id,
       technical_study: steps.find((step) => step.state === "defined")?.id,

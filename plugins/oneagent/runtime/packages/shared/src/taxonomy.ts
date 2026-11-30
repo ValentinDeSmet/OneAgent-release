@@ -182,6 +182,8 @@ export interface PmMetadata {
   level?: PmPriorityLevel;
   /** Criteria the user judged met, per workflow step (step id → criterion labels). */
   ticks?: Record<string, string[]>;
+  /** The workflow nodes the item went through, oldest first (for "back" and the path drawn on the canvas). */
+  trail?: string[];
 }
 
 export interface CustomEntityKindConfig {
@@ -591,6 +593,13 @@ function pmQuarter(value: unknown): string | undefined {
   return value;
 }
 
+function pmTrail(value: unknown): string[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value) || value.some((id) => typeof id !== "string" || !PM_WORKFLOW_ID.test(id))) throw new Error("Product field trail must be a list of workflow node ids.");
+  const trail = (value as string[]).slice(-30);
+  return trail.length ? trail : undefined;
+}
+
 function pmTicks(value: unknown): Record<string, string[]> | undefined {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== "object" || Array.isArray(value)) throw new Error("Product field ticks must map a step id to criterion labels.");
@@ -660,7 +669,8 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
     tracked: input.tracked === false || input.tracked === "false" ? false as const : undefined,
     quarter: pmQuarter(input.quarter),
     level: pmChoice(input.level, "level", PM_PRIORITY_LEVELS),
-    ticks: pmTicks(input.ticks)
+    ticks: pmTicks(input.ticks),
+    trail: pmTrail(input.trail)
   };
   if (input.tracked !== undefined && input.tracked !== null && input.tracked !== "" && ![true, false, "true", "false"].includes(input.tracked as never)) throw new Error("Product field tracked must be true or false.");
   if (fields.step && !fields.workflow) throw new Error("A workflow step needs its workflow.");

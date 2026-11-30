@@ -157,7 +157,7 @@ function vitaminPlayEnhancerClient(config) {
   const labelIcons = config.labelIcons.map(([source, flags, name]) => [new RegExp(source, flags), name]);
   const VP = /(^|\s)vp-[a-z]/;
   const TABLISTS = '[role="tablist"], .scope-tabs, .memory-view-tabs, .view-tabs';
-  const skipButton = /(^|\s)(graph-menu-item|menu-option|note-card|help-guide|task-link-option|tax-swatch|visibility-cause|md-internal|md-external|chip-x|filter-toggle-caret|filter-section-state|ep-reldel|graph-search-reveal|today-alignment-chip|graph-visibility-chip|graph-context-close|sheet-pill|memory-view-item|filter-link|filter-preset|type-chip-main|type-chip-more|filter-back|filter-open-values|view-action|memory-filter-toggle|ec-ent|ec-linkish|ec-menu-item|lk-rel|lk-ent|lk-kind|lk-result|lk-relchip|lk-del|ib-open)(\s|$)/;
+  const skipButton = /(^|\s)(graph-menu-item|menu-option|note-card|help-guide|task-link-option|tax-swatch|visibility-cause|md-internal|md-external|chip-x|filter-toggle-caret|filter-section-state|ep-reldel|graph-search-reveal|today-alignment-chip|graph-visibility-chip|graph-context-close|sheet-pill|memory-view-item|filter-link|filter-preset|type-chip-main|type-chip-more|filter-back|filter-open-values|view-action|memory-filter-toggle|ec-ent|ec-linkish|ec-menu-item|lk-rel|lk-ent|lk-kind|lk-result|lk-relchip|lk-del|ib-open|pm-mx-b|pm-mx-chip|pm-mx-more|pm-mx-undo|pm-wm-tile|pm-wm-head)(\s|$)/;
   const linkButton = /(^|\s)(ep-linkish)(\s|$)/;
   const sectionToggle = /(^|\s)(filter-section-toggle|task-link-section-toggle)(\s|$)/;
   const stickerHost = /(^|\s)(badge|chip|pill|tag|status-pill|kind-pill)(\s|$)/;

@@ -254,7 +254,16 @@ but never run merges or deletions without the user's go-ahead.
 
 The cockpit's **Product** page (◆ in the rail) is the user's work hub: it replaces Jira
 Product Discovery and the old Priorities page. Its views: **Waiting on me** (default),
-List, Board, Matrix, Roadmap, Goals. The workflow templates, with the instructions you
+All topics, Board, Matrix, Roadmap, Goals. The user calls the work items **topics**: “All topics”
+lists them with step, quarter, priority level (a coloured target icon), impact and effort
+(bars of four segments, low to very high), demand (requesters plus evidence) and deadline; every column sorts
+and filters. The **Matrix** places topics by impact (`value`) and effort, coloured by
+level and sized by demand; the user drags a topic to set both. When asked to assess the topics
+“To assess”, set `value` and `effort` only where the evidence supports it, say why with the source,
+and leave the rest for the user. **Waiting on me** numbers what waits on the user in the
+`list_work` order (deadlines, blocking bugs, then the roadmap) and shows why now for each; when
+the user asks “what should I work on next?”, answer with the first topics in that order, why now
+and the action, and change nothing. The workflow templates, with the instructions you
 follow at each step, are edited in **Settings → Product workflows**. Everything the tool defines is in English: write labels, descriptions, why lines,
 workflow steps and criteria in English, even when you talk to the user in another
 language. Verbatims (what someone said) stay as they were said.
@@ -288,24 +297,36 @@ solution needs a one-line **why**.
 
 ### Workflows
 
-Each workflow applies to some kinds (`oneagent_list_product_workflows`). Built-ins:
+A workflow is a graph (`oneagent_list_product_workflows`): a start, **steps** (someone acts:
+you, the agent, OneAgent, BMAD), **decisions** (several labelled answers; the user decides,
+or the data does, like the conclusion of a discovery), **waits** and **ends** (the item
+closes with that end's closure). Edges join a node's output to the next node; loops are
+allowed. Each workflow applies to some kinds. Built-ins:
 
-- **Problem · full, with discovery** (`full`): Qualify → Problem discovery → Define problem
-  and goal → Prioritize → Solution design (BMAD) → Delivery → Measure the goal.
+- **Problem · full, with discovery** (`full`): Qualify → decision "Worth investigating?"
+  (uncertain → Problem discovery, already proven → Define, not worth it → end refused) →
+  Problem discovery → decision "Discovery outcome" from the data (validated → Define,
+  a different problem → back to Qualify, no real problem → end refused, inconclusive →
+  back to the discovery, cancelled → end on hold) → Define problem and goal → Plan and
+  prioritize → Solution design (BMAD) → Delivery → Measure the goal → decision "Goal
+  reached?" (yes → end solved, not yet → back to Solution design).
 - **Problem · direct** (`direct_delivery`): the same without discovery, for a problem
-  already proven or imposed (regulation); write why no discovery is needed.
-- **Request** (`request`): Understand the need → Route (attach to a problem, start a new
-  problem, small change, refuse or transfer) → Deliver the small change (only for a small
-  change) → Wait for the problem (only when attached to one) → Answer the requester.
-- **Bug** (`bug`): Triage → Fix → Verify → Inform the reporters.
-- **Commitment** (`commitment`): Understand the ask → Assess → Commit or negotiate →
-  Deliver my part → Confirm the handover.
+  already proven or imposed (regulation).
+- **Request** (`request`): Understand the need → decision **Route** (attach to a problem →
+  wait for the problem; small change → deliver it; refuse or transfer) → Answer the
+  requester → end.
+- **Bug** (`bug`): Triage → "Recurring or structural?" (no → Fix → Verify → "Fixed?" →
+  Inform the reporters; yes → start a problem → end merged).
+- **Commitment** (`commitment`): Understand the ask → Assess → "Can you commit?" (yes →
+  Commit and plan → Deliver my part → Confirm the handover; renegotiate → Negotiate → back
+  to Assess; decline → end declined).
 - **Fast track** is retired: kept for the problems already on it, never proposed.
 
-A step with a condition (`onlyIf`) is skipped when it does not apply. The user can edit the
-templates or add their own; `oneagent_save_product_workflow` creates or changes one only
-when the user asks. Closing (solved, refused, merged, on hold, transferred) works at any
-step.
+The user edits the workflows on a canvas in **Settings → Product workflows** (nodes,
+answers, conditions, the instructions you follow at each node).
+`oneagent_save_product_workflow` creates or changes one only when the user asks, as a
+complete graph. Closing (solved, refused, merged, on hold, transferred) also works at any
+node.
 
 - A **discovery validates the problem itself**, when uncertainty is high and being wrong is
   expensive (several requests without a clear need, an unproven opportunity, a large
@@ -316,10 +337,14 @@ step.
   methods (interviews, data, support tickets, field observation) and a decision date two to
   six weeks ahead. **Solution design** always comes after it and is delegated to BMAD:
   never propose solutions for a problem still in Qualify or Problem discovery.
-- Before proposing any next move on an item, read `oneagent_get_work_workflow`: current
-  step, its `agentInstructions` (do what they say), its criteria (`met` true or false when
-  OneAgent can check them, null when the user judges), the next applicable step. Without a
-  workflow it returns the choices for its kind.
+- Before proposing any next move on an item, read `oneagent_get_work_workflow`: the
+  current node, its `agentInstructions` (do what they say), its criteria (`met` true or
+  false when OneAgent can check them, null when the user judges), its `moves` (one per
+  answer at a decision, with its condition, whether it is met, and `yourCall` when the
+  user decides) and the path taken (`trail`). At a decision the user decides, propose an
+  answer with its reason and let them choose; a met condition says which answer the data
+  gives. Move an item with `step` (the target node id); for a request's Route, set `route`
+  with it. Without a workflow it returns the choices for its kind.
 - When the discovery linked to a problem concludes, propose the move its outcome implies:
   validated → next step; pivoted → reframe the statement and go back to the first step;
   invalidated → close as refused; inconclusive → keep collecting or decide anyway;

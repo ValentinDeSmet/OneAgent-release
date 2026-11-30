@@ -4680,13 +4680,28 @@ async function maybeCurateCapture(cli, webview, captureId) {
  * chat the plugin runs in; VS Code: the chat opens with it.
  */
 async function askAgentToPrepareStep(cli, input) {
-  const ref = String(input.ref || "").trim();
-  if (!/^[a-z][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9._-]*$/.test(ref)) throw new Error("Invalid item reference.");
-  const status = await cli.json(["workflow", "status", ref, "--json"]);
-  const step = status?.position?.step?.label;
-  const prompt = (step ? `Prepare the step “${step}” of ` : "Help me triage ") + `the ${String(status?.kind || "item").replace("feature_request", "request")} “${status?.label || ref}” (${ref}) in OneAgent. ` +
-    "Read oneagent_get_work_workflow and follow the step's agent instructions. Fill what is missing and well supported yourself (who asked, product or project, deadline, why, what is expected, value, effort, evidence), " +
-    "without moving the step, changing the type, the quarter or the priority level, and without ticking a criterion I judge. Then tell me what you filled, with its source, and what I still have to decide.";
+  const REF = /^[a-z][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9._-]*$/;
+  let prompt;
+  if (input.next === true) {
+    // Waiting on me: what to take first.
+    prompt = "What should I work on next in OneAgent? Read oneagent_list_work (what waits on me) and keep its order: deadlines first, then blocking bugs, then the roadmap by quarter and priority level. " +
+      "Tell me the first three topics to take, each with why now and the action to do (decide, prepare the step, move on, answer the requester). Do not change anything.";
+  } else if (Array.isArray(input.assess)) {
+    // The matrix: topics without impact or effort.
+    const topics = input.assess.slice(0, 12).map((topic) => ({ ref: String(topic?.ref || "").trim(), label: String(topic?.label || "").replace(/\s+/g, " ").trim().slice(0, 140) })).filter((topic) => REF.test(topic.ref));
+    if (!topics.length) throw new Error("No topic to assess.");
+    prompt = `Assess the impact and the effort of these topics in OneAgent: ${topics.map((topic) => `“${topic.label || topic.ref}” (${topic.ref})`).join(", ")}. ` +
+      "For each, read its context, links and evidence (oneagent_get_work_workflow). When the evidence supports it, set value (the impact) and effort with oneagent_update_product_fields (low, medium, high or very_high) and tell me why, with the source. " +
+      "Leave a topic unset when you cannot judge it and tell me what you would need. Do not change the step, the type, the quarter or the priority level.";
+  } else {
+    const ref = String(input.ref || "").trim();
+    if (!REF.test(ref)) throw new Error("Invalid item reference.");
+    const status = await cli.json(["workflow", "status", ref, "--json"]);
+    const step = status?.position?.step?.label;
+    prompt = (step ? `Prepare the step “${step}” of ` : "Help me triage ") + `the ${String(status?.kind || "item").replace("feature_request", "request")} “${status?.label || ref}” (${ref}) in OneAgent. ` +
+      "Read oneagent_get_work_workflow and follow the step's agent instructions. Fill what is missing and well supported yourself (who asked, product or project, deadline, why, what is expected, value, effort, evidence), " +
+      "without moving the step, changing the type, the quarter or the priority level, and without ticking a criterion I judge. Then tell me what you filled, with its source, and what I still have to decide.";
+  }
   if (typeof vscode.oneagentAskAgent === "function") {
     await vscode.oneagentAskAgent(prompt);
     return { sent: true, where: "conversation" };

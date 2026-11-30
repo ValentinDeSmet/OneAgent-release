@@ -80,7 +80,7 @@ import { archiveTask, createTask, listTaskReadModel, updateTask } from "../../ta
 import { listPriorities, savePriority, reorderPriority, deletePriority, promotePriority } from "../../tasks/src/priorities.ts";
 import { listPriorityTasks, attachPriorityTask, detachPriorityTask, savePriorityTask } from "../../tasks/src/priority-tasks.ts";
 import { listPriorityViews, savePriorityView, deletePriorityView } from "../../tasks/src/priority-views.ts";
-import { WORK_ITEM_PROPOSAL_TYPE, retypedPm, acceptWorkItemProposal, createWorkItem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, proposeWorkItem, removePmWorkflow, reorderRoadmap, savePmWorkflow, updateWorkItemFields } from "./pm-workflows.ts";
+import { WORK_ITEM_PROPOSAL_TYPE, retypedPm, acceptWorkItemProposal, attachTaskToWorkItem, createWorkItem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, proposeWorkItem, removePmWorkflow, reorderRoadmap, savePmWorkflow, updateWorkItemFields } from "./pm-workflows.ts";
 import type { TaskDraft, TaskReadModelItem } from "../../tasks/src/index.ts";
 import {
   appendWikiLog,
@@ -948,7 +948,9 @@ async function workCommand(argv: string[]): Promise<void> {
       result = normalizeWorkItemProposal(runtime.db, await readJsonStdin<Record<string, unknown>>());
     } else if (subcommand === "migrate-priorities") {
       result = migratePriorities(runtime.db, { dryRun: hasFlag(argv, "--dry-run") });
-    } else throw new Error("Use: pnpm wm work list [--waiting-on me] [--kind k] [--all]|reorder --quarter 2027-Q1 --order a,b|propose --stdin|create --stdin|migrate-priorities [--dry-run] [--json].");
+    } else if (subcommand === "attach-task") {
+      result = attachTaskToWorkItem(runtime.db, optionValue(argv, "--task") ?? "", optionValue(argv, "--to") ?? "");
+    } else throw new Error("Use: pnpm wm work list [--waiting-on me] [--kind k] [--all]|reorder --quarter 2027-Q1 --order a,b|propose --stdin|create --stdin|migrate-priorities [--dry-run]|attach-task --task <id> --to <kind:id> [--json].");
     console.log(JSON.stringify(result, null, hasFlag(argv, "--json") ? 2 : 0));
   } finally {
     runtime.close();
@@ -8462,6 +8464,7 @@ Commands:
   pnpm wm work reorder --quarter 2027-Q1|later --order kind:id,kind:id   Order inside a planned quarter (the level is kept)
   pnpm wm work create|propose --stdin --json   Create a work item, or propose it in the Inbox ({kind,label,workflow?,requester?,product?,due?,…})
   pnpm wm work migrate-priorities [--dry-run] --json   Propose every open Priorities subject as a work item in the Inbox
+  pnpm wm work attach-task --task <id> --to <kind:id> --json   Attach one of your tasks to a work item (its other links stay)
   pnpm wm entity upsert <id> --kind <kind> [--label <label>] [--description <text>] [--body <Markdown> | --stdin] [--fail-if-exists | --require-existing] [--aliases a,b] [--status active|inactive|candidate|archived] [--parent <id>] [--owners a,b] [--contributors a,b] [--tags a,b]
   pnpm wm entity list [--kind <kind>] [--json]
   pnpm wm entity resolve <name> [<name>...] [--names a,b] [--json]

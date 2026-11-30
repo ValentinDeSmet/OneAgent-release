@@ -1435,7 +1435,7 @@ ${VITAMIN_PLAY_TOKENS}
             <section class="panel list-panel" data-panel="inbox"><div id="inbox"></div></section>
             <section class="panel list-panel" data-panel="sources"><div id="sources"></div></section>
             <section class="panel list-panel help-panel" data-panel="help"><div id="help"></div></section>
-            <section class="panel list-panel" data-panel="settings"><div id="settings"></div><section class="settings-section settings-workflows"><div class="side-head"><h2>Product workflows</h2><span class="chip">agent instructions</span></div><div class="side-body" id="workflowSettings"></div></section></section>
+            <section class="panel list-panel" data-panel="settings"><div id="settings"></div><section class="settings-workflows" id="workflowSettingsWrap" hidden><div id="workflowSettings"></div></section></section>
             <section class="panel list-panel" data-panel="workspace"><div id="workspace"></div></section>
             <section class="panel list-panel" data-panel="today"><div id="today"></div></section>
           </section>
@@ -2263,7 +2263,7 @@ ${VITAMIN_PLAY_TOKENS}
         postMessage: message => vscode?.postMessage(message), getState: () => state, refOf: node => node.id.startsWith("capture:") ? node.id : entityRefForNode(node),
         openNode: id => { const node = (state.graph?.nodes || []).find(candidate => candidate.id === id); if (node) selectNode(node, { restore: true }); },
         openTask: id => { setActiveView("tasks"); if (activeCockpitView === "tasks") openTaskDetail(id); },
-        openWorkflows: id => { setActiveView("settings"); workflowsPage.openWorkflow(id); },
+        openWorkflows: id => { settingsTab = "workflows"; setActiveView("settings"); workflowsPage.mount(); workflowsPage.openWorkflow(id); },
         icons: ${JSON.stringify(PRODUCT_PAGE_ICONS).replace(/</g, "\\u003c")} });
       // Settings → Product workflows: the same page, reduced to the workflow templates.
       const workflowsPage = (${createProductPage.toString()})({ document, rootSelector: "#workflowSettings", mode: "workflows",
@@ -2306,7 +2306,7 @@ ${VITAMIN_PLAY_TOKENS}
         if (view === "career") careerPage.mount();
         if (view === "priorities") mountPriorities();
         if (view === "product") productPage.mount();
-        if (view === "settings") workflowsPage.mount();
+        if (view === "settings" && settingsTab === "workflows") workflowsPage.mount();
         vscode?.postMessage({ type: "cockpitPageChanged" });
         if (cockpitRendered) render();
         refreshStalePage();
@@ -9334,27 +9334,50 @@ ${VITAMIN_PLAY_TOKENS}
         }));
       }
 
+      var settingsTab = (() => { try { return localStorage.getItem("oneagent.settingsTab") || "general"; } catch { return "general"; } })();
       function renderSettings() {
         const graph = state.graph || {};
         const diagnostics = state.diagnostics || {};
         const counts = diagnostics.counts || {};
         const version = state.extensionVersion || "unknown";
+        // One section at a time: General, Product workflows, Memory types, Agent context, System.
+        const tabs = [["general", "General"], ["workflows", "Product workflows"], ["taxonomy", "Memory types"], ["context", "Agent context"], ["system", "System"]];
+        if (!tabs.some(([id]) => id === settingsTab)) settingsTab = "general";
+        const cards = {
+          version: '<article class="settings-card"><strong>Version</strong><span>OneAgent ' + escapeHtml(version) + '</span><span>Installed extension package</span><div class="proposal-actions"><button class="action" data-setting-action="checkForUpdates">Check for updates</button></div></article>',
+          help: '<article class="settings-card"><strong>Help & guides</strong><span>Built-in, searchable documentation</span><span>Ingestion, Graph, views, agent context, Context Packs, notes and local search.</span><div class="proposal-actions"><button class="action" data-help-guide="start">Open help</button><button class="action" data-help-guide="local-ai">Local search</button></div></article>',
+          runtime: '<article class="settings-card"><strong>Runtime</strong><span>Markdown + SQLite full-text</span><span>Local knowledge and graph index</span></article>',
+          storage: '<article class="settings-card"><strong>Storage</strong><span>' + escapeHtml((counts.sources || 0) + " sources · " + (counts.chunks || 0) + " chunks") + '</span><span>' + escapeHtml(diagnostics.databasePath || "No database path") + '</span></article>',
+          scope: '<article class="settings-card"><strong>Scope</strong><span>' + escapeHtml(graph.scope || "portfolio") + '</span><span>' + escapeHtml((graph.includedProductIds || []).join(" · ") || "No product configured") + '</span></article>',
+          graph: '<article class="settings-card"><strong>Graph</strong><span>' + escapeHtml((graph.nodes || []).length + " nodes · " + (graph.edges || []).length + " edges") + '</span><span>Graphify diagnostics: ' + escapeHtml((graph.diagnostics || []).length) + '</span></article>'
+        };
+        const quick = '<article class="settings-card"><strong>Quick actions</strong><span>Common actions — use Actions and diagnostics for the complete set</span><div class="proposal-actions"><button class="action" data-setting-action="upsertEntity">Add entity</button><button class="action" data-setting-action="showCaptureForm">Capture memory</button><button class="action" data-setting-action="refresh">Refresh</button></div></article>';
+        const intros = {
+          general: "Version, backup of your memory and help.",
+          workflows: "The paths each type of work item follows, and what the agent does at every node.",
+          taxonomy: "The entity and relation types of your memory.",
+          context: "What the agent may read and change.",
+          system: "Runtime health, storage and scope."
+        };
+        let body = "";
+        if (settingsTab === "general") body = '<div class="list-grid">' + cards.version + githubBackupCard() + cards.help + quick + '</div>';
+        else if (settingsTab === "taxonomy") body = '<section class="settings-section"><div class="side-head"><h2>Memory types</h2><span class="chip">workspace</span></div><div class="side-body" id="taxonomyBody"></div></section>';
+        else if (settingsTab === "context") body = '<section class="settings-section"><div class="side-head"><h2>Agent context</h2><span class="chip" id="contextScopeStatus">off</span></div><div class="side-body" id="contextScopeBody"></div></section>';
+        else if (settingsTab === "system") body = '<div class="list-grid">' + cards.runtime + cards.storage + cards.scope + cards.graph + '</div>';
         document.querySelector("#settings").innerHTML =
-          '<div class="title-row"><div><h1>Settings</h1><p>Runtime health and cockpit configuration.</p></div><button class="action" id="openRuntimeActions">Actions and diagnostics</button></div>' +
-          '<div class="list-grid">' +
-          '<article class="settings-card"><strong>Version</strong><span>OneAgent ' + escapeHtml(version) + '</span><span>Installed extension package</span><div class="proposal-actions"><button class="action" data-setting-action="checkForUpdates">Check for updates</button></div></article>' +
-          githubBackupCard() +
-          '<article class="settings-card"><strong>Help & guides</strong><span>Built-in, searchable documentation</span><span>Ingestion, Graph, views, agent context, Context Packs, notes and local search.</span><div class="proposal-actions"><button class="action" data-help-guide="start">Open help</button><button class="action" data-help-guide="local-ai">Local search</button></div></article>' +
-          '<article class="settings-card"><strong>Runtime</strong><span>Markdown + SQLite full-text</span><span>Local knowledge and graph index</span></article>' +
-          '<article class="settings-card"><strong>Storage</strong><span>' + escapeHtml((counts.sources || 0) + " sources · " + (counts.chunks || 0) + " chunks") + '</span><span>' + escapeHtml(diagnostics.databasePath || "No database path") + '</span></article>' +
-          '<article class="settings-card"><strong>Scope</strong><span>' + escapeHtml(graph.scope || "portfolio") + '</span><span>' + escapeHtml((graph.includedProductIds || []).join(" · ") || "No product configured") + '</span></article>' +
-          '<article class="settings-card"><strong>Graph</strong><span>' + escapeHtml((graph.nodes || []).length + " nodes · " + (graph.edges || []).length + " edges") + '</span><span>Graphify diagnostics: ' + escapeHtml((graph.diagnostics || []).length) + '</span></article>' +
-          '<article class="settings-card"><strong>Quick actions</strong><span>Common actions — use Actions and diagnostics for the complete set</span><div class="proposal-actions"><button class="action" data-setting-action="upsertEntity">Add entity</button><button class="action" data-setting-action="showCaptureForm">Capture memory</button><button class="action" data-setting-action="refresh">Refresh</button></div></article>' +
-          '</div>' +
-          '<section class="settings-section"><div class="side-head"><h2>Taxonomy</h2><span class="chip">workspace</span></div><div class="side-body" id="taxonomyBody"></div></section>' +
-          '<section class="settings-section"><div class="side-head"><h2>Agent context</h2><span class="chip" id="contextScopeStatus">off</span></div><div class="side-body" id="contextScopeBody"></div></section>';
+          '<div class="title-row"><div><h1>Settings</h1><p>' + escapeHtml(intros[settingsTab]) + '</p></div><button class="action" id="openRuntimeActions">Actions and diagnostics</button></div>' +
+          '<div class="vp-tabs settings-tabs"><div class="vp-tabs__list" role="tablist">' + tabs.map(([id, text]) => '<button type="button" class="vp-tabs__trigger" role="tab" data-settings-tab="' + id + '"' + (id === settingsTab ? ' data-selected aria-selected="true"' : ' aria-selected="false"') + '>' + escapeHtml(text) + '</button>').join("") + '</div></div>' +
+          body;
+        const workflowsWrap = document.querySelector("#workflowSettingsWrap");
+        if (workflowsWrap) workflowsWrap.hidden = settingsTab !== "workflows";
+        document.querySelectorAll("[data-settings-tab]").forEach((button) => button.addEventListener("click", () => {
+          settingsTab = button.dataset.settingsTab;
+          try { localStorage.setItem("oneagent.settingsTab", settingsTab); } catch {}
+          renderSettings(); renderContextScopePanel();
+          if (settingsTab === "workflows") workflowsPage.mount();
+        }));
         bindSettingsActions(document.querySelector("#settings"));
-        document.querySelector("#openRuntimeActions").addEventListener("click", openSettingsDetail);
+        document.querySelector("#openRuntimeActions")?.addEventListener("click", openSettingsDetail);
         renderTaxonomy();
       }
 

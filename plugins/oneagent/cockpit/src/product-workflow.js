@@ -3,9 +3,9 @@
 // Priorities rows. Every write goes through the memory CLI so the same
 // validation applies to the cockpit, the Copilot agent and the command line.
 
-const OPERATIONS = ["work", "retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "workflows", "save-workflow", "delete-workflow", "reset-workflow", "migrate-priorities"];
+const OPERATIONS = ["work", "retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "workflows", "save-workflow", "delete-workflow", "reset-workflow", "migrate-priorities", "attach-task"];
 /** Operations that change entities or relations: the cockpit state is refreshed after them. */
-const GRAPH_OPERATIONS = new Set(["retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "migrate-priorities"]);
+const GRAPH_OPERATIONS = new Set(["retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "migrate-priorities", "attach-task"]);
 const LINK_TYPES = new Set(["informs", "addresses", "measured_by", "requested_by", "reported_by", "scoped_to", "related_to", "implements", "contributes_to", "supports"]);
 const REF = /^[a-z][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const WORKFLOW_ID = /^[a-z][a-z0-9_-]{0,63}$/;
@@ -91,6 +91,7 @@ function itemDefinition(input) {
  * - link / unlink { source, target, type }
  * - workflows {} / save-workflow { definition } / delete-workflow { id } / reset-workflow { id }
  * - migrate-priorities { dryRun? }: propose every open Priorities subject in the Inbox
+ * - attach-task { taskId, ref }: attach one of the user's tasks to a work item
  */
 async function runProductOperation(cli, operation, input = {}) {
   if (!OPERATIONS.includes(operation)) throw new Error("Unknown action on the Product page.");
@@ -106,6 +107,11 @@ async function runProductOperation(cli, operation, input = {}) {
   }
   if (operation === "migrate-priorities") {
     return JSON.parse(await cli.run(["work", "migrate-priorities", "--json", ...(input.dryRun ? ["--dry-run"] : [])], { logOutput: false }));
+  }
+  if (operation === "attach-task") {
+    const taskId = String(input.taskId || "");
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/.test(taskId)) throw new Error("Invalid task.");
+    return cli.json(["work", "attach-task", "--task", taskId, "--to", ref(input.ref), "--json"]);
   }
   if (operation === "retype") {
     if (!KINDS.has(String(input.kind || ""))) throw new Error("Choose the type: problem, request, bug or commitment.");
