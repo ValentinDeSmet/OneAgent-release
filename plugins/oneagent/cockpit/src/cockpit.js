@@ -1,5 +1,6 @@
 const { createCareerPage } = require("./career-page.js");
 const { createProductPage } = require("./product-page.js");
+const { createGraphContainment } = require("./graph-containment.js");
 const { vpIcon } = require("./vitamin-icons.js");
 const PRODUCT_PAGE_ICONS = Object.fromEntries(["sparkles", "arrow-left", "check-circle", "warning-error", "user", "settings", "time", "external-link", "filter"].map((name) => [name, vpIcon(name, 16)]));
 const { createTableColumns } = require("./table-columns.js");
@@ -337,6 +338,80 @@ ${VITAMIN_PLAY_TOKENS}
       /* Filter drawer: opens from the Filters button, over the right of the graph. */
       .graph-filter-panel.filter-drawer { inset: 0 0 0 auto; top: 0; bottom: 0; width: min(400px, 100%); max-height: none; z-index: 6; display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; border: 0; border-inline-start: 1px solid var(--border); border-radius: 0; background: var(--overlay); box-shadow: -12px 0 40px rgba(0,0,0,0.18); }
       .graph-filter-panel.filter-drawer[hidden] { display: none; }
+      /* Containment: where you are, one right column (the details of what you selected or
+         entered, or the filters, never over the graph) and the legend. */
+      .graph-stage { --graph-column: 0px; }
+      .graph-stage.graph-column-open { --graph-column: min(380px, 100%); }
+      .graph-stage.graph-column-open #graphCanvas { inset: 0 var(--graph-column) 0 0; width: auto; }
+      .graph-stage.graph-column-open .graph-tools { inset-inline-end: calc(var(--graph-column) + 18px); }
+      .graph-stage.graph-column-open .graph-visibility-chip { inset-inline-end: calc(var(--graph-column) + 178px); }
+      .graph-stage.graph-column-open .graph-filter-panel.filter-drawer { width: var(--graph-column); box-shadow: none; }
+      .graph-level { position: absolute; z-index: 4; top: 12px; inset-inline-start: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; max-width: calc(100% - var(--graph-column) - 28px); padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-full); background: var(--overlay); color: var(--text); font-size: var(--vp-typography-caption-font-size); }
+      .graph-level[hidden], .graph-side[hidden], .graph-legend[hidden] { display: none; }
+      .gc-lead { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-inline-end: 6px; }
+      .gc-crumb, .gc-link { border: 0; background: none; padding: 2px 5px; border-radius: 6px; font: inherit; color: var(--blue); cursor: pointer; text-align: start; overflow-wrap: anywhere; }
+      .gc-crumb:hover, .gc-link:hover { text-decoration: underline; }
+      .gc-here { font-weight: 700; padding: 2px 5px; }
+      .gc-sep { color: var(--muted); }
+      .graph-side { position: absolute; z-index: 5; top: 0; bottom: 0; inset-inline-end: 0; width: var(--graph-column); overflow: auto; overscroll-behavior: contain; padding: 16px 18px 22px; display: grid; align-content: start; gap: 14px; border-inline-start: 1px solid var(--border); background: var(--overlay); color: var(--text); font-size: 13px; }
+      .graph-side h2 { margin: 0; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+      .gc-top { display: grid; gap: 6px; }
+      .gc-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+      .gc-kind { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+      .gc-kind svg, .gc-chip svg, .gc-option svg { width: 13px; height: 13px; flex: none; }
+      .gc-why { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+      .gc-why b { color: var(--text); font-weight: 600; }
+      .gc-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .gc-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: var(--vp-semantic-border-radius-full); padding: 5px 12px; font: inherit; font-size: 12.5px; cursor: pointer; }
+      .gc-btn.primary { background: var(--vp-semantic-color-content-brand); border-color: transparent; color: #fff; }
+      .gc-btn[aria-pressed="true"] { background: var(--vp-semantic-color-content-brand); border-color: transparent; color: #fff; }
+      .gc-sec { display: grid; gap: 6px; border-top: 1px solid var(--border); padding-top: 12px; }
+      .gc-sec h3 { margin: 0; display: flex; justify-content: space-between; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+      .gc-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; min-width: 0; font-size: 12.5px; }
+      .gc-row > div { display: grid; gap: 1px; min-width: 0; }
+      .gc-path { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+      .gc-tag { font-size: 11px; color: var(--muted); }
+      .gc-x { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 2px; }
+      .gc-x:hover { color: var(--red); }
+      .gc-x:disabled { opacity: .35; cursor: default; }
+      .gc-group { display: grid; gap: 3px; }
+      .gc-group > span { font-size: 11.5px; color: var(--muted); }
+      .gc-names { display: flex; flex-wrap: wrap; gap: 3px 10px; }
+      .gc-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .gc-stats div { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
+      .gc-stats b { font-size: 18px; }
+      .gc-stats span { font-size: 11.5px; color: var(--muted); }
+      .gc-pick { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+      .gc-pick input { width: 100%; }
+      .gc-options { display: grid; max-height: 230px; overflow: auto; }
+      .gc-option { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 8px; align-items: center; border: 0; background: none; padding: 6px 8px; border-radius: 8px; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+      .gc-option:hover { background: var(--hover); }
+      .gc-option .gc-path { grid-column: 2; }
+      .graph-legend { position: absolute; z-index: 3; bottom: 18px; inset-inline-start: 14px; max-width: calc(100% - var(--graph-column) - 360px); display: flex; flex-wrap: wrap; gap: 4px 6px; }
+      .gc-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); background: var(--overlay); color: var(--text); border-radius: var(--vp-semantic-border-radius-full); padding: 3px 10px 3px 7px; font: inherit; font-size: 11.5px; cursor: pointer; }
+      .gc-chip[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
+      .gc-chip.gc-edit { color: var(--blue); padding-inline-start: 10px; }
+      .gc-switch { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; }
+      .gc-switch b { font-size: 12.5px; font-weight: 600; }
+      .gc-switch span { grid-column: 1; font-size: 11.5px; line-height: 1.4; color: var(--muted); }
+      .gc-switch .vp-toggle { grid-column: 2; grid-row: 1 / 3; }
+      .filter-containment { display: grid; gap: 10px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--accent-soft-border); border-radius: 10px; }
+      .filter-containment > strong { font-size: 12.5px; }
+      .gc-look { display: grid; gap: 5px; padding: 8px 0; border-top: 1px solid var(--border); }
+      .gc-look-name { display: flex; align-items: center; gap: 7px; font-size: 12.5px; }
+      .gc-look-name svg { width: 15px; height: 15px; }
+      .gc-warn { margin-inline-start: auto; font-size: 11px; color: var(--vp-semantic-color-status-warning); }
+      .gc-swatches { display: flex; flex-wrap: wrap; gap: 5px; }
+      .gc-swatch { width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 2px solid var(--overlay); background: var(--c); box-shadow: 0 0 0 1px var(--border); cursor: pointer; }
+      .gc-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--vp-semantic-color-border-brand); }
+      .gc-shape { width: 26px; height: 24px; display: grid; place-items: center; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); cursor: pointer; }
+      .gc-shape svg { width: 14px; height: 14px; }
+      .gc-shape[aria-pressed="true"] { border-color: var(--vp-semantic-color-border-brand); box-shadow: 0 0 0 1px var(--vp-semantic-color-border-brand); }
+      @media (max-width: 760px) {
+        .graph-stage.graph-column-open #graphCanvas { inset: 0; width: 100%; }
+        .graph-stage.graph-column-open { --graph-column: 100%; }
+        .graph-legend { max-width: calc(100% - 28px); bottom: 64px; }
+      }
       .filter-drawer-head { display: flex; align-items: center; gap: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-s) var(--vp-semantic-spacing-m); border-bottom: 1px solid var(--border); }
       .filter-drawer-head strong { flex: 1; font-size: var(--vp-typography-body-m-font-size); }
       .filter-drawer-search { flex: none; padding: var(--vp-semantic-spacing-s) var(--vp-semantic-spacing-m); border-bottom: 1px solid var(--border); }
@@ -1420,6 +1495,9 @@ ${VITAMIN_PLAY_TOKENS}
                 <g id="graphLayer"></g>
               </svg>
               <div class="legend" id="legend"></div>
+              <nav class="graph-level" id="graphLevelBar" aria-label="Where you are in the graph" hidden></nav>
+              <div class="graph-legend" id="graphLegend" hidden></div>
+              <aside class="graph-side" id="graphSidePanel" aria-live="polite" hidden></aside>
               <div class="graph-filter-panel" id="graphFilterPanel"></div>
               <aside class="graph-context-panel" id="graphContextPanel" aria-label="Context View and Context Pack" hidden></aside>
               <div class="graph-tools"><button id="zoomOut" title="Zoom out">−</button><button id="zoomIn" title="Zoom in">+</button><button id="zoomReset" title="Reset view">Fit</button><button id="openFullCockpit" title="Open cockpit in an editor tab">↗</button><button id="openSidebarCockpit" title="Focus the docked cockpit view">▣</button><button id="refreshGraphify" title="Refresh Graphify">G↻</button></div>
@@ -1600,6 +1678,25 @@ ${VITAMIN_PLAY_TOKENS}
       const pendingFoldSeeds = new Map();
       let groupFoldState = { childrenIndex: new Map(), collapsed: new Set(), hiddenReps: new Map() };
       const GROUP_FOLD_AUTO_THRESHOLD = 8;
+      // Containment: one level of the graph at a time (see graph-containment.js).
+      const graphContainment = (${createGraphContainment.toString()})();
+      let graphContainmentOn = true, graphContainmentShare = true, graphContainmentGroup = true;
+      let graphLevelPath = [];
+      let graphPinnedOut = new Set();
+      let graphSideSelection;
+      let graphParentPicker;
+      let graphAppearanceOpen = false;
+      let graphAppearance = {};
+      let graphContainmentIndex, graphContainmentIndexSource, lastContainmentView, graphRoomInput;
+      // One shape per family of types, the same everywhere; colours come from the design tokens.
+      const DEFAULT_GRAPH_SHAPES = {
+        domain: "hexagon", subdomain: "hexagon", team: "octagon", oneagent: "octagon", person: "circle",
+        product: "square", feature: "square", repository: "square", project: "square", initiative: "square", task: "square",
+        problem: "diamond", feature_request: "diamond", bug: "diamond", commitment: "diamond",
+        discovery: "triangle", insight: "star", concept: "star", mission: "pentagon", okr: "pentagon", kpi: "pentagon", practice: "pentagon"
+      };
+      const GRAPH_SHAPE_CHOICES = ["circle", "square", "diamond", "hexagon", "octagon", "triangle", "pentagon", "star"];
+      const GRAPH_COLOUR_CHOICES = ["content-brand", "extended-cobalt", "extended-purple", "extended-pink", "extended-red", "extended-orange", "extended-yellow", "extended-green", "extended-turquoise", "extended-grey", "content-neutral"];
       /* Themes of the design system: wonder-light and wonder-dark. Node colours
          come from Vitamin Play tokens (GRAPH_NODE_TOKENS) and are resolved for the
          graph canvas each time the theme changes. */
@@ -2099,6 +2196,11 @@ ${VITAMIN_PLAY_TOKENS}
           const color = kind.color || colors.capture;
           extended[kind.id] = theme.mode === "dark" ? lightenHex(color, 0.38) : color;
         }
+        // Colours chosen in Colours and shapes, resolved for the current theme.
+        for (const [type, look] of Object.entries(graphAppearance)) {
+          const color = look?.token ? window.vitaminPlay?.tokenColor?.("--vp-semantic-color-" + look.token) : "";
+          if (color) extended[type] = color;
+        }
         colors = extended;
       }
       document.querySelector("#themeToggle")?.addEventListener("click", () => {
@@ -2166,6 +2268,17 @@ ${VITAMIN_PLAY_TOKENS}
       document.addEventListener("keydown", (event) => {
         if (event.key !== "Escape" || !graphFilterPanelOpen || event.defaultPrevented) return;
         if (document.querySelector("#graphFilterPanel")?.contains(event.target) || !document.querySelector("dialog[open]")) toggleGraphFilterPanel(false);
+      });
+      // Esc closes what is open in the right column, then goes up one level.
+      bindGraphContainmentChrome();
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || event.defaultPrevented || graphFilterPanelOpen || !graphContainmentActive()) return;
+        if (!document.querySelector('[data-panel="map"]')?.classList.contains("active") || document.querySelector("dialog[open]")) return;
+        if (event.target?.closest?.("input, textarea, select, [contenteditable='true']") && !event.target.matches?.("[data-gc-pick-query]")) return;
+        if (graphAppearanceOpen) { graphAppearanceOpen = false; renderGraphContainmentChrome(); return; }
+        if (graphParentPicker) { graphParentPicker = undefined; renderGraphContainmentChrome(); return; }
+        if (graphSideSelection) { graphSideSelection = undefined; selectedNodeId = undefined; renderGraph(); return; }
+        graphLevelUp();
       });
       document.querySelectorAll("[data-hidden-mode]").forEach((button) => {
         button.addEventListener("click", () => setGraphHiddenMode(button.dataset.hiddenMode));
@@ -2608,12 +2721,13 @@ ${VITAMIN_PLAY_TOKENS}
         const mark = (node, cause, label) => {
           if (!hidden.has(node.id)) hidden.set(node.id, { cause, label });
         };
-        const focus = graphPerspective === "map" ? undefined : focusedNodeId || ensureFocusedNode(graph);
+        // With containment the level replaces the focus window.
+        const focus = graphPerspective === "map" || graphContainmentActive() ? undefined : focusedNodeId || ensureFocusedNode(graph);
         const perspectiveNodes = focus ? nodesWithinDepth(graph, focus, graphPerspective === "deps" ? 3 : 2) : undefined;
         let nodes = [];
         for (const node of graph.nodes || []) {
-          if (memoryExplorer && !memoryExplorer.matchesNode(node)) { mark(node, "memory", "Memory filter"); continue; }
-          const pinned = graphPinnedNodeIds.has(node.id);
+          if (memoryExplorer && node.provider !== "containment" && !memoryExplorer.matchesNode(node)) { mark(node, "memory", "Memory filter"); continue; }
+          const pinned = graphPinnedNodeIds.has(node.id) || node.provider === "containment";
           if (!pinned && !isNodeInContextScope(node)) {
             const viewType = graphViewType(node);
             if (!activeGraphTypes.has(viewType)) { mark(node, "type", typeLabel(viewType) + " hidden"); continue; }
@@ -2712,6 +2826,10 @@ ${VITAMIN_PLAY_TOKENS}
           const parent = (state.graph.nodes || []).find((node) => node.id === rep);
           return { cause: "fold", label: "inside collapsed " + compactLabel(parent?.label || "group", 18), rep };
         }
+        if (graphContainmentActive() && lastContainmentView) {
+          const holder = lastContainmentView.rep.get(nodeId);
+          return { cause: "inside", label: holder ? "inside " + compactLabel(containmentLabel(holder), 18) : "at another level" };
+        }
         return { cause: "unknown", label: "not in the current render" };
       }
 
@@ -2724,6 +2842,7 @@ ${VITAMIN_PLAY_TOKENS}
         for (let pass = 0; pass < 4; pass += 1) {
           const reason = hiddenReasonForNode(nodeId);
           if (!reason) break;
+          if (reason.cause === "inside") { showEntityInLevel(nodeId); return; }
           if (reason.cause === "type") {
             activeGraphTypes.add(graphViewType(node));
           } else if (reason.cause === "value") {
@@ -2931,22 +3050,407 @@ ${VITAMIN_PLAY_TOKENS}
         });
       }
 
+      /* ---------- Containment: one level of the graph at a time ---------- */
+      let lastRenderedGraphTypes = [];
+
+      // A search or a perimeter (like Me) looks across the whole memory: it shows its matches
+      // wherever they are, so the levels step aside while it is on.
+      function graphContainmentActive() {
+        if (!graphContainmentOn || memoryExplorer?.isList?.()) return false;
+        if (String(document.querySelector("#filter")?.value || "").trim()) return false;
+        return !String(memoryExplorer?.pinnedSearch?.() || "").trim();
+      }
+
+      function containmentIndex() {
+        const graph = state.graph || { nodes: [], edges: [] };
+        if (graphContainmentIndexSource !== graph || !graphContainmentIndex) {
+          graphContainmentIndex = graphContainment.index(graph, (node) => (node ? graphViewType(node) : ""));
+          graphContainmentIndexSource = graph;
+        }
+        return graphContainmentIndex;
+      }
+
+      function containmentKindLabel(type, count) {
+        if (count !== 1) return typeLabel(type).toLowerCase();
+        const singular = { person: "person", feature_request: "request", source: "source", repository: "repository", discovery: "discovery", capture: "capture", group: "group" };
+        return singular[type] || String(type || "item").replace(/_/g, " ");
+      }
+
+      function describeHeld(kinds) {
+        return kinds.slice().sort((left, right) => right[1] - left[1]).slice(0, 3).map(([type, count]) => count + " " + containmentKindLabel(type, count)).join(" · ");
+      }
+
+      function containmentLabel(id) {
+        if (id === graphContainment.TO_SORT) return "To sort";
+        const node = containmentIndex().nodes.get(id);
+        return node ? String(node.label || node.name || id) : String(id || "");
+      }
+
+      function containmentPathText(id) {
+        const chain = graphContainment.chainTo(containmentIndex(), id);
+        chain.pop();
+        return chain.map(containmentLabel).join(" › ") || "Top level";
+      }
+
+      // The current level of the graph: what the entity you are in holds, folded and grouped.
+      function containmentGraph() {
+        const ix = containmentIndex();
+        const view = graphContainment.view(state.graph || { nodes: [], edges: [] }, ix, {
+          path: graphLevelPath,
+          isHidden: (node) => Boolean(node) && !graphPinnedNodeIds.has(node.id) && !isNodeInContextScope(node) && !activeGraphTypes.has(graphViewType(node)),
+          share: graphContainmentShare,
+          group: graphContainmentGroup,
+          pinned: graphPinnedOut,
+          describe: describeHeld
+        });
+        graphLevelPath = view.path;
+        for (const node of view.nodes) {
+          if (!node.containment?.outside) continue;
+          const holder = ix.parentsOf(node.id)[0];
+          node.containment.sub = holder ? containmentLabel(holder) : "Top level";
+        }
+        lastContainmentView = view;
+        const container = view.container;
+        graphRoomInput = container ? { label: containmentLabel(container), kind: container === graphContainment.TO_SORT ? "group" : containmentKindLabel(graphViewType(ix.nodes.get(container)), 1) } : undefined;
+        return { ...(state.graph || {}), nodes: view.nodes, edges: view.edges };
+      }
+
+      function graphShapes() {
+        const shapes = { ...DEFAULT_GRAPH_SHAPES };
+        for (const [type, look] of Object.entries(graphAppearance)) {
+          if (look && GRAPH_SHAPE_CHOICES.includes(look.shape)) shapes[type] = look.shape;
+        }
+        return shapes;
+      }
+
+      function graphShapeSvg(shape, color) {
+        const r = 5.6;
+        const poly = (sides, radius, offset, inner) => {
+          const points = [], steps = inner ? sides * 2 : sides;
+          for (let index = 0; index < steps; index += 1) {
+            const angle = (offset + (index * 360) / steps) * Math.PI / 180, rr = inner && index % 2 ? inner : radius;
+            points.push((Math.cos(angle) * rr).toFixed(2) + "," + (Math.sin(angle) * rr).toFixed(2));
+          }
+          return '<polygon points="' + points.join(" ") + '"/>';
+        };
+        const body = shape === "square" ? '<rect x="-5.2" y="-5.2" width="10.4" height="10.4" rx="1.9"/>'
+          : shape === "diamond" ? poly(4, r * 1.04, -90)
+          : shape === "hexagon" ? poly(6, r * 1.1, -90)
+          : shape === "octagon" ? poly(8, r * 1.06, 22.5)
+          : shape === "triangle" ? '<g transform="translate(0 1)">' + poly(3, r * 1.38, -90) + '</g>'
+          : shape === "pentagon" ? poly(5, r * 1.12, -90)
+          : shape === "star" ? poly(5, r * 1.32, -90, r * 0.62)
+          : '<circle r="' + r + '"/>';
+        return '<svg viewBox="-8 -8 16 16" aria-hidden="true"><g fill="' + escapeAttr(color || "#888") + '">' + body + '</g></svg>';
+      }
+
+      function graphTypeIcon(type) {
+        return graphShapeSvg(graphShapes()[type] || "circle", colors[type] || colors.group);
+      }
+
+      function setGraphLevel(path, selectId) {
+        graphLevelPath = path;
+        graphParentPicker = undefined;
+        graphSideSelection = selectId ? { node: selectId } : undefined;
+        selectedNodeId = selectId;
+        selectedRelationId = undefined;
+        scheduleGraphFiltersSave();
+        renderGraph();
+      }
+
+      function enterGraphLevel(id) {
+        if (!containmentIndex().kidsOf(id).length) return;
+        setGraphLevel([...graphLevelPath, id]);
+      }
+
+      function graphLevelUp() {
+        if (!graphLevelPath.length) return;
+        setGraphLevel(graphLevelPath.slice(0, -1), graphLevelPath[graphLevelPath.length - 1]);
+      }
+
+      // Opens the level where an entity sits (inside its first holder), with the entity selected.
+      function showEntityInLevel(id) {
+        const ix = containmentIndex();
+        const node = ix.nodes.get(id);
+        if (!node) return;
+        const chain = graphContainment.chainTo(ix, id);
+        chain.pop();
+        activeGraphTypes.add(graphViewType(node));
+        setGraphLevel(chain, id);
+      }
+
+      function selectGraphSide(selection) {
+        graphSideSelection = selection;
+        graphParentPicker = undefined;
+        graphAppearanceOpen = false;
+        selectedNodeId = selection?.node;
+        selectedRelationId = undefined;
+        renderGraph();
+      }
+
+      // The right column: the details of what you selected or entered, the filters, or Colours and shapes.
+      function renderGraphContainmentChrome() {
+        const stage = document.querySelector('[data-panel="map"]');
+        const levelBar = document.querySelector("#graphLevelBar");
+        const legend = document.querySelector("#graphLegend");
+        const side = document.querySelector("#graphSidePanel");
+        if (!stage || !levelBar || !legend || !side) return;
+        const list = Boolean(memoryExplorer?.isList?.());
+        const active = graphContainmentActive();
+        const mode = list ? "" : graphAppearanceOpen ? "appearance" : graphFilterPanelOpen ? "" : active && (graphSideSelection || graphLevelPath.length) ? "details" : "";
+        stage.classList.toggle("graph-column-open", !list && (Boolean(mode) || graphFilterPanelOpen));
+        levelBar.hidden = !active;
+        if (active) levelBar.innerHTML = graphLevelBarHtml();
+        legend.hidden = list || !lastRenderedGraphTypes.length;
+        if (!legend.hidden) legend.innerHTML = graphLegendHtml();
+        const scroll = side.scrollTop;
+        side.hidden = !mode;
+        side.innerHTML = mode === "appearance" ? graphAppearanceHtml() : mode === "details" ? graphSideHtml() : "";
+        side.scrollTop = scroll;
+        const query = side.querySelector("[data-gc-pick-query]");
+        if (query && graphParentPicker?.focus) { query.focus(); query.setSelectionRange(query.value.length, query.value.length); graphParentPicker.focus = false; }
+      }
+
+      function graphLevelBarHtml() {
+        const parts = ['<span class="gc-lead">Level</span>', graphLevelPath.length ? '<button type="button" class="gc-crumb" data-gc-level="-1">Top</button>' : '<span class="gc-here">Top</span>'];
+        graphLevelPath.forEach((id, index) => {
+          parts.push('<span class="gc-sep">›</span>');
+          parts.push(index === graphLevelPath.length - 1 ? '<span class="gc-here">' + escapeHtml(containmentLabel(id)) + '</span>' : '<button type="button" class="gc-crumb" data-gc-level="' + index + '">' + escapeHtml(containmentLabel(id)) + '</button>');
+        });
+        return parts.join("");
+      }
+
+      function graphLegendHtml() {
+        return lastRenderedGraphTypes.filter((type) => type !== "group").map((type) =>
+          '<button type="button" class="gc-chip" data-gc-legend="' + escapeAttr(type) + '" aria-pressed="true" title="Hide ' + escapeAttr(typeLabel(type).toLowerCase()) + ' (Filters shows them again)">' + graphTypeIcon(type) + escapeHtml(typeLabel(type)) + '</button>').join("") +
+          '<button type="button" class="gc-chip gc-edit" data-gc-appearance aria-expanded="' + graphAppearanceOpen + '">Colours and shapes…</button>';
+      }
+
+      function graphSideHtml() {
+        const view = lastContainmentView;
+        if (!view) return "";
+        const selection = graphSideSelection;
+        if (selection?.line) return graphSideLineHtml(selection.line);
+        if (selection?.node) {
+          const node = view.nodes.find((candidate) => candidate.id === selection.node);
+          if (node?.containment?.outside) return graphSideOutsideHtml(node);
+          if (node) return graphSideNodeHtml(node);
+        }
+        return graphSideLevelHtml();
+      }
+
+      function gcKind(type, label) {
+        return '<span class="gc-kind">' + graphTypeIcon(type) + escapeHtml(label || containmentKindLabel(type, 1).replace(/^./, (c) => c.toUpperCase())) + '</span>';
+      }
+
+      function gcLinkLine(edge, from) {
+        const other = edge.source === from ? edge.target : edge.source;
+        const verb = String(edge.predicate || edge.label || "link").replace(/_/g, " ") + (edge.source === from ? "" : " (of)");
+        return '<div class="gc-row"><div><span>' + escapeHtml(verb) + ' <button type="button" class="gc-link" data-gc-reveal="' + escapeAttr(other) + '">' + escapeHtml(containmentLabel(other)) + '</button></span><span class="gc-path">' + escapeHtml(containmentPathText(other)) + '</span></div></div>';
+      }
+
+      function graphSideNodeHtml(node) {
+        const ix = containmentIndex(), view = lastContainmentView, id = node.id, type = graphViewType(node);
+        const virtual = id === graphContainment.TO_SORT;
+        const ups = virtual ? [] : ix.parentsOf(id);
+        const orphan = ups[0] === graphContainment.TO_SORT;
+        const parents = ups.filter((parent) => parent !== graphContainment.TO_SORT);
+        const container = view.container;
+        const reps = [...new Set(ups.map((parent) => view.rep.get(parent)).filter(Boolean))];
+        const bold = (ids) => ids.map((other) => "<b>" + escapeHtml(containmentLabel(other)) + "</b>").join(" and ");
+        const why = virtual ? "Entities that nothing holds yet. The agent proposes where each one belongs; until then they wait here."
+          : node.containment?.shared
+            ? (graphPinnedOut.has(id) && reps.length < 2 ? "Pinned: shown next to " + bold([reps[0] || parents[0]]) + " instead of inside it." : "Out on its own here: it is inside " + bold(reps) + ", which you can both see.")
+            : "Inside <b>" + escapeHtml(container ? containmentLabel(container) : "the top level") + "</b>" + (parents.filter((parent) => parent !== container).length && container ? ", and also inside " + bold(parents.filter((parent) => parent !== container)) : "") + ".";
+        const kids = ix.kidsOf(id);
+        const groups = new Map();
+        for (const kid of kids) { const kidType = graphViewType(ix.nodes.get(kid)); if (!groups.has(kidType)) groups.set(kidType, []); groups.get(kidType).push(kid); }
+        const contains = [...groups.entries()].sort((left, right) => right[1].length - left[1].length).map(([kidType, list]) =>
+          '<div class="gc-group"><span>' + escapeHtml(list.length + " " + containmentKindLabel(kidType, list.length)) + '</span><div class="gc-names">' +
+          list.slice(0, 8).map((kid) => '<button type="button" class="gc-link" data-gc-enter-select="' + escapeAttr(id + "|" + kid) + '">' + escapeHtml(containmentLabel(kid)) + (ix.parentsOf(kid).length > 1 ? " ⧉" : "") + '</button>').join("") +
+          (list.length > 8 ? '<span class="gc-tag">+' + (list.length - 8) + '</span>' : "") + '</div></div>').join("");
+        const parentRows = parents.map((parent) => {
+          const payload = graphRelationDeletePayload(ix.edgeOf.get(parent + ">" + id));
+          const remove = parents.length > 1 ? '<button type="button" class="gc-x" data-gc-unparent="' + escapeAttr(parent) + '"' + (payload ? ' title="No longer inside ' + escapeAttr(containmentLabel(parent)) + '" aria-label="No longer inside ' + escapeAttr(containmentLabel(parent)) + '"' : ' disabled title="Set in the organisation settings"') + '>×</button>' : "";
+          return '<div class="gc-row"><div><button type="button" class="gc-link" data-gc-reveal="' + escapeAttr(parent) + '">' + escapeHtml(containmentLabel(parent)) + '</button><span class="gc-path">' + escapeHtml(containmentPathText(parent)) + (parent === container ? " · this level" : "") + '</span></div>' + remove + '</div>';
+        }).join("");
+        const canAdd = !virtual && Boolean(graphContainment.PARENT_KINDS[type]) && Boolean(entityRefForNode(node));
+        const own = virtual ? [] : (state.graph?.edges || []).filter((edge) => !ix.holder(edge) && (edge.source === id || edge.target === id));
+        const held = new Set(view.inside.get(id) || []);
+        const carried = (state.graph?.edges || []).filter((edge) => !ix.holder(edge) && (held.has(edge.source) !== held.has(edge.target)) && edge.source !== id && edge.target !== id);
+        const goInside = kids.length ? '<button type="button" class="gc-btn primary" data-gc-enter="' + escapeAttr(id) + '">Go inside · ' + (node.containment?.count ?? kids.length) + '</button>' : "";
+        const card = virtual ? "" : '<button type="button" class="gc-btn" data-gc-card="' + escapeAttr(id) + '">Open the card</button>';
+        const pin = !virtual && (parents.length || orphan) ? '<button type="button" class="gc-btn" data-gc-pin="' + escapeAttr(id) + '" aria-pressed="' + graphPinnedOut.has(id) + '" title="Show it next to what holds it instead of inside">Show on its own</button>' : "";
+        return '<div class="gc-top"><div class="gc-head">' + gcKind(type) + '<button type="button" class="gc-x" data-gc-close aria-label="Close">✕</button></div><h2>' + escapeHtml(containmentLabel(id)) + '</h2><p class="gc-why">' + why + '</p><div class="gc-actions">' + goInside + card + pin + '</div></div>' +
+          (virtual ? "" : '<div class="gc-sec"><h3>Inside <span>' + parents.length + '</span></h3><div class="gc-group">' + (orphan ? '<p class="gc-why">No holder yet: it waits in To sort.</p>' : parentRows || '<p class="gc-why">Top level</p>') + '</div>' +
+            (canAdd ? (graphParentPicker?.id === id ? graphParentPickerHtml(node) : '<div><button type="button" class="gc-link" data-gc-picker="' + escapeAttr(id) + '">+ Also inside…</button></div>') : "") + '</div>') +
+          (kids.length ? '<div class="gc-sec"><h3>Contains <span>' + kids.length + '</span></h3>' + contains + '</div>' : "") +
+          (virtual ? "" : '<div class="gc-sec"><h3>Links <span>' + own.length + '</span></h3>' + (own.slice(0, 24).map((edge) => gcLinkLine(edge, id)).join("") || '<p class="gc-why">No link of its own: what holds it says enough.</p>') + '</div>') +
+          (carried.length ? '<div class="gc-sec"><h3>Carried for what is inside <span>' + carried.length + '</span></h3>' + carried.slice(0, 12).map((edge) => '<div class="gc-row"><div><span>' + escapeHtml(containmentLabel(edge.source)) + ' <span class="gc-tag">' + escapeHtml(String(edge.predicate || "").replace(/_/g, " ")) + '</span> ' + escapeHtml(containmentLabel(edge.target)) + '</span></div></div>').join("") + '</div>' : "");
+      }
+
+      function graphParentPickerHtml(node) {
+        const ix = containmentIndex(), type = graphViewType(node);
+        const allowed = graphContainment.PARENT_KINDS[type] || [];
+        const banned = new Set([node.id, ...graphContainment.descendants(ix, node.id), ...ix.parentsOf(node.id)]);
+        const query = String(graphParentPicker.q || "").trim().toLowerCase();
+        const options = (state.graph?.nodes || []).filter((candidate) => allowed.includes(graphViewType(candidate)) && !banned.has(candidate.id) && entityRefForNode(candidate) && (!query || String(candidate.label || "").toLowerCase().includes(query)))
+          .sort((left, right) => String(left.label || "").localeCompare(String(right.label || ""))).slice(0, 10);
+        return '<div class="gc-pick"><input class="control" type="search" data-gc-pick-query value="' + escapeAttr(graphParentPicker.q || "") + '" placeholder="Search ' + escapeAttr(allowed.slice(0, 2).map((kind) => typeLabel(kind).toLowerCase()).join(", ")) + '…" aria-label="Find what it is also inside">' +
+          '<div class="gc-options">' + (options.map((candidate) => '<button type="button" class="gc-option" data-gc-addparent="' + escapeAttr(candidate.id) + '">' + graphTypeIcon(graphViewType(candidate)) + '<span>' + escapeHtml(candidate.label || candidate.id) + '</span><span class="gc-path">' + escapeHtml(containmentPathText(candidate.id)) + '</span></button>').join("") || '<p class="gc-why">Nothing matches.</p>') + '</div>' +
+          '<div><button type="button" class="gc-link" data-gc-picker-close>Cancel</button></div></div>';
+      }
+
+      function graphSideOutsideHtml(node) {
+        const view = lastContainmentView, id = node.id;
+        const own = (state.graph?.edges || []).filter((edge) => !containmentIndex().holder(edge) && (edge.source === id || edge.target === id));
+        return '<div class="gc-top"><div class="gc-head">' + gcKind(graphViewType(node)) + '<button type="button" class="gc-x" data-gc-close aria-label="Close">✕</button></div><h2>' + escapeHtml(containmentLabel(id)) + '</h2>' +
+          '<p class="gc-why">Outside <b>' + escapeHtml(containmentLabel(view.container)) + '</b>, in ' + escapeHtml(containmentPathText(id)) + '. Shown because something at this level links to it.</p>' +
+          '<div class="gc-actions"><button type="button" class="gc-btn primary" data-gc-reveal="' + escapeAttr(id) + '">Go there</button><button type="button" class="gc-btn" data-gc-card="' + escapeAttr(id) + '">Open the card</button></div></div>' +
+          '<div class="gc-sec"><h3>Links <span>' + own.length + '</span></h3>' + own.slice(0, 24).map((edge) => gcLinkLine(edge, id)).join("") + '</div>';
+      }
+
+      function graphSideLineHtml(edgeId) {
+        const view = lastContainmentView;
+        const edge = view.edges.find((candidate) => candidate.id === edgeId);
+        if (!edge) return graphSideLevelHtml();
+        const close = '<button type="button" class="gc-x" data-gc-close aria-label="Close">✕</button>';
+        if (edge.provider === "containment") {
+          return '<div class="gc-top"><div class="gc-head"><span class="gc-kind">Inside</span>' + close + '</div><h2>' + escapeHtml(containmentLabel(edge.target)) + '</h2><p class="gc-why">is inside ' + (edge.meta?.via || []).map((id) => "<b>" + escapeHtml(containmentLabel(id)) + "</b>").join(" and ") + ((edge.meta?.via || [])[0] !== edge.source ? ", which you see here as <b>" + escapeHtml(containmentLabel(edge.source)) + "</b>" : "") + '.</p></div>';
+        }
+        const links = edge.meta?.links || [edge];
+        return '<div class="gc-top"><div class="gc-head"><span class="gc-kind">' + links.length + (links.length === 1 ? " link" : " links in one line") + '</span>' + close + '</div><h2>' + escapeHtml(containmentLabel(edge.source)) + ' — ' + escapeHtml(containmentLabel(edge.target)) + '</h2>' +
+          '<p class="gc-why">The line joins what you can see; each link is stored once, on the entities that really carry it.</p></div>' +
+          '<div class="gc-sec"><h3>Links</h3>' + links.map((link) => '<div class="gc-row"><div><span><button type="button" class="gc-link" data-gc-reveal="' + escapeAttr(link.source) + '">' + escapeHtml(containmentLabel(link.source)) + '</button> <span class="gc-tag">' + escapeHtml(String(link.predicate || link.label || "").replace(/_/g, " ")) + '</span> <button type="button" class="gc-link" data-gc-reveal="' + escapeAttr(link.target) + '">' + escapeHtml(containmentLabel(link.target)) + '</button></span><span class="gc-path">' + escapeHtml(containmentPathText(link.source)) + '</span></div></div>').join("") + '</div>';
+      }
+
+      function graphSideLevelHtml() {
+        const view = lastContainmentView, ix = containmentIndex(), container = view.container;
+        if (!container) return "";
+        const counts = new Map();
+        for (const id of view.base) { const type = graphViewType(ix.nodes.get(id)) || "group"; counts.set(type, (counts.get(type) || 0) + 1); }
+        const here = [...counts.entries()].sort((left, right) => right[1] - left[1]).map(([type, count]) => count + " " + containmentKindLabel(type, count)).join(" · ");
+        const sharedRows = view.shared.map((id) => '<div class="gc-row"><div><button type="button" class="gc-link" data-gc-select="' + escapeAttr(id) + '">' + escapeHtml(containmentLabel(id)) + '</button><span class="gc-path">inside ' + escapeHtml([...new Set(ix.parentsOf(id).map((parent) => view.rep.get(parent)).filter(Boolean))].map(containmentLabel).join(" and ")) + '</span></div></div>').join("");
+        const outsideRows = view.outside.map((id) => '<div class="gc-row"><div><button type="button" class="gc-link" data-gc-reveal="' + escapeAttr(id) + '">' + escapeHtml(containmentLabel(id)) + '</button><span class="gc-path">' + escapeHtml(containmentPathText(id)) + '</span></div></div>').join("");
+        const parents = container === graphContainment.TO_SORT ? [] : ix.parentsOf(container).filter((parent) => parent !== graphContainment.TO_SORT);
+        const node = ix.nodes.get(container);
+        const kind = container === graphContainment.TO_SORT ? "group" : graphViewType(node);
+        return '<div class="gc-top"><div class="gc-head"><span class="gc-kind">You are in</span><button type="button" class="gc-x" data-gc-up aria-label="Go up one level" title="Go up one level (Esc)">↑</button></div><h2>' + escapeHtml(containmentLabel(container)) + '</h2>' + gcKind(kind) +
+          '<p class="gc-why">' + (here ? "Here: " + escapeHtml(here) + ". " : "Nothing inside with these filters. ") + 'Double-click an entity to go inside it; Esc goes back up.</p>' +
+          (node ? '<div class="gc-actions"><button type="button" class="gc-btn" data-gc-card="' + escapeAttr(container) + '">Open the card</button></div>' : "") + '</div>' +
+          '<div class="gc-stats"><div><b>' + view.nodes.filter((entry) => !entry.containment?.outside).length + '</b><span>shown out of ' + view.total + '</span></div><div><b>' + view.lineCount + '</b><span>' + (view.lineCount === 1 ? "line carries " : "lines carry ") + view.linkCount + ' links</span></div></div>' +
+          (view.carried ? '<p class="gc-why">' + view.carried + (view.carried === 1 ? " more link stays" : " more links stay") + ' hidden: both ends are inside the same entity.</p>' : "") +
+          (sharedRows ? '<div class="gc-sec"><h3>Out on their own <span>' + view.shared.length + '</span></h3><p class="gc-why">Inside two things you can see, so they sit between them.</p>' + sharedRows + '</div>' : "") +
+          (outsideRows ? '<div class="gc-sec"><h3>Linked, outside <span>' + view.outside.length + '</span></h3>' + outsideRows + '</div>' : "") +
+          (parents.length ? '<div class="gc-sec"><h3>This ' + escapeHtml(containmentKindLabel(kind, 1)) + ' is inside</h3>' + parents.map((parent) => '<div class="gc-row"><div><button type="button" class="gc-link" data-gc-reveal="' + escapeAttr(parent) + '">' + escapeHtml(containmentLabel(parent)) + '</button><span class="gc-path">' + escapeHtml(containmentPathText(parent)) + '</span></div></div>').join("") + '</div>' : "");
+      }
+
+      function graphAppearanceHtml() {
+        const counts = graphTypeCounts();
+        const types = typeOrder.filter((type) => (counts.get(type) || 0) > 0 && type !== "group");
+        const shapes = graphShapes();
+        const sig = (type) => shapes[type] + "|" + String(colors[type] || "").toLowerCase();
+        const rows = types.map((type) => {
+          const twin = types.find((other) => other !== type && sig(other) === sig(type));
+          // The colour in use is marked, whether it is the default one or a choice.
+          const current = String(colors[type] || "").toLowerCase();
+          const token = graphAppearance[type]?.token || GRAPH_COLOUR_CHOICES.find((choice) => String(window.vitaminPlay?.tokenColor?.("--vp-semantic-color-" + choice) || "").toLowerCase() === current);
+          const swatches = GRAPH_COLOUR_CHOICES.map((choice) => '<button type="button" class="gc-swatch" style="--c:var(--vp-semantic-color-' + choice + ')" data-gc-look-color="' + escapeAttr(type + "|" + choice) + '" aria-pressed="' + (token === choice) + '" title="' + escapeAttr(choice.replace(/^(extended|content)-/, "")) + '" aria-label="' + escapeAttr(typeLabel(type) + ": " + choice.replace(/^(extended|content)-/, "")) + '"></button>').join("");
+          const shapeButtons = GRAPH_SHAPE_CHOICES.map((choice) => '<button type="button" class="gc-shape" data-gc-look-shape="' + escapeAttr(type + "|" + choice) + '" aria-pressed="' + (shapes[type] === choice) + '" title="' + choice + '" aria-label="' + escapeAttr(typeLabel(type) + ": " + choice) + '">' + graphShapeSvg(choice, colors[type] || colors.group) + '</button>').join("");
+          return '<div class="gc-look"><div class="gc-look-name">' + graphTypeIcon(type) + '<b>' + escapeHtml(typeLabel(type)) + '</b>' + (twin ? '<span class="gc-warn">same as ' + escapeHtml(typeLabel(twin)) + '</span>' : "") + '</div><div class="gc-swatches">' + swatches + '</div><div class="gc-swatches">' + shapeButtons + '</div></div>';
+        }).join("");
+        return '<div class="gc-top"><div class="gc-head"><h2>Colours and shapes</h2><span><button type="button" class="gc-link" data-gc-look-reset>Reset</button><button type="button" class="gc-x" data-gc-look-done aria-label="Close">✕</button></span></div>' +
+          '<p class="gc-why">One shape and one colour per type, the same everywhere in the graph and its legend. Saved for the whole memory.</p></div>' + rows +
+          '<div class="gc-actions"><button type="button" class="gc-btn primary" data-gc-look-done>Done</button></div>';
+      }
+
+      function bindGraphContainmentChrome() {
+        document.querySelector("#graphLevelBar")?.addEventListener("click", (event) => {
+          const crumb = event.target.closest("[data-gc-level]");
+          if (!crumb) return;
+          const index = Number(crumb.dataset.gcLevel);
+          setGraphLevel(graphLevelPath.slice(0, index + 1), graphLevelPath[index + 1]);
+        });
+        document.querySelector("#graphLegend")?.addEventListener("click", (event) => {
+          const chip = event.target.closest("[data-gc-legend]");
+          if (chip) { activeGraphTypes.delete(chip.dataset.gcLegend); renderGraphFilterSurfaces(); return; }
+          if (event.target.closest("[data-gc-appearance]")) { graphAppearanceOpen = !graphAppearanceOpen; if (graphAppearanceOpen && graphFilterPanelOpen) toggleGraphFilterPanel(false); renderGraphContainmentChrome(); }
+        });
+        const side = document.querySelector("#graphSidePanel");
+        side?.addEventListener("input", (event) => {
+          if (!event.target.matches?.("[data-gc-pick-query]") || !graphParentPicker) return;
+          graphParentPicker.q = event.target.value;
+          graphParentPicker.focus = true;
+          renderGraphContainmentChrome();
+        });
+        side?.addEventListener("click", (event) => {
+          const target = event.target.closest("button");
+          if (!target) return;
+          const data = target.dataset;
+          const ix = containmentIndex();
+          if ("gcClose" in data) { graphSideSelection = undefined; graphParentPicker = undefined; selectedNodeId = undefined; renderGraph(); }
+          else if ("gcUp" in data) graphLevelUp();
+          else if (data.gcEnter) enterGraphLevel(data.gcEnter);
+          else if (data.gcEnterSelect) { const [holder, child] = data.gcEnterSelect.split("|"); setGraphLevel([...graphLevelPath, holder], child); }
+          else if (data.gcSelect) selectGraphSide({ node: data.gcSelect });
+          else if (data.gcReveal) showEntityInLevel(data.gcReveal);
+          else if (data.gcCard) { const node = (state.graph?.nodes || []).find((candidate) => candidate.id === data.gcCard); if (node) selectNode(node); }
+          else if (data.gcPin) { graphPinnedOut.has(data.gcPin) ? graphPinnedOut.delete(data.gcPin) : graphPinnedOut.add(data.gcPin); scheduleGraphFiltersSave(); renderGraph(); }
+          else if (data.gcPicker) { graphParentPicker = { id: data.gcPicker, q: "", focus: true }; renderGraphContainmentChrome(); }
+          else if ("gcPickerClose" in data) { graphParentPicker = undefined; renderGraphContainmentChrome(); }
+          else if (data.gcAddparent && graphParentPicker) {
+            const child = ix.nodes.get(graphParentPicker.id), parent = ix.nodes.get(data.gcAddparent);
+            const source = child && entityRefForNode(child), relationTarget = parent && entityRefForNode(parent);
+            if (source && relationTarget) vscode?.postMessage({ type: "createRelation", source, target: relationTarget, relationType: graphContainment.relationFor(graphViewType(child), graphViewType(parent)), description: "" });
+            graphParentPicker = undefined;
+            renderGraphContainmentChrome();
+          } else if (data.gcUnparent) {
+            const childId = graphSideSelection?.node;
+            const payload = childId && graphRelationDeletePayload(ix.edgeOf.get(data.gcUnparent + ">" + childId));
+            if (payload) vscode?.postMessage({ type: "deleteGraphRelation", label: containmentLabel(childId) + " inside " + containmentLabel(data.gcUnparent), ...payload });
+          } else if (data.gcLookColor || data.gcLookShape) {
+            const [type, value] = String(data.gcLookColor || data.gcLookShape).split("|");
+            graphAppearance = { ...graphAppearance, [type]: { ...(graphAppearance[type] || {}), [data.gcLookColor ? "token" : "shape"]: value } };
+            applyCockpitTheme();
+            scheduleGraphFiltersSave();
+            renderGraph();
+          } else if ("gcLookReset" in data) { graphAppearance = {}; applyCockpitTheme(); scheduleGraphFiltersSave(); renderGraph(); }
+          else if ("gcLookDone" in data) { graphAppearanceOpen = false; renderGraphContainmentChrome(); }
+        });
+      }
+
+      function sanitizeGraphAppearance(value) {
+        const clean = {};
+        if (!value || typeof value !== "object") return clean;
+        for (const [type, look] of Object.entries(value)) {
+          if (!look || typeof look !== "object" || !/^[a-z0-9_]{1,60}$/.test(type)) continue;
+          const entry = {};
+          if (GRAPH_COLOUR_CHOICES.includes(look.token)) entry.token = look.token;
+          if (GRAPH_SHAPE_CHOICES.includes(look.shape)) entry.shape = look.shape;
+          if (entry.token || entry.shape) clean[type] = entry;
+        }
+        return clean;
+      }
+
       function renderGraph() {
         renderGraphViewControls();
         memoryExplorer?.render();
-        if (memoryExplorer?.isList()) return;
-        const graph = applyGroupFolding(state.graph);
+        if (memoryExplorer?.isList()) { renderGraphContainmentChrome(); return; }
+        // Containment shows one level at a time; without it, the explicit folds and type groups apply.
+        const containment = graphContainmentActive();
+        const graph = containment ? containmentGraph() : applyGroupFolding(state.graph);
+        if (!containment) { lastContainmentView = undefined; graphRoomInput = undefined; }
         const svg = document.querySelector("#graph");
         const width = svg.clientWidth || 900;
         const height = svg.clientHeight || 640;
         svg.setAttribute("viewBox", "0 0 " + width + " " + height);
         const filter = document.querySelector("#filter").value.trim().toLowerCase();
-        if (graphPerspective !== "map") ensureFocusedNode(graph);
+        if (graphPerspective !== "map" && !containment) ensureFocusedNode(graph);
         const visibility = computeGraphVisibility(graph, filter);
         let nodes = visibility.nodes;
         let nodeIds = new Set(nodes.map((node) => node.id));
         let edges = prioritizeGraphEdges(buildVisibleGraphEdges(graph, nodeIds)).slice(0, graphEdgeLimit(filter));
-        const groupedGraph = applyTypeGrouping(nodes, edges, filter);
+        const groupedGraph = containment ? { nodes, edges } : applyTypeGrouping(nodes, edges, filter);
         nodes = groupedGraph.nodes;
         edges = groupedGraph.edges;
         nodeIds = new Set(nodes.map((node) => node.id));
@@ -2967,10 +3471,14 @@ ${VITAMIN_PLAY_TOKENS}
         };
         const drawerCount = document.querySelector("#graphFilterPanel .filter-drawer-foot span");
         if (drawerCount) drawerCount.textContent = lastGraphVisibility.shown + (lastGraphVisibility.shown === 1 ? " node shown" : " nodes shown");
-        if (selectedNodeId && !nodeIds.has(selectedNodeId)) resetNodeDetail();
+        if (selectedNodeId && !nodeIds.has(selectedNodeId)) { resetNodeDetail(); if (graphSideSelection?.node) graphSideSelection = undefined; }
         if (selectedRelationId && !edges.some((edge) => String(edge.id || graphRelationMenuTitle(edge)) === selectedRelationId)) resetNodeDetail();
+        if (graphSideSelection?.line && !edges.some((edge) => edge.id === graphSideSelection.line)) graphSideSelection = undefined;
         renderGraphViewControls();
         renderGraphVisibilityChip();
+        const renderedTypes = new Set(nodes.filter((node) => !node.ghost).map((node) => graphViewType(node)));
+        lastRenderedGraphTypes = typeOrder.filter((type) => renderedTypes.has(type)).concat([...renderedTypes].filter((type) => !typeOrder.includes(type)));
+        renderGraphContainmentChrome();
 
         const degrees = new Map();
         for (const edge of edges) {
@@ -3230,15 +3738,22 @@ ${VITAMIN_PLAY_TOKENS}
         }
         if (!graphViewer) {
           graphViewer = window.OneAgentGraphViewer.create(host, {
-            onNodeClick: (node) => selectNode(node),
-            onLinkClick: (edge) => selectRelation(edge),
+            // With containment a click shows the entity in the right column; "Open the card" opens its card.
+            onNodeClick: (node) => (graphContainmentActive() && graphSelectionMode !== "context" ? selectGraphSide({ node: node.id }) : selectNode(node)),
+            onLinkClick: (edge) => (graphContainmentActive() && (edge.meta?.links || edge.provider === "containment") ? selectGraphSide({ line: edge.id }) : selectRelation(edge)),
             onNodeContextMenu: (node, event) => showGraphContextMenu(node, event),
             onLinkContextMenu: (edge, event) => showGraphRelationContextMenu(edge, event),
             onBackgroundClick: () => {
+              graphSideSelection = undefined;
+              graphParentPicker = undefined;
               resetNodeDetail();
               renderGraph();
             },
             onNodeDoubleClick: (node) => {
+              if (graphContainmentActive()) {
+                if (node.containment?.outside) { showEntityInLevel(node.id); return; }
+                if (containmentIndex().kidsOf(node.id).length) { enterGraphLevel(node.id); return; }
+              }
               if (toggleGraphGroupFold(node)) return;
               if (node.path) vscode?.postMessage({ type: "openFile", path: node.path });
             }
@@ -3262,7 +3777,9 @@ ${VITAMIN_PLAY_TOKENS}
           layoutMode: graphLayoutMode,
           selfLinks: selfLinksMode,
           showLabels: true,
-          showArrows: true
+          showArrows: true,
+          shapes: graphShapes(),
+          room: graphContainmentActive() ? graphRoomInput : undefined
         }, {
           mode: "2d",
           selectedNodeId,
@@ -5715,6 +6232,7 @@ ${VITAMIN_PLAY_TOKENS}
         return {
           all: allOn,
           me: ["me:", "moi:"].includes(pinned.trim().toLowerCase()),
+          products: types.includes("product") && onlyGroup(["product"]),
           org: onlyGroup(FILTER_GROUPS[0][1]),
           product: onlyGroup(FILTER_GROUPS[1][1]),
           steer: onlyGroup(FILTER_GROUPS[2][1]),
@@ -5746,6 +6264,8 @@ ${VITAMIN_PLAY_TOKENS}
         if (name === "all") showOnly(() => !state.all);
         else if (state[name]) showOnly(() => true);
         else if (name === "calm") showOnly((type) => !QUIET_FILTER_TYPES.includes(type));
+        // With containment the hidden types are see-through, so the products come to the top level.
+        else if (name === "products") showOnly((type) => type === "product");
         else { const members = FILTER_GROUPS[{ org: 0, product: 1, steer: 2 }[name]][1]; showOnly((type) => members.includes(type)); }
         renderGraphFilterSurfaces();
       }
@@ -5808,7 +6328,7 @@ ${VITAMIN_PLAY_TOKENS}
         const presets = graphFilterPresetState(types);
         const anyOn = types.some((type) => activeGraphTypes.has(type) && graphCheckedCountForType(type) > 0);
         const valuesType = graphFilterValuesType && types.includes(graphFilterValuesType) ? graphFilterValuesType : "";
-        const presetButtons = [["all", presets.all ? "All ✓" : "All"], ["me", "Me"], ["org", "Organization"], ["product", "Product & delivery"], ["steer", "Steering"], ["calm", "Without the noise"]]
+        const presetButtons = [["all", presets.all ? "All ✓" : "All"], ["me", "Me"], ["products", "Products only"], ["org", "Organization"], ["product", "Product & delivery"], ["steer", "Steering"], ["calm", "Without the noise"]]
           .map(([id, label]) => '<button type="button" class="filter-preset' + (presets[id] && (id !== "all" || !Object.entries(presets).some(([key, on]) => key !== "all" && on)) ? " active" : "") + '" data-filter-preset="' + id + '" aria-pressed="' + Boolean(presets[id]) + '"' + (id === "all" ? ' title="Show everything; a second click hides everything"' : "") + '>' + label + '</button>').join("");
         const presetHelp = presets.me ? graphMineHelp()
           : presets.calm ? '<p class="filter-preset-help">Hides sources and captures, questions, concepts and discoveries.</p>' : "";
@@ -5821,9 +6341,15 @@ ${VITAMIN_PLAY_TOKENS}
             '<div class="relation-quick"><span>Preset</span>' + [["important", "Importantes"], ["all", "All"], ["custom", "Custom"]].map((entry) => '<button type="button" data-relation-quick="' + entry[0] + '"' + (graphRelationQuickMode === entry[0] ? ' class="active"' : "") + '>' + entry[1] + '</button>').join("") + '</div>' +
             renderRelationCategoryFilters() + '</details>' : "") +
           '<details class="filter-adv" data-filter-details="focus"' + (graphFilterOpenDetails.has("focus") ? " open" : "") + '><summary>Focus and depth <small>' + (focusedNodeId ? "on" : "none") + '</small></summary>' + renderGraphFocusSection() + '</details>';
+        const containmentSwitch = (key, on, title, help) => '<div class="gc-switch"><b>' + title + '</b><span>' + help + '</span><button type="button" class="vp-toggle vp-toggle--small" role="switch" aria-checked="' + on + '"' + (on ? " data-checked" : "") + ' data-containment-switch="' + key + '" aria-label="' + escapeAttr(title) + '"></button></div>';
+        const containmentSection = '<div class="filter-containment"><strong>Containment</strong>' +
+          containmentSwitch("on", graphContainmentOn, "Fold entities inside what holds them", "Off shows everything at the same level, as before.") +
+          containmentSwitch("share", graphContainmentShare, "Bring shared entities out", "An entity inside two things you can see sits between them.") +
+          containmentSwitch("group", graphContainmentGroup, "Group lines", "Links between the same two entities become one line with their number.") +
+          '<p class="filter-preset-help">A hidden type is see-through: what it holds moves up. With <strong>Products only</strong>, the products come straight to the top level.</p></div>';
         const body = valuesType ? renderGraphFilterValuesPage(valuesType)
           : query ? renderGraphFilterSearchResults(types, counts, query)
-          : '<div class="filter-presets">' + presetButtons + '</div>' + presetHelp + (groups || '<p class="filter-empty">No node in this graph.</p>') + advanced;
+          : '<div class="filter-presets">' + presetButtons + '</div>' + presetHelp + containmentSection + (groups || '<p class="filter-empty">No node in this graph.</p>') + advanced;
         const shown = lastGraphVisibility?.shown;
         const searchFocused = document.activeElement?.id === "graphFilterSearch";
         const caret = searchFocused ? document.activeElement.selectionStart : null;
@@ -5834,6 +6360,7 @@ ${VITAMIN_PLAY_TOKENS}
           '<div class="filter-drawer-foot"><span>' + (typeof shown === "number" ? shown + (shown === 1 ? " node shown" : " nodes shown") : "") + '</span><button type="button" class="primary filter-apply" data-filter-close>See the graph</button></div>';
         if (searchFocused) { const field = panel.querySelector("#graphFilterSearch"); field?.focus(); if (caret !== null) field?.setSelectionRange(caret, caret); }
         bindGraphFilterDrawer(panel, types);
+        renderGraphContainmentChrome();
       }
 
       function bindGraphFilterDrawer(panel, types) {
@@ -5845,6 +6372,14 @@ ${VITAMIN_PLAY_TOKENS}
         });
         panel.querySelector("#graphFilterSearch")?.addEventListener("input", (event) => { graphFilterQuery = event.target.value; renderGraphFilterPanel(); });
         panel.querySelectorAll("[data-filter-preset]").forEach((button) => button.addEventListener("click", () => applyGraphFilterPreset(button.dataset.filterPreset, types)));
+        panel.querySelectorAll("[data-containment-switch]").forEach((button) => button.addEventListener("click", () => {
+          const key = button.dataset.containmentSwitch;
+          if (key === "on") graphContainmentOn = !graphContainmentOn;
+          else if (key === "share") graphContainmentShare = !graphContainmentShare;
+          else if (key === "group") graphContainmentGroup = !graphContainmentGroup;
+          graphSideSelection = undefined;
+          renderGraphFilterSurfaces();
+        }));
         panel.querySelectorAll("[data-type-toggle]").forEach((button) => button.addEventListener("click", () => {
           const type = button.dataset.typeToggle;
           const on = activeGraphTypes.has(type) && graphCheckedCountForType(type) > 0;
@@ -6407,6 +6942,19 @@ ${VITAMIN_PLAY_TOKENS}
         for (const key of Array.isArray(saved.collapsedTypeGroups) ? saved.collapsedTypeGroups : []) {
           if (String(key).startsWith("type:")) graphCollapsedTypeGroups.add(String(key));
         }
+        // Containment is on unless turned off; a view also brings back the level it was saved at.
+        const containment = saved.containment && typeof saved.containment === "object" ? saved.containment : {};
+        graphContainmentOn = containment.on !== false;
+        graphContainmentShare = containment.share !== false;
+        graphContainmentGroup = containment.group !== false;
+        graphLevelPath = Array.isArray(containment.level) ? containment.level.map(String).slice(0, 12) : [];
+        graphPinnedOut = new Set(Array.isArray(containment.pinnedOut) ? containment.pinnedOut.map(String) : []);
+        graphSideSelection = undefined;
+        // Colours and shapes belong to the whole memory, not to a view.
+        if (saved.appearance && typeof saved.appearance === "object") {
+          graphAppearance = sanitizeGraphAppearance(saved.appearance);
+          applyCockpitTheme();
+        }
       }
 
       function serializeGraphFilters() {
@@ -6432,7 +6980,9 @@ ${VITAMIN_PLAY_TOKENS}
           collapsedTypeGroups: Array.from(graphCollapsedTypeGroups),
           selectedType: selectedGraphFilterType,
           panelOpen: graphFilterPanelOpen,
-          expandedTypes: Array.from(graphExpandedFilterTypes)
+          expandedTypes: Array.from(graphExpandedFilterTypes),
+          containment: { on: graphContainmentOn, share: graphContainmentShare, group: graphContainmentGroup, level: graphLevelPath.slice(), pinnedOut: Array.from(graphPinnedOut) },
+          appearance: graphAppearance
         };
       }
 
@@ -6467,6 +7017,7 @@ ${VITAMIN_PLAY_TOKENS}
         delete filters.selectedType;
         delete filters.expandedTypes;
         delete filters.activeGraphViewId;
+        delete filters.appearance;
         return {
           filters,
           perspective: graphPerspective,
@@ -6543,7 +7094,10 @@ ${VITAMIN_PLAY_TOKENS}
         if (!Array.isArray(filters.pinnedNodes)) filters.pinnedNodes = [];
         const defaults = { activeTypes: typeOrder, relationValueMode: "all", selectedRelationTypes: [], selectedRelationCategories: RELATION_CATEGORY_ORDER, focusThreshold: "informational", groupMode: "none", layoutMode: "force", relationQuickMode: "all", expandedTypeGroups: [], collapsedTypeGroups: [] };
         for (const [key, value] of Object.entries(defaults)) if (filters[key] === undefined) filters[key] = value;
-        for (const key of ["panelOpen", "selectedType", "expandedTypes", "activeGraphViewId"]) delete filters[key];
+        for (const key of ["panelOpen", "selectedType", "expandedTypes", "activeGraphViewId", "appearance"]) delete filters[key];
+        // Going inside or up does not change a view; the containment switches and pins do.
+        const containment = filters.containment && typeof filters.containment === "object" ? filters.containment : {};
+        filters.containment = { on: containment.on !== false, share: containment.share !== false, group: containment.group !== false, pinnedOut: Array.isArray(containment.pinnedOut) ? containment.pinnedOut.map(String).sort() : [] };
         const normalized = { perspective: "map", depth: 0, selfLinks: "show", ...payload, filters, memory: memoryExplorer?.sanitize(payload?.memory), context: comparableGraphViewContext(payload?.context) };
         delete normalized.textFilter;
         return normalized;

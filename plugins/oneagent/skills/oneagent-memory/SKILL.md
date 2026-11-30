@@ -216,6 +216,14 @@ both succeeded if only the creation did. After an uncertain failure, inspect tho
 tools before any retry. The creation refuses existing IDs and never overwrites their
 documents; use a reviewable document proposal for a requested revision of an existing page.
 
+The graph shows entities **inside what holds them** (containment): a person in a team,
+a product in its organisation, a topic in its product (`scoped_to`), a discovery in the
+topic it addresses (`addresses`), an insight in what it informs (`informs`), a capture in
+its entity, anything else in its holder (`part_of`). Link at the **most specific level**
+and never repeat what a holder already says: the request, problem or bug carries
+`requested_by`; its discovery and insights do not get that link again. An entity may have
+several holders when it really belongs to several (an insight that informs two problems).
+
 The user's explicit creation request authorizes these scoped private writes; no extra
 manual cockpit step is required. In contrast, discovering a possible new entity in
 retrieved evidence is not authorization to create it automatically. Keep that suggestion

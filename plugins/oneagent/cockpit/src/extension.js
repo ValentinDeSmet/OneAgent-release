@@ -3389,6 +3389,30 @@ async function deleteCaptureFromCockpit(cli, webview, message) {
   await postCockpitState(cli, webview);
 }
 
+/** Containment switches, the level the graph is at and the entities shown on their own. */
+function normalizeGraphContainment(value) {
+  const input = value && typeof value === "object" ? value : {};
+  const ids = (list, max) => Array.isArray(list) ? list.map((item) => String(item)).filter((item) => item && item.length <= 300).slice(0, max) : [];
+  return { on: input.on !== false, share: input.share !== false, group: input.group !== false, level: ids(input.level, 12), pinnedOut: ids(input.pinnedOut, 200) };
+}
+
+const GRAPH_APPEARANCE_TOKENS = new Set(["content-brand", "extended-cobalt", "extended-purple", "extended-pink", "extended-red", "extended-orange", "extended-yellow", "extended-green", "extended-turquoise", "extended-grey", "content-neutral"]);
+const GRAPH_APPEARANCE_SHAPES = new Set(["circle", "square", "diamond", "hexagon", "octagon", "triangle", "pentagon", "star"]);
+
+/** Colours and shapes chosen per type (design-token names and shape names only). */
+function normalizeGraphAppearance(value) {
+  const clean = {};
+  if (!value || typeof value !== "object") return clean;
+  for (const [type, look] of Object.entries(value).slice(0, 80)) {
+    if (!/^[a-z0-9_]{1,60}$/.test(type) || !look || typeof look !== "object") continue;
+    const entry = {};
+    if (GRAPH_APPEARANCE_TOKENS.has(look.token)) entry.token = look.token;
+    if (GRAPH_APPEARANCE_SHAPES.has(look.shape)) entry.shape = look.shape;
+    if (entry.token || entry.shape) clean[type] = entry;
+  }
+  return clean;
+}
+
 async function saveGraphFiltersFromCockpit(cli, message) {
   const payload = message.payload && typeof message.payload === "object" ? message.payload : {};
   const stringArray = (value) => Array.isArray(value) ? value.map((item) => String(item)).filter(Boolean) : [];
@@ -3410,7 +3434,9 @@ async function saveGraphFiltersFromCockpit(cli, message) {
     activeGraphViewId: payload.activeGraphViewId ? String(payload.activeGraphViewId) : undefined,
     selectedType: payload.selectedType ? String(payload.selectedType) : undefined,
     panelOpen: payload.panelOpen !== false,
-    expandedTypes: stringArray(payload.expandedTypes)
+    expandedTypes: stringArray(payload.expandedTypes),
+    containment: normalizeGraphContainment(payload.containment),
+    appearance: normalizeGraphAppearance(payload.appearance)
   };
   await cli.run(["ui-state", "set", "graphFilters", "--stdin", "--json"], {
     input: JSON.stringify(normalized),
