@@ -614,3 +614,5 @@ details.pm-card[open] > summary { margin-bottom: var(--vp-semantic-spacing-2xs);
   .pm-rm-board { grid-template-columns: 72px repeat(var(--cols), minmax(176px, 1fr)); min-width: calc(72px + var(--cols) * 176px); }
   .pm-rm-lanehead > span { flex-direction: column; gap: 2px; }
 }
+/* In the Product filter, a line between your products and the others. */
+.pm-fsep { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid var(--vp-semantic-color-border-quiet); }

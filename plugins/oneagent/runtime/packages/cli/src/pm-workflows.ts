@@ -157,13 +157,36 @@ function neighbours(db: WorkMemoryDatabase, item: EntityRecord): Neighbour[] {
   });
 }
 
+const HOLDING_RELATIONS = new Set(["scoped_to", "part_of"]);
+const HOLDS_RELATIONS = new Set(["contains", "owns"]);
+const HOLDER_KINDS = new Set(["feature", "project", "problem", "discovery", "initiative"]);
+
+/**
+ * The products a work item belongs to: the one it is scoped to or part of, directly or through the
+ * feature, project or problem that holds it (the same rule as the graph). Other linked products,
+ * such as a product it impacts, only "also concern" it.
+ */
+export function pmItemProducts(db: WorkMemoryDatabase, item: EntityRecord): { main: string[]; others: string[] } {
+  const holders = (links: Neighbour[]) => links.filter((link) => (link.outgoing && HOLDING_RELATIONS.has(link.relation)) || (!link.outgoing && HOLDS_RELATIONS.has(link.relation)));
+  const own = neighbours(db, item);
+  const main = new Set(holders(own).filter((link) => link.kind === "product").map((link) => link.ref));
+  if (!main.size) {
+    for (const holder of holders(own).filter((link) => HOLDER_KINDS.has(link.kind))) {
+      const entity = db.getEntity(holder.kind, holder.id);
+      if (!entity) continue;
+      for (const link of holders(neighbours(db, entity))) if (link.kind === "product") main.add(link.ref);
+    }
+  }
+  const others = new Set(own.filter((link) => link.kind === "product" && !main.has(link.ref)).map((link) => link.ref));
+  return { main: [...main], others: [...others] };
+}
+
 /** Evidence, solutions, discoveries, requesters and attached problems of a work item, read from the memory. */
-export function pmWorkSnapshot(db: WorkMemoryDatabase, item: EntityRecord): PmProblemSnapshot & { discoveryRefs: string[]; problemRefs: string[]; requesterRefs: string[]; productRefs: string[] } {
-  const evidence = new Set<string>(), solutions = new Set<string>(), requesters = new Set<string>(), products = new Set<string>();
+export function pmWorkSnapshot(db: WorkMemoryDatabase, item: EntityRecord): PmProblemSnapshot & { discoveryRefs: string[]; problemRefs: string[]; requesterRefs: string[]; productRefs: string[]; otherProductRefs: string[] } {
+  const evidence = new Set<string>(), solutions = new Set<string>(), requesters = new Set<string>();
   const discoveries = new Map<string, { phase?: string; outcome?: string; hypotheses?: number }>();
   const problems = new Map<string, { state?: string }>();
   for (const link of neighbours(db, item)) {
-    if (link.kind === "product") products.add(link.ref);
     if (REQUESTER_RELATIONS.has(link.relation) && (link.kind === "person" || link.kind === "team")) requesters.add(link.ref);
     else if (link.kind === "discovery" && !discoveries.has(link.ref)) {
       const discovery = db.getEntity("discovery", link.id)?.metadata?.discovery as { phase?: string; outcome?: string; hypotheses?: unknown[] } | undefined;
@@ -188,7 +211,7 @@ export function pmWorkSnapshot(db: WorkMemoryDatabase, item: EntityRecord): PmPr
     requesterRefs: [...requesters],
     problems: [...problems.values()],
     problemRefs: [...problems.keys()],
-    productRefs: [...products]
+    ...(() => { const owned = pmItemProducts(db, item); return { productRefs: owned.main, otherProductRefs: owned.others }; })()
   };
 }
 export const pmProblemSnapshot = pmWorkSnapshot;
@@ -470,7 +493,9 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
         step: position ? { id: position.step.id, type: position.node.type, label: position.step.label, actor: position.step.actor, state: position.step.state, index: position.index + 1, total: position.total } : null,
         next: position?.next ?? null,
         criteria: position ? { met: position.criteria.filter((criterion) => criterion.met === true).length, missing: position.criteria.filter((criterion) => criterion.met === false).length, judged: position.criteria.filter((criterion) => criterion.met === null).length } : null,
-        products: snapshot.productRefs.map((ref) => ({ ref, label: label(ref) })),
+        // The product it belongs to (yours when its focus level is primary), and the others it concerns.
+        products: snapshot.productRefs.map((ref) => ({ ref, label: label(ref), mine: entities.get(ref)?.focusLevel === "primary" })),
+        otherProducts: snapshot.otherProductRefs.map((ref) => ({ ref, label: label(ref), mine: entities.get(ref)?.focusLevel === "primary" })),
         requesters: snapshot.requesterRefs.map((ref) => ({ ref, label: label(ref) })),
         problems: snapshot.problemRefs.map((ref, index) => ({ ref, label: label(ref), state: snapshot.problems![index].state })),
         evidenceCount: snapshot.evidenceCount,

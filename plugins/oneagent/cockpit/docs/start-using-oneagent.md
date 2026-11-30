@@ -28,6 +28,10 @@ The response includes a button that opens the most relevant guide directly insid
 - **Today** shows work and information that need attention.
 - **Memory graph** shows entities and how they are related, one level at a time: double-click
   a team, a product or a work item to see what it holds, and the **Level** bar (or Esc) to go back up.
+- **Settings → General → My products**: tick the products you carry. They come first in the
+  Product filter (a line separates them from the others), and **Me** with **Products only** in
+  the graph's Filters shows only them. A work item belongs to the product that holds it: the one
+  it is scoped to, directly or through its feature; a product it only impacts “also concerns” it.
 - **Product** (◆) is your work hub: problems, requests, bugs and commitments, each following
   its workflow. **Waiting on me** shows what waits on your decision, in the order to take
   it, with why now and the action for each, and lets you triage in place the work items already

@@ -3011,7 +3011,9 @@ async function handleCockpitMessage(cli, webview, message) {
       const id = idParts.join(":");
       const focusLevel = String(message.focusLevel || "").trim();
       if (kind && id && ["primary", "supporting", "informational"].includes(focusLevel)) {
-        await cli.run(["entity", "upsert", id, "--kind", kind, "--focus-level", focusLevel]);
+        // The label keeps the name shown (a product only in the configuration gets its card with it).
+        const label = String(message.label || "").trim();
+        await cli.run(["entity", "upsert", id, "--kind", kind, "--focus-level", focusLevel, ...(label ? ["--label", label] : [])]);
         await postOperation(webview, "success", `Updated focus level for ${ref}: ${focusLevel}.`);
         await postEntityContext(cli, webview, ref);
         await postCockpitState(cli, webview);

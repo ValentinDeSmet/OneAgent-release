@@ -23,13 +23,20 @@ function createGraphContainment() {
     discovery: SUBJECTS, insight: SUBJECTS.concat(["discovery", "product", "feature"]), okr: ["mission"], kpi: ["okr"]
   };
 
+  function owning(ownerType, ownedType) {
+    return (ORG.has(ownerType) && (ownedType === "product" || ownedType === "project")) || (ownerType === "product" && ownedType === "repository");
+  }
+
   /** [parent, child] when the link says that one holds the other, otherwise undefined. */
   function holder(edge, typeOf) {
     const s = edge.source, t = edge.target, st = typeOf(s), tt = typeOf(t);
     switch (edge.predicate) {
       case "contains": case "has_repository": case "has_task": case "has_source": case "has_okr": case "has_pending": case "mentions": return [s, t];
       case "part_of": case "scoped_to": return [t, s];
-      case "owns": return ORG.has(st) && tt === "product" ? [s, t] : undefined;
+      // Ownership holds in both directions: an organisation holds its products and projects,
+      // a product holds its repositories (its code, and its BMAD specification repository).
+      case "owns": return owning(st, tt) ? [s, t] : undefined;
+      case "owned_by": return owning(tt, st) ? [t, s] : undefined;
       case "addresses": return st === "discovery" ? [t, s] : undefined;
       case "informs": return st === "insight" ? [t, s] : undefined;
       case "captures": return !edge.meta || edge.meta.origin !== "capture_related_entity" ? [s, t] : undefined;

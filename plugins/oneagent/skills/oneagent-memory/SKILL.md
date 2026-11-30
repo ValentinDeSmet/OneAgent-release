@@ -433,6 +433,14 @@ source, and what is left for the user to decide.
   type in the Inbox before validating: changing it there converts the existing item. A
   validated row leaves Priorities and stays a task attached to its item.
 
+### Your products
+
+The user's products are the products with focus level `primary` (Settings → My products).
+A work item belongs to the product that holds it: the one it is `scoped_to` (or `part_of`),
+directly or through the feature, project or problem that holds it. Link a new work item to
+its product with `scoped_to`; a product it only impacts or depends on “also concerns” it
+(`list_work` returns it under `otherProducts`), never as its product.
+
 ### Product fields
 
 `oneagent_update_product_fields` changes only the given fields: `why`, `quarter`, `level`,

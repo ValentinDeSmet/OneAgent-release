@@ -727,6 +727,8 @@ ${VITAMIN_PLAY_TOKENS}
       .wiki-evidence-list input { width: 14px; height: 14px; min-height: 0; margin-top: var(--vp-semantic-spacing-4xs); accent-color: var(--blue); }
       .list-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--vp-semantic-spacing-s); }
       .source-card, .settings-card { padding: var(--vp-semantic-spacing-s); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); }
+      .my-products { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: var(--vp-semantic-spacing-xs); }
+      .my-product { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
       .source-card strong, .settings-card strong { display: block; margin-bottom: var(--vp-semantic-spacing-2xs); font-size: var(--vp-typography-body-s-font-size); }
       .source-card span, .settings-card span { display: block; color: var(--muted); font-size: var(--vp-typography-caption-font-size); line-height: 1.5; overflow-wrap: anywhere; }
       .settings-card span.backup-failed { color: var(--vp-semantic-color-status-negative, #c4122f); }
@@ -9935,7 +9937,7 @@ ${VITAMIN_PLAY_TOKENS}
           system: "Runtime health, storage and scope."
         };
         let body = "";
-        if (settingsTab === "general") body = '<div class="list-grid">' + cards.version + githubBackupCard() + cards.help + quick + '</div>';
+        if (settingsTab === "general") body = '<div class="list-grid">' + myProductsCard() + cards.version + githubBackupCard() + cards.help + quick + '</div>';
         else if (settingsTab === "taxonomy") body = '<section class="settings-section"><div class="side-head"><h2>Memory types</h2><span class="chip">workspace</span></div><div class="side-body" id="taxonomyBody"></div></section>';
         else if (settingsTab === "context") body = '<section class="settings-section"><div class="side-head"><h2>Agent context</h2><span class="chip" id="contextScopeStatus">off</span></div><div class="side-body" id="contextScopeBody"></div></section>';
         else if (settingsTab === "system") body = '<div class="list-grid">' + cards.runtime + cards.storage + cards.scope + cards.graph + '</div>';
@@ -9952,8 +9954,28 @@ ${VITAMIN_PLAY_TOKENS}
           if (settingsTab === "workflows") workflowsPage.mount();
         }));
         bindSettingsActions(document.querySelector("#settings"));
+        document.querySelectorAll("#settings [data-my-product]").forEach((input) => input.addEventListener("change", () => {
+          vscode?.postMessage({ type: "updateEntityFocus", ref: input.dataset.myProduct, label: input.dataset.label || "", focusLevel: input.checked ? "primary" : "informational" });
+        }));
         document.querySelector("#openRuntimeActions")?.addEventListener("click", openSettingsDetail);
         renderTaxonomy();
+      }
+
+      /** The products of the memory, with the ones you carry (focus level primary) ticked. */
+      function myProductsCard() {
+        const products = new Map();
+        for (const entity of state.entities || []) if (entity.kind === "product") products.set("product:" + entity.id, { label: entity.label || entity.id, mine: entity.focusLevel === "primary" });
+        for (const node of state.graph?.nodes || []) {
+          if (node.type !== "product") continue;
+          const ref = entityRefForNode(node);
+          if (!ref) continue;
+          const known = products.get(ref);
+          products.set(ref, { label: known?.label || node.label || ref, mine: Boolean(known?.mine || node.meta?.focusLevel === "primary") });
+        }
+        const rows = [...products.entries()].sort((left, right) => Number(right[1].mine) - Number(left[1].mine) || String(left[1].label).localeCompare(String(right[1].label)))
+          .map(([ref, product]) => '<label class="my-product"><input type="checkbox" data-my-product="' + escapeAttr(ref) + '" data-label="' + escapeAttr(product.label) + '"' + (product.mine ? " checked" : "") + '><span>' + escapeHtml(product.label) + '</span></label>').join("");
+        return '<article class="settings-card my-products-card"><strong>My products</strong><span>The products you carry. They come first in the Product filters, and Me with Products only shows only them.</span>' +
+          (rows ? '<div class="my-products">' + rows + '</div>' : '<span>No product in the memory yet.</span>') + '</article>';
       }
 
       // Colours offered to custom entity kinds: the extended palette of Vitamin Play,

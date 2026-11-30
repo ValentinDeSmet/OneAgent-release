@@ -267,11 +267,11 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const query = ui.search.trim().toLowerCase();
     return !query || [p.node.label, p.node.meta?.description, p.pm.why, (p.requesters || []).map((r) => r.label).join(' ')].join(' ').toLowerCase().includes(query);
   }
-  /** The products of the work items, for the filter and the lanes. */
+  /** The products the work items belong to, for the filter and the lanes: yours first (focus level primary). */
   function productChoices() {
     const seen = new Map();
-    for (const row of workRows()) for (const product of row.products || []) if (product?.ref && !seen.has(product.ref)) seen.set(product.ref, product.label || product.ref);
-    return [...seen].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+    for (const row of workRows()) for (const product of row.products || []) if (product?.ref && !seen.has(product.ref)) seen.set(product.ref, [product.ref, product.label || product.ref, Boolean(product.mine)]);
+    return [...seen.values()].sort((a, b) => Number(b[2]) - Number(a[2]) || String(a[1]).localeCompare(String(b[1])));
   }
   function filterText(group, value) {
     if (group === 'type') return typeLabel(value);
@@ -284,7 +284,11 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     return `<div class="pm-fmenu" data-pm-fmenu><button type="button" class="pm-fbtn${count ? ' pm-fbtn-on' : ''}" data-pm-fopen aria-haspopup="true" aria-expanded="${ui.filterOpen}" aria-label="${count ? `Filter, ${plural(count, 'filter', 'filters')} on` : 'Filter'}">${icon('filter')}<span>Filter${count ? ` · ${count}` : ''}</span><span aria-hidden="true">▾</span></button>
       <div class="pm-fpop" data-pm-fpop${ui.filterOpen ? '' : ' hidden'}><div class="pm-fgroups">
         <div><span class="pm-caps">Type</span>${TYPES.map(([id, text]) => box('type', id, text, `<span class="pm-sq pm-sq-${id}"></span>`)).join('')}</div>
-        <div><span class="pm-caps">Product</span>${productChoices().map(([ref, name]) => box('product', ref, name)).join('')}${box('product', '', 'No product')}</div>
+        <div><span class="pm-caps">Product</span>${(() => {
+          // Your products first, then a line, then the others.
+          const choices = productChoices(), mine = choices.filter((choice) => choice[2]), others = choices.filter((choice) => !choice[2]);
+          return mine.map(([ref, name]) => box('product', ref, name)).join('') + (mine.length && others.length ? '<hr class="pm-fsep" aria-hidden="true">' : '') + others.map(([ref, name]) => box('product', ref, name)).join('');
+        })()}${box('product', '', 'No product')}</div>
         <div><span class="pm-caps">Priority</span>${LEVEL_LIST.map(([id, text]) => box('level', id, text, priorityIcon(id))).join('')}${box('level', '', 'No level yet', priorityIcon(''))}</div></div>
         <div class="pm-ffoot"><button type="button" class="pm-flink" data-pm-fclear>Clear all</button></div></div></div>`;
   }
@@ -1218,7 +1222,8 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (!node || !WORK_KINDS.has(kindOf(node))) { ui.current = undefined; return screen(m); }
     const p = itemInfo(m, node), o = p.pm.outcome || {}, tasks = p.row?.tasks || [];
     const products = p.products.map((product) => product.label);
-    const meta = [typeSticker(p.kind), levelSticker(p.pm.level), quarterSticker(p.pm), p.pm.due ? `<span class="pm-caption">Due ${esc(dueText(p.pm.due))}</span>` : '', p.row?.plannedAfterDue ? sticker('Planned after its deadline', 'negative') : '', p.pm.tracked === false ? sticker('Not my work', 'quiet') : '', products.length ? `<span class="pm-caption">${esc(products.join(', '))}</span>` : ''].filter(Boolean).join('');
+    const concerns = (p.row?.otherProducts || []).map((product) => product.label);
+    const meta = [typeSticker(p.kind), levelSticker(p.pm.level), quarterSticker(p.pm), p.pm.due ? `<span class="pm-caption">Due ${esc(dueText(p.pm.due))}</span>` : '', p.row?.plannedAfterDue ? sticker('Planned after its deadline', 'negative') : '', p.pm.tracked === false ? sticker('Not my work', 'quiet') : '', products.length ? `<span class="pm-caption">${esc(products.join(', '))}</span>` : '', concerns.length ? `<span class="pm-caption">Also concerns ${esc(concerns.join(', '))}</span>` : ''].filter(Boolean).join('');
     const menu = `<details class="pm-menu"><summary class="vp-icon-button vp-icon-button--small vp-icon-button--tertiary" aria-label="More actions">⋯</summary><div class="pm-menu-list">
       <button type="button" data-pm-picker="type">Change type…</button>
       <button type="button" data-pm-node="${esc(node.id)}">Open the memory card</button>

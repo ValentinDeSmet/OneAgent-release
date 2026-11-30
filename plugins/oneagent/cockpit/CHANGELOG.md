@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.170
+
+- Copilot 0.6.47 and VS Code 0.1.170: **your products.** Settings → General → **My products** lists every product with a box for the ones you carry (their focus level becomes primary). They come first in the Product filter, with a line between them and the others, and **Me** with **Products only** in the graph's Filters now shows exactly your products.
+- **A work item belongs to the product that holds it**: the one it is scoped to or part of, directly or through the feature, project or problem that holds it, as in the graph. A product it only impacts or depends on no longer counts as its product: its card shows it as “Also concerns”, and `list_work` returns it under `otherProducts`.
+- In the graph, a repository owned by a product (`owns` or `owned_by`), such as its BMAD specification repository, sits inside the product; a product or project owned by an organisation sits inside it.
+
 ## 0.1.169
 
 - Copilot 0.6.46 and VS Code 0.1.169: **the graph is lighter by default.** Sources and captures are hidden: entities come from them, and each card lists its own. **Show sources and captures**, their own switch in Filters, brings them back; All, Hide all and the presets leave them as they are.

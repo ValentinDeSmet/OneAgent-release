@@ -107,6 +107,7 @@ function createMemoryQuery() {
       if (!entity || !entity.kind || !entity.id) continue;
       const item = record(entity.kind + ':' + entity.id, entity.kind);
       item.label = item.label || entity.label || entity.id;
+      if (entity.focusLevel === 'primary') item.primary = true;
       merge(item.aliases, entity.aliases); merge(item.tags, entity.tags); merge(item.people, [...(entity.ownerIds || []), ...(entity.contributorIds || [])]);
       if (entity.parentId) merge(item.parentIds, [entity.parentId]);
     }
@@ -118,6 +119,7 @@ function createMemoryQuery() {
       if (node.meta?.self) selfRefs.add(ref);
       const item = record(ref, node.meta?.kind);
       item.label = item.label || node.label || ref;
+      if (node.meta?.focusLevel === 'primary') item.primary = true;
       merge(item.tags, node.meta?.tags);
       if (node.meta?.parentId) merge(item.parentIds, [node.meta.parentId]);
     }
@@ -222,6 +224,10 @@ function createMemoryQuery() {
       if (item.kind === 'mission') for (const ref of perimeter(idx, item.ref).all) refs.add(ref);
       if (item.people.some(id => selfIds.has(id) || idx.selfRefs.has(id))) refs.add(item.ref);
     }
+    // Your products (focus level primary) are yours; once you have chosen them, other products are not,
+    // so Me with Products only shows exactly your products.
+    const products = [...idx.records.values()].filter(item => item.kind === 'product');
+    if (products.some(item => item.primary)) for (const item of products) item.primary ? refs.add(item.ref) : refs.delete(item.ref);
     for (const task of idx.tasks) if (task.assignee === 'me') entries.add('task:' + task.id);
     for (const entry of idx.entries) if (entry.category === 'note') entries.add(entry.id);
     idx.me = { refs, entries };
