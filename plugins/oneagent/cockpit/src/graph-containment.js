@@ -144,6 +144,8 @@ function createGraphContainment() {
     for (const id of order) {
       const ups = ix.parentsOf(id);
       const reps = new Set(ups.filter((parent) => rep.has(parent)).map((parent) => rep.get(parent)));
+      // "To sort" is a waiting area, not a holder: it never pulls an entity out of its real holder.
+      if (reps.size > 1) reps.delete(TO_SORT);
       const comesOut = !isHidden(id) && ((share && reps.size >= 2) || (pinned.has(id) && ups.some((parent) => visible.has(parent))));
       if (comesOut) { visible.add(id); rep.set(id, id); shared.push(id); }
       else if (reps.size) rep.set(id, [...reps][0]);
@@ -167,7 +169,8 @@ function createGraphContainment() {
       const a = end(edge.source), b = end(edge.target);
       if (!a || !b || a === ROOM || b === ROOM || (a === "outside" && b === "outside")) continue;
       const from = a === "outside" ? edge.source : a, to = b === "outside" ? edge.target : b;
-      if (from === to) { carried += 1; continue; }
+      // What waits in To sort draws no line: it would tie the waiting area to everything.
+      if (from === to || from === TO_SORT || to === TO_SORT) { carried += 1; continue; }
       if (a === "outside") outsideLinks.set(from, (outsideLinks.get(from) || 0) + 1);
       if (b === "outside") outsideLinks.set(to, (outsideLinks.get(to) || 0) + 1);
       const key = from < to ? from + "|" + to : to + "|" + from;

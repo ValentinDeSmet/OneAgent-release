@@ -3436,6 +3436,7 @@ async function saveGraphFiltersFromCockpit(cli, message) {
     panelOpen: payload.panelOpen !== false,
     expandedTypes: stringArray(payload.expandedTypes),
     containment: normalizeGraphContainment(payload.containment),
+    showSources: payload.showSources === true,
     appearance: normalizeGraphAppearance(payload.appearance)
   };
   await cli.run(["ui-state", "set", "graphFilters", "--stdin", "--json"], {

@@ -65,7 +65,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   const EVIDENCE_KINDS = new Set(['insight', 'feature_request', 'bug', 'capture', 'decision', 'question', 'risk', 'concept']);
   const SOLUTION_KINDS = new Set(['feature', 'project', 'initiative']);
   const KIND_LABELS = { insight: 'Insight', feature_request: 'Request', bug: 'Bug', commitment: 'Commitment', capture: 'Capture', decision: 'Decision', question: 'Question', risk: 'Risk', concept: 'Concept', feature: 'Solution', project: 'Project', initiative: 'Initiative', discovery: 'Discovery', kpi: 'KPI', okr: 'OKR', problem: 'Problem', person: 'Person', team: 'Team', product: 'Product' };
-  const VIEWS = [['mine', 'Waiting on me'], ['list', 'All topics'], ['board', 'Board'], ['matrix', 'Matrix'], ['roadmap', 'Roadmap'], ['goals', 'Goals']];
+  const VIEWS = [['mine', 'Waiting on me'], ['list', 'All work items'], ['board', 'Board'], ['matrix', 'Matrix'], ['roadmap', 'Roadmap'], ['goals', 'Goals']];
   const ui = { wmKinds: {}, wmOpen: { others: false, tasks: false }, wmFilter: '', wmHidePriorities: false, wmTriageAll: false, wmTasksAll: false, mxPending: new Map(), mxExpanded: new Set(), mxColour: 'priority', mxGoal: '', mxQuarter: '', mxPinned: undefined, mxUndo: undefined, mxFlash: undefined, mxFocus: undefined, listSort: undefined, listFilters: {}, listGroup: 'none', openFilter: undefined, canvases: {}, views: {}, cvSelected: undefined, folds: new Set(), view: 'mine', filters: { type: [], product: [], level: [] }, filterOpen: false, keepX: {}, rmView: 'quarters', rmGroup: 'level', rmSort: 'rank', rmColour: 'priority', rmZoom: 'months', rmPending: new Map(), rmUndo: undefined, rmCapEdit: undefined, rmFlash: undefined, rmFocus: undefined, current: undefined, search: '', showClosed: false, creating: false, createKind: 'feature_request', picker: undefined, dirty: false, busy: false, error: '', notice: '', workflows: undefined, workflowsError: '', work: undefined, workError: '', workKey: '', editing: undefined, draft: undefined, showOthers: false, showTasks: false };
   const pending = new Map();
   let mounted = false, queued = false, loadingWork = false, cvDrag = null, mxDrag = null, rmDrag = null;
@@ -297,7 +297,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
 
   /** The toolbar of a view: its own controls first, then the Filter menu, the search and the actions; the active filters below. */
   function filters(extra = '', { lead = '', tail = '' } = {}) {
-    return `<div class="pm-toolbar">${lead}${filterMenu()}${extra}<input class="pm-search" type="search" data-vp-native data-pm-search placeholder="Search topics…" aria-label="Search topics" value="${esc(ui.search)}">${tail}<span class="pm-toolbar-end">${btn('New topic', '', 'data-pm-action="new-item"')}${btn('Workflows', 'tertiary', 'data-pm-action="open-workflows" title="Settings → Workflows: the templates and the agent instructions"')}</span></div>${activeFilters()}`;
+    return `<div class="pm-toolbar">${lead}${filterMenu()}${extra}<input class="pm-search" type="search" data-vp-native data-pm-search placeholder="Search work items…" aria-label="Search work items" value="${esc(ui.search)}">${tail}<span class="pm-toolbar-end">${btn('New work item', '', 'data-pm-action="new-item"')}${btn('Workflows', 'tertiary', 'data-pm-action="open-workflows" title="Settings → Workflows: the templates and the agent instructions"')}</span></div>${activeFilters()}`;
   }
 
   /** The card of a work item in a list or a board column. */
@@ -313,11 +313,11 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   function emptyNote(total) {
     // The move of Priorities has its own note when rows are left: no second button.
     const migrate = ui.work?.counts?.priorities ? '' : btn('Move my Priorities here', 'tertiary', 'data-pm-action="migrate"');
-    return total ? '' : agent('Nothing here yet. Give the agent a meeting note or a document: it proposes requests, bugs, commitments or problems in the Inbox, and you validate them there. You can also create a topic here, or move your Priorities into this space.', `${btn('New topic', 'secondary', 'data-pm-action="new-item"')}${migrate}`);
+    return total ? '' : agent('Nothing here yet. Give the agent a meeting note or a document: it proposes requests, bugs, commitments or problems in the Inbox, and you validate them there. You can also create a work item here, or move your Priorities into this space.', `${btn('New work item', 'secondary', 'data-pm-action="new-item"')}${migrate}`);
   }
 
   // Waiting on me: counters you can click, then what waits on you in the order to take it,
-  // each row with why now and the action; the memory's topics are triaged in place.
+  // each row with why now and the action; the memory's work items are triaged in place.
   const WHY_ORDER = ['late', 'soon', 'decide', 'ready', 'agent', 'step', 'after'];
   const WHY_TESTS = [['late', /^Deadline passed|workflow no longer exists/], ['soon', /^Due (today|in)/], ['decide', /: your decision$/], ['ready', /move on$|ready to move on$|answer the requester$/], ['agent', /the agent proposes/], ['step', /: your step$/], ['after', /^Planned after/]];
   const whyKind = (reason) => (WHY_TESTS.find(([, test]) => test.test(reason)) || ['step'])[0];
@@ -390,8 +390,8 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     ];
     if (!TILES.some(([id]) => id === ui.wmFilter)) ui.wmFilter = '';
     const tiles = ui.work ? `<div class="pm-wm-tiles">${TILES.map(([id, title, n, small, accent]) => `<button type="button" class="pm-wm-tile pm-wm-${accent}${ui.wmFilter === id ? ' pm-wm-on' : ''}${n ? '' : ' pm-wm-zero'}" data-pm-wm-tile="${id}" aria-pressed="${ui.wmFilter === id}"><b>${n}</b><span>${esc(title)}</span><small>${esc(small)}</small></button>`).join('')}</div>` : '';
-    const notice = counts.priorities && !ui.wmHidePriorities ? `<div class="pm-wm-notice"><span><b>${esc(plural(counts.priorities, 'row is', 'rows are'))} still in the old Priorities page.</b> Move them here: each is proposed in the Inbox as a topic, with its order, deadline and requester.</span>${btn('Move them here', 'secondary', 'data-pm-action="migrate"')}<button type="button" class="vp-link vp-link--small" data-pm-wm-later>Later</button></div>` : '';
-    // Your move, or the topics a counter selects.
+    const notice = counts.priorities && !ui.wmHidePriorities ? `<div class="pm-wm-notice"><span><b>${esc(plural(counts.priorities, 'row is', 'rows are'))} still in the old Priorities page.</b> Move them here: each is proposed in the Inbox as a work item, with its order, deadline and requester.</span>${btn('Move them here', 'secondary', 'data-pm-action="migrate"')}<button type="button" class="vp-link vp-link--small" data-pm-wm-later>Later</button></div>` : '';
+    // Your move, or the work items a counter selects.
     const filterTile = TILES.find(([id]) => id === ui.wmFilter && !['mine', 'triage'].includes(id));
     let main;
     if (filterTile) {
@@ -416,17 +416,17 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     };
     const topicOptions = tracked.slice().sort((a, b) => a.node.label.localeCompare(b.node.label)).slice(0, 150).map((p) => `<option value="${esc(p.ref)}">${esc(`${typeLabel(p.kind)} · ${p.node.label}`)}</option>`).join('');
     const today = todayIso();
-    const taskRow = (task) => `<div class="pm-wm-task"><span class="pm-wm-ring" aria-hidden="true"></span><button type="button" class="vp-link vp-link--small pm-left" data-pm-task="${esc(task.id)}">${esc(task.title)}</button>${task.deadline ? `<span class="pm-due${task.deadline < today ? ' pm-due-late' : ''}">${task.deadline < today ? 'Overdue · ' : ''}${esc(day(task.deadline))}</span>` : '<span></span>'}${topicOptions ? `<select data-pm-wm-attach="${esc(task.id)}" aria-label="Attach ${esc(task.title)} to a topic"><option value="">Attach to a topic…</option>${topicOptions}</select>` : '<span></span>'}</div>`;
+    const taskRow = (task) => `<div class="pm-wm-task"><span class="pm-wm-ring" aria-hidden="true"></span><button type="button" class="vp-link vp-link--small pm-left" data-pm-task="${esc(task.id)}">${esc(task.title)}</button>${task.deadline ? `<span class="pm-due${task.deadline < today ? ' pm-due-late' : ''}">${task.deadline < today ? 'Overdue · ' : ''}${esc(day(task.deadline))}</span>` : '<span></span>'}${topicOptions ? `<select data-pm-wm-attach="${esc(task.id)}" aria-label="Attach ${esc(task.title)} to a work item"><option value="">Attach to a work item…</option>${topicOptions}</select>` : '<span></span>'}</div>`;
     const shownTasks = ui.wmTasksAll ? tasks : tasks.slice(0, 5);
     return head('Waiting on me', 'What waits on your decision or your action, in the order to take it: deadlines first, then blocking bugs, then the roadmap.', `<div class="pm-row pm-wm-askrow">${btn('✦ What should I work on next?', 'secondary', 'data-pm-wm-next')}</div>${filters()}`) +
       `<div class="pm-body">${ui.creating ? createForm(m) : ''}${loading}${emptyNote(m.nodes.filter((node) => WORK_KINDS.has(kindOf(node))).length)}${tiles}${notice}${main}
       ${triage.length ? wmBlock('triage', 'To triage', triage.length, 'Already in your memory, never taken on: choose the type and take it on, or set it aside', shownTriage.map(triageRow).join('') + (triage.length > shownTriage.length ? `<div class="pm-wm-more"><button type="button" class="vp-link vp-link--small" data-pm-wm-all="triage">Show the ${triage.length - shownTriage.length} others</button></div>` : '')) : ''}
       ${others.length ? wmBlock('others', 'Waiting on others', others.length, 'Nothing to do until they move', others.map((p) => wmRow(p, '·', false)).join('')) : ''}
-      ${tasks.length ? wmBlock('tasks', 'Your other tasks', tasks.length, 'Tasks not attached to a topic', shownTasks.map(taskRow).join('') + (tasks.length > shownTasks.length ? `<div class="pm-wm-more"><button type="button" class="vp-link vp-link--small" data-pm-wm-all="tasks">Show the ${tasks.length - shownTasks.length} others</button></div>` : '')) : ''}</div>`;
+      ${tasks.length ? wmBlock('tasks', 'Your other tasks', tasks.length, 'Tasks not attached to a work item', shownTasks.map(taskRow).join('') + (tasks.length > shownTasks.length ? `<div class="pm-wm-more"><button type="button" class="vp-link vp-link--small" data-pm-wm-all="tasks">Show the ${tasks.length - shownTasks.length} others</button></div>` : '')) : ''}</div>`;
   }
 
 
-  // All topics: one row per topic, sortable and filterable by column, optionally grouped.
+  // All work items: one row per work item, sortable and filterable by column, optionally grouped.
   const LEVEL_POINTS = { low: 1, medium: 2, high: 3, very_high: 4 };
   const TARGET = (none) => none
     ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.6 2.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>'
@@ -450,9 +450,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   }
   const DUE_BUCKETS = [['overdue', 'Overdue'], ['month', 'Within 30 days'], ['later', 'Later'], ['none', 'No deadline']];
   const productOf = (p) => p.products.map((product) => product.label).join(', ') || 'No product';
-  /** Each column: how it sorts, and the values its filter offers (from the topics shown). */
+  /** Each column: how it sorts, and the values its filter offers (from the work items shown). */
   const LIST_COLUMNS = [
-    { key: 'topic', label: 'Topic', first: ['A to Z', 'Z to A'], sort: (p) => p.node.label.toLowerCase(), values: (p) => [p.kind], text: (value) => typeLabel(value) },
+    { key: 'topic', label: 'Work item', first: ['A to Z', 'Z to A'], sort: (p) => p.node.label.toLowerCase(), values: (p) => [p.kind], text: (value) => typeLabel(value) },
     { key: 'step', label: 'Step', first: ['A to Z', 'Z to A'], sort: (p) => p.step?.label || '~', values: (p) => [p.step?.label || 'No workflow'] },
     { key: 'quarter', label: 'Quarter', first: ['earliest first', 'latest first'], sort: (p) => quarterRank(plannedQuarter(p.pm)), values: (p) => [plannedQuarter(p.pm) || ''], text: (value) => shortQuarter(value), order: quarterRank },
     { key: 'priority', label: 'Priority', first: ['P1 first', 'P4 first'], center: true, sort: (p) => p.pm.level ? Number(p.pm.level.slice(1)) : 5, values: (p) => [p.pm.level || ''], text: (value) => value ? label(LEVEL_LIST, value) : 'No level yet', order: (value) => value ? Number(value.slice(1)) : 5 },
@@ -517,13 +517,13 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       ${active.length ? `<div class="pm-factive">${chips}<button type="button" class="pm-flink" data-pm-filter-clear="*">Clear all filters</button></div>` : ''}`;
     const legend = `<div class="pm-legend"><span class="pm-label">Priority</span>${LEVEL_LIST.map(([id, text]) => `<span>${priorityIcon(id)}${esc(text)}</span>`).join('')}<span>${priorityIcon('')}No level yet</span><span class="pm-label">Impact</span><span>${segments('high', 'impact')} your call</span><span class="pm-label">Demand</span><span>who asked + evidence</span><span class="pm-label">Effort</span><span>${segments('medium', 'effort')} estimate</span></div>`;
     let content;
-    if (!pool.length) content = total ? `<p class="pm-quiet">No topic matches.</p>` : '';
+    if (!pool.length) content = total ? `<p class="pm-quiet">No work item matches.</p>` : '';
     else {
       const rows = groups.map(([name, group]) => (name ? `<tr class="pm-group-row"><td colspan="${LIST_COLUMNS.length}"><b>${esc(name)}</b> <span class="pm-caption">${group.length} · effort ${group.reduce((sum, p) => sum + (LEVEL_POINTS[p.pm.effort] || 0), 0)} pts · ${group.filter((p) => p.pm.level === 'p1').length} P1</span></td></tr>` : '') + group.map(topicRow).join('')).join('');
-      content = `<div class="pm-wide-wrap"><table class="pm-table pm-topics pm-wide"><thead><tr>${LIST_COLUMNS.map((column) => columnHeader(column, pool)).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${LIST_COLUMNS.length}"><span class="pm-quiet">No topic matches these filters.</span></td></tr>`}</tbody></table></div>
-        <div class="pm-narrow"><div class="pm-row"><label class="pm-inline-field">Sort by ${select('data-pm-sort-select aria-label="Sort by"', [['', 'Roadmap order'], ...LIST_COLUMNS.map((column) => [column.key, column.label])], ui.listSort?.key)}</label></div>${groups.map(([name, group]) => (name ? `<p class="pm-group">${esc(name)} · ${group.length}</p>` : '') + group.map(topicCard).join('')).join('') || '<p class="pm-quiet">No topic matches these filters.</p>'}</div>`;
+      content = `<div class="pm-wide-wrap"><table class="pm-table pm-topics pm-wide"><thead><tr>${LIST_COLUMNS.map((column) => columnHeader(column, pool)).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${LIST_COLUMNS.length}"><span class="pm-quiet">No work item matches these filters.</span></td></tr>`}</tbody></table></div>
+        <div class="pm-narrow"><div class="pm-row"><label class="pm-inline-field">Sort by ${select('data-pm-sort-select aria-label="Sort by"', [['', 'Roadmap order'], ...LIST_COLUMNS.map((column) => [column.key, column.label])], ui.listSort?.key)}</label></div>${groups.map(([name, group]) => (name ? `<p class="pm-group">${esc(name)} · ${group.length}</p>` : '') + group.map(topicCard).join('')).join('') || '<p class="pm-quiet">No work item matches these filters.</p>'}</div>`;
     }
-    return head('All topics', 'Problems, requests, bugs and commitments, in roadmap order: quarter, then priority. Click a column to sort it, ▾ to filter it.', filters(seg('Show closed topics', [['closed', 'Closed']], ui.showClosed ? 'closed' : '', 'data-pm-toggle'))) + `<div class="pm-body">${ui.creating ? createForm(m) : ''}${emptyNote(total)}${pool.length ? tools + legend : ''}${content}</div>`;
+    return head('All work items', 'Problems, requests, bugs and commitments, in roadmap order: quarter, then priority. Click a column to sort it, ▾ to filter it.', filters(seg('Show closed work items', [['closed', 'Closed']], ui.showClosed ? 'closed' : '', 'data-pm-toggle'))) + `<div class="pm-body">${ui.creating ? createForm(m) : ''}${emptyNote(total)}${pool.length ? tools + legend : ''}${content}</div>`;
   }
 
   function boardScreen(m) {
@@ -532,7 +532,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       const inColumn = list.filter((p) => p.state === id);
       return `<section class="pm-col"><header><span>${text}</span><span>${inColumn.length}</span></header>${inColumn.map((p) => itemCard(p)).join('') || '<span class="pm-caption">—</span>'}</section>`;
     }).join('');
-    return head('Board', 'Every item by the phase of its current step', filters(seg('Show closed topics', [['closed', 'Closed']], ui.showClosed ? 'closed' : '', 'data-pm-toggle'))) + `<div class="pm-body">${ui.creating ? createForm(m) : ''}<div class="pm-board">${columns}</div></div>`;
+    return head('Board', 'Every item by the phase of its current step', filters(seg('Show closed work items', [['closed', 'Closed']], ui.showClosed ? 'closed' : '', 'data-pm-toggle'))) + `<div class="pm-body">${ui.creating ? createForm(m) : ''}<div class="pm-board">${columns}</div></div>`;
   }
 
   // Matrix: impact against effort, in the manner of the Productboard matrix. A bubble's colour is
@@ -548,7 +548,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   const mxJitter = (ref) => [...ref].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 17 - 8;
   const levelRank = (pm) => pm.level ? Number(pm.level.slice(1)) : 5;
 
-  /** The goals a topic serves: OKRs and KPIs it is linked to, its own goal, and those of the problem it is attached to. */
+  /** The goals a work item serves: OKRs and KPIs it is linked to, its own goal, and those of the problem it is attached to. */
   function goalsOf(m, p, depth = 0) {
     const keys = new Set();
     for (const link of p.links) if (['okr', 'kpi'].includes(kindOf(link.node))) keys.add(refOf(link.node));
@@ -585,7 +585,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const goalKeys = [...new Set(pool.flatMap((p) => [...goals.get(p.ref)]))].sort((a, b) => goalName(m, a).localeCompare(goalName(m, b)));
     if (ui.mxGoal && !goalKeys.includes(ui.mxGoal)) ui.mxGoal = '';
     const quarters = [...new Set(pool.map((p) => plannedQuarter(p.pm)).filter(Boolean))].sort((a, b) => quarterRank(a) - quarterRank(b));
-    // The filters dim what they leave out: the matrix keeps every topic in place.
+    // The filters dim what they leave out: the matrix keeps every work item in place.
     const matches = (p) => passes(p, mxPm(p)) && searched(p)
       && (!ui.mxGoal || goals.get(p.ref).has(ui.mxGoal))
       && (!ui.mxQuarter || (ui.mxQuarter === 'none' ? !plannedQuarter(p.pm) : plannedQuarter(p.pm) === ui.mxQuarter));
@@ -612,9 +612,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       : `${LEVEL_LIST.map(([id, text]) => `<span>${swatch(`pm-mx-${id}`)}${esc(text)}</span>`).join('')}<span>${swatch('pm-mx-none', 12, true)}No level yet</span>`}
       <span class="pm-label">Size</span><span>${swatch('pm-mx-none', 10)}${swatch('pm-mx-none', 16)}${swatch('pm-mx-none', 22)}demand: who asked + evidence</span></div>`;
     const short = (id) => perCell === 4 ? (label(LEVELS, id) || '').replace('Very high', 'V. high') : label(LEVELS, id);
-    const tray = `<aside class="pm-mx-tray" aria-label="To assess"><div class="pm-mx-intro"><h2>To assess <span>${waiting.length}</span></h2><p>${waiting.length ? 'No impact or no effort yet. Drag a topic onto the matrix to set both, or ask the agent to propose them.' : 'Every open topic has an impact and an effort.'}</p>${waiting.length ? btn('✦ Ask the agent', 'tertiary', 'data-pm-mx-assess') : ''}</div>${waiting.map((p) => mxChip(p, !matches(p))).join('')}</aside>`;
+    const tray = `<aside class="pm-mx-tray" aria-label="To assess"><div class="pm-mx-intro"><h2>To assess <span>${waiting.length}</span></h2><p>${waiting.length ? 'No impact or no effort yet. Drag a work item onto the matrix to set both, or ask the agent to propose them.' : 'Every open work item has an impact and an effort.'}</p>${waiting.length ? btn('✦ Ask the agent', 'tertiary', 'data-pm-mx-assess') : ''}</div>${waiting.map((p) => mxChip(p, !matches(p))).join('')}</aside>`;
     const toast = ui.mxUndo ? `<div class="pm-mx-toast" role="status"><span>${esc(ui.mxUndo.text)}</span><button type="button" class="pm-mx-undo" data-pm-mx-undo>Undo</button></div>` : '';
-    return head('Matrix', 'Impact against effort, an input to the roadmap decision. Colour is the priority, size is the demand. Drag a topic to change its impact or effort.', filters()) +
+    return head('Matrix', 'Impact against effort, an input to the roadmap decision. Colour is the priority, size is the demand. Drag a work item to change its impact or effort.', filters()) +
       `<div class="pm-body">${ui.creating ? createForm(m) : ''}${tools}${legend}
       <div class="pm-mx-layout"><div class="pm-mx" data-mx>
         <div class="pm-mx-axisname"><span>↑ Impact</span><span>Effort →</span></div>
@@ -641,10 +641,10 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
         <div><span>Impact</span>${segments(pm.value, 'impact')}<span>Effort</span>${segments(pm.effort, 'effort')}</div>
         <div><b>${demandOf(p)}</b><span>asking</span><small>who asked + evidence</small></div>
       </div>
-      <footer>${btn('Open topic', '', `data-pm-open="${esc(ref)}"`)}${btn('✦ Ask the agent', 'secondary', `data-pm-ask="${esc(ref)}"`)}</footer>`;
+      <footer>${btn('Open work item', '', `data-pm-open="${esc(ref)}"`)}${btn('✦ Ask the agent', 'secondary', `data-pm-ask="${esc(ref)}"`)}</footer>`;
   }
 
-  /** Shows the card of a topic next to its bubble (or its chip), and lights its place on the axes. */
+  /** Shows the card of a work item next to its bubble (or its chip), and lights its place on the axes. */
   function mxShowCard(ref, anchor) {
     const box = root.querySelector('[data-mx]'), pop = root.querySelector('[data-mx-pop]');
     if (!box || !pop || !anchor) return;
@@ -745,7 +745,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const group = rmGroup(), keys = new Set(list.map(rmLaneOf));
     let lanes = group.lanes();
     if (ui.rmGroup === 'product') {
-      // Every product of the topics shown, by name, then the topics without one.
+      // Every product of the work items shown, by name, then the work items without one.
       const names = new Map(lanes.filter(([key]) => key));
       for (const entry of list) { const product = (entry.products || [])[0]; if (product && !names.has(refOf(product))) names.set(refOf(product), product.label); }
       lanes = [...[...names].sort((a, b) => String(a[1]).localeCompare(String(b[1]))), ['', 'No product']];
@@ -768,7 +768,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   /** A planned quarter in the order the agent follows: the level, then your order. */
   const rmQuarterList = (entries, q, skip) => entries.filter((entry) => !entry.legacy && entry.ref !== skip && plannedQuarter(rmPm(entry)) === q)
     .sort((a, b) => levelRank(rmPm(a)) - levelRank(rmPm(b)) || rmRank(rmPm(a)) - rmRank(rmPm(b)) || a.node.label.localeCompare(b.node.label));
-  /** Where an item goes in a quarter: before the one it was dropped on, else after the topics of its level. */
+  /** Where an item goes in a quarter: before the one it was dropped on, else after the work items of its level. */
   function rmOrderWith(entries, entry, q, level, before) {
     const list = rmQuarterList(entries, q, entry.ref);
     let at = before ? list.findIndex((other) => other.ref === before) : -1;
@@ -784,7 +784,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const dates = pm.start && pm.end ? `<span class="pm-rm-dates">${esc(shortDay(pm.start))} → ${esc(shortDay(pm.end))}</span>` : '';
     const people = (entry.requesters || []).length ? `<span class="pm-people">${entry.requesters.slice(0, 2).map((person) => `<span class="pm-person pm-c-${personColour(person.label)}" title="${esc(person.label)}">${esc(initials(person.label))}</span>`).join('')}</span>` : '';
     const flash = ui.rmFlash === entry.ref ? ' pm-rm-flash' : '';
-    if (entry.legacy) return `<button type="button" class="pm-rm-card pm-rm-legacy ${rmColour(entry, pm)}" data-pm-node="${esc(entry.node.id)}"><span class="pm-rm-title">${esc(entry.node.label)}</span><span class="pm-rm-foot"><span>${esc(KIND_LABELS[entry.kind] || entry.kind)}, planned before topics</span>${from}</span></button>`;
+    if (entry.legacy) return `<button type="button" class="pm-rm-card pm-rm-legacy ${rmColour(entry, pm)}" data-pm-node="${esc(entry.node.id)}"><span class="pm-rm-title">${esc(entry.node.label)}</span><span class="pm-rm-foot"><span>${esc(KIND_LABELS[entry.kind] || entry.kind)}, planned before work items</span>${from}</span></button>`;
     const name = `${entry.node.label} · ${typeLabel(entry.kind)} · ${shortQuarter(q)} · ${pm.level ? label(LEVEL_LIST, pm.level) : 'no level'}`;
     return `<div class="pm-rm-card ${rmColour(entry, pm)}${flash}" data-rm-ref="${esc(entry.ref)}" data-pm-open="${esc(entry.ref)}" tabindex="0" role="button" aria-label="${esc(name)}. Drag it, or use the arrow keys, to plan it.">
       <span class="pm-rm-title">${esc(entry.node.label)}</span>
@@ -804,16 +804,16 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
         const control = ui.rmCapEdit === q
           ? `<form class="pm-rm-capform" data-pm-form="capacity" data-pm-quarter="${esc(q)}"><input type="number" name="points" min="1" max="1000" step="1" value="${esc(cap || '')}" aria-label="${esc(`Capacity of ${name}, in effort points`)}" placeholder="pts"><button type="submit" class="pm-rm-capok">Set</button></form>`
           : `<button type="button" class="pm-rm-cap" data-pm-rm-cap="${esc(q)}" title="Your capacity for the quarter, in effort points: low 1, medium 2, high 3, very high 5">${cap ? `${cap} pts` : 'set a capacity'}</button>`;
-        load = `<span class="pm-rm-load${cap && points > cap ? ' pm-rm-over' : ''}"><span>Effort <b>${points}</b>${cap || ui.rmCapEdit === q ? ' of ' : ' pts · '}${control}</span>${cap ? `<span class="pm-rm-track"><i style="width:${Math.min(100, Math.round(points / cap * 100))}%"></i></span>` : ''}${unsized ? `<small>${esc(plural(unsized, 'topic', 'topics'))} not sized</small>` : ''}</span>`;
+        load = `<span class="pm-rm-load${cap && points > cap ? ' pm-rm-over' : ''}"><span>Effort <b>${points}</b>${cap || ui.rmCapEdit === q ? ' of ' : ' pts · '}${control}</span>${cap ? `<span class="pm-rm-track"><i style="width:${Math.min(100, Math.round(points / cap * 100))}%"></i></span>` : ''}${unsized ? `<small>${esc(plural(unsized, 'work item', 'work items'))} not sized</small>` : ''}</span>`;
       }
-      // Deadlines falling in this quarter for open topics planned elsewhere, or not planned.
+      // Deadlines falling in this quarter for open work items planned elsewhere, or not planned.
       const elsewhere = isQuarter(q) ? open.filter((p) => p.row?.dueDay && quarterOf(p.row.dueDay) === q && rmColumn(rmPm(p)) !== q) : [];
       const warn = elsewhere.length ? `<span class="pm-rm-warn" title="${esc(elsewhere.map((p) => `${p.node.label} (${shortQuarter(plannedQuarter(rmPm(p)))})`).join('\n'))}">⚑ ${esc(plural(elsewhere.length, 'deadline', 'deadlines'))} planned elsewhere</span>` : '';
       html += `<div class="pm-rm-colhead${q === current ? ' pm-rm-now' : ''}${!q ? ' pm-rm-backlog' : ''}" data-rm-col="${esc(q)}"><span class="pm-rm-name">${esc(name)}<small>${inView.length}${inView.length !== all.length ? ` of ${all.length}` : ''}</small></span>${load}${warn}</div>`;
     }
     for (const [key, name] of rmLanes(shown)) {
       const inLane = shown.filter((entry) => rmLaneOf(entry) === key);
-      html += `<div class="pm-rm-lanehead"><span>${group.head(key)}<span>${esc(name).replace(' · ', '<br>')}</span></span><small>${esc(plural(inLane.length, 'topic', 'topics'))}</small></div>`;
+      html += `<div class="pm-rm-lanehead"><span>${group.head(key)}<span>${esc(name).replace(' · ', '<br>')}</span></span><small>${esc(plural(inLane.length, 'work item', 'work items'))}</small></div>`;
       for (const q of columns) {
         const cell = rmSorted(inLane.filter((entry) => rmColumn(rmPm(entry)) === q));
         html += `<div class="pm-rm-cell${q === current ? ' pm-rm-now' : ''}${!q ? ' pm-rm-backlog' : ''}" data-rm-cell="${esc(q)}|${esc(key)}">${cell.map(rmCard).join('')}</div>`;
@@ -821,7 +821,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     }
     const lanes = ui.rmGroup === 'level' ? 'Drag a card to another quarter, or to another priority lane to change its level' : `Drag a card to another quarter: its lane is its ${group.name}, so it stays in it`;
     const order = rmManual() ? 'the order in a cell is your order, the one the agent follows' : ui.rmSort === 'rank' ? 'cells show your order; group by Priority to change it by hand' : `cells are sorted by ${label(RM_SORTS, ui.rmSort).toLowerCase()}: choose “Your order” and group by Priority to order by hand`;
-    return `${html}</div></div><p class="pm-rm-note">${esc(lanes)}; ${esc(order)}. A card dropped in Not planned leaves the roadmap. ⚑ is the deadline, in red when the topic is planned after it. Click a capacity to change it; the effort counts every topic of the quarter, filtered or not. With the keyboard: ← → change the quarter${rmManual() ? ', ↑ ↓ the order' : ''}, Enter opens.</p>`;
+    return `${html}</div></div><p class="pm-rm-note">${esc(lanes)}; ${esc(order)}. A card dropped in Not planned leaves the roadmap. ⚑ is the deadline, in red when the work item is planned after it. Click a capacity to change it; the effort counts every work item of the quarter, filtered or not. With the keyboard: ← → change the quarter${rmManual() ? ', ↑ ↓ the order' : ''}, Enter opens.</p>`;
   }
 
   /** A bar: the planned dates, or the whole quarter (dashed) when it has none yet. */
@@ -850,7 +850,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
         if (month) lines += `<span class="pm-rm-gl" style="left:${x(iso)}px"></span>`;
       }
     }
-    let names = '<div class="pm-rm-tlhead"><span class="pm-caps">Topic</span></div>', rows = '';
+    let names = '<div class="pm-rm-tlhead"><span class="pm-caps">Work item</span></div>', rows = '';
     for (const [key, name] of rmLanes(planned)) {
       const list = rmSorted(planned.filter((entry) => rmLaneOf(entry) === key));
       if (!list.length) continue;
@@ -864,7 +864,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
         rows += `<div class="pm-rm-lane" data-rm-row="${esc(entry.ref)}"><div class="pm-rm-bar ${rmColour(entry, pm)}${bar.dated ? '' : ' pm-rm-qonly'}${late ? ' pm-rm-barlate' : ''}${ui.rmFlash === entry.ref ? ' pm-rm-flash' : ''}" data-rm-bar="${esc(entry.ref)}" data-pm-open="${esc(entry.ref)}" data-s="${bar.s}" data-e="${bar.e}" tabindex="0" role="button" aria-label="${esc(`${entry.node.label}: ${bar.dated ? `${shortDay(bar.s)} to ${shortDay(bar.e)}` : `${shortQuarter(plannedQuarter(pm))}, no dates yet`}. Drag it or stretch its edges; with the keyboard, ← → move it and Shift + ← → change its end.`)}" style="left:${x(bar.s)}px;width:${Math.max(16, long)}px;--late:${late}px"><span class="pm-rm-h pm-rm-hs" data-rm-h="l"></span><span class="pm-rm-bartext">${esc(text)}</span><span class="pm-rm-h pm-rm-he" data-rm-h="r"></span></div>${due && due >= from && due <= to ? `<span class="pm-rm-deadline" style="left:${x(due)}px" title="${esc(`Deadline ${dueText(entry.row.due)}${after ? ' · planned after it' : ''}`)}"></span>` : ''}</div>`;
       }
     }
-    if (!rows) rows = '<p class="pm-quiet pm-rm-empty">Nothing planned in a quarter yet: drag a topic from below onto the timeline.</p>';
+    if (!rows) rows = '<p class="pm-quiet pm-rm-empty">Nothing planned in a quarter yet: drag a work item from below onto the timeline.</p>';
     const tray = rmSorted(shown.filter((entry) => !entry.legacy && !rmBarOf(rmPm(entry))));
     return `<div class="pm-rm-tl"><div class="pm-rm-names">${names}</div>
       <div class="pm-rm-scroll" data-rm-scroll data-pm-keep-x="rm-tl-${ui.rmZoom}"><div class="pm-rm-canvas" data-rm-canvas data-from="${from}" data-ppd="${ppd}" style="width:${width}px"><div class="pm-rm-tlhead">${head}</div>${lines}${today >= from && today <= to ? `<span class="pm-rm-today" style="left:${x(today)}px"><b>Today</b></span>` : ''}${rows}</div></div></div>
@@ -895,7 +895,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       : `<span class="pm-caps">Card</span><span>${segments('medium', 'effort')} effort</span><span>◔ demand</span><span>⚑ deadline</span>`}</div>`;
     const toast = ui.rmUndo ? `<div class="pm-mx-toast" role="status"><span>${esc(ui.rmUndo.text)}</span><button type="button" class="pm-mx-undo" data-pm-rm-undo>Undo</button></div>` : '';
     const sub = ui.rmView === 'timeline'
-      ? 'When each topic starts and ends. Drag a bar to move it, stretch its edges to refine the dates; the quarter follows the end date.'
+      ? 'When each work item starts and ends. Drag a bar to move it, stretch its edges to refine the dates; the quarter follows the end date.'
       : 'What you plan each quarter, against your capacity. Drag a card to another quarter or level. Grouping, sort and filters are the same in both views.';
     // As in the mockup: the view switch on the right of the title, then one toolbar for both views.
     return `<header class="pm-head"><div class="pm-rm-top"><div><h1>Roadmap</h1><p>${esc(sub)}</p></div>${views}</div>${filters('', { lead, tail: zoom })}</header>` +
@@ -957,7 +957,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     rmCommit(ref, fields, reorder, { ref, before, order: sameQuarter ? { quarter: target, order: previous } : undefined, text: `${shortTitle(entry.node.label)}: ${texts.join(', ') || 'new order'}` });
   }
 
-  /** Sets the planned dates of a topic: the quarter follows the end, and a new quarter puts it after its level. */
+  /** Sets the planned dates of a work item: the quarter follows the end, and a new quarter puts it after its level. */
   function rmSetDates(ref, start, end, weeks) {
     const entries = roadmapEntries(model()), entry = entries.find((candidate) => candidate.ref === ref);
     if (!entry || entry.legacy) return;
@@ -1009,7 +1009,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       .filter((entry) => entry.problems.length || withGoal.some((p) => p.pm.outcome?.kpi === refOf(entry.node)));
     const goalRow = (p) => { const o = p.pm.outcome || {}; return `<tr class="pm-click" data-pm-open="${esc(p.ref)}"><td><button type="button" class="vp-link vp-link--small pm-left" data-pm-open="${esc(p.ref)}">${esc(p.node.label)}</button></td><td>${esc(o.label || '')}</td><td>${esc([o.baseline || '?', o.target || '?'].join(' → '))}</td><td>${esc(o.measureAt || '—')}</td><td>${stateSticker(p)}</td></tr>`; };
     const goalCard = (p) => { const o = p.pm.outcome || {}; return `<article class="pm-card pm-click" data-pm-open="${esc(p.ref)}"><div class="pm-row">${stateSticker(p)}</div><h3>${esc(p.node.label)}</h3><span class="pm-caption">${esc(o.label || '')}: ${esc([o.baseline || '?', o.target || '?'].join(' → '))}${o.measureAt ? ` · measure ${esc(o.measureAt)}` : ''}</span></article>`; };
-    return head('Goals', 'How you will know each problem is solved, and the OKRs and KPIs they support', `<div class="pm-row">${seg('Show closed topics', [['closed', 'Closed']], ui.showClosed ? 'closed' : '', 'data-pm-toggle')}</div>`) +
+    return head('Goals', 'How you will know each problem is solved, and the OKRs and KPIs they support', `<div class="pm-row">${seg('Show closed work items', [['closed', 'Closed']], ui.showClosed ? 'closed' : '', 'data-pm-toggle')}</div>`) +
       `<div class="pm-body">${measuring.length ? agent(`${plural(measuring.length, 'problem is', 'problems are')} at the measure step: record the indicator and the guardrails, then close and answer the requesters.`) : ''}
       ${missing.length ? `<div class="pm-card"><span class="pm-label">Goal to define · ${missing.length}</span>${missing.map((p) => `<button type="button" class="vp-link vp-link--small pm-left" data-pm-open="${esc(p.ref)}">${esc(p.node.label)}</button>`).join('')}</div>` : ''}
       ${withGoal.length ? `<table class="pm-table pm-wide"><thead><tr><th>Problem</th><th>Goal</th><th>Baseline → target</th><th>Measure</th><th>Step</th></tr></thead><tbody>${withGoal.map(goalRow).join('')}</tbody></table><div class="pm-narrow">${withGoal.map(goalCard).join('')}</div>` : `<p class="pm-quiet">No problem has a goal yet. A goal is written at the Define step: indicator, baseline, target, measurement dates and guardrails.</p>`}
@@ -1025,7 +1025,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const products = m.ofKind('product').map((node) => [refOf(node), node.label]);
     const titles = { problem: 'Problem statement', feature_request: 'What is asked', bug: 'What does not work', commitment: 'What is expected from you' };
     const placeholders = { problem: 'e.g. Orders are lost when the preparation zone saturates', feature_request: 'e.g. Let stores shift the promise instead of cutting the order', bug: 'e.g. Labels print twice on the second printer', commitment: 'e.g. Expose the dock API for the warehouse team' };
-    return `<form class="pm-card pm-form" data-pm-form="create"><span class="pm-label">New topic</span>
+    return `<form class="pm-card pm-form" data-pm-form="create"><span class="pm-label">New work item</span>
       <div class="pm-fields"><label class="pm-field"><span>Type</span>${select('name="kind" data-pm-create-kind', TYPES.map(([id, text]) => [id, text]), kind)}</label>
         ${choices.length ? `<label class="pm-field"><span>Workflow</span>${select('name="workflow"', choices, choices.find(([id]) => id === ({ problem: 'full', feature_request: 'request', bug: 'bug', commitment: 'commitment' })[kind])?.[0])}</label>` : ''}</div>
       <label class="pm-field"><span>${esc(titles[kind])}</span>${input(`name="label" required maxlength="300" placeholder="${esc(placeholders[kind])}"`, draft.label || '')}</label>
@@ -1665,7 +1665,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
 
   // Canvas gestures: pan the background, drag a node, pull a wire from an output to a node.
   function onPointerDown(event) {
-    // Roadmap: a card onto a cell, a bar along the timeline (or one of its edges), a topic from the tray onto the timeline.
+    // Roadmap: a card onto a cell, a bar along the timeline (or one of its edges), a work item from the tray onto the timeline.
     const rmEl = event.target.closest?.('[data-rm-ref], [data-rm-bar], [data-rm-chip]');
     if (rmEl && root.contains(rmEl)) {
       // Moves can follow each other: each is shown at once and saved after the one before.
@@ -1675,7 +1675,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       if (bar) { Object.assign(rmDrag, { mode: event.target.closest('[data-rm-h]')?.dataset.rmH || 'move', s: rmEl.dataset.s, e: rmEl.dataset.e }); event.preventDefault(); }
       return;
     }
-    // Matrix: a bubble or a topic to assess is dragged onto a cell.
+    // Matrix: a bubble or a work item to assess is dragged onto a cell.
     const mxEl = event.target.closest?.('[data-mx-ref]');
     if (mxEl && root.contains(mxEl)) { if (event.button === 0 && !ui.busy) mxDrag = { ref: mxEl.dataset.mxRef, el: mxEl, x: event.clientX, y: event.clientY, moved: false }; return; }
     const canvas = event.target.closest?.('[data-pm-canvas]');
@@ -1890,7 +1890,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   }
   /** Hovering a bubble shows its card; the card stays while the pointer is on it. */
   function onHover(event) {
-    // Roadmap timeline: a topic's name and its bar light up together.
+    // Roadmap timeline: a work item's name and its bar light up together.
     if (ui.view === 'roadmap' && !ui.current) {
       const ref = event.type === 'mouseover' && !rmDrag ? event.target.closest?.('[data-rm-row]')?.dataset.rmRow : undefined;
       root.querySelectorAll('.pm-rm-hl').forEach((el) => { if (el.dataset.rmRow !== ref) el.classList.remove('pm-rm-hl'); });
@@ -1952,7 +1952,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       if (!node) return;
       const kind = ui.wmKinds[data.pmTake] || kindOf(node), workflow = firstFit(kind);
       const done = () => { delete ui.wmKinds[data.pmTake]; ui.notice = `Taken on as a ${typeLabel(kind).toLowerCase()}${workflow ? ` with the workflow “${workflow.label}”` : ''}: it now follows its steps.`; };
-      // A new type restarts the topic at the first step of that type's workflow.
+      // A new type restarts the work item at the first step of that type's workflow.
       if (kind !== kindOf(node)) void run('retype', { ref: data.pmTake, kind }, done);
       else if (workflow) setFields(data.pmTake, { workflow: workflow.id }, done);
       return;
@@ -1978,14 +1978,14 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       const shown = chips.filter((chipEl) => !chipEl.classList.contains('pm-mx-dim'));
       const assess = (shown.length ? shown : chips).slice(0, 12).map((chipEl) => ({ ref: chipEl.dataset.mxRef, label: m.byRef.get(chipEl.dataset.mxRef)?.label || chipEl.dataset.mxRef }));
       void run('ask-agent', { assess }, (payload) => {
-        ui.notice = payload?.sent ? 'Sent to the chat: the agent proposes the impact and the effort of the topics to assess, with its sources. Move them on the matrix if you see them differently.' : `Ask the agent in the chat: ${payload?.prompt || ''}`;
+        ui.notice = payload?.sent ? 'Sent to the chat: the agent proposes the impact and the effort of the work items to assess, with its sources. Move them on the matrix if you see them differently.' : `Ask the agent in the chat: ${payload?.prompt || ''}`;
       });
       return;
     }
     if (data.pmAsk) {
       ui.mxPinned = undefined;
       void run('ask-agent', { ref: data.pmAsk }, (payload) => {
-        ui.notice = payload?.sent ? 'Sent to the chat: the agent prepares this topic\'s step, fills what it can and tells you what is left to decide.' : `Ask the agent in the chat: ${payload?.prompt || ''}`;
+        ui.notice = payload?.sent ? 'Sent to the chat: the agent prepares this work item\'s step, fills what it can and tells you what is left to decide.' : `Ask the agent in the chat: ${payload?.prompt || ''}`;
       });
       return;
     }
@@ -2077,7 +2077,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       return;
     }
     if (data.pmWmKind) { ui.wmKinds[data.pmWmKind] = control.value; render(); return; }
-    if (data.pmWmAttach) { if (value) void run('attach-task', { taskId: data.pmWmAttach, ref: value }, () => { ui.notice = 'Task attached: it now shows on the topic.'; }); return; }
+    if (data.pmWmAttach) { if (value) void run('attach-task', { taskId: data.pmWmAttach, ref: value }, () => { ui.notice = 'Task attached: it now shows on the work item.'; }); return; }
     if (data.pmMxGoal !== undefined) { ui.mxGoal = control.value; render(); return; }
     if (data.pmMxQuarter !== undefined) { ui.mxQuarter = control.value; render(); return; }
     if (data.pmSortSelect !== undefined) { ui.listSort = control.value ? { key: control.value, dir: 'asc' } : undefined; render(); return; }

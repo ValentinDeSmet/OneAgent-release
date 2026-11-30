@@ -1681,6 +1681,8 @@ ${VITAMIN_PLAY_TOKENS}
       // Containment: one level of the graph at a time (see graph-containment.js).
       const graphContainment = (${createGraphContainment.toString()})();
       let graphContainmentOn = true, graphContainmentShare = true, graphContainmentGroup = true;
+      // Sources and captures stay hidden unless the user turns them on (their own switch in Filters).
+      let graphShowSources = false;
       let graphLevelPath = [];
       let graphPinnedOut = new Set();
       let graphSideSelection;
@@ -2731,6 +2733,7 @@ ${VITAMIN_PLAY_TOKENS}
           if (!pinned && !isNodeInContextScope(node)) {
             const viewType = graphViewType(node);
             if (!activeGraphTypes.has(viewType)) { mark(node, "type", typeLabel(viewType) + " hidden"); continue; }
+            if (viewType === "source" && !graphShowSources) { mark(node, "sources", "sources and captures hidden (Filters)"); continue; }
             if (!matchesGraphValueFilter(node)) { mark(node, "value", "unchecked in " + typeLabel(viewType)); continue; }
             if (!matchesGraphPerspective(node, perspectiveNodes)) { mark(node, "perspective", "outside " + graphPerspective + " perspective"); continue; }
           }
@@ -3097,7 +3100,7 @@ ${VITAMIN_PLAY_TOKENS}
         const ix = containmentIndex();
         const view = graphContainment.view(state.graph || { nodes: [], edges: [] }, ix, {
           path: graphLevelPath,
-          isHidden: (node) => Boolean(node) && !graphPinnedNodeIds.has(node.id) && !isNodeInContextScope(node) && !activeGraphTypes.has(graphViewType(node)),
+          isHidden: (node) => Boolean(node) && !graphPinnedNodeIds.has(node.id) && !isNodeInContextScope(node) && (!activeGraphTypes.has(graphViewType(node)) || (graphViewType(node) === "source" && !graphShowSources)),
           share: graphContainmentShare,
           group: graphContainmentGroup,
           pinned: graphPinnedOut,
@@ -6172,12 +6175,23 @@ ${VITAMIN_PLAY_TOKENS}
       // Filter drawer (prototypes/ui-proposals.html, screen 2): search over
       // groups, types and values; presets; types as chips grouped by family,
       // with › to pick values; relations and focus folded away.
+      // Types by level, from the coarsest to the most detailed. A level is not a container: a hidden
+      // level is see-through, so a request inside a feature moves up to its product when Features is off.
       const FILTER_GROUPS = [
-        ["Organization", ["domain", "subdomain", "team", "person", "oneagent"]],
-        ["Product & delivery", ["product", "repository", "feature", "feature_request", "problem", "bug", "commitment", "project", "discovery"]],
-        ["Pilotage", ["initiative", "okr", "kpi", "mission", "practice"]],
-        ["Knowledge & follow-up", null]
+        ["1 · Organization", ["domain", "subdomain", "team", "person", "oneagent"]],
+        ["2 · Products", ["product", "repository", "project"]],
+        ["3 · Features", ["feature"]],
+        ["4 · Work items", ["problem", "feature_request", "bug", "commitment"]],
+        ["5 · Discovery & evidence", ["discovery", "insight"]],
+        ["Goals & steering", ["initiative", "okr", "kpi", "mission", "practice"]],
+        ["Follow-up", null]
       ];
+      // The presets keep their own type lists, whatever the grouping above.
+      const FILTER_PRESET_TYPES = {
+        org: ["domain", "subdomain", "team", "person", "oneagent"],
+        product: ["product", "repository", "feature", "feature_request", "problem", "bug", "commitment", "project", "discovery"],
+        steer: ["initiative", "okr", "kpi", "mission", "practice"]
+      };
       const FILTER_TYPE_LABELS = { domain: "Domains", subdomain: "Subdomains", team: "Teams", person: "People", oneagent: "OneAgent", product: "Products", repository: "Repositories", feature: "Features", feature_request: "Requests", problem: "Problems", bug: "Bugs", commitment: "Commitments", project: "Projects", discovery: "Discoveries", initiative: "Initiatives", okr: "OKRs", kpi: "KPIs", mission: "Missions", practice: "Practices", insight: "Insights", concept: "Concepts", decision: "Decisions", question: "Questions", risk: "Risks", task: "Tasks", source: "Sources and captures" };
       const QUIET_FILTER_TYPES = ["source", "question", "concept", "discovery"];
       let graphFilterQuery = "";
@@ -6233,9 +6247,9 @@ ${VITAMIN_PLAY_TOKENS}
           all: allOn,
           me: ["me:", "moi:"].includes(pinned.trim().toLowerCase()),
           products: types.includes("product") && onlyGroup(["product"]),
-          org: onlyGroup(FILTER_GROUPS[0][1]),
-          product: onlyGroup(FILTER_GROUPS[1][1]),
-          steer: onlyGroup(FILTER_GROUPS[2][1]),
+          org: onlyGroup(FILTER_PRESET_TYPES.org),
+          product: onlyGroup(FILTER_PRESET_TYPES.product),
+          steer: onlyGroup(FILTER_PRESET_TYPES.steer),
           calm: types.every((type) => QUIET_FILTER_TYPES.includes(type) !== activeGraphTypes.has(type)) && types.some((type) => QUIET_FILTER_TYPES.includes(type))
         };
       }
@@ -6266,7 +6280,7 @@ ${VITAMIN_PLAY_TOKENS}
         else if (name === "calm") showOnly((type) => !QUIET_FILTER_TYPES.includes(type));
         // With containment the hidden types are see-through, so the products come to the top level.
         else if (name === "products") showOnly((type) => type === "product");
-        else { const members = FILTER_GROUPS[{ org: 0, product: 1, steer: 2 }[name]][1]; showOnly((type) => members.includes(type)); }
+        else { const members = FILTER_PRESET_TYPES[name] || []; showOnly((type) => members.includes(type)); }
         renderGraphFilterSurfaces();
       }
 
@@ -6323,7 +6337,8 @@ ${VITAMIN_PLAY_TOKENS}
         panel.setAttribute("aria-label", "Graph filters");
         if (!graphFilterPanelOpen) { panel.innerHTML = ""; return; }
         const counts = graphTypeCounts();
-        const types = graphFilterSectionOrder(counts).filter((type) => type !== RELATION_FILTER_TYPE && ((counts.get(type) || 0) > 0 || graphExcludedValues[type]?.size));
+        // Sources and captures have their own switch: All, Hide all and the presets leave them as they are.
+        const types = graphFilterSectionOrder(counts).filter((type) => type !== RELATION_FILTER_TYPE && type !== "source" && ((counts.get(type) || 0) > 0 || graphExcludedValues[type]?.size));
         const query = normalizeFilterText(graphFilterQuery.trim());
         const presets = graphFilterPresetState(types);
         const anyOn = types.some((type) => activeGraphTypes.has(type) && graphCheckedCountForType(type) > 0);
@@ -6347,9 +6362,12 @@ ${VITAMIN_PLAY_TOKENS}
           containmentSwitch("share", graphContainmentShare, "Bring shared entities out", "An entity inside two things you can see sits between them.") +
           containmentSwitch("group", graphContainmentGroup, "Group lines", "Links between the same two entities become one line with their number.") +
           '<p class="filter-preset-help">A hidden type is see-through: what it holds moves up. With <strong>Products only</strong>, the products come straight to the top level.</p></div>';
+        const sourceCount = counts.get("source") || 0;
+        const sourcesSection = sourceCount ? '<div class="filter-containment"><strong>Sources &amp; captures</strong>' +
+          containmentSwitch("sources", graphShowSources, "Show sources and captures (" + sourceCount + ")", "Hidden by default: entities come from them, and each card lists its own. All and Hide all leave them as they are.") + '</div>' : "";
         const body = valuesType ? renderGraphFilterValuesPage(valuesType)
           : query ? renderGraphFilterSearchResults(types, counts, query)
-          : '<div class="filter-presets">' + presetButtons + '</div>' + presetHelp + containmentSection + (groups || '<p class="filter-empty">No node in this graph.</p>') + advanced;
+          : '<div class="filter-presets">' + presetButtons + '</div>' + presetHelp + (groups || '<p class="filter-empty">No node in this graph.</p>') + sourcesSection + containmentSection + advanced;
         const shown = lastGraphVisibility?.shown;
         const searchFocused = document.activeElement?.id === "graphFilterSearch";
         const caret = searchFocused ? document.activeElement.selectionStart : null;
@@ -6377,6 +6395,7 @@ ${VITAMIN_PLAY_TOKENS}
           if (key === "on") graphContainmentOn = !graphContainmentOn;
           else if (key === "share") graphContainmentShare = !graphContainmentShare;
           else if (key === "group") graphContainmentGroup = !graphContainmentGroup;
+          else if (key === "sources") graphShowSources = !graphShowSources;
           graphSideSelection = undefined;
           renderGraphFilterSurfaces();
         }));
@@ -6463,7 +6482,7 @@ ${VITAMIN_PLAY_TOKENS}
         const counts = graphTypeCounts();
         let count = 0;
         for (const type of typeOrder) {
-          if (!(counts.get(type) || 0)) continue;
+          if (!(counts.get(type) || 0) || type === "source") continue;
           if (!activeGraphTypes.has(type) || graphExcludedValues[type]?.size) count += 1;
         }
         if (graphRelationQuickMode !== "all") count += 1;
@@ -6949,6 +6968,7 @@ ${VITAMIN_PLAY_TOKENS}
         graphContainmentGroup = containment.group !== false;
         graphLevelPath = Array.isArray(containment.level) ? containment.level.map(String).slice(0, 12) : [];
         graphPinnedOut = new Set(Array.isArray(containment.pinnedOut) ? containment.pinnedOut.map(String) : []);
+        graphShowSources = saved.showSources === true;
         graphSideSelection = undefined;
         // Colours and shapes belong to the whole memory, not to a view.
         if (saved.appearance && typeof saved.appearance === "object") {
@@ -6982,6 +7002,7 @@ ${VITAMIN_PLAY_TOKENS}
           panelOpen: graphFilterPanelOpen,
           expandedTypes: Array.from(graphExpandedFilterTypes),
           containment: { on: graphContainmentOn, share: graphContainmentShare, group: graphContainmentGroup, level: graphLevelPath.slice(), pinnedOut: Array.from(graphPinnedOut) },
+          showSources: graphShowSources,
           appearance: graphAppearance
         };
       }
@@ -7092,7 +7113,7 @@ ${VITAMIN_PLAY_TOKENS}
         filters.excludedValues = excludedValues;
         if (filters.hiddenMode !== "fade") filters.hiddenMode = "hide";
         if (!Array.isArray(filters.pinnedNodes)) filters.pinnedNodes = [];
-        const defaults = { activeTypes: typeOrder, relationValueMode: "all", selectedRelationTypes: [], selectedRelationCategories: RELATION_CATEGORY_ORDER, focusThreshold: "informational", groupMode: "none", layoutMode: "force", relationQuickMode: "all", expandedTypeGroups: [], collapsedTypeGroups: [] };
+        const defaults = { activeTypes: typeOrder, relationValueMode: "all", selectedRelationTypes: [], selectedRelationCategories: RELATION_CATEGORY_ORDER, focusThreshold: "informational", groupMode: "none", layoutMode: "force", relationQuickMode: "all", expandedTypeGroups: [], collapsedTypeGroups: [], showSources: false };
         for (const [key, value] of Object.entries(defaults)) if (filters[key] === undefined) filters[key] = value;
         for (const key of ["panelOpen", "selectedType", "expandedTypes", "activeGraphViewId", "appearance"]) delete filters[key];
         // Going inside or up does not change a view; the containment switches and pins do.

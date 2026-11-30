@@ -27,14 +27,14 @@ The response includes a button that opens the most relevant guide directly insid
 
 - **Today** shows work and information that need attention.
 - **Memory graph** shows entities and how they are related, one level at a time: double-click
-  a team, a product or a topic to see what it holds, and the **Level** bar (or Esc) to go back up.
+  a team, a product or a work item to see what it holds, and the **Level** bar (or Esc) to go back up.
 - **Product** (◆) is your work hub: problems, requests, bugs and commitments, each following
   its workflow. **Waiting on me** shows what waits on your decision, in the order to take
-  it, with why now and the action for each, and lets you triage in place the topics already
-  in your memory; **All topics** lists every topic with its step, quarter, priority, impact, demand,
+  it, with why now and the action for each, and lets you triage in place the work items already
+  in your memory; **All work items** lists every work item with its step, quarter, priority, impact, demand,
   effort and deadline (sort or filter any column, group by product, type or quarter);
-  Board shows every topic by phase; the **Matrix** places them by impact and effort (drag a
-  topic to change both); the **Roadmap** plans each item in a quarter
+  Board shows every work item by phase; the **Matrix** places them by impact and effort (drag a
+  work item to change both); the **Roadmap** plans each item in a quarter
   with a priority level (P1 to P4), in two views with the same grouping, sort and filters:
   **Quarters**, a board you drag cards across, with the effort of each quarter against
   the capacity you set, and **Timeline**, where you move a bar or stretch its edges to set

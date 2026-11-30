@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.169
+
+- Copilot 0.6.46 and VS Code 0.1.169: **the graph is lighter by default.** Sources and captures are hidden: entities come from them, and each card lists its own. **Show sources and captures**, their own switch in Filters, brings them back; All, Hide all and the presets leave them as they are.
+- **To sort is a waiting area, not a holder**: it draws no line, and an entity held elsewhere never comes out because of it (features, insights and requests of a product stay inside it). A node's size now says only how much it holds, on a gentle scale; the number of links no longer counts.
+- **Filters lists the types by level**, from the coarsest to the most detailed: 1 · Organization, 2 · Products, 3 · Features, 4 · Work items, 5 · Discovery & evidence, then Goals & steering and Follow-up; all · none turns a whole level on or off. A level is not a container: a request in a feature moves up to its product when Features is off. The Containment switches move below the types.
+- **Work items** replaces “topics” everywhere: All work items, New work item, Search work items, the Matrix, the Roadmap and the agent's instructions.
+
 ## 0.1.168
 
 - Copilot 0.6.45 and VS Code 0.1.168: **the memory graph shows one level at a time.** Entities live inside the ones that hold them: a person in their team, a product in the team or domain that owns it, a topic in its product, a discovery in the topic it addresses, an insight in what it informs, a capture or a task in its entity. At the top you see the domains and teams; **double-click** to go inside, the **Level** bar or **Esc** to go back up. A node shows how many entities it holds and what they are; an entity held by two things you can see comes out between them (a person in two teams, a discovery for two topics); links of folded entities are carried by what you see, **one line per pair with their number** (click it to read each link). Inside an entity a frame gives its name, and the entities outside the level that it links to sit on the right. What nothing holds waits in **To sort**.
