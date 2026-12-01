@@ -176,12 +176,12 @@ export const mcpTools: Tool[] = [
   }, ["title", "body"], true),
   tool("ingest_document", "Keep information in the memory so it is analysed into the Inbox: what the user asks you to record, remember, keep for later, save or add to OneAgent (findings, an analysis, a request someone made, a pasted meeting summary, a decision). Creates a document (a capture, not a note) with the content as given: verbatim for what the user or a source wrote, a faithful write-up with its sources when they ask you to record your own analysis. It is indexed and its captureId returned: curate it at once (read_note, resolve_entities, propose_observation, propose_work_item, finish_curation) and show the proposals; they wait in the Inbox for the user's decision. Not for the user's personal notes (create_note) nor for documents fetched from their tools (import_document).", {
     title: text(300), body: { type: "string", minLength: 1, maxLength: 100000 },
-    contentType: { type: "string", enum: INGEST_CONTENT_TYPES, description: "What it is; default document." },
+    contentType: { type: "string", enum: INGEST_CONTENT_TYPES, description: "The form of the document, not its subject: meeting (notes of a meeting), feedback (a user, customer or colleague reports a problem or asks about one), feature_request (someone asks for a change), user_interview, one_to_one, research (a study run on purpose), decision, risk, idea, insight, strategy. When unsure: document (the default)." },
     primaryEntity: { ...entity, description: "The existing entity it is mainly about (from resolve_entities), when known." },
     relatedEntities: { ...list, description: "Comma-separated kind:id of other existing entities it concerns." }
   }, ["title", "body"], true),
   tool("note_to_document", "Turn a note into a document to analyse: when you created a note by mistake (the user wanted the information kept in the memory, not a personal note), or when the user asks to analyse one of their notes as a document. Same content and links; it leaves the Notes page, is indexed and goes to curation: curate it next.", {
-    captureId: id, contentType: { type: "string", enum: INGEST_CONTENT_TYPES, description: "What it is; default document." }
+    captureId: id, contentType: { type: "string", enum: INGEST_CONTENT_TYPES, description: "Default document. Set it only when the note clearly is one of these forms (same meaning as for ingest_document), never research for a question or a request." }
   }, ["captureId"], true)
 ];
 

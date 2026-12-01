@@ -715,6 +715,8 @@ ${VITAMIN_PLAY_TOKENS}
       #inbox .ibx-pill .ibx-src { width: 16px; height: 16px; margin: 0 2px 0 -4px; }
       #inbox .ibx-for { grid-column: 2; font-size: 11.5px; color: var(--vp-semantic-color-content-brand); }
       #inbox .ibx-for-new { color: var(--vp-semantic-color-content-neutral); font-weight: 600; }
+      #inbox .ibx-nested { margin: -2px 0 4px 22px; padding-left: 8px; border-left: 2px solid var(--vp-semantic-color-border-brand); }
+      #inbox .ibx-nested .ibx-m { color: var(--vp-semantic-color-content-brand); }
       #inbox .ibx-origin { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: var(--vp-semantic-color-background-alternative); font-size: 12.5px; color: var(--muted); }
       #inbox .ibx-newsub { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--vp-semantic-color-border-quiet); border-radius: 12px; font-size: 13px; }
       #inbox .pm-col-target { max-width: 320px; font-size: 13px; }
@@ -9070,13 +9072,11 @@ ${VITAMIN_PLAY_TOKENS}
         const meta = from ? [from[0], ibxDate(origin.date || capture.createdAt || record.createdAt)].filter(Boolean).join(" · ")
           : [ibxDocKind(capture), ibxDate(capture.createdAt || record.createdAt), subject].filter(Boolean).join(" · ");
         const pct = all.length ? Math.round(decided / all.length * 100) : 0;
-        const fresh = ibxNewSubjects(capture.id || record.captureId);
-        const tag = fresh.length ? '<span class="ibx-for ibx-for-new">✦ ' + (fresh.length > 1 ? fresh.length + ' possible new subjects' : 'Possible new subject') + '</span>'
-          : from && subject ? '<span class="ibx-for">→ ' + escapeHtml(subject) + '</span>' : '';
+        const tag = from && subject ? '<span class="ibx-for">→ ' + escapeHtml(subject) + '</span>' : '';
         const extra = tag + (all.length ? '<span class="ibx-kinds">' + ibxChips(all) + '</span>' : '') +
           '<span class="ibx-prog"><span class="ibx-bar"><i style="width:' + pct + '%"></i></span>' + (all.length ? decided + ' of ' + all.length + ' decided' : 'Nothing proposed yet') + '</span>';
         const icon = from ? '<span class="pm-col-src ibx-src pm-col-' + escapeAttr(origin.kind) + '">' + (IBX_ICONS[from[1]] || "") + '</span>' : "▤";
-        return ibxListItem("package:" + record.id, icon, record.title || capture.title || source.title || record.id, meta, extra, 'data-open-curation-package="' + escapeAttr(record.id) + '"');
+        return ibxListItem("package:" + record.id, icon, capture.title || record.title || source.title || record.id, meta, extra, 'data-open-curation-package="' + escapeAttr(record.id) + '"');
       }
       function ibxChangeIcon(item) {
         const kind = String(item.payload?.proposalKind || "");
@@ -9090,6 +9090,10 @@ ${VITAMIN_PLAY_TOKENS}
         const payload = item.payload || {};
         const where = payload.targetPath || (typeof payload.primaryEntity === "string" && payload.primaryEntity ? ibxEntityName(payload.primaryEntity) : "") || inboxCaptureLabel(item);
         return ibxListItem("item:" + item.id, ibxChangeIcon(item), item.title, [inboxProposalKind(item).label, where, ibxDate(item.createdAt)].filter(Boolean).join(" · "), "", 'data-inspect="' + escapeAttr(item.id) + '"');
+      }
+      function ibxSubjectItem(item) {
+        const kind = WORK_ITEM_TYPES.find(([id]) => id === item.payload?.proposal?.kind)?.[1] || "Work item";
+        return '<div class="ibx-nested">' + ibxListItem("item:" + item.id, "◆", item.payload?.proposal?.label || item.title, "✦ Possible new subject · " + kind.toLowerCase() + " · from this document", "", 'data-inspect="' + escapeAttr(item.id) + '"') + '</div>';
       }
       function ibxHelpItem(item) {
         return ibxListItem("item:" + item.id, '<b class="ibx-warn">!</b>', item.title, ["The agent stopped and needs you", ibxDate(item.createdAt)].filter(Boolean).join(" · "), "", 'data-inspect="' + escapeAttr(item.id) + '"');
@@ -9122,9 +9126,13 @@ ${VITAMIN_PLAY_TOKENS}
         const groups = ibxGroups();
         const counts = { all: groups.learned.length + groups.changes.length + groups.help.length, learned: groups.learned.length, changes: groups.changes.length, help: groups.help.length };
         const show = { learned: ["all", "learned"].includes(inboxTab), changes: ["all", "changes"].includes(inboxTab), help: ["all", "help"].includes(inboxTab), auto: ["all", "changes"].includes(inboxTab) };
+        // A new subject found in a document sits right under it; the other changes keep their group.
+        const nestedOf = (detail) => show.learned ? ibxNewSubjects(detail.capture?.id || detail.package.captureId) : [];
+        const nestedIds = new Set(groups.learned.flatMap((detail) => nestedOf(detail).map((item) => item.id)));
+        const looseChanges = groups.changes.filter((item) => !nestedIds.has(item.id));
         const order = [
-          ...(show.learned ? groups.learned.map((detail) => "package:" + detail.package.id) : []),
-          ...(show.changes ? groups.changes.map((item) => "item:" + item.id) : []),
+          ...(show.learned ? groups.learned.flatMap((detail) => ["package:" + detail.package.id, ...nestedOf(detail).map((item) => "item:" + item.id)]) : []),
+          ...(show.changes ? looseChanges.map((item) => "item:" + item.id) : []),
           ...(show.help ? groups.help.map((item) => "item:" + item.id) : []),
           ...(show.auto && inboxAutoOpen ? groups.auto.map((item) => "item:" + item.id) : [])
         ];
@@ -9137,8 +9145,8 @@ ${VITAMIN_PLAY_TOKENS}
         ibxRequestDetail(groups);
         const group = (title, n, html) => '<div class="ibx-g"><span>' + escapeHtml(title) + '</span><span>' + n + '</span></div>' + html;
         let list = "";
-        if (show.learned && groups.learned.length) list += group("Learned from your documents", groups.learned.length, groups.learned.map(ibxPackageItem).join(""));
-        if (show.changes && groups.changes.length) list += group("Changes proposed by the agent", groups.changes.length, groups.changes.map(ibxChangeItem).join(""));
+        if (show.learned && groups.learned.length) list += group("Learned from your documents", groups.learned.length, groups.learned.map((detail) => ibxPackageItem(detail) + nestedOf(detail).map(ibxSubjectItem).join("")).join(""));
+        if (show.changes && looseChanges.length) list += group("Changes proposed by the agent", looseChanges.length, looseChanges.map(ibxChangeItem).join(""));
         if (show.help && groups.help.length) list += group("Needs your help", groups.help.length, groups.help.map(ibxHelpItem).join(""));
         if (show.auto && groups.auto.length) {
           list += '<p class="ibx-auto">✓ ' + groups.auto.length + ' ' + (groups.auto.length === 1 ? 'check' : 'checks') + ' done automatically: nothing new to decide. <button type="button" class="ibx-linkish" data-ibx-auto>' + (inboxAutoOpen ? 'Hide them' : 'See them') + '</button></p>' +
@@ -9199,7 +9207,7 @@ ${VITAMIN_PLAY_TOKENS}
           const detail = groups.learned.find((entry) => entry.package.id === id);
           if (!detail) return "";
           const record = detail.package, capture = detail.capture || {};
-          if (inboxNotesFor === inboxPick) return back + ibxNotesView(capture.id || record.captureId, record.title || capture.title || "", ibxPackageMeta(detail), ibxObservations(detail), capture.path, "← What was learned");
+          if (inboxNotesFor === inboxPick) return back + ibxNotesView(capture.id || record.captureId, capture.title || record.title || "", ibxPackageMeta(detail), ibxObservations(detail), capture.path, "← What was learned");
           return back + ibxPackageView(detail);
         }
         const item = (state.inbox || []).find((entry) => entry.id === id);
@@ -9239,7 +9247,7 @@ ${VITAMIN_PLAY_TOKENS}
           (origin.url ? '<button type="button" class="ibx-linkish" data-ibx-external="' + escapeAttr(origin.url) + '">Open the original ↗</button>' : '') + '</div>' : '';
         const newSubjects = ibxNewSubjects(captureId).map((item) => '<div class="ibx-newsub"><span class="vp-sticker vp-sticker--small vp-sticker--info">Possible new subject</span><b>' + escapeHtml(item.title) + '</b>' +
           '<button type="button" class="ibx-linkish" data-ibx-pick="item:' + escapeAttr(item.id) + '">Review it →</button></div>').join("");
-        return '<div class="ibx-d-head"><div>' + ibxPackageMeta(detail) + '<h2>' + escapeHtml(record.title || capture.title || source.title || record.id) + '</h2></div>' + actions + '</div>' + originRow + newSubjects +
+        return '<div class="ibx-d-head"><div>' + ibxPackageMeta(detail) + '<h2>' + escapeHtml(capture.title || record.title || source.title || record.id) + '</h2></div>' + actions + '</div>' + originRow + newSubjects +
           (readOnly ? '<div class="inbox-problems"><strong>Read only</strong><span>The detail of this document is no longer loaded: open the full review to see it.</span></div>' : '') +
           (record.summary ? '<p class="ibx-summary">' + escapeHtml(record.summary) + '</p>' : '') + progress +
           (open.length ? open.map((observation) => ibxObsCard(detail, observation, readOnly)).join("") : '<p class="ibx-alldone">' + (all.length ? '✓ Everything from this document is decided.' : 'The agent has not proposed anything from this document yet.') + '</p>') +

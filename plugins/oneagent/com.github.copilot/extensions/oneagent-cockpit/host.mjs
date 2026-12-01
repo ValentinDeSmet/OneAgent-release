@@ -188,8 +188,25 @@ export function createCockpitHost({ connection, updates, emit, runAgentLoop, ope
     return cli;
   };
   const webview = { postMessage: async (value) => { emit(value); return true; } };
-  return {
-    async state() { return tracked(async () => { updates.assertSessionCurrent(); connection.requireConfig(); return controller.loadCockpitState(ensureCli(), { silent: true, includeDocumentation: true }); }); },
+  // What the agent writes with the OneAgent tools (another process) shows without a manual
+  // refresh, as in VS Code: the storage touches last-write.json on every real write, and the
+  // open page reloads what it shows.
+  let hostApi, watchedSentinel, refreshTimer, lastWrite = 0;
+  const watchMemory = () => {
+    if (watchedSentinel || closed) return;
+    let sentinel;
+    try { sentinel = path.join(path.dirname(ensureCli().memoryDatabasePath()), "last-write.json"); } catch { return; }
+    try { lastWrite = fs.statSync(sentinel).mtimeMs; } catch { lastWrite = 0; }
+    watchedSentinel = sentinel;
+    fs.watchFile(sentinel, { interval: 1000, persistent: false }, (current) => {
+      if (closed || !current.mtimeMs || current.mtimeMs <= lastWrite) return;
+      lastWrite = current.mtimeMs;
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => { if (!closed) hostApi?.dispatch({ type: "refresh" })?.catch?.(() => {}); }, 600);
+    });
+  };
+  hostApi = {
+    async state() { return tracked(async () => { updates.assertSessionCurrent(); connection.requireConfig(); const loaded = await controller.loadCockpitState(ensureCli(), { silent: true, includeDocumentation: true }); watchMemory(); return loaded; }); },
     fallback(error) { output.appendLine(`Cockpit: ${error.message}`); const local = ensureCli(); return Promise.all([local.documentationPayload(), local.documentationState()]).then(([documentation]) => controller.createDocumentationOnlyCockpitState({ documentation, extensionVersion: updates.currentVersion })); },
     dispatch(message) {
       // Drafting releases the command queue after its read-only evidence query.
@@ -216,6 +233,7 @@ export function createCockpitHost({ connection, updates, emit, runAgentLoop, ope
     async saveDocument({ file, revision, content }) {
       return documents.save({ file, revision, content });
     },
-    async close() { closed = true; for (const entry of pending.values()) entry.resolve(undefined); pending.clear(); await operationQueue; await Promise.allSettled([...draftRequests]); if (cli) await cli.commandQueue; }
+    async close() { closed = true; clearTimeout(refreshTimer); if (watchedSentinel) fs.unwatchFile(watchedSentinel); for (const entry of pending.values()) entry.resolve(undefined); pending.clear(); await operationQueue; await Promise.allSettled([...draftRequests]); if (cli) await cli.commandQueue; }
   };
+  return hostApi;
 }

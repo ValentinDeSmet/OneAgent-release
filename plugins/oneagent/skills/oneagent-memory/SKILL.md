@@ -180,16 +180,23 @@ result and must not be retried automatically. Preserve the existing memory bindi
    thought they do not know what to do with yet. Everything else the user asks you to
    record, remember, keep for later, save or add to OneAgent ("enregistre ces problématiques
    dans OneAgent", "garde ça en mémoire pour plus tard", "ingère ce compte rendu") is a
-   **document**: `oneagent_ingest_document` with the content as given (verbatim for what the
+   **document**: `oneagent_ingest_document`, titled with the need in the user's words (who
+   asks or raises what), with the content as given (verbatim for what the
    user or a source wrote; a faithful write-up with its sources when they ask you to record
-   your own analysis) and the entity it concerns, then curate it at once as in "Curating
+   your own analysis), its type and the entity it concerns, then curate it at once as in "Curating
    captures in the conversation" and show the proposals: they wait in the Inbox for the
    user's decision, and only accepted knowledge is used as context later. When you cannot
-   tell, ask in one line: a personal note, or a document to analyse into the memory? A note
+   tell, ask in one line: a personal note, or a document to analyse into the memory? The type
+   says the form of the document, not its subject: a colleague's question or problem report is
+   `feedback`, a request for a change `feature_request`, a meeting's notes `meeting`, a study
+   run on purpose `research`; `document` when unsure. A note
    you created by mistake becomes a document with `oneagent_note_to_document`; curate it
    next. Report the captureId. Never present a capture as accepted knowledge. Do not retry
    an uncertain write automatically: first check the notes or the curation queue to avoid
-   duplicates.
+   duplicates. After curating, sum up in the chat what you proposed (numbered, with what each
+   would change) and that it waits in the Inbox: the user decides either here ("1 et 3 ok, 2
+   non") or in the Inbox, the same proposals in both places. Proposed people, products and
+   links are not created until accepted: never say they were created.
 4. For a BMAD contribution, use the company's BMAD plugin and its existing
    repository tools. Establish the product repository and requested artifact
    before writing. Include only private facts the user has authorized for that
@@ -536,6 +543,9 @@ failed ones), do it yourself with the MCP tools, one capture at a time:
    person present or cited** (a meeting's attendees first), and the teams, projects,
    products, features or tickets it names. Collect the missing ones: you never create them
    on your own, but you always **propose** them to the user (see below).
+   Start from what the document is mainly for: the ask, the problem, the decision. Propose it
+   first (a new subject through step 6, or the decision), then the facts that support it; a
+   technical detail never comes first.
 5. `oneagent_propose_observation` for each atomic interpretation: kind (claim, decision,
    question, task, risk, feature_request, insight, metric, relationship), title, your
    interpretation in body, an **exact** passage of the capture in excerpt, the subject

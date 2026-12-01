@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.174
+
+- Copilot 0.6.51 and VS Code 0.1.174: **in the Copilot app, the cockpit updates by itself** when the agent writes to the memory (a document saved, proposals filed, a collection recorded), as in VS Code: no more Refresh to see what the agent just did.
+- **In the Inbox, a document is named by its own title**, not by the first thing the agent found in it, and **a new subject found in a document sits right under it** (“✦ Possible new subject · from this document”), instead of further down with the other changes.
+- **The agent leads with what matters**: a saved document is titled with the need in your words, the main ask, problem or decision is proposed first and the supporting facts after, its type says what the document is (a colleague’s question is feedback, a request a feature request, research only for a study run on purpose), and its summary in the chat never says that proposed people, products or links were created.
+
 ## 0.1.173
 
 - Copilot 0.6.50 and VS Code 0.1.173: **what you ask the agent to keep goes to the Inbox, not to your notes.** “Enregistre ces problématiques dans OneAgent”, “garde ça en mémoire” or “ingère ce compte rendu” now saves a **document**: the agent analyses it at once and its suggestions wait in the Inbox, so once accepted they are part of the memory it reads later. Notes stay yours: the agent creates one only when you ask for a note.
