@@ -3,21 +3,31 @@ function createMemoryExplorer(api, createMemoryTable) {
   const $ = (selector, root = document) => root.querySelector(selector);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
   const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
+  // Name is always shown; the others are picked in Columns, in the order you set. A filter keeps its column visible.
   const columns = {
-    title: { label: 'Title', width: 340 }, kind: { label: 'Type', field: 'types', width: 190 },
-    labels: { label: 'Linked entities', field: 'refs', width: 230 }, updatedAt: { label: 'Last modified', width: 190 },
-    createdAt: { label: 'Created', width: 150 }, status: { label: 'Status', field: 'statuses', width: 150 },
-    location: { label: 'Location / source', width: 280 }, open: { label: 'Open', width: 230 }
+    title: { label: 'Name', width: 380, hint: 'always shown' }, kind: { label: 'Type', field: 'types', width: 150, hint: 'as its own column' },
+    belongs: { label: 'Belongs to', width: 150, hint: 'the product or team holding it' }, status: { label: 'Status', field: 'statuses', width: 170, hint: 'step, state or phase' },
+    people: { label: 'People', width: 110, hint: 'owner, who asked, members' }, links: { label: 'Links', width: 90, hint: 'how many' },
+    updatedAt: { label: 'Updated', width: 120, hint: 'last change' }, labels: { label: 'Linked entities', field: 'refs', width: 230, hint: 'every entity it mentions' },
+    quarter: { label: 'Quarter & priority', width: 150, hint: 'work items' }, due: { label: 'Deadline', width: 120, hint: 'work items' },
+    valueEffort: { label: 'Value · effort', width: 140, hint: 'work items' }, evidence: { label: 'Evidence', width: 100, hint: 'insights, captures, sources' },
+    createdAt: { label: 'Created', width: 120, hint: 'first seen' }, location: { label: 'Source / location', width: 260, hint: 'file, Google Doc, URL' },
+    open: { label: 'Open', width: 120, minWidth: 100 }
   };
-  const defaults = () => ({ layout: 'list', types: [], refs: [], statuses: [], sort: 'title', direction: 'asc', group: 'none', columns: ['kind', 'labels', 'updatedAt'], columnOrder: Object.keys(columns), widths: {}, titleQuery: '', locationQuery: '', query: '', createdAtFrom: '', createdAtTo: '', updatedAtFrom: '', updatedAtTo: '' });
+  const DEFAULT_COLUMNS = ['belongs', 'status', 'people', 'links', 'updatedAt'];
+  const defaults = () => ({ layout: 'list', types: [], refs: [], statuses: [], sort: 'title', direction: 'asc', group: 'level', listVersion: 2, columns: [...DEFAULT_COLUMNS], columnOrder: Object.keys(columns), widths: {}, titleQuery: '', locationQuery: '', query: '', createdAtFrom: '', createdAtTo: '', updatedAtFrom: '', updatedAtTo: '' });
   const sanitize = value => {
     const v = value && typeof value === 'object' ? value : {}, clean = defaults();
     // Missing layout in a saved legacy view means graph; the global view is explicitly a table.
     clean.layout = v.layout === 'list' ? 'list' : 'graph';
     for (const field of ['types', 'refs', 'statuses']) clean[field] = Array.isArray(v[field]) ? [...new Set(v[field].filter(x => typeof x === 'string'))].sort() : [];
     clean.sort = Object.keys(columns).filter(key => key !== 'open').includes(v.sort) ? v.sort : 'title';
-    clean.direction = v.direction === 'desc' ? 'desc' : 'asc'; clean.group = v.group === 'kind' ? 'kind' : 'none';
+    clean.direction = v.direction === 'desc' ? 'desc' : 'asc'; clean.group = v.group === undefined ? clean.group : ['kind', 'level', 'product'].includes(v.group) ? v.group : 'none';
     clean.columns = Array.isArray(v.columns) ? [...new Set(v.columns.filter(key => columns[key] && !['title', 'open'].includes(key)))] : clean.columns;
+    // Once: a list still on the former default columns (Type, Linked entities, Last modified), flat,
+    // takes the new ones, grouped by level. Columns someone chose stay as they are.
+    const formerDefault = Array.isArray(v.columns) && v.columns.length === 3 && ['kind', 'labels', 'updatedAt'].every(key => v.columns.includes(key));
+    if (v.listVersion !== 2 && formerDefault && (v.group === undefined || v.group === 'none')) { clean.columns = [...DEFAULT_COLUMNS]; clean.group = 'level'; }
     clean.columnOrder = [...new Set([...(Array.isArray(v.columnOrder) ? v.columnOrder.filter(key => columns[key]) : []), ...Object.keys(columns)])];
     for (const key of Object.keys(columns)) if (Number.isFinite(v.widths?.[key])) clean.widths[key] = Math.max(100, Math.min(900, Math.round(v.widths[key])));
     for (const key of ['titleQuery', 'locationQuery', 'query']) clean[key] = typeof v[key] === 'string' ? v[key].slice(0, 2000) : '';
@@ -43,7 +53,7 @@ function createMemoryExplorer(api, createMemoryTable) {
       '<div class="memory-menu-body memory-view-popover"><input id="memoryViewSearch" class="control" type="search" placeholder="Search a view…" aria-label="Search a view"><div class="memory-view-list" role="listbox" aria-label="Memory views"></div><div class="memory-view-sep"></div><button type="button" id="memoryNewView" class="memory-button memory-menu-item">＋ New view</button><div class="memory-view-actions"></div><label class="memory-view-picker" hidden>All views <span class="memory-select-slot"></span></label><div class="memory-view-sep"></div><div class="memory-access-row"><span id="memoryAccessStatus" role="status"></span><button type="button" class="memory-button" id="memoryResetAll" title="Clear the filters and give the agent access to the whole memory again">Whole memory</button></div></div></details>' +
     '<button type="button" id="memorySaveView" class="memory-button primary" hidden>Save</button>' +
     '<div class="memory-layout-seg" role="group" aria-label="View layout"><button type="button" data-memory-layout-switch="list" title="Table" aria-label="Table">☷</button><button type="button" data-memory-layout-switch="graph" title="Graph" aria-label="Graph">⌘</button></div>' +
-    '<details class="memory-menu" id="memoryDisplay"><summary id="memoryDisplayLabel" title="Display" aria-label="Display">⋯</summary><div class="memory-menu-body"><div class="memory-list-options"><div id="memoryColumnSettings"></div><label>Group by<select id="memoryGroup"><option value="none">None</option><option value="kind">Type</option></select></label></div><div class="memory-graph-options"><div class="memory-context-slot"></div></div></div></details>' +
+    '<details class="memory-menu" id="memoryDisplay"><summary id="memoryDisplayLabel" title="Display" aria-label="Display">⋯</summary><div class="memory-menu-body"><div class="memory-list-options"><label>Group by<select id="memoryGroup"><option value="level">Level</option><option value="product">Product</option><option value="kind">Type</option><option value="none">None</option></select></label></div><div class="memory-graph-options"><div class="memory-context-slot"></div></div></div></details>' +
     '<div class="memory-status-slot"></div>' +
   '</div>' +
   '<div class="memory-toolbar"><div class="memory-search-slot"></div><button type="button" id="memoryFilterToggle" class="memory-button memory-filter-toggle" aria-expanded="false" aria-controls="graphFilterPanel">Filters<span id="memoryFilterCount" class="memory-filter-count"></span></button>' +
@@ -90,7 +100,8 @@ function createMemoryExplorer(api, createMemoryTable) {
   $('#memoryFacetSearch').addEventListener('input', () => { facetCount = 100; facets(); });
   $('#memoryGroup').addEventListener('change', event => { config.group = event.target.value; changed(); });
   function changed() { api.changed(); }
-  const table = createMemoryTable({ root: list, esc, columns, normalize, label, config: () => config, entries, matches, options: filterOptions, value: columnValue, query: () => filterInput.value, changed, open: openEntry });
+  const table = createMemoryTable({ root: list, esc, columns, normalize, label, config: () => config, entries, matches, options: filterOptions, value: columnValue, query: () => filterInput.value, changed, open: openEntry,
+    details: entry => details(entry), statusOf: entry => statusOf(entry), levels: api.levels || [], showInGraph: entries => api.showInGraph?.(entries), addToContext: entries => api.addToContext?.(entries), defaultColumns: DEFAULT_COLUMNS });
   function openEntry(entry, action) {
     if (action === 'file' || action === 'url') return api.open({ ...entry, id: action === 'file' ? entry.fileEntryId || entry.id : entry.urlEntryId || entry.id }, action);
     if (entry.taskId) return api.task(entry.taskId);
@@ -156,11 +167,25 @@ function createMemoryExplorer(api, createMemoryTable) {
     return rows;
   }
   const statusLabels = { open: 'To do', ready: 'Ready to start', in_progress: 'In progress', pending: 'To clarify', candidate: 'To validate', blocked: 'Waiting', clarification: 'To clarify', review: 'To validate', waiting: 'Waiting', done: 'Done', active: 'Active', archived: 'Archived', indexed: 'Indexed' };
+  const details = entry => api.details?.(entry) || {};
+  // A work item shows its phase, a discovery its phase, an OKR whether it is at risk; the rest their own status.
+  function statusOf(entry) {
+    const rich = details(entry).status;
+    if (rich) return rich;
+    const value = entry.status || '__none__';
+    const tone = ['blocked', 'waiting'].includes(entry.status) ? 'warn' : entry.status === 'done' ? 'ok' : ['in_progress', 'review', 'candidate', 'pending', 'clarification'].includes(entry.status) ? 'info' : 'quiet';
+    // Active and indexed say nothing: they stay quiet.
+    return { value, label: ['active', 'indexed'].includes(entry.status) ? '' : statusLabels[entry.status] || entry.status || '', tone };
+  }
   function columnValue(entry, key) {
     if (key === 'kind') return (entry.kinds || [entry.kind]).map(label).join(' · ');
     if (key === 'labels') return entry.labels.join(' · ');
     if (key === 'location') return [entry.file, entry.url].filter(Boolean).join(' · ');
-    if (key === 'status') return statusLabels[entry.status] || entry.status || '';
+    if (key === 'status') return statusOf(entry).label;
+    if (key === 'belongs') return (details(entry).belongs || []).map(item => item.label).join(', ');
+    if (key === 'people') return (details(entry).people || []).join(', ');
+    if (key === 'links' || key === 'evidence') return details(entry)[key] || '';
+    if (['quarter', 'due', 'valueEffort'].includes(key)) return details(entry)[key] || '';
     return entry[key] || '';
   }
   // Free words and criteria (tag:, type:, team:, source:…), see memory-query.js.
@@ -173,7 +198,9 @@ function createMemoryExplorer(api, createMemoryTable) {
     return api.query.matches(query, entry, haystack, queryIndex(), label);
   }
   function matches(entry, omit) {
-    const values = { types: entry.kinds || [entry.kind], refs: entry.refs.length ? entry.refs : ['__none__'], statuses: [entry.status || '__none__'] };
+    const values = { types: entry.kinds || [entry.kind], refs: entry.refs.length ? entry.refs : ['__none__'], statuses: [statusOf(entry).value] };
+    // The table follows the graph's Filters column too: types by level, products, Me, sources.
+    if (config.layout === 'list' && omit !== 'graph' && api.graphAllows && !api.graphAllows(entry)) return false;
     if (!matchesText(entry, filterInput.value) || (omit !== 'query' && !matchesText(entry, config.query))) return false;
     for (const field of Object.keys(values)) if (omit !== field && config[field].length && !config[field].some(value => values[field].includes(value))) return false;
     for (const key of ['title', 'location']) if (omit !== key && !normalize(columnValue(entry,key)).includes(normalize(config[key+'Query']))) return false;
@@ -194,7 +221,7 @@ function createMemoryExplorer(api, createMemoryTable) {
     const counts = new Map(), all = entries();
     for (const entry of all) {
       if (!matches(entry, field)) continue;
-      const pairs = field === 'types' ? (entry.kinds || [entry.kind]).map(kind => [kind,label(kind)]) : field === 'refs' ? entry.refs.map((ref,i) => [ref,entry.labels[i] || ref]) : [[entry.status || '__none__', columnValue(entry,'status') || 'No status']];
+      const pairs = field === 'types' ? (entry.kinds || [entry.kind]).map(kind => [kind,label(kind)]) : field === 'refs' ? entry.refs.map((ref,i) => [ref,entry.labels[i] || ref]) : [[statusOf(entry).value, statusOf(entry).label || 'No status']];
       if (!pairs.length) pairs.push(['__none__', 'No linked entity']);
       for (const [value,title] of pairs) { const item = counts.get(value) || { value, label: title, count: 0 }; item.count++; counts.set(value,item); }
     }
@@ -232,8 +259,8 @@ function createMemoryExplorer(api, createMemoryTable) {
     topbar.classList.toggle('memory-list-active', isTable); stage.classList.toggle('memory-list-active', isTable); content.classList.toggle('memory-table-active', isTable);
     list.hidden = !isTable; $('#memoryFilters').hidden = true;
     $('.memory-list-options').hidden = !isTable; $('.memory-graph-options').hidden = isTable;
-    $('#memoryDisplayLabel').title = isTable ? 'Columns and grouping' : 'Graph display';
-    $('#memoryFilterToggle').hidden = isTable; syncFilterToggle();
+    $('#memoryDisplayLabel').title = isTable ? 'Grouping' : 'Graph display';
+    $('#memoryFilterToggle').hidden = false; syncFilterToggle();
     $('#memoryGroup').value = config.group;
     // The global entry already restores both filters and context. Avoid a second identical action.
     $('#memoryResetAll').hidden = !api.views().activeId;
@@ -253,7 +280,6 @@ function createMemoryExplorer(api, createMemoryTable) {
     }
     refreshViews();
     if (!isTable) return;
-    table.renderColumns($('#memoryColumnSettings'));
     if (api.state().memoryIndex?.error) { table.closeMenu(); list.innerHTML = '<div class="memory-empty" role="alert"><strong>Catalog unavailable</strong><p>'+esc(api.state().memoryIndex.error)+'</p><button type="button" class="memory-button" id="memoryRetry">Try again</button></div>'; $('#memoryRetry').addEventListener('click',api.refresh); return; }
     table.render();
   }

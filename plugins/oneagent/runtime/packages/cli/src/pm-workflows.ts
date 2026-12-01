@@ -260,6 +260,13 @@ export const pmProblemWorkflowStatus = pmWorkItemStatus;
  * state change is refused while a workflow drives it (closing stays allowed).
  */
 export function applyPmWorkflowChange(db: WorkMemoryDatabase, previous: Partial<PmMetadata>, change: Record<string, unknown>, kind: string = "problem"): Record<string, unknown> {
+  const next = applyPmWorkflowRules(db, previous, change, kind);
+  // Entering another phase records the day: boards show how long an item stays in a phase.
+  if (typeof next.state === "string" && next.state !== (previous.state ?? "to_qualify")) next.stateSince = new Date().toISOString().slice(0, 10);
+  return next;
+}
+
+function applyPmWorkflowRules(db: WorkMemoryDatabase, previous: Partial<PmMetadata>, change: Record<string, unknown>, kind: string): Record<string, unknown> {
   const next = { ...change };
   const touchesWorkflow = "workflow" in change || "step" in change;
   if (change.workflow === null || change.workflow === "") {
@@ -307,9 +314,10 @@ export function applyPmWorkflowChange(db: WorkMemoryDatabase, previous: Partial<
 /** Which product fields each kind carries, so a typo or a misplaced field fails loudly. */
 export function assertPmFieldsForKind(kind: string, change: Record<string, unknown>): void {
   const given = Object.keys(change).filter((key) => change[key] !== null && change[key] !== undefined && change[key] !== "");
-  const workOnly = ["state", "closure", "workflow", "step", "due", "rank", "value", "effort", "tracked", "quarter", "level", "start", "end", "ticks", "tick", "untick"];
+  // Every work item carries its expected outcome: what it will change, and how it is measured.
+  const workOnly = ["state", "closure", "workflow", "step", "due", "rank", "value", "effort", "tracked", "quarter", "level", "start", "end", "ticks", "tick", "untick", "outcome", "stateSince"];
   const allowed: Record<string, string[]> = {
-    problem: [...workOnly, "outcome"],
+    problem: workOnly,
     feature_request: [...workOnly, "answer", "route"],
     bug: [...workOnly, "severity"],
     commitment: workOnly
@@ -390,7 +398,7 @@ export function retypedPm(db: WorkMemoryDatabase, pm: Partial<PmMetadata>, kind:
   for (const key of ["why", "horizon", "quarter", "level", "rank", "start", "end", "due", "value", "effort"] as const) if (pm[key] !== undefined) keep[key] = pm[key];
   if (kind === "bug" && pm.severity) keep.severity = pm.severity;
   if (kind === "feature_request") { if (pm.answer) keep.answer = pm.answer; if (pm.route) keep.route = pm.route; }
-  if (kind === "problem" && pm.outcome) keep.outcome = pm.outcome;
+  if (pm.outcome) keep.outcome = pm.outcome;
   const workflow = getPmWorkflow(db, PM_DEFAULT_WORKFLOWS[kind]);
   if (workflow) { const first = pmFirstNode(workflow); Object.assign(keep, { workflow: workflow.id, step: first.id, state: first.state ?? "qualifying" }); }
   return mergePmMetadata(undefined, keep)?.pm as Record<string, unknown> | undefined;
@@ -479,6 +487,7 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
         ...(pm.rank !== undefined ? { rank: pm.rank } : {}),
         ...(pm.start && pm.end ? { start: pm.start, end: pm.end } : {}),
         ...(pm.due ? { due: pm.due, dueKind: pmDueKind(pm.due), dueDay } : {}),
+        ...(pm.stateSince ? { stateSince: pm.stateSince } : {}),
         ...(pm.severity ? { severity: pm.severity } : {}),
         ...(pm.route ? { route: pm.route } : {}),
         ...(pm.answer ? { answer: pm.answer } : {}),

@@ -8,18 +8,18 @@ function createCockpitRuntime(vscode) {
 // Page-aware clients receive small patches; older clients retain full-state replies.
 const cockpitPages = new WeakMap();
 const pageLoads = {
-  tasks: ["tasks", "entities"],
+  tasks: ["tasks", "entities", "tasksBoard"],
   notes: ["manualNotes", "entities", "contextScope"],
   sources: ["sources", "captures", "entities"],
   map: ["graph", "memoryIndex", "tasks", "manualNotes", "entities", "graphFilters", "contextScope", "graphViews", "taxonomy"],
   workspace: ["entities", "tasks", "manualNotes", "contextScope"],
   inbox: ["inbox", "graphChangeHistoryState", "curationPackageState", "captures", "entities", "contextScope"],
-  today: ["today", "manualNotes", "entities", "contextScope"],
+  today: ["today", "manualNotes", "entities", "contextScope", "graph", "tasks", "inbox", "captures", "todayLayout"],
   settings: ["graph", "diagnostics", "taxonomy", "entities", "cockpitTheme", "contextScope", "githubBackup"],
   help: ["documentation", "documentationState"],
   career: [],
   priorities: [],
-  product: ["graph", "entities", "contextScope"]
+  product: ["graph", "entities", "contextScope", "productBoard"]
 };
 
 const { readMemoryLocations } = require("./memory-location.js");
@@ -2562,6 +2562,12 @@ async function handleCockpitMessage(cli, webview, message) {
     if (message.type === "refreshGraphify") {
       await postCockpitState(cli, webview, { refreshGraphify: true });
     }
+    if (message.type === "saveBoardSettings") {
+      await saveBoardSettings(cli, message);
+    }
+    if (message.type === "saveTodayLayout") {
+      await saveTodayLayout(cli, message);
+    }
     if (message.type === "saveGraphFilters") {
       await saveGraphFiltersFromCockpit(cli, message);
     }
@@ -3160,6 +3166,7 @@ async function handleCockpitMessage(cli, webview, message) {
       if (rejectIds.length) args.push("--reject", rejectIds.join(","));
       if (rejectIds.length && String(message.reason || "").trim()) args.push("--reason", String(message.reason).trim());
       await cli.run(args, { logOutput: false });
+      if (acceptIds.length) await applyObservationEffects(cli, webview, acceptIds);
       await postOperation(webview, "success", `Curation package updated: ${packageId}.`);
       await postCockpitState(cli, webview);
     }
@@ -3170,7 +3177,29 @@ async function handleCockpitMessage(cli, webview, message) {
       const args = ["observation", decision, id, "--context-scope", "active", "--json"];
       if (decision === "reject" && String(message.reason || "").trim()) args.push("--reason", String(message.reason).trim());
       await cli.run(args, { logOutput: false });
+      if (decision === "accept") await applyObservationEffects(cli, webview, [id], message.link);
       await postCockpitState(cli, webview);
+    }
+    if (message.type === "loadInboxCapture") {
+      // The Inbox shows a document's text, with what was learned highlighted in it.
+      const id = String(message.id || "").trim();
+      if (id) {
+        try {
+          const capture = await cli.json(["capture", "show", id, "--context-scope", "active", "--json"]);
+          await webview.postMessage({ type: "inboxCapture", id, title: capture?.title, content: typeof capture?.content === "string" ? capture.content : "", error: typeof capture?.content === "string" ? undefined : "The document's text is unavailable." });
+        } catch (error) {
+          await webview.postMessage({ type: "inboxCapture", id, error: error instanceof Error ? error.message : String(error) });
+        }
+      }
+    }
+    if (message.type === "askAgentText") {
+      // A correction written in the Inbox goes to the chat as the user wrote it, framed for the agent.
+      const text = String(message.text || "").trim().slice(0, 8000);
+      if (!text) throw new Error("Write what the agent should do.");
+      let sent = false;
+      if (typeof vscode.oneagentAskAgent === "function") { await vscode.oneagentAskAgent(text); sent = true; }
+      else { try { await vscode.commands.executeCommand("workbench.action.chat.open", { query: text }); sent = true; } catch { sent = false; } }
+      await webview.postMessage({ type: "agentAsked", requestId: message.requestId, sent, prompt: sent ? undefined : text });
     }
     if (message.type === "editObservation") {
       const id = String(message.id || "").trim();
@@ -3183,6 +3212,11 @@ async function handleCockpitMessage(cli, webview, message) {
       else if (Object.prototype.hasOwnProperty.call(message, "subjectEntity")) args.push("--clear-entity");
       if (Number.isFinite(Number(message.confidence))) args.push("--confidence", String(message.confidence));
       await cli.run(args, { logOutput: false });
+      // "Save and accept" in the Inbox: the corrected version is accepted in the same step.
+      if (message.accept === true) {
+        await cli.run(["observation", "accept", id, "--context-scope", "active", "--json"], { logOutput: false });
+        await applyObservationEffects(cli, webview, [id], message.link);
+      }
       await postCockpitState(cli, webview);
     }
     if (message.type === "mergeObservations") {
@@ -3415,6 +3449,69 @@ function normalizeGraphAppearance(value) {
   return clean;
 }
 
+/**
+ * A link or a new entity the agent found in a document travels as an observation (metadata link or
+ * newEntity). Once the user accepts it in the Inbox, it becomes the real link or entity, with the
+ * document as its source. The user's own version of a link (type, direction, ends) wins.
+ */
+async function applyObservationEffects(cli, webview, ids, linkOverride) {
+  const REF = /^[a-z][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9._-]*$/;
+  for (const id of ids || []) {
+    let observation;
+    try { observation = await cli.json(["observation", "show", String(id), "--json"]); } catch { continue; }
+    if (!observation || observation.validationStatus !== "accepted") continue;
+    const meta = observation.metadata && typeof observation.metadata === "object" ? observation.metadata : {};
+    const from = `From “${String(observation.title || "").slice(0, 120)}”: «${String(observation.excerpt || "").slice(0, 300)}»`;
+    try {
+      if (meta.newEntity && typeof meta.newEntity === "object") {
+        const kind = String(meta.newEntity.kind || "").trim(), label = String(meta.newEntity.label || "").trim();
+        const slug = label.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+        if (kind && label && slug) {
+          try { await cli.run(["entity", "upsert", slug, "--kind", kind, "--label", label, "--description", String(observation.body || ""), "--fail-if-exists"], { logOutput: false }); }
+          catch { /* It already exists: the observation is enough. */ }
+        }
+      }
+      const link = linkOverride && typeof linkOverride === "object" && ids.length === 1 ? linkOverride : meta.link;
+      if (link && typeof link === "object") {
+        const source = String(link.source || "").trim(), target = String(link.target || "").trim(), type = String(link.type || "").trim();
+        if (REF.test(source) && REF.test(target) && type && source !== target) {
+          await cli.run(["relation", "upsert", "--source", source, "--target", target, "--type", type, "--description", from, "--metadata", JSON.stringify({ capturedFrom: [String(observation.captureId || observation.sourceId || "")].filter(Boolean), observationId: observation.id })], { logOutput: false });
+          await postOperation(webview, "success", `Link created: ${source} —${type}→ ${target}.`);
+        }
+      }
+    } catch (error) {
+      await postOperation(webview, "error", `The accepted information is kept, but its link or entity could not be created: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+}
+
+/** Today: which blocks show, in which area and in which order. Kept with the memory, shared by every host. */
+// A board's view, columns, rows, filters and display (board-view.js), per page.
+async function saveBoardSettings(cli, message) {
+  const key = ["tasksBoard", "productBoard"].includes(message.key) ? message.key : undefined;
+  if (!key) throw new Error("Unknown board.");
+  const value = message.value && typeof message.value === "object" && !Array.isArray(message.value) ? message.value : {};
+  const word = (raw) => typeof raw === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(raw) ? raw : undefined;
+  const texts = (raw) => Array.isArray(raw) ? [...new Set(raw.map((item) => String(item)).filter((item) => item.length <= 200))].slice(0, 200) : [];
+  const filters = {};
+  if (value.filters && typeof value.filters === "object" && !Array.isArray(value.filters)) {
+    for (const [name, chosen] of Object.entries(value.filters).slice(0, 20)) if (word(name)) filters[name] = texts(chosen);
+  }
+  const clean = {
+    view: word(value.view), cols: word(value.cols), rows: word(value.rows), sort: word(value.sort),
+    density: word(value.density), empty: word(value.empty), done: [0, 7, 14].includes(value.done) ? value.done : undefined,
+    quick: texts(value.quick), fields: texts(value.fields), folded: texts(value.folded), filters
+  };
+  await cli.run(["ui-state", "set", key, "--stdin", "--json"], { input: JSON.stringify(clean), logOutput: false });
+}
+
+async function saveTodayLayout(cli, message) {
+  const layout = message.layout && typeof message.layout === "object" ? message.layout : {};
+  const ids = (value) => Array.isArray(value) ? [...new Set(value.map((item) => String(item)).filter((id) => /^[a-z][a-z0-9_-]{0,40}$/.test(id)))].slice(0, 40) : [];
+  const zones = Object.fromEntries(["top", "main", "side", "bottom"].map((zone) => [zone, ids(layout.zones?.[zone])]));
+  await cli.run(["ui-state", "set", "todayLayout", "--stdin", "--json"], { input: JSON.stringify({ zones, hidden: ids(layout.hidden) }), logOutput: false });
+}
+
 async function saveGraphFiltersFromCockpit(cli, message) {
   const payload = message.payload && typeof message.payload === "object" ? message.payload : {};
   const stringArray = (value) => Array.isArray(value) ? value.map((item) => String(item)).filter(Boolean) : [];
@@ -3633,6 +3730,9 @@ async function loadCockpitState(cli, options = {}) {
       manualNotes: () => loadScopedManualNotes(cli),
       today: () => cli.json(["today", "--json", "--context-scope", "active"]),
       graphFilters: () => cli.json(["ui-state", "get", "graphFilters", "--json"]),
+      todayLayout: () => cli.json(["ui-state", "get", "todayLayout", "--json"]),
+      tasksBoard: () => cli.json(["ui-state", "get", "tasksBoard", "--json"]),
+      productBoard: () => cli.json(["ui-state", "get", "productBoard", "--json"]),
       contextScope: () => loadActiveContextPreview(cli),
       cockpitTheme: () => cli.json(["ui-state", "get", "cockpitTheme", "--json"]),
       graphViews: () => loadGraphViews(cli),
@@ -4711,7 +4811,11 @@ async function maybeCurateCapture(cli, webview, captureId) {
 async function askAgentToPrepareStep(cli, input) {
   const REF = /^[a-z][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9._-]*$/;
   let prompt;
-  if (input.next === true) {
+  if (input.plan === true) {
+    // Today: plan the day.
+    prompt = "Plan my day in OneAgent. Read what waits on me (oneagent_list_work), the work items planned this quarter with their priority, my tasks due this week and what arrived since my last working day. " +
+      "Give me the three things to do first, each with why now and the first action, then what can wait until tomorrow. Do not change anything.";
+  } else if (input.next === true) {
     // Waiting on me: what to take first.
     prompt = "What should I work on next in OneAgent? Read oneagent_list_work (what waits on me) and keep its order: deadlines first, then blocking bugs, then the roadmap by quarter and priority level. " +
       "Tell me the first three topics to take, each with why now and the action to do (decide, prepare the step, move on, answer the requester). Do not change anything.";
@@ -4727,10 +4831,28 @@ async function askAgentToPrepareStep(cli, input) {
     if (!REF.test(ref)) throw new Error("Invalid item reference.");
     const status = await cli.json(["workflow", "status", ref, "--json"]);
     const step = status?.position?.step?.label;
-    prompt = (step ? `Prepare the step “${step}” of ` : "Help me triage ") + `the ${String(status?.kind || "item").replace("feature_request", "request")} “${status?.label || ref}” (${ref}) in OneAgent. ` +
-      "Read oneagent_get_work_workflow and follow the step's agent instructions. Fill what is missing and well supported yourself (who asked, product or project, deadline, why, what is expected, value, effort, evidence), " +
-      "without moving the step, changing the type, the quarter or the priority level, and without ticking a criterion I judge. Then tell me what you filled, with its source, and what I still have to decide.";
+    const named = `the ${String(status?.kind || "item").replace("feature_request", "request")} “${status?.label || ref}” (${ref}) in OneAgent`;
+    if (input.purpose === "why") {
+      prompt = `Propose the “why” of ${named} in one sentence: the problem or need it answers, from its description, its evidence and its source documents (oneagent_get_work_workflow). ` +
+        "Do not save it: show it to me with its source first.";
+    } else if (input.purpose === "outcome") {
+      prompt = `Propose the expected outcome of ${named}: what it will change once delivered, the indicator that will show it, its baseline and target, when to measure it, and the guardrails. ` +
+        "Read oneagent_get_work_workflow, its evidence and the KPIs it could feed. Do not save it: show it to me with your sources first.";
+    } else if (input.purpose === "answer") {
+      prompt = `Draft the answer to the people who asked for ${named}: what was decided and why, what happens next and when, in their language and in a few lines. ` +
+        "Read oneagent_get_work_workflow, its route and its evidence. Do not send it and do not change anything: I send it myself, then record the answer.";
+    } else if (input.purpose === "summary") {
+      prompt = `Summarise ${named}: what is asked, by whom, where it comes from, what is still unknown, and what you would do next. Read oneagent_get_work_workflow and its evidence. Do not change anything.`;
+    } else {
+      prompt = (step ? `Prepare the step “${step}” of ` : "Help me triage ") + named + ". " +
+        (step ? "" : "Tell me which type and which workflow fit, and why. ") +
+        "Read oneagent_get_work_workflow and follow the step's agent instructions. Fill what is missing and well supported yourself (who asked, product or project, deadline, why, what is expected, value, effort, evidence), " +
+        "without moving the step, changing the type, the quarter or the priority level, and without ticking a criterion I judge. Then tell me what you filled, with its source, and what I still have to decide.";
+    }
   }
+  // The page shows the message first: the user edits it, then sends their own text.
+  if (input.preview === true) return { sent: false, prompt };
+  if (typeof input.text === "string" && input.text.trim()) prompt = input.text.trim().slice(0, 8000);
   if (typeof vscode.oneagentAskAgent === "function") {
     await vscode.oneagentAskAgent(prompt);
     return { sent: true, where: "conversation" };

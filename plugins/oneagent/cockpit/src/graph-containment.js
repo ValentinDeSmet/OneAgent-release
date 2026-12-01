@@ -23,12 +23,28 @@ function createGraphContainment() {
     discovery: SUBJECTS, insight: SUBJECTS.concat(["discovery", "product", "feature"]), okr: ["mission"], kpi: ["okr"]
   };
 
+  // From the coarsest to the most detailed. An entity can only be held by a coarser one. Products
+  // and projects share a level: a project is cross-product, so neither holds the other (a product
+  // contributes to a project, which stays a link). A link that breaks the order stays a plain link.
+  // Unknown kinds rank last.
+  const RANK = {
+    domain: 1, subdomain: 2, team: 3, person: 3.5, oneagent: 3.5, group: 0,
+    mission: 4, product: 4, repository: 5, project: 4, initiative: 4, practice: 4.5, okr: 5, kpi: 5.5,
+    feature: 6, problem: 7, feature_request: 7, bug: 7, commitment: 7, discovery: 8, insight: 9
+  };
+  const rank = (type) => (type in RANK ? RANK[type] : 10);
+
   function owning(ownerType, ownedType) {
     return (ORG.has(ownerType) && (ownedType === "product" || ownedType === "project")) || (ownerType === "product" && ownedType === "repository");
   }
 
   /** [parent, child] when the link says that one holds the other, otherwise undefined. */
   function holder(edge, typeOf) {
+    const pair = holderPair(edge, typeOf);
+    return pair && rank(typeOf(pair[0])) < rank(typeOf(pair[1])) ? pair : undefined;
+  }
+
+  function holderPair(edge, typeOf) {
     const s = edge.source, t = edge.target, st = typeOf(s), tt = typeOf(t);
     switch (edge.predicate) {
       case "contains": case "has_repository": case "has_task": case "has_source": case "has_okr": case "has_pending": case "mentions": return [s, t];

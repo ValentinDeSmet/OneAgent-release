@@ -106,20 +106,20 @@ If analysis is unavailable, the capture still remains saved. It can be analyzed 
 
 ### 5. You review the result
 
-Open **Inbox** and select the sourced-information package. Check:
+Open **Inbox**: the document is listed under **Learned from your documents**, with what was found in it. Pick it and check each card:
 
-- the proposed interpretation;
-- the entity it would enrich;
-- the exact source excerpt;
-- its confidence and evidence status.
+- the statement the agent understood;
+- the exact quote it comes from (**▤ Read the notes** shows them highlighted in the text);
+- where it goes: the entity it enriches, the link it creates, or the new person, team or product it creates;
+- how clear it was in the document.
 
-You can accept, reject, edit, propose a correction, or merge selected information. Nothing becomes trusted knowledge merely because the agent suggested it.
+Accept it, refuse it, or correct it: ask the agent to rewrite it from the document, or edit it yourself. Nothing becomes trusted knowledge merely because the agent suggested it.
 
 ### 6. Accepted information becomes trusted memory
 
 Accepted information becomes available to entity detail, search, graph context, and Context Packs. Rejected and superseded information stays in history for audit, but is not treated as current knowledge.
 
-A graph change or wiki page is a separate decision. Accepting sourced information does not silently create an entity, relation, or document.
+A link or a new entity found in a document is proposed as its own card, with its quote: accepting that card creates it. Accepting other information never creates an entity, a link or a document; a graph change or a wiki page stays a separate decision.
 
 ## What happens when you edit a capture
 

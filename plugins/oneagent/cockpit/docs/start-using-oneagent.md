@@ -25,7 +25,7 @@ The response includes a button that opens the most relevant guide directly insid
 
 ## Know the main screens
 
-- **Today** shows work and information that need attention.
+- **Today** is your day: what waits on you, your commitments this quarter by priority, your tasks, who waits for an answer, what is new and the outcomes to follow, each with its action.
 - **Memory graph** shows entities and how they are related, one level at a time: double-click
   a team, a product or a work item to see what it holds, and the **Level** bar (or Esc) to go back up.
 - **Settings → General → My products**: tick the products you carry. They come first in the
@@ -37,15 +37,27 @@ The response includes a button that opens the most relevant guide directly insid
   it, with why now and the action for each, and lets you triage in place the work items already
   in your memory; **All work items** lists every work item with its step, quarter, priority, impact, demand,
   effort and deadline (sort or filter any column, group by product, type or quarter);
-  Board shows every work item by phase; the **Matrix** places them by impact and effort (drag a
+  the **Board** shows every work item by phase, on the same board as Tasks: views **Board**, **My moves**,
+  **By product** and **By priority**; columns by phase, priority, quarter or product, rows by product, type or priority;
+  quick filters **Your move**, **Stuck 14+ days** (the days in the current phase), **P1** and **Overdue**. A card shows
+  its type and priority, the step it is at (and **Your move** when it waits on you), its product, quarter, deadline,
+  tasks done, ⏱ the days in its phase from 14, and who asked. **Not started** says how many items wait to be triaged
+  and opens the first one; drag a card between priorities to change its level; the **Matrix** places them by impact and effort (drag a
   work item to change both); the **Roadmap** plans each item in a quarter
   with a priority level (P1 to P4), in two views with the same grouping, sort and filters:
   **Quarters**, a board you drag cards across, with the effort of each quarter against
   the capacity you set, and **Timeline**, where you move a bar or stretch its edges to set
   its start and end dates (the quarter follows the end date); **Goals** shows how you will
   know each problem is solved. The **Filter** menu (type, product, priority) and the search
-  stay the same from one view to the next. An item's card starts with what to do now at its step, and **Ask the agent**
-  prepares it for you. New items
+  stay the same from one view to the next. A work item's page shows what was said, who asked,
+  where it comes from and why, then its **expected outcome** (what it will change once delivered
+  and how you will measure it), then what to do now: a work item not started yet asks what it is
+  (problem, request, bug or commitment) and which workflow it follows, then **Start**; once
+  started, the step lists what is left. **How it got here** lists its evidence by date. Its
+  properties (state, type, product, who asked, quarter, priority, deadline, value, effort, links)
+  sit in a column on the right, under the summary on a narrow screen: click a value to change it.
+  Every ✦ button (triage, prepare the step, propose the why or the outcome) first shows its
+  message to the agent: edit it, then **Send to the chat**, or **Copy** it. New items
   proposed by the agent arrive in the Inbox, where you check their type before validating;
   older items of the memory wait in **To triage**. The workflows are graphs (steps, decisions,
   waits, ends) edited on a canvas in **Settings → Product workflows**, with the

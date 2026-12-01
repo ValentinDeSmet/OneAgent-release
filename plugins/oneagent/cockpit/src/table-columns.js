@@ -65,14 +65,17 @@ function createTableColumns(api) {
     });
   }
   function renderSettings(target) {
+    if (api.vertical) { renderColumnsMenu(target); return; }
     const config = api.config(); target.replaceChildren();
-    for (const [i,key] of config.columnOrder.entries()) {
+    const order = config.columnOrder;
+    for (const [i,key] of order.entries()) {
       const row = document.createElement('div'); row.className = 'memory-column-setting';
       const label = document.createElement('label'), input = document.createElement('input'); input.type='checkbox'; input.dataset.visibleColumn=key;
       input.checked=required.includes(key)||config.columns.includes(key)||Boolean(api.isFiltered?.(key));
       input.disabled=disabled()||required.includes(key)||Boolean(api.isFiltered?.(key));
       if (api.isFiltered?.(key)) label.title='Clear the column’s filter before hiding it.';
-      label.append(input,document.createTextNode(columns[key].label)); row.append(label);
+      label.append(input,document.createTextNode(columns[key].label));
+      row.append(label);
       input.addEventListener('change',()=>{
         if (disabled()) return;
         config.columns=input.checked?[...new Set([...config.columns,key])]:config.columns.filter(value=>value!==key);
@@ -82,10 +85,86 @@ function createTableColumns(api) {
         const button=document.createElement('button'); button.type='button'; button.className='memory-button';button.textContent=text;
         button.dataset[direction==='up'?'columnUp':'columnDown']=key;
         button.setAttribute('aria-label','Move '+columns[key].label+(delta<0?' to the left':' to the right'));
-        button.disabled=disabled()||i+delta<0||i+delta>=config.columnOrder.length;
-        button.addEventListener('click',()=>{if(disabled())return; const index=config.columnOrder.indexOf(key), order=config.columnOrder;[order[index],order[index+delta]]=[order[index+delta],order[index]];api.changed();}); row.append(button);
+        button.disabled=disabled()||i+delta<0||i+delta>=order.length;
+        button.addEventListener('click',()=>{if(disabled())return; const all=config.columnOrder, index=all.indexOf(key), other=all.indexOf(order[i+delta]); if(other<0)return; [all[index],all[other]]=[all[other],all[index]];api.changed();}); row.append(button);
       }
       target.append(row);
+    }
+  }
+
+  // Memory's Columns menu: the shown columns, then More columns. Drag a line by its grip to reorder it;
+  // dropped in the other group, it shows or hides too. Alt+↑ / Alt+↓ move the focused line.
+  let dragRow;
+  function renderColumnsMenu(target) {
+    const config = api.config(); target.replaceChildren();
+    const shownKey = key => required.includes(key) || config.columns.includes(key) || Boolean(api.isFiltered?.(key));
+    const order = config.columnOrder.filter(key => key !== 'open');
+    const groups = [['shown', order.filter(shownKey)], ['more', order.filter(key => !shownKey(key))]];
+    // Moves a column next to another one (or to the end of a group) and gives it that group's visibility.
+    function place(key, section, targetKey, after) {
+      if (disabled() || !key) return;
+      const all = config.columnOrder;
+      if (targetKey && targetKey !== key) {
+        all.splice(all.indexOf(key), 1);
+        all.splice(all.indexOf(targetKey) + (after ? 1 : 0), 0, key);
+      } else if (!targetKey) {
+        const last = groups.find(([id]) => id === section)[1].filter(other => other !== key).at(-1);
+        all.splice(all.indexOf(key), 1);
+        all.splice(last ? all.indexOf(last) + 1 : all.length, 0, key);
+      }
+      if (!required.includes(key) && !api.isFiltered?.(key)) {
+        if (section === 'shown') config.columns = [...new Set([...config.columns, key])];
+        else if (config.columns.includes(key)) { config.columns = config.columns.filter(value => value !== key); api.onHide?.(key); }
+      }
+      api.changed();
+    }
+    const clearMarks = () => target.querySelectorAll('.drop-before, .drop-after, .drop-end').forEach(element => element.classList.remove('drop-before', 'drop-after', 'drop-end'));
+    for (const [section, keys] of groups) {
+      if (section === 'more') { const title = document.createElement('div'); title.className = 'memory-columns-sep'; title.textContent = 'More columns'; target.append(title); }
+      const list = document.createElement('div'); list.className = 'memory-columns-list'; list.dataset.columnSection = section;
+      for (const key of keys) {
+        const locked = required.includes(key);
+        const row = document.createElement('div'); row.className = 'memory-column-setting' + (locked ? ' locked' : ''); row.dataset.columnRow = key;
+        row.draggable = !locked && !disabled(); row.tabIndex = locked ? -1 : 0;
+        if (!locked) row.setAttribute('aria-label', columns[key].label + ': drag, or Alt+arrow keys, to move');
+        const grip = document.createElement('span'); grip.className = 'memory-column-grip'; grip.textContent = '⠿'; grip.setAttribute('aria-hidden', 'true');
+        const label = document.createElement('label'), input = document.createElement('input'); input.type = 'checkbox'; input.dataset.visibleColumn = key;
+        input.checked = shownKey(key); input.disabled = disabled() || locked || Boolean(api.isFiltered?.(key));
+        if (api.isFiltered?.(key)) label.title = 'Clear the column’s filter before hiding it.';
+        const name = document.createElement('span'); name.className = 'memory-column-name'; name.textContent = columns[key].label;
+        label.append(input, name);
+        const hint = document.createElement('small'); hint.className = 'memory-column-hint'; hint.textContent = columns[key].hint || '';
+        row.append(grip, label, hint);
+        input.addEventListener('change', () => {
+          if (disabled()) return;
+          config.columns = input.checked ? [...new Set([...config.columns, key])] : config.columns.filter(value => value !== key);
+          if (!input.checked) api.onHide?.(key); api.changed();
+        });
+        row.addEventListener('dragstart', event => { if (locked || disabled()) { event.preventDefault(); return; } dragRow = key; row.classList.add('dragging'); if (event.dataTransfer) { event.dataTransfer.setData('text/plain', key); event.dataTransfer.effectAllowed = 'move'; } });
+        row.addEventListener('dragend', () => { dragRow = undefined; clearMarks(); row.classList.remove('dragging'); });
+        row.addEventListener('dragover', event => {
+          if (!dragRow || dragRow === key) return; event.preventDefault(); event.stopPropagation(); clearMarks();
+          const box = row.getBoundingClientRect(); row.classList.add(event.clientY < box.top + box.height / 2 ? 'drop-before' : 'drop-after');
+        });
+        row.addEventListener('drop', event => {
+          if (!dragRow) return; event.preventDefault(); event.stopPropagation();
+          const box = row.getBoundingClientRect(), moved = dragRow; dragRow = undefined; clearMarks();
+          place(moved, section, key, !(event.clientY < box.top + box.height / 2));
+        });
+        row.addEventListener('keydown', event => {
+          if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key) || locked) return;
+          event.preventDefault();
+          const index = keys.indexOf(key), other = keys[index + (event.key === 'ArrowUp' ? -1 : 1)];
+          if (other) place(key, section, other, event.key === 'ArrowDown');
+          target.querySelector('[data-column-row="' + key + '"]')?.focus();
+        });
+        list.append(row);
+      }
+      list.addEventListener('dragover', event => { if (!dragRow) return; event.preventDefault(); clearMarks(); list.classList.add('drop-end'); });
+      list.addEventListener('dragleave', event => { if (!list.contains(event.relatedTarget)) list.classList.remove('drop-end'); });
+      list.addEventListener('drop', event => { if (!dragRow) return; event.preventDefault(); const moved = dragRow; dragRow = undefined; clearMarks(); place(moved, section); });
+      if (!keys.length) { const empty = document.createElement('p'); empty.className = 'memory-columns-empty'; empty.textContent = section === 'more' ? 'Drop a column here to hide it.' : 'Drop a column here to show it.'; list.append(empty); }
+      target.append(list);
     }
   }
   return { normalize, visible, width, bind, renderSettings };

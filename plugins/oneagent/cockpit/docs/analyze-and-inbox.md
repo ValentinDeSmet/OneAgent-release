@@ -16,45 +16,61 @@ Each item should include an exact source excerpt. Analysis does not rewrite the 
 
 Regular captures may be analyzed automatically when automatic curation is enabled. Notes are only analyzed when you select **Analyze note**.
 
+## How the Inbox works
+
+1. **You give OneAgent a document**: meeting notes, a pasted text, a file or a Google Doc. It is kept as is; nothing is rewritten.
+2. **The agent reads it** and proposes what it learned (decisions, insights, requests, tasks, links, new people…), each with the exact sentence it comes from and where it would go.
+3. **You decide in the Inbox.** Accepted, it enriches the entity (a product, a work item…); refused, it stays in the document only. Page edits, new entities and links wait here too.
+
+These three steps show at the top of the Inbox until you hide them with ×; **How it works** brings them back.
+
 ## Find what needs review
 
-**To review** contains all pending proposals: Markdown documents, wiki and graph changes, operational suggestions, and source-backed information packages. It is ordered by arrival, newest first. A proposal’s storage pipeline no longer sends it to a separate “Other proposals” section.
+The Inbox is split in two: the list on the left, the picked item on the right. The list is grouped by where things come from:
 
-The queue uses the full page width. Select a row or **Relire** to open a large review window; no permanent detail sidebar is reserved. Reviewed source packages and graph transactions remain under the expandable history below the queue.
+- **Learned from your documents**: one row per document, with what was found in it (“2 decisions · 3 insights · 1 link”) and how much is decided.
+- **Changes proposed by the agent**: page edits, graph changes, new work items, entities and links proposed outside a document.
+- **Needs your help**: a reading the agent could not finish, explained in plain words.
 
-Close the window with **Fermer** or Escape to return to the same list. Unsaved changes prevent accidental closure: save them or explicitly abandon the local edits. Closing never accepts or rejects a proposal. Background refreshes preserve the Markdown draft and correction instructions.
+Checks the agent did on its own and that bring nothing new to decide fold into one line, “N checks done automatically”; **See them** lists them and **Mark them all as seen** clears them. **All**, **Learned**, **Changes** and **Needs you**, at the top, filter the list. **Already decided**, at the bottom of the list, keeps the reviewed documents and graph changes.
 
-## Review sourced information
+The first item opens beside the list. ↗ on a row (or **Review in full ↗**) opens the full review window, with every field, the graph change composer and the wiki decision. Closing it never accepts or rejects anything. On a narrow screen the list and the detail take turns; **← All** goes back to the list.
 
-1. Open **Inbox**.
-2. Select a sourced-information package.
-3. Compare each interpretation with its exact evidence.
-4. Check the information type and linked entity.
-5. Accept, reject, edit, or select several items for a batch action.
+## Review what was learned
 
-For an already accepted item, editing creates a proposed correction so the reviewed version remains auditable. Merge requires a reason. Rejection can include instructions when you want the agent to try again.
+A document opens on its cards, one per thing learned. Each card shows its type, the statement, the exact quote from the document, and where it goes: **Adds to** an entity, **Creates a link** between two entities, or **Creates the person** (or team, product…) when the memory does not have it yet.
 
-Accepted information enriches an existing entity when one is selected. It does not create an entity or relationship.
+- **✓ Accept**: the information enriches the entity, with the quote as its source. An accepted link is created between the two entities; an accepted new entity is created.
+- **✕ Refuse**: it stays in the document only, and the agent does not propose it again.
+- **✎ Correct**, in two ways:
+  - **✦ Ask the agent**, for a larger correction: write what is wrong and how it should be, then **Send to the agent**. The message goes to the chat; the agent rewrites the card from the document and it comes back here, marked **Corrected by the agent**, with what it **Was**. Leave **Remember it for the next documents** ticked and the agent keeps your correction as a rule (a note titled “Curation rule: …”) that it follows on the next documents.
+  - **✎ Edit myself**, for a quick fix: change the type, the statement, the details or the entity it adds to, then **Save and accept** or **Save**. The quote stays the source.
+- A **link** card changes in place: pick another type in the sentence, **⇄ Swap** the direction, or change its two ends with **Correct**, then accept.
+
+**Accept the N left** accepts every card not decided yet. Decided cards fold into a short list under the cards. **A** accepts, **C** corrects, **R** refuses and **↓** / **↑** move between cards, when no field has the focus.
+
+**▤ Read the notes** shows the document's text with what was learned highlighted in place, in the colour of its type. Click a highlight to go to its card; “see it in place”, under a quote, does the opposite. A quote that is no longer in the text is counted, not highlighted.
 
 ## Review change proposals
 
-Inbox can also contain graph or wiki proposals. These are separate from sourced information:
-
-- inspect the proposed change and its evidence;
-- use **Preview graph** or another preview when available;
-- accept only if the target and effect are correct;
-- reject with clear correction instructions when needed.
+A change opens beside the list in plain words: a page edit shows only its changed lines (“2 lines changed · nothing else on the page moves”), a graph change lists its links, a new work item shows how it was said and who asked. **✓ Apply** or **✓ Accept** decides it; **✕ Refuse** on a graph change opens the full review, where a reason is required. To change a work item's type or title before accepting it, use **Review in full ↗**.
 
 A wiki page is optional. OneAgent should suggest one only when a durable synthesis is useful and accepted evidence supports it.
+
+## When the agent needs your help
+
+When the agent could not tell which product or team a document is about, it stops before proposing anything. The Inbox says so plainly: pick what the document is **mostly about**, add anything the agent should know, then **Ask the agent to continue**; what it learns then comes back as cards. **▤ Read the notes** shows the document; **Not worth it: dismiss** removes it from the Inbox.
+
+When the chat cannot be opened, the message to the agent is shown instead, with **Copy**.
 
 ## Propose and edit a Markdown document
 
 You can also ask the agent directly: **“Propose a document in the Inbox for this entity; I want to review it before it is published.”** Resolve an existing entity first. This explicit drafting request does not require an accepted curation package.
 
 1. The agent submits a complete Markdown draft to **Inbox**. The entity document remains unchanged.
-2. Select **Review** on the **Document to validate** proposal to read its formatted preview and verify its private wiki target.
-3. Select **Modifier**, edit the Markdown, then **Enregistrer les modifications**. Saving changes only the proposal. You can also ask the agent to revise it.
-4. Select **Accept** and confirm **Publier** to write the reviewed document into your private memory. Rejecting leaves the existing document intact.
+2. Pick the **Document to validate** proposal to see its changed lines, then **Review in full ↗** to read its formatted preview and verify its private wiki target.
+3. Select **Edit**, edit the Markdown, then **Save changes**. Saving changes only the proposal. You can also ask the agent to revise it.
+4. Select **Validate** and confirm **Publish** to write the reviewed document into your private memory. Rejecting leaves the existing document intact.
 
 Publication uses Markdown files and SQLite full-text search; no embedding service is needed. Replacing a page requires a complete document preserving relevant existing content. If the draft or target file has changed since review, publication is refused: reread and reconcile before preparing a new proposal. Failed saves preserve your local draft; uncertain writes are never replayed automatically. Full document access is required for editing and acceptance under a strict Context.
 

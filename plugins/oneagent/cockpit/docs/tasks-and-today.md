@@ -18,7 +18,17 @@ The task board uses the full page width. Click a card (or press Enter on a focus
 
 ## Organize the task board
 
-Use the linked-entity filter to focus on one or more subjects. You can also group tasks by their linked entities and move their status as work progresses.
+Tasks and the Product **Board** share the same board. Its bar reads from left to right:
+
+- the **view**: **All tasks** (by status), **My week** (your tasks by due date: Overdue, Today, This week, Next week, Later, No date) or **By product** (one row per product); “· edited” shows that you changed it, and the view menu resets it;
+- the **search** and **Filters**: linked entity, priority and who it is assigned to; several values combine with OR, several filters with AND;
+- **Columns**: status, due date, priority or linked entity; **Rows**: none, product, linked entity or priority. A row folds from its header, which shows how many tasks it holds and how many are done;
+- **Display**: what the cards show (linked entity, due date, priority, description, links, In priorities, assignee), comfortable or compact cards, empty columns folded, shown or hidden, the done tasks kept (the last 7 or 14 days, or all), and the order inside a column (due date, priority, recently updated);
+- the quick filters, with their count: **Me**, **Overdue**, **Due this week**, **In priorities**.
+
+Everything is saved for the page. A card shows its round **check**: one click marks the task done (or open again) without opening it. It then shows the entity it belongs to (with its shape and colour from the graph), the due date (red when overdue, orange today or tomorrow), a flag only for high and critical priorities, ★ when it is in your Priorities, and who it is assigned to when it is not you.
+
+**Drag a card** to another column to change that field: its status, its priority, or its due date (Today, the end of this week, the end of next week, or no date). An empty column folds into a narrow strip and still takes a card. In the narrow Copilot panel the board shows one column at a time; the buttons above choose which.
 
 - **in progress** means work has started and stays visible in Today;
 - **blocked** should explain what prevents progress;
@@ -70,22 +80,32 @@ be clarified or created through the existing graph workflow.
 
 ## Use Today
 
-Open **Today** at the start of a work session. Depending on your workspace, it can show:
+Open **Today** at the start of a work session: it is your day as a PM, and every line has its action button.
 
-- due-soon, overdue, blocked, and agent-assigned tasks;
-- open questions and notes marked **Show in Today**;
-- Inbox items and contradictions to review;
-- Context Views that may need attention;
-- missions, OKRs, KPI trends, objectives, and upcoming reviews.
+On the left, what you have to do:
+
+- **Waiting on you**: the first work items from Product → Waiting on me, in the order to take them (deadlines first, then blocking bugs, then the roadmap), each with why now and its next move: **Start**, **Decide**, what is missing at its step (write the outcome, set the severity…), **Move to …**, or **Prepare with the agent**;
+- **your commitments this quarter**: the work items planned in the current quarter, by priority (P1 first), with how many are delivered, in delivery, being shaped or not started, the weeks left, and what is at risk (planned after its deadline, overdue, a P1 or P2 with no change for two weeks); **Show the delivered** lists those already done;
+- **Your tasks this week**: tasks due within seven days, late or blocked; tick one to mark it done.
+
+On the right, who waits and what changed:
+
+- **Waiting for your answer**: people who asked for a request now at its answer step, oldest first, with **Draft the answer** (the agent drafts it; you send it);
+- **New since** your last working day: the proposals waiting in the Inbox, then new meeting notes, requests, bugs and insights;
+- **Outcomes to follow**: the expected outcomes of your work items, and the P1 and P2 of the quarter that have none yet.
+
+**Edit the page** lets you organise it: drag a block to another place, column or full-width area (top or bottom), or use its arrows and its area menu; **Hide** keeps a block off the page and **+** brings it back; **Reset the layout** returns to the default. The layout is kept with your memory, the same in VS Code and Copilot; a new kind of block appears in its default place until you move it.
+
+**Plan my day with the agent** shows its message first: edit it, then send it to the chat. At the bottom, folded, **Mission, OKRs and KPIs** (a weekly look, with its OKR and KPI actions) and **Also to review** (notes to revisit, contradictions, Context Views). A work item opens on its page in Product.
 
 Today follows the active OneAgent context. In strict mode, it only shows permitted work.
 
 ## A simple daily routine
 
-1. Refresh **Today**.
-2. Resolve one blocked item or open question.
-3. Review important Inbox suggestions.
-4. Update task status and deadlines.
+1. Open **Today** and take the first line of **Waiting on you**.
+2. Check your commitments for the quarter: act on what is at risk.
+3. Answer the people who wait for you.
+4. Review the Inbox proposals.
 5. Prepare a fresh Context Pack before a substantial agent session.
 
 See [Notes and questions](notes-and-questions.md) and [Context Packs](context-packs.md).

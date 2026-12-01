@@ -6,7 +6,9 @@
 
 The general search covers titles, descriptions, file names, linked entities and URLs. It ignores accents and case; every word typed must match. It stays temporary and does not change the saved view.
 
-The table uses the full width. The default columns are **Title**, **Type**, **Linked entities**, **Last modified** and **Open**. **Columns** adds **Created**, **Status** and **Location / source**, hides properties you do not need and reorders the columns. Headers also move by drag and drop; their right edge sets the width. Buttons and the keyboard arrows offer the same settings.
+The table reads like a product board. Each row's **Name** shows the type's shape and colour (the same as in the graph), the title, its type and where it lives (for example “OneFF › Smart Shipping”). The default columns are **Belongs to** (the product or team holding it; other products it concerns show as +1), **Status** (a work item's phase, a discovery's phase, whether an OKR is at risk, a task's status), **People** (owner, who asked, members), **Links** and **Updated** (“Yesterday”, “3 days ago”). **Columns ▾**, above the table, lists the shown columns, then **More columns**: tick a column to show or hide it, drag a line by its grip ⠿ to reorder it (dragged into the other group, it shows or hides too; Alt+↑ / Alt+↓ move the focused line); **More columns** are **Type**, **Linked entities**, **Quarter & priority**, **Deadline**, **Value · effort**, **Evidence**, **Created** and **Source / location**; **Reset to default** brings the default set back. Headers also move by drag and drop; their right edge sets the width. The choice is saved with the view; a list still on the former default columns moves to the new ones once.
+
+**By level**, **By product**, **By type** or **Flat** groups the rows; a group's header folds it. **Filters** opens the graph's Filters column beside the list, and the list follows it: types by level, products (yours first), **Me**. Documents, notes, sources and captures always show in the list; narrow them with the **Type** column. On a narrow screen, each row becomes a small card.
 
 - Click a data header to sort, then reverse the direction.
 - Click its filter icon to filter that column.
@@ -18,9 +20,9 @@ Unknown dates show a dash, stay at the end of the sort and are excluded when a p
 
 ## Select and open
 
-Clicking a row's **title** opens what it represents: its card, its task or its note, otherwise its file or its source. Clicking elsewhere on the row selects it. Checkboxes and Cmd/Ctrl-click select several rows, kept while sorting and filtering. **Markdown/File** opens the document in the host; **Source** opens its URL. **Card**, **Note** or **Task** explicitly opens the matching details. No empty panel takes room on the right. An entity card opens above the table; **Back to results** or Escape closes it.
+Clicking anywhere on a row opens what it represents: its card, its task or its note, otherwise its file or its source. The checkbox (shown on hover) and Cmd/Ctrl-click select rows, kept while sorting and filtering; a bar then offers **Add to the agent context**, **Show in the graph** and **Clear**. On hover, a row also shows its quiet actions: ↗ opens the document in the host, ⧉ its source, ▤ its card, note or task, ◎ shows it in the graph. An entity card opens above the table; **Back to results** or Escape closes it.
 
-These selections and openings never change the agent's context.
+Opening or selecting never changes the agent's context; only **Add to the agent context** does.
 
 The catalog covers entities, Markdown pages, known sources (including Google Docs and Sheets), notes and tasks. It runs no remote search in Google Drive or in the full body of documents. Repositories are reachable when they are configured in the memory.
 
@@ -60,9 +62,14 @@ Entities live inside the ones that hold them: a person in their team, a product 
 - Inside an entity, a frame shows its name; entities **outside** the level that something inside links to sit on the right, dashed. Double-click one to go where it lives.
 - What nothing holds yet waits in **To sort**; the agent proposes where each one belongs. To sort is a waiting area, not a holder: it draws no line, and an entity held elsewhere never comes out because of it.
 - A node's size says only how much it holds, on a gentle scale; the number of links does not count.
+- Only a coarser type holds a finer one: organisation, then products and projects (on the same level), feature, work item, discovery, insight, then the rest (tasks, captures…). A project is cross-product: a product and a project never hold each other, so link a product to a project it takes part in with `contributes_to`.
 - **Sources and captures are hidden by default**: entities come from them, and each card lists its own. **Show sources and captures**, their own switch in Filters, brings them back; **All**, **Hide all** and the presets leave them as they are.
 
-Clicking a node opens its details in the **right column**: where it is inside (with **+ Also inside…** to add a holder, or × to remove one), what it contains, its links, **Go inside**, **Show on its own** and **Open the card**. On the top level, with nothing selected, there is no column and the graph takes the whole width. **Filters** opens in the same column: the graph narrows instead of being covered.
+Clicking a node opens its details in the **right column**: where it is inside (with **+ Also inside…** to add a holder, or × to remove one, even the last: it then waits in To sort), what it contains, its links, **Go inside**, **Show on its own** and **Open the card**. On the top level, with nothing selected, there is no column and the graph takes the whole width. **Filters** opens in the same column: the graph narrows instead of being covered.
+
+**Links are edited from the graph.** In the right column, each link reads as a sentence, outgoing then incoming: its type is a menu (choose another type and the link is rewritten, its note and evidence kept), × deletes it after confirmation, and **+ Add a link** picks a type and searches the entity to link. Organisation links can only be deleted; links derived from a source or a capture change there. **Right-click** a node for its menu alone (the card never opens behind it): **Edit links…** opens the column on its links, **Go inside** and **Open the card** are there too.
+
+Clicking a **line** opens it in the column and keeps it **highlighted** in the graph (the other lines step back) until you close it. The column shows its two ends, one chip per type of link (click one to keep only those links), then each link as a card: who carries it, its type (editable), the other end, and where folded entities live.
 
 **Filters** lists the types by level, from the coarsest to the most detailed: 1 · Organization, 2 · Products, 3 · Features, 4 · Work items, 5 · Discovery & evidence, then Goals & steering and Follow-up; **all · none** turns a whole level on or off. A level is not a container: a request can sit in a feature or directly in its product, and when Features is off it moves up to its product.
 

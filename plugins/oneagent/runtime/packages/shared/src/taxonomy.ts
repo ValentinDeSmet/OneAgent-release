@@ -187,6 +187,8 @@ export interface PmMetadata {
   ticks?: Record<string, string[]>;
   /** The workflow nodes the item went through, oldest first (for "back" and the path drawn on the canvas). */
   trail?: string[];
+  /** The day it entered its current phase (YYYY-MM-DD): boards show how long it stays there. */
+  stateSince?: string;
 }
 
 export interface CustomEntityKindConfig {
@@ -685,7 +687,8 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
     start,
     end,
     ticks: pmTicks(input.ticks),
-    trail: pmTrail(input.trail)
+    trail: pmTrail(input.trail),
+    stateSince: pmDay(input.stateSince, "stateSince")
   };
   if (input.tracked !== undefined && input.tracked !== null && input.tracked !== "" && ![true, false, "true", "false"].includes(input.tracked as never)) throw new Error("Product field tracked must be true or false.");
   if (fields.step && !fields.workflow) throw new Error("A workflow step needs its workflow.");

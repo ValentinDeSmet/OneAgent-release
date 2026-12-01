@@ -11,6 +11,7 @@ const memoryExplorerCss = ["memory-explorer.css", "table-view.css"].map(name => 
 const { prioritiesBootstrap } = require("./priorities-view.js");
 const { documentReviewBootstrap } = require("./inbox-documents.js");
 const { createInboxReviewWindow } = require("./inbox-review-window.js");
+const { createBoardView } = require("./board-view.js");
 const { createDetailWindows } = require("./detail-windows.js");
 const { vitaminPlayHead, vitaminPlayEnhancer, VITAMIN_PLAY_TOKENS } = require("./vitamin-play-ui.js");
 
@@ -237,6 +238,8 @@ ${VITAMIN_PLAY_TOKENS}
         box-shadow: 0 18px 44px rgba(0,0,0,0.42);
       }
       .graph-context-menu[hidden] { display: none; }
+      .graph-context-menu { max-height: calc(100vh - 16px); overflow: auto; }
+      .graph-menu-sep { height: 1px; margin: 2px 6px; background: var(--border); }
       .graph-menu-title {
         padding: var(--vp-semantic-spacing-2xs) var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-2xs);
         color: var(--dim);
@@ -387,6 +390,34 @@ ${VITAMIN_PLAY_TOKENS}
       .gc-option { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 8px; align-items: center; border: 0; background: none; padding: 6px 8px; border-radius: 8px; font: inherit; color: inherit; text-align: start; cursor: pointer; }
       .gc-option:hover { background: var(--hover); }
       .gc-option .gc-path { grid-column: 2; }
+      .gc-sub { display: flex; gap: 6px; align-items: baseline; margin-top: 2px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+      .gc-sub span { font-weight: 400; }
+      .gc-cards { display: grid; gap: 6px; }
+      .gc-card { display: grid; gap: 5px; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+      .gc-card:hover { border-color: var(--border-strong); }
+      .gc-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; min-width: 0; }
+      .gc-card .gc-path { padding-inline-start: 2px; }
+      .gc-ent { display: inline-flex; align-items: flex-start; gap: 6px; padding: 1px 4px; font-weight: 600; color: var(--text); min-width: 0; }
+      .gc-ent:hover { color: var(--blue); background: var(--hover); }
+      .gc-ent svg { width: 12px; height: 12px; flex: none; margin-top: 3px; }
+      .gc-rel-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+      .gc-rel, .gc-pill { font: inherit; font-size: 11.5px; font-weight: 600; border-radius: var(--vp-semantic-border-radius-full); padding: 2px 8px; max-width: 170px; }
+      .gc-rel { appearance: none; -webkit-appearance: none; field-sizing: content; padding-inline-end: 22px; color: var(--blue); background-color: var(--accent-soft-bg, var(--hover)); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a8a8a' stroke-width='1.6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; background-size: 9px 6px; border: 1px solid transparent; cursor: pointer; }
+      .gc-rel:hover, .gc-rel:focus-visible { border-color: var(--blue); }
+      .gc-rel:disabled { opacity: .55; cursor: progress; }
+      .gc-pill { color: var(--muted); background: var(--hover); }
+      .gc-arrow { color: var(--muted); font-size: 12px; }
+      .gc-ends { display: grid; grid-template-columns: minmax(0, auto) minmax(18px, 1fr) minmax(0, auto); align-items: center; gap: 6px; }
+      .gc-end { display: inline-flex; align-items: center; gap: 6px; min-width: 0; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: var(--vp-semantic-border-radius-full); padding: 5px 11px 5px 8px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+      .gc-end span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .gc-end svg { width: 13px; height: 13px; flex: none; }
+      .gc-end:hover { border-color: var(--blue); }
+      .gc-ends-bar { height: 3px; border-radius: 3px; background: var(--vp-semantic-color-content-brand); }
+      .gc-types { display: flex; flex-wrap: wrap; gap: 4px; }
+      .gc-type { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); background: none; color: var(--text); border-radius: var(--vp-semantic-border-radius-full); padding: 2px 9px; font: inherit; font-size: 11.5px; cursor: pointer; }
+      .gc-type b { font-weight: 700; color: var(--muted); }
+      .gc-type[aria-pressed="true"] { background: var(--vp-semantic-color-content-brand); border-color: transparent; color: #fff; }
+      .gc-type[aria-pressed="true"] b { color: #fff; }
       .graph-legend { position: absolute; z-index: 3; bottom: 18px; inset-inline-start: 14px; max-width: calc(100% - var(--graph-column) - 360px); display: flex; flex-wrap: wrap; gap: 4px 6px; }
       .gc-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); background: var(--overlay); color: var(--text); border-radius: var(--vp-semantic-border-radius-full); padding: 3px 10px 3px 7px; font: inherit; font-size: 11.5px; cursor: pointer; }
       .gc-chip[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
@@ -671,6 +702,141 @@ ${VITAMIN_PLAY_TOKENS}
       .ib-open:hover { text-decoration: underline; }
       .ib-busy { color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
       @media (max-width: 720px) { #inbox .ib-card { grid-template-columns: minmax(0, 1fr); } .ib-actions { justify-content: flex-start; } }
+      /* Inbox: the list grouped by where things come from, the picked one beside it. */
+      #inbox { container-type: inline-size; }
+      #inbox .ibx-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 20px; align-items: flex-start; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+      #inbox .ibx-head h1 { margin: 0; }
+      #inbox .ibx-head p { margin: 2px 0 0; color: var(--muted); }
+      #inbox .ibx-tools { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+      #inbox .ibx-tabs { display: flex; gap: 2px; max-width: 100%; overflow-x: auto; padding: 3px; border-radius: var(--vp-semantic-border-radius-full); background: var(--hover); }
+      #inbox .ibx-tab { flex: none; border: 0; border-radius: var(--vp-semantic-border-radius-full); padding: 5px 12px; background: none; color: var(--text); font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+      #inbox .ibx-tab[aria-pressed="true"] { background: var(--panel); box-shadow: 0 1px 3px #0002; font-weight: 600; }
+      #inbox .ibx-tab b { margin-inline-start: 5px; color: var(--muted); font-weight: 600; }
+      #inbox .ibx-how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 14px; align-items: start; margin-top: 12px; padding: 12px 14px; border-radius: var(--vp-semantic-border-radius-main); background: var(--accent-soft-bg); font-size: 12.5px; line-height: 1.45; }
+      #inbox .ibx-how b { display: block; }
+      #inbox .ibx-n { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-bottom: 4px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 11px; font-weight: 700; }
+      #inbox .ibx-x { border: 0; background: none; color: var(--muted); font-size: 16px; cursor: pointer; }
+      #inbox .ibx-linkish { border: 0; padding: 0; background: none; color: var(--blue); font: inherit; font-size: 12.5px; cursor: pointer; }
+      #inbox .ibx-linkish:hover { text-decoration: underline; }
+      #inbox .ibx-split { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); min-height: 520px; }
+      #inbox .ibx-list { display: grid; align-content: start; gap: 4px; padding: 6px 12px 24px 0; border-inline-end: 1px solid var(--border); }
+      #inbox .ibx-g { display: flex; justify-content: space-between; padding: 14px 8px 6px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+      #inbox .ibx-row { position: relative; }
+      #inbox .ibx-it { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 2px 10px; width: 100%; padding: 10px 34px 10px 10px; border: 1px solid transparent; border-radius: var(--vp-semantic-border-radius-main); background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+      #inbox .ibx-it:hover { background: var(--hover); }
+      #inbox .ibx-row.current .ibx-it { border-color: var(--blue); background: var(--accent-soft-bg); }
+      #inbox .ibx-ic { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--hover); color: var(--muted); font-size: 12px; }
+      #inbox .ibx-warn { color: var(--vp-semantic-color-status-negative, #c92a2a); }
+      #inbox .ibx-t { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+      #inbox .ibx-m { grid-column: 2; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+      #inbox .ibx-kinds { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+      #inbox .ibx-k { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: var(--vp-semantic-border-radius-full); background: var(--hover); color: var(--text); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+      #inbox .ibx-k i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+      #inbox .ibx-prog { grid-column: 2; display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--muted); font-size: 11.5px; }
+      #inbox .ibx-bar { position: relative; flex: 1; height: 4px; overflow: hidden; border-radius: 2px; background: var(--border); }
+      #inbox .ibx-bar i { position: absolute; inset: 0 auto 0 0; background: var(--vp-semantic-color-status-positive, #2f9e44); }
+      #inbox .ibx-open { position: absolute; top: 8px; right: 6px; width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; opacity: 0; }
+      #inbox .ibx-row:hover .ibx-open, #inbox .ibx-open:focus-visible { opacity: 1; }
+      #inbox .ibx-open:hover { background: var(--hover); color: var(--text); }
+      #inbox .ibx-auto { margin: 10px 8px 0; color: var(--muted); font-size: 12px; }
+      #inbox .ibx-auto-list { display: grid; gap: 4px; }
+      #inbox .ibx-auto-list > .ibx-linkish { justify-self: start; margin: 4px 8px; }
+      #inbox .ibx-empty, #inbox .ibx-alldone { margin: 12px 8px; color: var(--muted); }
+      #inbox .ibx-history { margin-top: 18px; }
+      #inbox .ibx-detail { display: grid; align-content: start; gap: 14px; min-width: 0; padding: 14px 4px 40px 22px; }
+      #inbox .ibx-none { display: grid; gap: 4px; padding: 40px 0; color: var(--muted); text-align: center; }
+      #inbox .ibx-back { display: none; justify-self: start; border: 0; padding: 0; background: none; color: var(--blue); font: inherit; cursor: pointer; }
+      #inbox .ibx-d-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: start; }
+      #inbox .ibx-d-head h2 { margin: 4px 0 0; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
+      #inbox .ibx-d-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+      #inbox .ibx-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; color: var(--muted); font-size: 12.5px; }
+      #inbox .ibx-pill { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 9px 2px 7px; border-radius: var(--vp-semantic-border-radius-full); background: var(--hover); color: var(--text); font-size: 12px; overflow-wrap: anywhere; }
+      #inbox .ibx-pill svg { flex: none; width: 11px; height: 11px; }
+      #inbox .ibx-doc { padding-inline: 9px; font-weight: 600; }
+      #inbox .ibx-help-pill { color: var(--vp-semantic-color-status-negative, #c92a2a); }
+      #inbox .ibx-summary, #inbox .ibx-why { margin: 0; line-height: 1.5; }
+      #inbox .ibx-summary { color: var(--muted); }
+      #inbox .ibx-bigprog { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 14px; border-radius: var(--vp-semantic-border-radius-main); background: var(--hover); font-size: 12.5px; }
+      #inbox .ibx-bigprog .ibx-bar { height: 6px; border-radius: 3px; }
+      #inbox .ibx-keys { color: var(--muted); font-size: 11.5px; }
+      #inbox .ibx-keys kbd { padding: 0 5px; border: 1px solid var(--border); border-radius: 4px; background: var(--panel); font: inherit; font-size: 11px; }
+      #inbox .ibx-obs { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--panel); }
+      #inbox .ibx-obs.cur { border-color: var(--blue); box-shadow: 0 0 0 3px var(--accent-soft-bg); }
+      #inbox .ibx-obs.fixed { border-color: color-mix(in srgb, #0ca678 55%, var(--border)); }
+      #inbox .ibx-obs.busy { opacity: .6; }
+      #inbox .ibx-obs-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      #inbox .ibx-conf { color: var(--muted); font-size: 11.5px; }
+      #inbox .ibx-stmt { font-size: 14.5px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+      #inbox .ibx-body { margin: 0; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
+      #inbox .ibx-was { font-size: 12.5px; }
+      #inbox .ibx-was s { color: var(--muted); }
+      #inbox .ibx-quote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--c, #868e96); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--c, #868e96) 8%, transparent); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+      #inbox .ibx-quote small { display: block; margin-top: 4px; color: var(--muted); font-size: 11.5px; }
+      #inbox .ibx-quote small .ibx-linkish { font-size: 11.5px; }
+      #inbox .ibx-where { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font-size: 12.5px; }
+      #inbox .ibx-quiet { color: var(--muted); }
+      #inbox .ibx-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      #inbox .ibx-hint { margin-inline-start: auto; color: var(--muted); font-size: 12px; }
+      #inbox p.ibx-hint { margin: 0; }
+      #inbox .ibx-busy { color: var(--muted); font-size: 12.5px; font-weight: 600; }
+      /* Vitamin Play's textarea and checkbox styles win over this layer: their size comes from these inherited tokens. */
+      #inbox .ibx-fix { display: grid; gap: 10px; padding: 12px; border-radius: var(--vp-semantic-border-radius-main); background: var(--hover); --vp-semantic-typography-screen-s-body-m-font-size: 13px; --vp-semantic-typography-screen-s-body-m-line-height: 1.45; }
+      #inbox .ibx-fix-mem .vp-checkbox__label { flex-wrap: wrap; column-gap: 4px; }
+      #inbox .ibx-fix.ibx-sent { color: var(--text); font-size: 12.5px; }
+      #inbox .ibx-fix-l { font-size: 13px; font-weight: 600; }
+      #inbox .ibx-fix textarea { width: 100%; min-height: 64px; box-sizing: border-box; resize: vertical; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; font-size: 13px; }
+      #inbox .ibx-fix textarea:focus { border-color: var(--blue); outline: none; }
+      #inbox .ibx-fix-mem { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font-size: 12.5px; }
+      #inbox .ibx-seg2 { display: inline-flex; flex-wrap: wrap; gap: 2px; justify-self: start; padding: 3px; border-radius: 12px; background: var(--panel); }
+      #inbox .ibx-seg-b { padding: 6px 12px; border: 0; border-radius: 9px; background: none; color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; text-align: start; cursor: pointer; }
+      #inbox .ibx-seg-b small { display: block; color: var(--muted); font-size: 11px; font-weight: 400; }
+      #inbox .ibx-seg-b[aria-pressed="true"] { background: var(--accent-soft-bg); color: var(--blue); }
+      #inbox .ibx-edit-grid { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px 12px; align-items: center; font-size: 12.5px; }
+      #inbox .ibx-edit-grid > label { color: var(--muted); }
+      #inbox .ibx-edit-grid textarea { min-height: 44px; }
+      #inbox .ibx-edit-grid input { width: 100%; box-sizing: border-box; }
+      #inbox .ibx-select { justify-self: start; padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-full); background: var(--panel); color: var(--text); font: inherit; font-size: 12.5px; }
+      #inbox .ibx-done-list { display: grid; gap: 6px; }
+      #inbox .ibx-done { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 8px 12px; border-radius: 10px; background: var(--hover); font-size: 12.5px; }
+      #inbox .ibx-done-t { min-width: 0; overflow-wrap: anywhere; }
+      #inbox .ibx-push { margin-inline-start: auto; }
+      #inbox .ibx-ok { color: var(--vp-semantic-color-status-positive, #2f9e44); font-weight: 700; }
+      #inbox .ibx-no { color: var(--muted); font-weight: 700; }
+      #inbox .ibx-more { margin: 0; color: var(--muted); font-size: 12px; }
+      #inbox .ibx-links { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+      #inbox .ibx-details summary { color: var(--muted); font-size: 12.5px; cursor: pointer; }
+      #inbox .ibx-notes { padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--panel); font-size: 13.5px; line-height: 1.65; overflow-wrap: anywhere; }
+      #inbox .ibx-notes h3 { margin: 10px 0 4px; font-size: 14px; }
+      #inbox .ibx-notes p { margin: 0; }
+      #inbox .ibx-gap { height: 10px; }
+      #inbox .ibx-mark { padding: 0 2px; border-bottom: 2px solid var(--c); border-radius: 3px; background: color-mix(in srgb, var(--c) 18%, transparent); color: inherit; cursor: pointer; }
+      #inbox .ibx-mark.decided { background: none; border-bottom-style: dotted; }
+      #inbox .ibx-path { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+      #inbox .ibx-changes { display: grid; gap: 8px; margin: 0; padding-inline-start: 18px; }
+      #inbox .ibx-changes li { line-height: 1.8; }
+      #inbox .ibx-diffs { overflow: auto; max-height: 420px; border-radius: 8px; font-family: var(--vscode-editor-font-family, ui-monospace, monospace); font-size: 12px; }
+      #inbox .ibx-diff { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 6px; padding: 2px 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+      #inbox .ibx-diff.add { background: color-mix(in srgb, #2f9e44 14%, transparent); }
+      #inbox .ibx-diff.remove { background: color-mix(in srgb, #e03131 12%, transparent); text-decoration: line-through; text-decoration-color: color-mix(in srgb, #e03131 60%, transparent); }
+      #inbox .ibx-diff.context { color: var(--muted); }
+      #inbox .ibx-diff-gap { padding: 0 8px; color: var(--muted); }
+      @container (max-width: 860px) {
+        #inbox .ibx-split { grid-template-columns: minmax(0, 1fr); }
+        #inbox .ibx-list { padding-inline-end: 0; border-inline-end: 0; }
+        #inbox .ibx-split.has-pick .ibx-list, #inbox .ibx-split:not(.has-pick) .ibx-detail { display: none; }
+        #inbox .ibx-detail { padding-inline-start: 0; }
+        #inbox .ibx-back { display: inline-flex; }
+        #inbox .ibx-how { grid-template-columns: minmax(0, 1fr) auto; }
+        #inbox .ibx-how > div { grid-column: 1; }
+        #inbox .ibx-how .ibx-x { grid-column: 2; grid-row: 1; }
+        #inbox .ibx-d-head { grid-template-columns: minmax(0, 1fr); }
+        #inbox .ibx-d-actions { justify-content: flex-start; }
+        #inbox .ibx-hint { margin-inline-start: 0; flex-basis: 100%; }
+        #inbox .ibx-keys { display: none; }
+        #inbox .ibx-tab { padding: 5px 9px; }
+        #inbox .ibx-bigprog { grid-template-columns: auto minmax(0, 1fr); }
+        #inbox .ibx-edit-grid { grid-template-columns: minmax(0, 1fr); }
+      }
       .inbox-history { margin-top: var(--vp-semantic-spacing-xl); border-top: 1px solid var(--border); padding-top: var(--vp-semantic-spacing-m); }
       .inbox-history > summary { cursor: pointer; color: var(--muted); font-size: var(--vp-typography-body-s-font-size); }
       .inbox-review-dialog { width: min(1040px, calc(100vw - 48px)); max-width: none; height: min(900px, calc(100dvh - 48px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-s); background: var(--overlay); color: var(--text); box-shadow: 0 24px 80px rgba(0,0,0,.3); overflow: hidden; }
@@ -1427,6 +1593,7 @@ ${VITAMIN_PLAY_TOKENS}
       }
       ${memoryExplorerCss}
       ${require("node:fs").readFileSync(require("node:path").join(__dirname,"career-page.css"),"utf8")}
+      ${require("node:fs").readFileSync(require("node:path").join(__dirname,"board-view.css"),"utf8")}
       ${require("node:fs").readFileSync(require("node:path").join(__dirname,"product-page.css"),"utf8")}
       ${assets.vitaminPlayCss ? "}" : ""}
     </style>
@@ -1647,17 +1814,34 @@ ${VITAMIN_PLAY_TOKENS}
       let selectedInboxId = undefined;
       const inboxQuickBusy = new Map();
       let selectedCurationPackageId = undefined;
+      // The Inbox page: the tab, the picked item, and what is being corrected.
+      const IBX_KINDS = {
+        decision: ["Decision", "#3643ba"], insight: ["Insight", "#f08c00"], feature_request: ["Request", "#7a5af8"],
+        task: ["Task", "#868e96"], claim: ["Fact", "#0b7285"], question: ["Question", "#1c7ed6"],
+        risk: ["Risk", "#e03131"], metric: ["Figure", "#2f9e44"], relationship: ["Link", "#0ca678"]
+      };
+      const IBX_DOC_KINDS = { meeting: "Meeting notes", note: "Note", document: "Document", user_interview: "User interview", one_to_one: "One-to-one", feedback: "Feedback" };
+      let inboxTab = "all";
+      let inboxPick = undefined;
+      let inboxPickExplicit = false;
+      let inboxNotesFor = undefined;
+      let inboxCurrentObs = undefined;
+      let inboxAutoOpen = false;
+      let inboxAskSeq = 0;
+      const inboxCaptureText = {};
+      const inboxCorrect = {};
+      const inboxEdits = {};
+      const inboxLinkEdits = {};
+      const inboxHelpDraft = {};
+      const inboxAsks = {};
+      const inboxObsBusy = new Map();
+      const inboxDetailRequested = new Set();
+
       let selectedObservationReviewIds = new Set();
       let pendingInboxDetailId = undefined;
       const inboxDetailCache = {};
       const curationPackageDetailCache = {};
-      let draggingTaskId = undefined;
-      let taskPointerDrag = undefined;
       let graphResizeFrame = undefined;
-      let suppressTaskClick = false;
-      let taskGroupMode = "status";
-      let taskEntityFilterRefs = new Set();
-      let taskEntityFilterOpen = false;
       let taskLinkPickerState = {};
       let focusedNodeId = undefined;
       let graphTransform = { x: 0, y: 0, k: 1 };
@@ -1689,6 +1873,10 @@ ${VITAMIN_PLAY_TOKENS}
       let graphPinnedOut = new Set();
       let graphSideSelection;
       let graphParentPicker;
+      // "+ Add a link" in the right column: { id, q, type, focus }.
+      let graphLinkComposer;
+      // Scroll the right column to a section after its next render ("links").
+      let graphSideScrollTo;
       let graphAppearanceOpen = false;
       let graphAppearance = {};
       let graphContainmentIndex, graphContainmentIndexSource, lastContainmentView, graphRoomInput;
@@ -1865,6 +2053,7 @@ ${VITAMIN_PLAY_TOKENS}
         if (typeof careerPage !== "undefined" && careerPage.receive(event.data)) return;
         if (typeof productPage !== "undefined" && productPage.receive(event.data)) return;
         if (typeof workflowsPage !== "undefined" && workflowsPage.receive(event.data)) return;
+        if (typeof todayPage !== "undefined" && todayPage.receive(event.data)) return;
         if (detailWindows.receive(event.data)) return;
         if (event.data?.type === "cockpitInvalidated") { invalidateCockpitPages(event.data.except); refreshStalePage(); return; }
         if (event.data?.type === "pageRefreshFailed") {
@@ -1940,6 +2129,18 @@ ${VITAMIN_PLAY_TOKENS}
           inboxDetailCache[event.data.id] = event.data.payload;
           if (pendingInboxDetailId === event.data.id) pendingInboxDetailId = undefined;
           if (selectedInboxId === event.data.id) renderInboxDetail();
+          if (inboxDetailRequested.delete(event.data.id) || inboxPick === "item:" + event.data.id) renderInbox();
+        }
+        if (event.data?.type === "inboxCapture" && event.data.id) {
+          inboxCaptureText[event.data.id] = { content: typeof event.data.content === "string" ? event.data.content : "", title: event.data.title, error: event.data.error };
+          renderInbox();
+        }
+        if (event.data?.type === "agentAsked" && event.data.requestId && inboxAsks[event.data.requestId]) {
+          const key = inboxAsks[event.data.requestId];
+          delete inboxAsks[event.data.requestId];
+          const fix = inboxCorrect[key];
+          if (fix) { fix.pending = false; if (event.data.sent) fix.sent = true; else fix.prompt = event.data.prompt || fix.lastPrompt; }
+          renderInbox();
         }
         if (documentReview.receive(event.data)) {
           const item = event.data.payload?.item;
@@ -2278,9 +2479,10 @@ ${VITAMIN_PLAY_TOKENS}
       document.addEventListener("keydown", (event) => {
         if (event.key !== "Escape" || event.defaultPrevented || graphFilterPanelOpen || !graphContainmentActive()) return;
         if (!document.querySelector('[data-panel="map"]')?.classList.contains("active") || document.querySelector("dialog[open]")) return;
-        if (event.target?.closest?.("input, textarea, select, [contenteditable='true']") && !event.target.matches?.("[data-gc-pick-query]")) return;
+        if (event.target?.closest?.("input, textarea, select, [contenteditable='true']") && !event.target.matches?.("[data-gc-pick-query], [data-gc-link-query]")) return;
         if (graphAppearanceOpen) { graphAppearanceOpen = false; renderGraphContainmentChrome(); return; }
         if (graphParentPicker) { graphParentPicker = undefined; renderGraphContainmentChrome(); return; }
+        if (graphLinkComposer) { graphLinkComposer = undefined; renderGraphContainmentChrome(); return; }
         if (graphSideSelection) { graphSideSelection = undefined; selectedNodeId = undefined; renderGraph(); return; }
         graphLevelUp();
       });
@@ -2376,11 +2578,22 @@ ${VITAMIN_PLAY_TOKENS}
         postMessage: message => vscode?.postMessage(message), openFile: file => vscode?.postMessage({type:"openFile",path:file}),
         openTask: id => { setActiveView("tasks"); if (activeCockpitView === "tasks") openTaskDetail(id); },
         openNote: id => { setActiveView("notes"); if (activeCockpitView === "notes") selectManualNote(id); }, openUrl: url => vscode?.postMessage({type:"openExternal",url}), onActivate: () => setActiveView("career") });
-      const productPage = (${createProductPage.toString()})({ document,
+      // Tasks and the Product board share one board frame (board-view.js).
+      const boardViewFactory = (${createBoardView.toString()});
+      const productPage = (${createProductPage.toString()})({ document, createBoard: boardViewFactory,
         postMessage: message => vscode?.postMessage(message), getState: () => state, refOf: node => node.id.startsWith("capture:") ? node.id : entityRefForNode(node),
         openNode: id => { const node = (state.graph?.nodes || []).find(candidate => candidate.id === id); if (node) selectNode(node, { restore: true }); },
         openTask: id => { setActiveView("tasks"); if (activeCockpitView === "tasks") openTaskDetail(id); },
         openWorkflows: id => { settingsTab = "workflows"; setActiveView("settings"); workflowsPage.mount(); workflowsPage.openWorkflow(id); },
+        icons: ${JSON.stringify(PRODUCT_PAGE_ICONS).replace(/</g, "\\u003c")} });
+      // Today: the same page, as the PM's day; a work item opens in Product.
+      const todayPage = (${createProductPage.toString()})({ document, rootSelector: "#today", mode: "today",
+        postMessage: message => vscode?.postMessage(message), getState: () => state, refOf: node => node.id.startsWith("capture:") ? node.id : entityRefForNode(node),
+        openNode: id => { const node = (state.graph?.nodes || []).find(candidate => candidate.id === id); if (node) selectNode(node, { restore: true }); },
+        openTask: id => { setActiveView("tasks"); if (activeCockpitView === "tasks") openTaskDetail(id); },
+        openProduct: ref => { setActiveView("product"); productPage.open(ref); },
+        openView: view => { if (["mine", "list", "board", "matrix", "roadmap", "goals"].includes(view)) { setActiveView("product"); productPage.showView(view); } else setActiveView(view); },
+        extraHtml: folds => todayExtraHtml(folds), afterRender: root => bindTodayExtra(root), scopeLabel: () => todayScopeLabel(),
         icons: ${JSON.stringify(PRODUCT_PAGE_ICONS).replace(/</g, "\\u003c")} });
       // Settings → Product workflows: the same page, reduced to the workflow templates.
       const workflowsPage = (${createProductPage.toString()})({ document, rootSelector: "#workflowSettings", mode: "workflows",
@@ -2423,6 +2636,7 @@ ${VITAMIN_PLAY_TOKENS}
         if (view === "career") careerPage.mount();
         if (view === "priorities") mountPriorities();
         if (view === "product") productPage.mount();
+        if (view === "today") todayPage.mount();
         if (view === "settings" && settingsTab === "workflows") workflowsPage.mount();
         vscode?.postMessage({ type: "cockpitPageChanged" });
         if (cockpitRendered) render();
@@ -3156,6 +3370,7 @@ ${VITAMIN_PLAY_TOKENS}
       function setGraphLevel(path, selectId) {
         graphLevelPath = path;
         graphParentPicker = undefined;
+        graphLinkComposer = undefined;
         graphSideSelection = selectId ? { node: selectId } : undefined;
         selectedNodeId = selectId;
         selectedRelationId = undefined;
@@ -3187,6 +3402,7 @@ ${VITAMIN_PLAY_TOKENS}
       function selectGraphSide(selection) {
         graphSideSelection = selection;
         graphParentPicker = undefined;
+        graphLinkComposer = undefined;
         graphAppearanceOpen = false;
         selectedNodeId = selection?.node;
         selectedRelationId = undefined;
@@ -3204,6 +3420,7 @@ ${VITAMIN_PLAY_TOKENS}
         const active = graphContainmentActive();
         const mode = list ? "" : graphAppearanceOpen ? "appearance" : graphFilterPanelOpen ? "" : active && (graphSideSelection || graphLevelPath.length) ? "details" : "";
         stage.classList.toggle("graph-column-open", !list && (Boolean(mode) || graphFilterPanelOpen));
+        stage.classList.toggle("memory-filters-open", list && graphFilterPanelOpen);
         levelBar.hidden = !active;
         if (active) levelBar.innerHTML = graphLevelBarHtml();
         legend.hidden = list || !lastRenderedGraphTypes.length;
@@ -3214,6 +3431,13 @@ ${VITAMIN_PLAY_TOKENS}
         side.scrollTop = scroll;
         const query = side.querySelector("[data-gc-pick-query]");
         if (query && graphParentPicker?.focus) { query.focus(); query.setSelectionRange(query.value.length, query.value.length); graphParentPicker.focus = false; }
+        const linkQuery = side.querySelector("[data-gc-link-query]");
+        if (linkQuery && graphLinkComposer?.focus) { linkQuery.focus(); linkQuery.setSelectionRange(linkQuery.value.length, linkQuery.value.length); graphLinkComposer.focus = false; }
+        if (graphSideScrollTo && mode === "details") {
+          const section = side.querySelector('[data-gc-section="' + graphSideScrollTo + '"]');
+          if (section) side.scrollTop = Math.max(0, section.offsetTop - 12);
+          graphSideScrollTo = undefined;
+        }
       }
 
       function graphLevelBarHtml() {
@@ -3248,10 +3472,64 @@ ${VITAMIN_PLAY_TOKENS}
         return '<span class="gc-kind">' + graphTypeIcon(type) + escapeHtml(label || containmentKindLabel(type, 1).replace(/^./, (c) => c.toUpperCase())) + '</span>';
       }
 
-      function gcLinkLine(edge, from) {
-        const other = edge.source === from ? edge.target : edge.source;
-        const verb = String(edge.predicate || edge.label || "link").replace(/_/g, " ") + (edge.source === from ? "" : " (of)");
-        return '<div class="gc-row"><div><span>' + escapeHtml(verb) + ' <button type="button" class="gc-link" data-gc-reveal="' + escapeAttr(other) + '">' + escapeHtml(containmentLabel(other)) + '</button></span><span class="gc-path">' + escapeHtml(containmentPathText(other)) + '</span></div></div>';
+      // The stored link behind what the graph draws (a carried line keeps the original id after its prefix).
+      function graphOriginalEdge(id) {
+        const key = String(id || "").replace(/^containment-carried:/, "");
+        return (state.graph?.edges || []).find((edge) => String(edge.id) === key);
+      }
+
+      function relationTypeSelectHtml(type, attrs) {
+        const known = RELATION_TYPE_GROUPS.some((group) => group[1].includes(type));
+        return '<select class="gc-rel" data-vp-native ' + attrs + '>' + (known ? "" : '<option value="' + escapeAttr(type) + '" selected>' + escapeHtml(type.replace(/_/g, " ")) + '</option>') + relationTypeOptionsHtml(type) + '</select>';
+      }
+
+      // A link's type: a menu for an explicit relation, a plain pill for an organisation or derived link.
+      function gcRelControl(edge) {
+        const type = graphRelationType(edge);
+        const payload = graphRelationDeletePayload(edge);
+        if (payload?.relationId) return relationTypeSelectHtml(type, 'data-gc-reltype="' + escapeAttr(String(edge.id)) + '" aria-label="Link type" title="Change the type of this link"');
+        return '<span class="gc-pill" title="' + (payload ? "Organisation link: delete it and add another to change its type" : "Comes from a source or a capture: it changes there") + '">' + escapeHtml(type.replace(/_/g, " ")) + '</span>';
+      }
+
+      function gcUnlinkButton(edge) {
+        if (!graphRelationDeletePayload(edge)) return "";
+        return '<button type="button" class="gc-x" data-gc-unlink="' + escapeAttr(String(edge.id)) + '" title="Delete this link" aria-label="Delete this link">×</button>';
+      }
+
+      function gcEntityButton(id) {
+        const node = containmentIndex().nodes.get(id);
+        return '<button type="button" class="gc-link gc-ent" data-gc-reveal="' + escapeAttr(id) + '" title="Show where it is">' + graphTypeIcon(node ? graphViewType(node) : "group") + '<span>' + escapeHtml(containmentLabel(id)) + '</span></button>';
+      }
+
+      // One link of the selected entity, read as a sentence: "[type] other" going out, "other [type]" coming in.
+      function gcLinkCard(edge, from) {
+        const out = edge.source === from;
+        const other = out ? edge.target : edge.source;
+        const sentence = out ? gcRelControl(edge) + gcEntityButton(other) : gcEntityButton(other) + gcRelControl(edge);
+        return '<div class="gc-card"><div class="gc-card-head"><div class="gc-rel-line">' + sentence + '</div>' + gcUnlinkButton(edge) + '</div><span class="gc-path">' + escapeHtml(containmentPathText(other)) + '</span></div>';
+      }
+
+      function gcLinksSection(node, own) {
+        const id = node.id, all = Boolean(graphSideSelection?.allLinks), limit = 12;
+        const order = (left, right) => graphRelationType(left).localeCompare(graphRelationType(right)) || containmentLabel(left.source === id ? left.target : left.source).localeCompare(containmentLabel(right.source === id ? right.target : right.source));
+        const outs = own.filter((edge) => edge.source === id).sort(order), ins = own.filter((edge) => edge.source !== id).sort(order);
+        const name = escapeHtml(compactLabel(containmentLabel(id), 24));
+        const list = (edges, title) => edges.length ? '<div class="gc-sub">' + title + ' <span>' + edges.length + '</span></div><div class="gc-cards">' + (all ? edges : edges.slice(0, limit)).map((edge) => gcLinkCard(edge, id)).join("") + '</div>' : "";
+        const more = all ? 0 : Math.max(0, outs.length - limit) + Math.max(0, ins.length - limit);
+        const composer = entityRefForNode(node) ? (graphLinkComposer?.id === id ? graphLinkComposerHtml(node) : '<div><button type="button" class="gc-link" data-gc-linker="' + escapeAttr(id) + '">+ Add a link</button></div>') : "";
+        return '<div class="gc-sec" data-gc-section="links"><h3>Links <span>' + own.length + '</span></h3>' +
+          (own.length ? list(outs, name + " →") + list(ins, "→ " + name) : '<p class="gc-why">No link of its own: what holds it says enough.</p>') +
+          (more ? '<div><button type="button" class="gc-link" data-gc-links-all>Show ' + more + ' more</button></div>' : "") + composer + '</div>';
+      }
+
+      function graphLinkComposerHtml(node) {
+        const query = String(graphLinkComposer.q || "").trim().toLowerCase();
+        const options = query ? (state.graph?.nodes || []).filter((candidate) => candidate.id !== node.id && entityRefForNode(candidate) && String(candidate.label || "").toLowerCase().includes(query))
+          .sort((left, right) => String(left.label || "").localeCompare(String(right.label || ""))).slice(0, 10) : [];
+        return '<div class="gc-pick"><div class="gc-rel-line"><span class="gc-tag">' + escapeHtml(compactLabel(containmentLabel(node.id), 26)) + '</span>' + relationTypeSelectHtml(graphLinkComposer.type || "related_to", 'data-gc-link-type aria-label="Type of the new link"') + '<span class="gc-tag">…</span></div>' +
+          '<input class="control" type="search" data-gc-link-query value="' + escapeAttr(graphLinkComposer.q || "") + '" placeholder="Search the entity to link…" aria-label="Find the entity to link">' +
+          '<div class="gc-options">' + (options.map((candidate) => '<button type="button" class="gc-option" data-gc-addlink="' + escapeAttr(candidate.id) + '">' + graphTypeIcon(graphViewType(candidate)) + '<span>' + escapeHtml(candidate.label || candidate.id) + '</span><span class="gc-path">' + escapeHtml(typeLabel(graphViewType(candidate)) + " · " + containmentPathText(candidate.id)) + '</span></button>').join("") || '<p class="gc-why">' + (query ? "Nothing matches." : "Type a name to find the entity.") + '</p>') + '</div>' +
+          '<div><button type="button" class="gc-link" data-gc-linker-close>Cancel</button></div></div>';
       }
 
       function graphSideNodeHtml(node) {
@@ -3276,7 +3554,8 @@ ${VITAMIN_PLAY_TOKENS}
           (list.length > 8 ? '<span class="gc-tag">+' + (list.length - 8) + '</span>' : "") + '</div></div>').join("");
         const parentRows = parents.map((parent) => {
           const payload = graphRelationDeletePayload(ix.edgeOf.get(parent + ">" + id));
-          const remove = parents.length > 1 ? '<button type="button" class="gc-x" data-gc-unparent="' + escapeAttr(parent) + '"' + (payload ? ' title="No longer inside ' + escapeAttr(containmentLabel(parent)) + '" aria-label="No longer inside ' + escapeAttr(containmentLabel(parent)) + '"' : ' disabled title="Set in the organisation settings"') + '>×</button>' : "";
+          // The last holder can go too: the entity then waits in To sort.
+          const remove = payload || parents.length > 1 ? '<button type="button" class="gc-x" data-gc-unparent="' + escapeAttr(parent) + '"' + (payload ? ' title="No longer inside ' + escapeAttr(containmentLabel(parent)) + (parents.length > 1 ? "" : ": it goes to To sort") + '" aria-label="No longer inside ' + escapeAttr(containmentLabel(parent)) + '"' : ' disabled title="Set in the organisation settings"') + '>×</button>' : "";
           return '<div class="gc-row"><div><button type="button" class="gc-link" data-gc-reveal="' + escapeAttr(parent) + '">' + escapeHtml(containmentLabel(parent)) + '</button><span class="gc-path">' + escapeHtml(containmentPathText(parent)) + (parent === container ? " · this level" : "") + '</span></div>' + remove + '</div>';
         }).join("");
         const canAdd = !virtual && Boolean(graphContainment.PARENT_KINDS[type]) && Boolean(entityRefForNode(node));
@@ -3290,7 +3569,7 @@ ${VITAMIN_PLAY_TOKENS}
           (virtual ? "" : '<div class="gc-sec"><h3>Inside <span>' + parents.length + '</span></h3><div class="gc-group">' + (orphan ? '<p class="gc-why">No holder yet: it waits in To sort.</p>' : parentRows || '<p class="gc-why">Top level</p>') + '</div>' +
             (canAdd ? (graphParentPicker?.id === id ? graphParentPickerHtml(node) : '<div><button type="button" class="gc-link" data-gc-picker="' + escapeAttr(id) + '">+ Also inside…</button></div>') : "") + '</div>') +
           (kids.length ? '<div class="gc-sec"><h3>Contains <span>' + kids.length + '</span></h3>' + contains + '</div>' : "") +
-          (virtual ? "" : '<div class="gc-sec"><h3>Links <span>' + own.length + '</span></h3>' + (own.slice(0, 24).map((edge) => gcLinkLine(edge, id)).join("") || '<p class="gc-why">No link of its own: what holds it says enough.</p>') + '</div>') +
+          (virtual ? "" : gcLinksSection(node, own)) +
           (carried.length ? '<div class="gc-sec"><h3>Carried for what is inside <span>' + carried.length + '</span></h3>' + carried.slice(0, 12).map((edge) => '<div class="gc-row"><div><span>' + escapeHtml(containmentLabel(edge.source)) + ' <span class="gc-tag">' + escapeHtml(String(edge.predicate || "").replace(/_/g, " ")) + '</span> ' + escapeHtml(containmentLabel(edge.target)) + '</span></div></div>').join("") + '</div>' : "");
       }
 
@@ -3312,7 +3591,7 @@ ${VITAMIN_PLAY_TOKENS}
         return '<div class="gc-top"><div class="gc-head">' + gcKind(graphViewType(node)) + '<button type="button" class="gc-x" data-gc-close aria-label="Close">✕</button></div><h2>' + escapeHtml(containmentLabel(id)) + '</h2>' +
           '<p class="gc-why">Outside <b>' + escapeHtml(containmentLabel(view.container)) + '</b>, in ' + escapeHtml(containmentPathText(id)) + '. Shown because something at this level links to it.</p>' +
           '<div class="gc-actions"><button type="button" class="gc-btn primary" data-gc-reveal="' + escapeAttr(id) + '">Go there</button><button type="button" class="gc-btn" data-gc-card="' + escapeAttr(id) + '">Open the card</button></div></div>' +
-          '<div class="gc-sec"><h3>Links <span>' + own.length + '</span></h3>' + own.slice(0, 24).map((edge) => gcLinkLine(edge, id)).join("") + '</div>';
+          gcLinksSection(node, own);
       }
 
       function graphSideLineHtml(edgeId) {
@@ -3323,10 +3602,33 @@ ${VITAMIN_PLAY_TOKENS}
         if (edge.provider === "containment") {
           return '<div class="gc-top"><div class="gc-head"><span class="gc-kind">Inside</span>' + close + '</div><h2>' + escapeHtml(containmentLabel(edge.target)) + '</h2><p class="gc-why">is inside ' + (edge.meta?.via || []).map((id) => "<b>" + escapeHtml(containmentLabel(id)) + "</b>").join(" and ") + ((edge.meta?.via || [])[0] !== edge.source ? ", which you see here as <b>" + escapeHtml(containmentLabel(edge.source)) + "</b>" : "") + '.</p></div>';
         }
-        const links = edge.meta?.links || [edge];
-        return '<div class="gc-top"><div class="gc-head"><span class="gc-kind">' + links.length + (links.length === 1 ? " link" : " links in one line") + '</span>' + close + '</div><h2>' + escapeHtml(containmentLabel(edge.source)) + ' — ' + escapeHtml(containmentLabel(edge.target)) + '</h2>' +
-          '<p class="gc-why">The line joins what you can see; each link is stored once, on the entities that really carry it.</p></div>' +
-          '<div class="gc-sec"><h3>Links</h3>' + links.map((link) => '<div class="gc-row"><div><span><button type="button" class="gc-link" data-gc-reveal="' + escapeAttr(link.source) + '">' + escapeHtml(containmentLabel(link.source)) + '</button> <span class="gc-tag">' + escapeHtml(String(link.predicate || link.label || "").replace(/_/g, " ")) + '</span> <button type="button" class="gc-link" data-gc-reveal="' + escapeAttr(link.target) + '">' + escapeHtml(containmentLabel(link.target)) + '</button></span><span class="gc-path">' + escapeHtml(containmentPathText(link.source)) + '</span></div></div>').join("") + '</div>';
+        const all = (edge.meta?.links || [edge]).map((link) => graphOriginalEdge(link.id) || link);
+        const counts = new Map();
+        for (const link of all) counts.set(graphRelationType(link), (counts.get(graphRelationType(link)) || 0) + 1);
+        const only = graphSideSelection?.relType && counts.has(graphSideSelection.relType) ? graphSideSelection.relType : "";
+        // Same order as the chips: the most frequent type first, then by name.
+        const links = all.filter((link) => !only || graphRelationType(link) === only)
+          .sort((left, right) => (counts.get(graphRelationType(right)) - counts.get(graphRelationType(left))) || graphRelationType(left).localeCompare(graphRelationType(right)) || containmentLabel(left.source).localeCompare(containmentLabel(right.source)));
+        const chips = counts.size > 1 ? '<div class="gc-types">' + [...counts.entries()].sort((left, right) => right[1] - left[1]).map(([type, count]) => '<button type="button" class="gc-type" data-gc-reltype-only="' + escapeAttr(type) + '" aria-pressed="' + (only === type) + '" title="' + (only === type ? "Show every link" : "Show only these links") + '">' + escapeHtml(type.replace(/_/g, " ")) + '<b>' + count + '</b></button>').join("") + '</div>' : "";
+        const ends = [edge.source, edge.target];
+        return '<div class="gc-top"><div class="gc-head"><span class="gc-kind">' + (all.length === 1 ? "1 link" : all.length + " links in one line") + '</span>' + close + '</div>' +
+          '<div class="gc-ends">' + gcEndChip(edge.source) + '<span class="gc-ends-bar" aria-hidden="true"></span>' + gcEndChip(edge.target) + '</div>' + chips +
+          '<p class="gc-why">' + (all.length > 1 ? "The highlighted line joins what you can see. " : "") + 'Each link is stored once, on the entities that really carry it: change its type or delete it here.</p></div>' +
+          '<div class="gc-sec"><div class="gc-cards">' + links.map((link) => gcLineLinkCard(link, ends)).join("") + '</div>' +
+          (all.length === 1 && graphRelationDeletePayload(all[0])?.relationId ? '<div class="gc-actions"><button type="button" class="gc-btn" data-gc-relcard="' + escapeAttr(String(all[0].id)) + '">Edit its ends or note</button></div>' : "") + '</div>';
+      }
+
+      function gcEndChip(id) {
+        const node = containmentIndex().nodes.get(id);
+        return '<button type="button" class="gc-end" data-gc-select="' + escapeAttr(id) + '" title="' + escapeAttr(containmentLabel(id)) + '">' + graphTypeIcon(node ? graphViewType(node) : "group") + '<span>' + escapeHtml(containmentLabel(id)) + '</span></button>';
+      }
+
+      // One link of a line, as a sentence: who carries it, its type (editable), the other end; then where folded ends live.
+      function gcLineLinkCard(link, ends) {
+        const folded = [link.source, link.target].filter((id) => !ends.includes(id));
+        const where = folded.map((id) => '<span class="gc-path">' + (folded.length > 1 ? escapeHtml(compactLabel(containmentLabel(id), 22)) + ": " : "") + escapeHtml(containmentPathText(id)) + '</span>').join("");
+        return '<div class="gc-card"><div class="gc-card-head">' + gcEntityButton(link.source) + gcUnlinkButton(link) + '</div>' +
+          '<div class="gc-rel-line">' + gcRelControl(link) + '<span class="gc-arrow" aria-hidden="true">→</span>' + gcEntityButton(link.target) + '</div>' + where + '</div>';
       }
 
       function graphSideLevelHtml() {
@@ -3383,10 +3685,29 @@ ${VITAMIN_PLAY_TOKENS}
         });
         const side = document.querySelector("#graphSidePanel");
         side?.addEventListener("input", (event) => {
+          if (event.target.matches?.("[data-gc-link-query]") && graphLinkComposer) {
+            graphLinkComposer.q = event.target.value;
+            graphLinkComposer.focus = true;
+            renderGraphContainmentChrome();
+            return;
+          }
           if (!event.target.matches?.("[data-gc-pick-query]") || !graphParentPicker) return;
           graphParentPicker.q = event.target.value;
           graphParentPicker.focus = true;
           renderGraphContainmentChrome();
+        });
+        // Changing a link's type keeps its note and evidence: the relation is rewritten with the new type.
+        side?.addEventListener("change", (event) => {
+          const select = event.target;
+          if (select.matches?.("[data-gc-link-type]")) { if (graphLinkComposer) graphLinkComposer.type = select.value; return; }
+          if (!select.matches?.("[data-gc-reltype]")) return;
+          const edge = graphOriginalEdge(select.dataset.gcReltype);
+          const payload = graphRelationDeletePayload(edge);
+          const sourceNode = edge && graphNodeForEndpoint(edge.source), targetNode = edge && graphNodeForEndpoint(edge.target);
+          const source = sourceNode && entityRefForNode(sourceNode), target = targetNode && entityRefForNode(targetNode);
+          if (!payload?.relationId || !source || !target || select.value === graphRelationType(edge)) return;
+          select.disabled = true;
+          vscode?.postMessage({ type: "updateGraphRelation", relationId: payload.relationId, originalSource: source, originalTarget: target, originalRelationType: graphRelationType(edge), source, target, relationType: select.value, description: String(edge.meta?.description || ""), capturedFrom: Array.isArray(edge.meta?.capturedFrom) ? edge.meta.capturedFrom : [] });
         });
         side?.addEventListener("click", (event) => {
           const target = event.target.closest("button");
@@ -3403,6 +3724,22 @@ ${VITAMIN_PLAY_TOKENS}
           else if (data.gcPin) { graphPinnedOut.has(data.gcPin) ? graphPinnedOut.delete(data.gcPin) : graphPinnedOut.add(data.gcPin); scheduleGraphFiltersSave(); renderGraph(); }
           else if (data.gcPicker) { graphParentPicker = { id: data.gcPicker, q: "", focus: true }; renderGraphContainmentChrome(); }
           else if ("gcPickerClose" in data) { graphParentPicker = undefined; renderGraphContainmentChrome(); }
+          else if (data.gcLinker) { graphLinkComposer = { id: data.gcLinker, q: "", type: "related_to", focus: true }; graphParentPicker = undefined; renderGraphContainmentChrome(); }
+          else if ("gcLinkerClose" in data) { graphLinkComposer = undefined; renderGraphContainmentChrome(); }
+          else if (data.gcRelcard) { const edge = graphOriginalEdge(data.gcRelcard); if (edge) selectRelation(edge); }
+          else if ("gcLinksAll" in data) { graphSideSelection = { ...(graphSideSelection || {}), allLinks: true }; renderGraphContainmentChrome(); }
+          else if (data.gcReltypeOnly) { graphSideSelection = { ...(graphSideSelection || {}), relType: graphSideSelection?.relType === data.gcReltypeOnly ? undefined : data.gcReltypeOnly }; renderGraphContainmentChrome(); }
+          else if (data.gcAddlink && graphLinkComposer) {
+            const from = ix.nodes.get(graphLinkComposer.id), to = ix.nodes.get(data.gcAddlink);
+            const source = from && entityRefForNode(from), relationTarget = to && entityRefForNode(to);
+            if (source && relationTarget && source !== relationTarget) vscode?.postMessage({ type: "createRelation", source, target: relationTarget, relationType: graphLinkComposer.type || "related_to", description: "" });
+            graphLinkComposer = undefined;
+            renderGraphContainmentChrome();
+          } else if (data.gcUnlink) {
+            const edge = graphOriginalEdge(data.gcUnlink);
+            const payload = graphRelationDeletePayload(edge);
+            if (payload) vscode?.postMessage({ type: "deleteGraphRelation", label: containmentLabel(edge.source) + " " + graphRelationType(edge).replace(/_/g, " ") + " " + containmentLabel(edge.target), ...payload });
+          }
           else if (data.gcAddparent && graphParentPicker) {
             const child = ix.nodes.get(graphParentPicker.id), parent = ix.nodes.get(data.gcAddparent);
             const source = child && entityRefForNode(child), relationTarget = parent && entityRefForNode(parent);
@@ -3440,6 +3777,9 @@ ${VITAMIN_PLAY_TOKENS}
       function renderGraph() {
         renderGraphViewControls();
         memoryExplorer?.render();
+        // The Filters column follows the layout: the list hides what only the graph uses.
+        const filterPanel = document.querySelector("#graphFilterPanel");
+        if (graphFilterPanelOpen && filterPanel && filterPanel.dataset.mode && filterPanel.dataset.mode !== (memoryExplorer?.isList() ? "list" : "graph")) renderGraphFilterPanel();
         if (memoryExplorer?.isList()) { renderGraphContainmentChrome(); return; }
         // Containment shows one level at a time; without it, the explicit folds and type groups apply.
         const containment = graphContainmentActive();
@@ -3745,7 +4085,7 @@ ${VITAMIN_PLAY_TOKENS}
           graphViewer = window.OneAgentGraphViewer.create(host, {
             // With containment a click shows the entity in the right column; "Open the card" opens its card.
             onNodeClick: (node) => (graphContainmentActive() && graphSelectionMode !== "context" ? selectGraphSide({ node: node.id }) : selectNode(node)),
-            onLinkClick: (edge) => (graphContainmentActive() && (edge.meta?.links || edge.provider === "containment") ? selectGraphSide({ line: edge.id }) : selectRelation(edge)),
+            onLinkClick: (edge) => (graphContainmentActive() ? selectGraphSide({ line: edge.id }) : selectRelation(edge)),
             onNodeContextMenu: (node, event) => showGraphContextMenu(node, event),
             onLinkContextMenu: (edge, event) => showGraphRelationContextMenu(edge, event),
             onBackgroundClick: () => {
@@ -3788,6 +4128,9 @@ ${VITAMIN_PLAY_TOKENS}
         }, {
           mode: "2d",
           selectedNodeId,
+          // The line open in the right column stays highlighted, so you know which one you clicked.
+          selectedLinkId: graphContainmentActive() ? graphSideSelection?.line : undefined,
+          selectionColor: window.vitaminPlay?.tokenColor?.("--vp-semantic-color-content-brand") || undefined,
           colors,
           theme: (THEMES[cockpitTheme] || THEMES.light).mode
         });
@@ -3955,7 +4298,7 @@ ${VITAMIN_PLAY_TOKENS}
         event?.preventDefault?.();
         event?.stopPropagation?.();
         if (!node) return;
-        selectedNodeId = node.id;
+        if (!graphContainmentActive()) selectedNodeId = node.id;
         const menu = document.querySelector("#graphContextMenu");
         if (node.ghost) {
           const reason = lastGraphVisibility.hidden.get(node.id);
@@ -3990,9 +4333,16 @@ ${VITAMIN_PLAY_TOKENS}
         const inContext = contextRef ? isNodeInContextScope(node) : false;
         const virtualTypeGroup = isVirtualTypeGroup(node);
         const viewType = graphViewType(node);
+        // With containment, links are edited in the right column and grouping does not apply.
+        const contained = graphContainmentActive() && !node.containment?.outside;
+        const canEnter = contained && containmentIndex().kidsOf(node.id).length > 0;
         const localTypeGrouped = graphCollapsedTypeGroups.has(typeGroupKey(viewType)) || (graphGroupMode !== "none" && GRAPH_GROUPABLE_TYPES.has(viewType) && !graphExpandedTypeGroups.has(typeGroupKey(viewType)));
         menu.innerHTML =
           '<div class="graph-menu-title">' + escapeHtml(compactLabel(node.label || node.name || node.id, 26)) + '</div>' +
+          (contextRef && !virtualTypeGroup ? '<button type="button" class="graph-menu-item" data-graph-menu="links">Edit links…</button>' : "") +
+          (contained && canEnter ? '<button type="button" class="graph-menu-item" data-graph-menu="enter">Go inside</button>' : "") +
+          (contextRef && !virtualTypeGroup ? '<button type="button" class="graph-menu-item" data-graph-menu="card">Open the card</button>' : "") +
+          (contextRef && !virtualTypeGroup ? '<div class="graph-menu-sep" role="separator"></div>' : "") +
           (virtualTypeGroup ? "" : '<button type="button" class="graph-menu-item" data-graph-menu="focus"' + (isFocused ? " disabled" : "") + '>' + (isFocused ? "Current focus" : "Set as focus") + '</button>') +
           (!virtualTypeGroup && focusedNodeId ? '<button type="button" class="graph-menu-item" data-graph-menu="clear">Clear focus</button>' : "") +
           (contextRef && !virtualTypeGroup ? '<button type="button" class="graph-menu-item" data-graph-menu="perimeter" title="Everything filed under this entity, at any depth, and what is directly attached to it">Show the perimeter</button>' : "") +
@@ -4002,10 +4352,10 @@ ${VITAMIN_PLAY_TOKENS}
           (contextRef ? '<button type="button" class="graph-menu-item" data-graph-menu="context-exclude">Exclude from context</button>' : "") +
           (virtualTypeGroup ? '<button type="button" class="graph-menu-item" data-graph-menu="expand-type-group">Expand ' + escapeHtml(typeLabel(node.meta?.groupType)) + '</button>' : "") +
           (virtualTypeGroup && Array.isArray(node.meta?.memberRefs) && node.meta.memberRefs.length ? '<button type="button" class="graph-menu-item" data-graph-menu="context-group">Add group to context</button>' : "") +
-          (!virtualTypeGroup && GRAPH_GROUPABLE_TYPES.has(viewType)
+          (!virtualTypeGroup && !contained && GRAPH_GROUPABLE_TYPES.has(viewType)
             ? '<button type="button" class="graph-menu-item" data-graph-menu="' + (localTypeGrouped ? "expand-similar" : "group-similar") + '">' + (localTypeGrouped ? "Keep " + escapeHtml(typeLabel(viewType)) + " expanded" : "Group visible " + escapeHtml(typeLabel(viewType))) + '</button>'
             : "") +
-          (isCollapsedGroupNode(node.id)
+          (contained ? "" : isCollapsedGroupNode(node.id)
             ? '<button type="button" class="graph-menu-item" data-graph-menu="expand-group">Expand group (' + (node.foldedCount || graphGroupChildCount(node.id)) + ')</button>'
             : graphGroupChildCount(node.id) > 0
               ? '<button type="button" class="graph-menu-item" data-graph-menu="collapse-group">Collapse group (' + graphGroupChildCount(node.id) + ')</button>'
@@ -4015,6 +4365,23 @@ ${VITAMIN_PLAY_TOKENS}
           (!virtualTypeGroup ? '<button type="button" class="graph-menu-item" data-graph-menu="show-type">Show all ' + escapeHtml(typeLabel(viewType)) + '</button>' : "") +
           (contextRef ? '<button type="button" class="graph-menu-item danger" data-graph-menu="delete-entity">Delete entity</button>' : "") +
           (!virtualTypeGroup && node.path ? '<button type="button" class="graph-menu-item" data-graph-menu="open">Open source</button>' : "");
+        menu.querySelector('[data-graph-menu="links"]')?.addEventListener("click", () => {
+          closeGraphContextMenu();
+          if (graphContainmentActive()) {
+            graphSideScrollTo = "links";
+            selectGraphSide({ node: node.id });
+          } else {
+            selectNode(node);
+          }
+        });
+        menu.querySelector('[data-graph-menu="enter"]')?.addEventListener("click", () => {
+          closeGraphContextMenu();
+          enterGraphLevel(node.id);
+        });
+        menu.querySelector('[data-graph-menu="card"]')?.addEventListener("click", () => {
+          closeGraphContextMenu();
+          selectNode(node);
+        });
         menu.querySelector('[data-graph-menu="focus"]')?.addEventListener("click", () => setGraphFocusNode(node));
         menu.querySelector('[data-graph-menu="clear"]')?.addEventListener("click", clearGraphFocus);
         menu.querySelector('[data-graph-menu="perimeter"]')?.addEventListener("click", () => {
@@ -4086,12 +4453,12 @@ ${VITAMIN_PLAY_TOKENS}
           closeGraphContextMenu();
           vscode?.postMessage({ type: "openFile", path: node.path });
         });
+        // The menu alone: the card opens from "Open the card", never behind the menu.
         menu.hidden = false;
-        const x = Math.max(8, Math.min((event?.clientX || 120), window.innerWidth - 214));
-        const y = Math.max(8, Math.min((event?.clientY || 120), window.innerHeight - 156));
+        const x = Math.max(8, Math.min((event?.clientX || 120), window.innerWidth - (menu.offsetWidth || 198) - 8));
+        const y = Math.max(8, Math.min((event?.clientY || 120), window.innerHeight - (menu.offsetHeight || 156) - 8));
         menu.style.left = x + "px";
         menu.style.top = y + "px";
-        selectNode(node);
       }
 
       function showGraphRelationContextMenu(edge, event) {
@@ -6365,19 +6732,22 @@ ${VITAMIN_PLAY_TOKENS}
           containmentSwitch("group", graphContainmentGroup, "Group lines", "Links between the same two entities become one line with their number.") +
           '<p class="filter-preset-help">A hidden type is see-through: what it holds moves up. With <strong>Products only</strong>, the products come straight to the top level.</p></div>';
         const sourceCount = counts.get("source") || 0;
+        // The list uses the types, products and Me; folding, relations and the focus window are the graph's.
+        const listMode = Boolean(memoryExplorer?.isList?.());
         const sourcesSection = sourceCount ? '<div class="filter-containment"><strong>Sources &amp; captures</strong>' +
           containmentSwitch("sources", graphShowSources, "Show sources and captures (" + sourceCount + ")", "Hidden by default: entities come from them, and each card lists its own. All and Hide all leave them as they are.") + '</div>' : "";
         const body = valuesType ? renderGraphFilterValuesPage(valuesType)
           : query ? renderGraphFilterSearchResults(types, counts, query)
-          : '<div class="filter-presets">' + presetButtons + '</div>' + presetHelp + (groups || '<p class="filter-empty">No node in this graph.</p>') + sourcesSection + containmentSection + advanced;
+          : '<div class="filter-presets">' + presetButtons + '</div>' + presetHelp + (groups || '<p class="filter-empty">No node in this graph.</p>') + (listMode ? '<p class="filter-preset-help">In the list, documents, notes, sources and captures always show: narrow them with the Type column.</p>' : sourcesSection + containmentSection + advanced);
         const shown = lastGraphVisibility?.shown;
         const searchFocused = document.activeElement?.id === "graphFilterSearch";
         const caret = searchFocused ? document.activeElement.selectionStart : null;
+        panel.dataset.mode = listMode ? "list" : "graph";
         panel.innerHTML =
           '<div class="filter-drawer-head"><strong>Filters</strong><button type="button" class="filter-link" data-filter-toggle-all>' + (anyOn ? "Hide all" : "Show all again") + '</button><button type="button" class="filter-close" data-filter-close aria-label="Close the filters">✕</button></div>' +
           (valuesType ? "" : '<div class="filter-drawer-search"><input class="control" type="search" id="graphFilterSearch" placeholder="Filter: organization, person, OneFF…" value="' + escapeAttr(graphFilterQuery) + '" aria-label="Filter groups, types and values" autocomplete="off"></div>') +
           '<div class="filter-drawer-body">' + body + '</div>' +
-          '<div class="filter-drawer-foot"><span>' + (typeof shown === "number" ? shown + (shown === 1 ? " node shown" : " nodes shown") : "") + '</span><button type="button" class="primary filter-apply" data-filter-close>See the graph</button></div>';
+          '<div class="filter-drawer-foot"><span>' + (listMode ? "The list follows these filters" : typeof shown === "number" ? shown + (shown === 1 ? " node shown" : " nodes shown") : "") + '</span><button type="button" class="primary filter-apply" data-filter-close>' + (listMode ? "Done" : "See the graph") + '</button></div>';
         if (searchFocused) { const field = panel.querySelector("#graphFilterSearch"); field?.focus(); if (caret !== null) field?.setSelectionRange(caret, caret); }
         bindGraphFilterDrawer(panel, types);
         renderGraphContainmentChrome();
@@ -6474,6 +6844,8 @@ ${VITAMIN_PLAY_TOKENS}
       function toggleGraphFilterPanel(open = !graphFilterPanelOpen) {
         graphFilterPanelOpen = open;
         renderGraphFilterPanel();
+        // The list keeps the Filters column beside it, like the graph.
+        document.querySelector('[data-panel="map"]')?.classList.toggle("memory-filters-open", Boolean(memoryExplorer?.isList?.()) && open);
         memoryExplorer?.syncFilterToggle?.();
         scheduleGraphFiltersSave();
       }
@@ -7735,110 +8107,6 @@ ${VITAMIN_PLAY_TOKENS}
         return Array.from(options.values()).sort((left, right) => left.label.localeCompare(right.label));
       }
 
-      function matchesTaskEntityFilter(task) {
-        if (!taskEntityFilterRefs.size) return true;
-        const refs = taskEntityRefs(task);
-        return refs.some((ref) => taskEntityFilterRefs.has(ref));
-      }
-
-      function pruneTaskEntityFilters(options) {
-        const validRefs = new Set(options.map((option) => option.ref));
-        for (const ref of Array.from(taskEntityFilterRefs)) {
-          if (!validRefs.has(ref)) taskEntityFilterRefs.delete(ref);
-        }
-      }
-
-      function taskEntityFilterLabel(options) {
-        if (!taskEntityFilterRefs.size) return "All linked entities";
-        if (taskEntityFilterRefs.size === 1) {
-          const ref = Array.from(taskEntityFilterRefs)[0];
-          return options.find((option) => option.ref === ref)?.label || taskEntityLabel(ref);
-        }
-        return taskEntityFilterRefs.size + " linked entities";
-      }
-
-      function renderTaskEntityFilter(options) {
-        return '<div class="task-entity-filter' + (taskEntityFilterOpen ? " open" : "") + '" id="taskEntityFilter">' +
-          '<button class="control task-entity-filter-toggle" id="taskEntityFilterToggle" title="Filter by linked entities">' + escapeHtml(taskEntityFilterLabel(options)) + '</button>' +
-          '<div class="task-entity-filter-panel">' +
-          '<div class="task-entity-filter-actions"><button data-task-entity-filter-action="all">All linked</button><button data-task-entity-filter-action="close">Close</button></div>' +
-          (options.length ? options.map((option) =>
-            '<label class="task-entity-filter-option"><input type="checkbox" data-task-entity-filter-value="' + escapeAttr(option.ref) + '"' + (taskEntityFilterRefs.has(option.ref) ? " checked" : "") + '><span>' + escapeHtml(option.label) + '</span><small>' + escapeHtml(option.count) + '</small></label>'
-          ).join("") : '<p class="task-entity-filter-empty">No linked entities yet.</p>') +
-          '</div></div>';
-      }
-
-      function bindTaskEntityFilter(options) {
-        document.querySelector("#taskEntityFilterToggle")?.addEventListener("click", () => {
-          taskEntityFilterOpen = !taskEntityFilterOpen;
-          renderTasks();
-        });
-        document.querySelectorAll("[data-task-entity-filter-action]").forEach((button) => {
-          button.addEventListener("click", () => {
-            if (button.dataset.taskEntityFilterAction === "all") {
-              taskEntityFilterRefs.clear();
-              taskEntityFilterOpen = true;
-            }
-            if (button.dataset.taskEntityFilterAction === "close") {
-              taskEntityFilterOpen = false;
-            }
-            renderTasks();
-            renderTaskDetail();
-          });
-        });
-        document.querySelectorAll("[data-task-entity-filter-value]").forEach((input) => {
-          input.addEventListener("change", () => {
-            const ref = input.dataset.taskEntityFilterValue;
-            if (!ref) return;
-            if (input.checked) {
-              taskEntityFilterRefs.add(ref);
-            } else {
-              taskEntityFilterRefs.delete(ref);
-            }
-            pruneTaskEntityFilters(options);
-            taskEntityFilterOpen = true;
-            renderTasks();
-            renderTaskDetail();
-          });
-        });
-      }
-
-      function groupTasks(tasks, mode) {
-        const groups = new Map();
-        for (const task of tasks || []) {
-          const keys = taskGroupKeys(task, mode);
-          for (const key of keys.length ? keys : ["none:none"]) {
-            if (!groups.has(key)) {
-              groups.set(key, {
-                key,
-                label: taskEntityLabel(key),
-                tasks: []
-              });
-            }
-            groups.get(key).tasks.push(task);
-          }
-        }
-        return Array.from(groups.values()).sort((left, right) => {
-          if (left.key === "none:none") return 1;
-          if (right.key === "none:none") return -1;
-          return left.label.localeCompare(right.label);
-        });
-      }
-
-      function taskGroupKeys(task, mode) {
-        const refs = taskEntityRefs(task);
-        if (mode === "product") {
-          return refs.filter((ref) => ref.startsWith("product:"));
-        }
-        if (mode === "entity") {
-          return refs;
-        }
-        if (mode === "entityType") {
-          return Array.from(new Set(refs.map((ref) => ref.split(":")[0] + ":*")));
-        }
-        return [];
-      }
-
       function taskEntityRefs(task) {
         const refs = [];
         addTaskEntityRef(refs, "product", task.productId);
@@ -7892,189 +8160,178 @@ ${VITAMIN_PLAY_TOKENS}
         return links;
       }
 
+      // Tasks on the shared board (board-view.js): status, due date, priority or what they are linked to
+      // as columns, rows by product, and a task done in one click.
       function renderTasks() {
-        const lanes = ["pending", "open", "in_progress", "blocked", "ready", "done"];
+        const root = document.querySelector("#tasks");
+        if (!root) return;
         const allTasks = state.tasks || [];
-        const entityOptions = taskEntityOptions(allTasks);
-        pruneTaskEntityFilters(entityOptions);
-        const tasks = allTasks.filter(matchesTaskEntityFilter);
-        const controls = '<div class="task-view-controls">' +
-          '<select class="control" id="taskGroupMode" title="Group tasks"><option value="status"' + (taskGroupMode === "status" ? " selected" : "") + '>Group: Status</option><option value="product"' + (taskGroupMode === "product" ? " selected" : "") + '>Group: Product</option><option value="entity"' + (taskGroupMode === "entity" ? " selected" : "") + '>Group: Linked entity</option><option value="entityType"' + (taskGroupMode === "entityType" ? " selected" : "") + '>Group: Entity type</option></select>' +
-          renderTaskEntityFilter(entityOptions) +
-          '<button class="action" id="addTask">Add task</button><span class="chip">' + tasks.length + '/' + allTasks.length + ' items</span></div>';
-        document.querySelector("#tasks").innerHTML = '<div class="title-row"><div><h1>Tasks</h1><p>Filter by linked entity or group tasks into alternate views.</p></div>' + controls + '</div>' + renderTaskBoard(tasks, lanes);
-        document.querySelector("#taskGroupMode").addEventListener("change", (event) => {
-          taskGroupMode = event.target.value || "status";
-          renderTasks();
-        });
-        bindTaskEntityFilter(entityOptions);
-        document.querySelector("#addTask").addEventListener("click", () => {
-          openTaskDetail("__new__");
-        });
-        bindTaskBoardInteractions();
+        const tasks = tasksBoard.apply(allTasks);
+        const scrollLeft = root.querySelector(".bv-scroll")?.scrollLeft || 0;
+        root.innerHTML = '<div class="title-row"><div><h1>Tasks</h1><p>What you have to do, from every work item, product and note.</p></div></div>' +
+          '<div class="bv-bar">' + tasksBoard.controlsHtml(allTasks, tasksBoard.searchHtml("Search tasks…") + tasksBoard.filtersHtml(allTasks)) +
+          '<button type="button" class="action primary bv-new" id="addTask">+ Add task</button></div>' +
+          tasksBoard.boardHtml(tasks);
+        const scroller = root.querySelector(".bv-scroll");
+        if (scroller) scroller.scrollLeft = scrollLeft;
+        root.querySelector("#addTask").addEventListener("click", () => openTaskDetail("__new__"));
+        tasksBoard.bind(root);
       }
 
-      function renderTaskBoard(tasks, lanes) {
-        if (taskGroupMode === "product") {
-          return '<div class="task-groups">' + groupTasks(tasks, "product").map((group) =>
-            '<section class="task-group"><h2>' + escapeHtml(group.label) + '<span>' + group.tasks.length + ' tasks</span></h2><div class="columns">' + lanes.map((lane) => {
-              const laneTasks = group.tasks.filter((task) => normalizeTaskStatus(task.status) === lane);
-              return renderTaskLane(lane, laneTasks);
-            }).join("") + '</div></section>'
-          ).join("") + '</div>';
-        }
-        if (taskGroupMode === "entity" || taskGroupMode === "entityType") {
-          return '<div class="task-groups">' + groupTasks(tasks, taskGroupMode).map((group) =>
-            '<section class="task-group"><h2>' + escapeHtml(group.label) + '<span>' + group.tasks.length + ' tasks</span></h2><div class="columns">' + lanes.map((lane) => {
-              const laneTasks = group.tasks.filter((task) => normalizeTaskStatus(task.status) === lane);
-              return renderTaskLane(lane, laneTasks);
-            }).join("") + '</div></section>'
-          ).join("") + '</div>';
-        }
-        return '<div class="columns">' + lanes.map((lane) => {
-          const laneTasks = tasks.filter((task) => normalizeTaskStatus(task.status) === lane);
-          return renderTaskLane(lane, laneTasks);
-        }).join("") + '</div>';
+      function taskPriority(task) {
+        return ["critical", "high", "medium", "low"].includes(task.priority) ? task.priority : "medium";
+      }
+      function localDay(date) {
+        return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
+      }
+      function dayOffset(days) {
+        const date = new Date();
+        date.setDate(date.getDate() + days);
+        return localDay(date);
+      }
+      // Today, this week (to Sunday), next week, later; done tasks have no due column.
+      function taskDueBucket(task) {
+        if (normalizeTaskStatus(task.status) === "done") return undefined;
+        const n = tasksBoard.daysFromToday(task.deadline);
+        if (n === undefined) return "none";
+        const toSunday = (7 - new Date().getDay()) % 7;
+        return n < 0 ? "late" : n === 0 ? "today" : n <= toSunday ? "week" : n <= toSunday + 7 ? "next" : "later";
+      }
+      function taskMainRef(task) {
+        const refs = taskEntityRefs(task);
+        return refs.find((ref) => !ref.startsWith("source:")) || refs[0];
+      }
+      function taskProductRef(task) {
+        return taskEntityRefs(task).find((ref) => ref.startsWith("product:"));
+      }
+      function taskEntityName(ref) {
+        if (!ref) return "";
+        const [kind, ...rest] = ref.split(":");
+        const id = rest.join(":");
+        const entity = (state.entities || []).find((candidate) => candidate.kind === kind && candidate.id === id);
+        if (entity) return entity.label || entity.id;
+        const graphNode = (state.graph?.nodes || []).find((node) => entityRefForNode(node) === ref || node.id === ref);
+        return graphNode?.label || id;
+      }
+      function taskEntityPill(ref) {
+        const kind = ref.split(":")[0];
+        return '<span class="bv-ent" title="' + escapeAttr(kind.replace(/_/g, " ")) + '">' + graphTypeIcon(graphViewTypeForType(kind)) + '<span>' + escapeHtml(taskEntityName(ref)) + '</span></span>';
+      }
+      function taskRefValues(tasks, of, noneLabel) {
+        const refs = [...new Set(tasks.map(of).filter(Boolean))].sort((left, right) => taskEntityName(left).localeCompare(taskEntityName(right)));
+        const values = refs.map((ref) => ({ id: ref, label: taskEntityName(ref), color: colors[graphViewTypeForType(ref.split(":")[0])] || "var(--vp-semantic-color-content-quiet)", icon: graphTypeIcon(graphViewTypeForType(ref.split(":")[0])) }));
+        return tasks.some((task) => !of(task)) ? [...values, { id: "none", label: noneLabel, color: "var(--vp-semantic-color-border-quiet)" }] : values;
+      }
+      const TASK_STATUSES = [["pending", "Pending", "var(--vp-semantic-color-content-quiet)"], ["open", "Open", "var(--vp-semantic-color-extended-blue, #1c7ed6)"], ["in_progress", "In progress", "var(--vp-semantic-color-extended-purple, #7048e8)"], ["blocked", "Blocked", "var(--vp-semantic-color-status-negative, #e03131)"], ["ready", "Ready", "var(--vp-semantic-color-extended-turquoise, #0ca678)"], ["done", "Done", "var(--vp-semantic-color-status-positive, #2f9e44)"]];
+      const TASK_DUE = [["late", "Overdue", "var(--vp-semantic-color-status-negative, #e03131)"], ["today", "Today", "var(--vp-semantic-color-status-warning, #f08c00)"], ["week", "This week", "var(--vp-semantic-color-extended-blue, #1c7ed6)"], ["next", "Next week", "var(--vp-semantic-color-extended-purple, #7048e8)"], ["later", "Later", "var(--vp-semantic-color-content-quiet)"], ["none", "No date", "var(--vp-semantic-color-border-quiet)"]];
+      const TASK_PRIORITIES = [["critical", "Critical", "var(--vp-semantic-color-status-negative, #e03131)"], ["high", "High", "var(--vp-semantic-color-extended-orange, #e8590c)"], ["medium", "Medium", "var(--vp-semantic-color-extended-blue, #1c7ed6)"], ["low", "Low", "var(--vp-semantic-color-content-quiet)"]];
+      const listValues = (list) => () => list.map(([id, label, color]) => ({ id, label, color }));
+      const PRIORITY_RANK = { critical: 0, high: 1, medium: 2, low: 3 };
+      const tasksBoard = boardViewFactory({
+        id: "tasks",
+        esc: escapeHtml,
+        root: () => document.querySelector("#tasks"),
+        initial: () => state.tasksBoard,
+        save: (value) => { state.tasksBoard = value; vscode?.postMessage({ type: "saveBoardSettings", key: "tasksBoard", value }); },
+        rerender: () => renderTasks(),
+        views: [
+          { id: "all", label: "All tasks", hint: "By status", cols: "status", rows: "none", quick: [] },
+          { id: "week", label: "My week", hint: "Yours, by due date", cols: "due", rows: "none", quick: ["me"] },
+          { id: "product", label: "By product", hint: "One row per product, by status", cols: "status", rows: "product", quick: [] }
+        ],
+        columns: {
+          status: { label: "Status", hint: "Drag a card to change its status", values: listValues(TASK_STATUSES), of: (task) => normalizeTaskStatus(task.status), drop: (id, status) => moveTaskToStatus(id, status) },
+          due: { label: "Due date", hint: "Drag a card to give it a date", values: listValues(TASK_DUE), of: taskDueBucket, drop: (id, bucket) => setTaskDue(id, bucket), canDrop: (bucket) => ["today", "week", "next", "none"].includes(bucket) },
+          priority: { label: "Priority", hint: "Drag a card to change its priority", values: listValues(TASK_PRIORITIES), of: taskPriority, drop: (id, priority) => updateTaskField(id, { priority }) },
+          linked: { label: "Linked to", hint: "Its main entity", values: (tasks) => taskRefValues(tasks, taskMainRef, "Not linked"), of: (task) => taskMainRef(task) || "none" }
+        },
+        rows: {
+          product: { label: "Product", values: (tasks) => taskRefValues(tasks, taskProductRef, "No product"), of: (task) => taskProductRef(task) || "none" },
+          linked: { label: "Linked to", values: (tasks) => taskRefValues(tasks, taskMainRef, "Not linked"), of: (task) => taskMainRef(task) || "none" },
+          priority: { label: "Priority", values: listValues(TASK_PRIORITIES), of: taskPriority }
+        },
+        quick: [
+          { id: "me", label: "Me", title: "Tasks assigned to you", test: (task) => !task.assignee || task.assignee === "me" },
+          { id: "late", label: "Overdue", test: (task) => taskDueBucket(task) === "late" },
+          { id: "week", label: "Due this week", test: (task) => ["late", "today", "week"].includes(taskDueBucket(task)) },
+          { id: "priorities", label: "In priorities", test: (task) => Boolean(task.inPriorities) }
+        ],
+        filters: [
+          { key: "linked", label: "Linked to", of: (task) => taskEntityRefs(task), options: (tasks) => taskEntityOptions(tasks).map((option) => ({ value: option.ref, label: taskEntityName(option.ref), icon: graphTypeIcon(graphViewTypeForType(option.ref.split(":")[0])) })).sort((left, right) => left.label.localeCompare(right.label)).concat(tasks.some((task) => !taskEntityRefs(task).length) ? [{ value: "", label: "Not linked" }] : []) },
+          { key: "priority", label: "Priority", of: taskPriority, options: () => TASK_PRIORITIES.map(([value, label]) => ({ value, label })) },
+          { key: "assignee", label: "Assigned to", of: (task) => task.assignee || "me", options: () => [{ value: "me", label: "Me" }, { value: "agent", label: "The agent" }] }
+        ],
+        fields: [{ id: "entity", label: "Linked entity" }, { id: "due", label: "Due date" }, { id: "priority", label: "Priority" }, { id: "description", label: "Description" }, { id: "links", label: "Links" }, { id: "priorities", label: "In priorities" }, { id: "assignee", label: "Assignee" }],
+        sorts: [
+          ["due", "Due date", (left, right) => String(left.deadline || "9999").localeCompare(String(right.deadline || "9999")) || PRIORITY_RANK[taskPriority(left)] - PRIORITY_RANK[taskPriority(right)]],
+          ["priority", "Priority", (left, right) => PRIORITY_RANK[taskPriority(left)] - PRIORITY_RANK[taskPriority(right)] || String(left.deadline || "9999").localeCompare(String(right.deadline || "9999"))],
+          ["recent", "Recently updated", (left, right) => String(right.updatedAt || "").localeCompare(String(left.updatedAt || ""))]
+        ],
+        doneColumn: "done",
+        doneLabel: "Done tasks",
+        // The Done column keeps the recent ones; the others are one click away.
+        trim: (id, list, settings) => {
+          if (id !== "done" || !settings.done) return undefined;
+          const recent = list.filter((task) => -(tasksBoard.daysFromToday(task.updatedAt) ?? -9999) <= settings.done);
+          return recent.length < list.length ? { list: recent, hidden: list.length - recent.length, label: "Show " + (list.length - recent.length) + " older" } : undefined;
+        },
+        search: (task) => [task.title, task.body, task.notes, taskEntityRefs(task).map(taskEntityName).join(" ")].join(" "),
+        card: (task, has, draggable) => renderTaskCard(task, has, draggable),
+        open: (id) => openTaskDetail(id),
+        action: (name, id) => { if (name === "done") { const task = findTask(id); if (task) moveTaskToStatus(id, normalizeTaskStatus(task.status) === "done" ? "open" : "done"); } },
+        add: () => openTaskDetail("__new__"),
+        laneMeta: (list) => list.length + (list.length === 1 ? " task" : " tasks") + " · " + list.filter((task) => normalizeTaskStatus(task.status) === "done").length + " done",
+        emptyText: "No task matches. Clear the filters, or add a task."
+      });
+
+      function updateTaskField(id, change) {
+        const task = findTask(id);
+        if (!task || Object.entries(change).every(([key, value]) => (task[key] || "") === (value || ""))) return;
+        state.tasks = (state.tasks || []).map((candidate) => candidate.id === id ? { ...candidate, ...change } : candidate);
+        renderTasks();
+        renderTaskDetail();
+        vscode?.postMessage({ type: "updateTask", id, ...change });
       }
 
-      function renderTaskLane(lane, laneTasks) {
-        return '<section class="lane" data-task-lane="' + escapeAttr(lane) + '"><h2>' + lane.replace(/_/g, " ") + '<span>' + laneTasks.length + '</span></h2>' + laneTasks.map((task) => renderTaskCard(task)).join("") + '</section>';
-      }
-
-      function bindTaskBoardInteractions() {
-        document.querySelectorAll("[data-task]").forEach((card) => card.addEventListener("click", (event) => {
-          if (suppressTaskClick) {
-            event.preventDefault();
-            event.stopPropagation();
-            return;
-          }
-          openTaskDetail(card.dataset.task);
-        }));
-        document.querySelectorAll("[data-task]").forEach((card) => {
-          card.addEventListener("keydown", (event) => {
-            if (event.key !== "Enter" && event.key !== " ") return;
-            event.preventDefault();
-            openTaskDetail(card.dataset.task);
-          });
-          card.addEventListener("pointerdown", (event) => {
-            if (event.button !== 0) return;
-            beginTaskPointerDrag(card, event);
-            card.setPointerCapture?.(event.pointerId);
-          });
-          card.addEventListener("pointermove", (event) => {
-            updateTaskPointerDrag(event, card.dataset.task);
-          });
-          card.addEventListener("pointerup", (event) => {
-            card.releasePointerCapture?.(event.pointerId);
-            finishTaskPointerDrag(event, card.dataset.task);
-          });
-          card.addEventListener("pointercancel", () => {
-            clearTaskDragState();
-          });
-          card.addEventListener("mousedown", (event) => {
-            if (event.button !== 0 || taskPointerDrag) return;
-            beginTaskPointerDrag(card, event);
-          });
-        });
-        document.querySelectorAll("[data-task-lane]").forEach((lane) => {
-          lane.addEventListener("dragenter", (event) => {
-            event.preventDefault();
-            lane.classList.add("drag-over");
-          });
-          lane.addEventListener("dragover", (event) => {
-            event.preventDefault();
-            lane.classList.add("drag-over");
-            if (event.dataTransfer) {
-              event.dataTransfer.dropEffect = "move";
-            }
-          });
-          lane.addEventListener("dragleave", (event) => {
-            if (event.relatedTarget && lane.contains(event.relatedTarget)) return;
-            lane.classList.remove("drag-over");
-          });
-          lane.addEventListener("drop", (event) => {
-            event.preventDefault();
-            lane.classList.remove("drag-over");
-            const id = event.dataTransfer?.getData("application/x-oneagent-task") || event.dataTransfer?.getData("text/plain") || draggingTaskId;
-            const status = lane.dataset.taskLane;
-            moveTaskToStatus(id, status);
-          });
-        });
-      }
-
-      function taskLaneAtPoint(x, y) {
-        return document.elementFromPoint(x, y)?.closest?.("[data-task-lane]");
-      }
-
-      function beginTaskPointerDrag(card, event) {
-        taskPointerDrag = {
-          id: card.dataset.task,
-          startX: event.clientX,
-          startY: event.clientY,
-          active: false,
-          card
-        };
-      }
-
-      function updateTaskPointerDrag(event, expectedId) {
-        if (!taskPointerDrag || (expectedId && taskPointerDrag.id !== expectedId)) return;
-        const distance = Math.hypot(event.clientX - taskPointerDrag.startX, event.clientY - taskPointerDrag.startY);
-        if (!taskPointerDrag.active && distance < 7) return;
-        taskPointerDrag.active = true;
-        draggingTaskId = taskPointerDrag.id;
-        taskPointerDrag.card?.classList.add("dragging");
-        event.preventDefault?.();
-        highlightTaskLaneAt(event.clientX, event.clientY);
-      }
-
-      function finishTaskPointerDrag(event, expectedId) {
-        if (!taskPointerDrag || (expectedId && taskPointerDrag.id !== expectedId)) return;
-        const wasDragging = taskPointerDrag.active;
-        const id = taskPointerDrag.id;
-        if (wasDragging) {
-          event.preventDefault?.();
-          suppressTaskClick = true;
-          window.setTimeout(() => { suppressTaskClick = false; }, 0);
-          const lane = taskLaneAtPoint(event.clientX, event.clientY);
-          clearTaskDragState();
-          moveTaskToStatus(id, lane?.dataset.taskLane);
-          return;
-        }
-        clearTaskDragState();
-      }
-
-      function highlightTaskLaneAt(x, y) {
-        const targetLane = taskLaneAtPoint(x, y);
-        document.querySelectorAll("[data-task-lane]").forEach((lane) => {
-          lane.classList.toggle("drag-over", lane === targetLane);
-        });
-      }
-
-      function clearTaskDragState() {
-        draggingTaskId = undefined;
-        taskPointerDrag?.card?.classList.remove("dragging");
-        taskPointerDrag = undefined;
-        document.querySelectorAll("[data-task-lane]").forEach((lane) => lane.classList.remove("drag-over"));
+      // Dropped on a due column: today, the end of this week, the end of next week, or no date.
+      function setTaskDue(id, bucket) {
+        const weekday = new Date().getDay(), toFriday = (5 - weekday + 7) % 7, toSunday = (7 - weekday) % 7;
+        const thisWeek = toFriday > 0 && toFriday <= toSunday ? toFriday : Math.max(1, toSunday);
+        const deadline = bucket === "today" ? dayOffset(0) : bucket === "week" ? dayOffset(thisWeek) : bucket === "next" ? dayOffset(toSunday + 5) : bucket === "none" ? "" : undefined;
+        if (deadline !== undefined) updateTaskField(id, { deadline });
       }
 
       function moveTaskToStatus(id, status) {
         const task = findTask(id);
         if (!task || !status || normalizeTaskStatus(task.status) === status) return;
-        draggingTaskId = undefined;
         selectedTaskId = id;
-        state.tasks = (state.tasks || []).map((candidate) => candidate.id === id ? { ...candidate, status } : candidate);
+        state.tasks = (state.tasks || []).map((candidate) => candidate.id === id ? { ...candidate, status, updatedAt: new Date().toISOString() } : candidate);
         renderTasks();
         renderTaskDetail();
         vscode?.postMessage({ type: "updateTask", id, status });
       }
 
-      function renderTaskCard(task) {
-        const selected = task.id === selectedTaskId ? " selected" : "";
-        const priority = task.priority || "medium";
-        const assignee = task.assignee || "me";
-        const deadline = task.deadline ? "Due " + task.deadline : "No deadline";
-        const linkCount = Array.isArray(task.links) ? task.links.length : 0;
-        return '<article class="task' + selected + '" data-task="' + escapeAttr(task.id) + '" role="button" tabindex="0"><strong>' + escapeHtml(task.title) + '</strong><span>' + escapeHtml(task.body || task.source || task.status || "") + '</span><div class="task-meta"><span class="badge priority-' + escapeAttr(priority) + '">' + escapeHtml(priority) + '</span><span class="badge assignee-' + escapeAttr(assignee) + '">' + escapeHtml(assignee === "agent" ? "agent" : "me") + '</span><span class="badge">' + escapeHtml(deadline) + '</span>' + (linkCount ? '<span class="badge">' + linkCount + ' links</span>' : '') + (task.inPriorities ? '<span class="badge">In priorities</span>' : '') + '</div></article>';
+      // A task card: done in one click, then what it belongs to, when it is due and how urgent it is.
+      function renderTaskCard(task, has = () => true, draggable = false) {
+        const id = escapeAttr(task.id);
+        const done = normalizeTaskStatus(task.status) === "done";
+        const priority = taskPriority(task);
+        const ref = taskMainRef(task);
+        const links = Array.isArray(task.links) ? task.links.length : 0;
+        const who = task.assignee && task.assignee !== "me" ? task.assignee : "";
+        const description = String(task.body || "").trim();
+        const foot = done
+          ? (ref && has("entity") ? taskEntityPill(ref) : "") + '<span class="bv-quiet bv-push">Done' + (task.updatedAt ? " " + escapeHtml(new Date(task.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })) : "") + '</span>'
+          : (ref && has("entity") ? taskEntityPill(ref) : "") + (has("due") ? tasksBoard.dueChip(task.deadline) : "") +
+            ((priority === "critical" || priority === "high") && has("priority") ? '<span class="bv-flag ' + priority + '">⚑ ' + (priority === "critical" ? "Critical" : "High") + '</span>' : "") +
+            (has("links") && links > 1 ? '<span class="bv-quiet" title="' + links + ' links">⛓ ' + links + '</span>' : "") +
+            (who && has("assignee") ? '<span class="bv-push bv-who" title="Assigned to ' + escapeAttr(who) + '">' + (who === "agent" ? "✦ agent" : escapeHtml(who)) + '</span>' : "");
+        return '<article class="bv-card bv-task' + (done ? " done" : "") + (task.id === selectedTaskId ? " selected" : "") + '" data-bv-card="' + id + '" data-task="' + id + '"' + (draggable ? " data-bv-drag" : "") + ' tabindex="0" role="button" aria-label="' + escapeAttr(task.title) + '">' +
+          '<button type="button" class="bv-check" data-bv-act="done" data-bv-id="' + id + '" aria-label="' + (done ? "Mark as not done" : "Mark as done") + '" title="' + (done ? "Mark as not done" : "Mark as done") + '">✓</button>' +
+          '<div class="bv-t">' + escapeHtml(task.title) + '</div>' +
+          (task.inPriorities && has("priorities") ? '<span class="bv-star" title="In priorities" aria-label="In priorities">★</span>' : "") +
+          (description && !done && has("description") ? '<div class="bv-d">' + escapeHtml(description) + '</div>' : "") +
+          (foot ? '<div class="bv-foot">' + foot + '</div>' : "") + '</article>';
       }
 
       function renderTaskDetail() { detailWindows.render("tasks", renderTaskDetailContent); }
@@ -8660,58 +8917,805 @@ ${VITAMIN_PLAY_TOKENS}
         document.querySelector("#curateManualNote")?.addEventListener("click", () => vscode?.postMessage({ type: "curateManualNote", id: note.id }));
       }
 
+      function ibxHowHidden() { try { return window.localStorage.getItem("oneagent.inbox.howHidden") === "1"; } catch { return false; } }
+      function ibxSetHowHidden(hidden) { try { window.localStorage.setItem("oneagent.inbox.howHidden", hidden ? "1" : "0"); } catch { /* the banner simply shows again */ } }
+      function ibxPlural(word, n) {
+        if (n === 1) return word;
+        if (/person$/.test(word)) return word.replace(/person$/, "people");
+        if (/[^aeiou]y$/.test(word)) return word.slice(0, -1) + "ies";
+        return word + "s";
+      }
+      function ibxDate(iso, year) {
+        const time = Date.parse(iso || "");
+        return Number.isFinite(time) ? new Date(time).toLocaleDateString("en-GB", year ? { day: "numeric", month: "short", year: "numeric" } : { day: "numeric", month: "short" }) : "";
+      }
+      function ibxDocKind(capture) {
+        const type = String(capture?.contentType || "");
+        return IBX_DOC_KINDS[type] || (type ? type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, " ") : "Document");
+      }
+      function ibxEntityName(ref) {
+        const parsed = parseEntityRefString(String(ref || ""));
+        if (!parsed) return String(ref || "");
+        const entity = (state.entities || []).find((candidate) => candidate.kind === parsed.kind && candidate.id === parsed.id);
+        if (entity) return entity.label || entity.id;
+        const label = refLabel(parsed.kind + ":" + parsed.id);
+        return label && label !== parsed.kind + ":" + parsed.id ? label : parsed.id;
+      }
+      function ibxEntityText(ref) {
+        const parsed = parseEntityRefString(String(ref || ""));
+        return parsed ? ibxEntityName(ref) + " (" + parsed.kind.replace(/_/g, " ") + ")" : "";
+      }
+      // What the person typed or picked in an entity field: a known entity's ref, "" when empty, undefined when unknown.
+      function ibxResolveEntity(text) {
+        const value = String(text || "").trim();
+        if (!value) return "";
+        const entities = state.entities || [];
+        const parsed = parseEntityRefString(value);
+        if (parsed && entities.some((entity) => entity.kind === parsed.kind && entity.id === parsed.id)) return parsed.kind + ":" + parsed.id;
+        const lower = value.toLowerCase();
+        const hit = entities.find((entity) => ((entity.label || entity.id) + " (" + String(entity.kind).replace(/_/g, " ") + ")").toLowerCase() === lower)
+          || entities.find((entity) => String(entity.label || entity.id).toLowerCase() === lower);
+        return hit ? hit.kind + ":" + hit.id : undefined;
+      }
+      function ibxPill(ref) {
+        const parsed = parseEntityRefString(String(ref || ""));
+        if (!parsed) return '<span class="ibx-pill">' + escapeHtml(String(ref || "")) + '</span>';
+        return '<span class="ibx-pill" title="' + escapeAttr(parsed.kind.replace(/_/g, " ")) + '">' + graphTypeIcon(graphViewTypeForType(parsed.kind)) + escapeHtml(ibxEntityName(ref)) + '</span>';
+      }
+      function ibxKind(observation) {
+        const meta = observation?.metadata && typeof observation.metadata === "object" ? observation.metadata : {};
+        if (meta.newEntity && meta.newEntity.kind) {
+          const kind = String(meta.newEntity.kind).replace(/_/g, " ");
+          return { key: "new:" + kind, label: "New " + kind, color: "#e8590c" };
+        }
+        if (meta.link && typeof meta.link === "object" && meta.link.target) return { key: "relationship", label: "Link", color: "#0ca678" };
+        const known = IBX_KINDS[observation?.kind];
+        return { key: String(observation?.kind || "claim"), label: known ? known[0] : String(observation?.kind || "Information").replace(/_/g, " "), color: known ? known[1] : "#868e96" };
+      }
+      function ibxChips(observations) {
+        const counts = new Map();
+        for (const observation of observations) {
+          const kind = ibxKind(observation);
+          const entry = counts.get(kind.key) || { kind, n: 0 };
+          entry.n += 1;
+          counts.set(kind.key, entry);
+        }
+        return [...counts.values()].map(({ kind, n }) => '<span class="ibx-k" style="--c:' + kind.color + '"><i></i>' + n + ' ' + escapeHtml(ibxPlural(kind.label.toLowerCase(), n)) + '</span>').join("");
+      }
+      function ibxObservations(detail) {
+        return (Array.isArray(detail?.observations) ? detail.observations : []).filter((observation) => ["captured", "proposed", "accepted", "rejected"].includes(String(observation.validationStatus || "proposed")));
+      }
+      function ibxOpen(observation) { return ["captured", "proposed"].includes(String(observation?.validationStatus || "proposed")); }
+      function ibxFindObs(id) {
+        for (const detail of state.curationPackages || []) {
+          const observation = (Array.isArray(detail?.observations) ? detail.observations : []).find((candidate) => candidate.id === id);
+          if (observation) return { detail, observation };
+        }
+        return undefined;
+      }
+      function ibxLinkOf(observation) {
+        const meta = observation?.metadata && typeof observation.metadata === "object" ? observation.metadata : {};
+        const base = meta.link && typeof meta.link === "object" && meta.link.target ? meta.link : undefined;
+        if (!base) return undefined;
+        const edit = inboxLinkEdits[observation.id] || {};
+        const subject = observation.subjectKind && observation.subjectId ? observation.subjectKind + ":" + observation.subjectId : "";
+        return { source: edit.source || String(base.source || subject), target: edit.target || String(base.target), type: edit.type || String(base.type || "related_to") };
+      }
+      function ibxLinkOverride(observation) {
+        const base = observation?.metadata?.link, now = ibxLinkOf(observation);
+        if (!base || !now) return undefined;
+        return now.source !== String(base.source || "") || now.target !== String(base.target) || now.type !== String(base.type || "") ? now : undefined;
+      }
+      function ibxGroups() {
+        const time = (entry) => Date.parse(entry?.package?.createdAt || entry?.createdAt || "") || 0;
+        const newest = (left, right) => time(right) - time(left);
+        const learned = (state.curationPackages || []).filter((detail) => detail && detail.package).slice().sort(newest);
+        const changes = [], help = [], auto = [];
+        for (const item of (state.inbox || []).filter((entry) => entry.status === "pending")) {
+          const payload = item.payload || {};
+          const violations = Array.isArray(payload.violations) ? payload.violations : [];
+          if (payload.proposalKind === "curation_review") (violations.length ? help : auto).push(item);
+          else changes.push(item);
+        }
+        return { learned, changes: changes.sort(newest), help: help.sort(newest), auto: auto.sort(newest) };
+      }
+
+      function ibxListItem(key, icon, title, meta, extra, openAttr) {
+        const current = key === inboxPick;
+        return '<div class="ibx-row' + (current ? ' current' : '') + '"><button type="button" class="ibx-it" data-ibx-pick="' + escapeAttr(key) + '" aria-current="' + current + '">' +
+          '<span class="ibx-ic">' + icon + '</span><span class="ibx-t">' + escapeHtml(title || "") + '</span>' + (meta ? '<span class="ibx-m">' + escapeHtml(meta) + '</span>' : '') + (extra || '') + '</button>' +
+          (openAttr ? '<button type="button" class="ibx-open" ' + openAttr + ' title="Open the full review" aria-label="Open the full review">↗</button>' : '') + '</div>';
+      }
+      function ibxPackageItem(detail) {
+        const record = detail.package, capture = detail.capture || {}, source = detail.source || {};
+        const all = ibxObservations(detail), decided = all.filter((observation) => !ibxOpen(observation)).length;
+        const subject = capture.primaryEntityKind && capture.primaryEntityId ? ibxEntityName(capture.primaryEntityKind + ":" + capture.primaryEntityId) : "";
+        const meta = [ibxDocKind(capture), ibxDate(capture.createdAt || record.createdAt), subject].filter(Boolean).join(" · ");
+        const pct = all.length ? Math.round(decided / all.length * 100) : 0;
+        const extra = (all.length ? '<span class="ibx-kinds">' + ibxChips(all) + '</span>' : '') +
+          '<span class="ibx-prog"><span class="ibx-bar"><i style="width:' + pct + '%"></i></span>' + (all.length ? decided + ' of ' + all.length + ' decided' : 'Nothing proposed yet') + '</span>';
+        return ibxListItem("package:" + record.id, "▤", record.title || capture.title || source.title || record.id, meta, extra, 'data-open-curation-package="' + escapeAttr(record.id) + '"');
+      }
+      function ibxChangeIcon(item) {
+        const kind = String(item.payload?.proposalKind || "");
+        if (["graph_change", "relation_created", "organization_link_created"].includes(kind)) return "⇄";
+        if (kind === "work_item") return "◆";
+        if (kind === "entity_created") return "＋";
+        if (kind === "curation_review") return "✓";
+        return "✎";
+      }
+      function ibxChangeItem(item) {
+        const payload = item.payload || {};
+        const where = payload.targetPath || (typeof payload.primaryEntity === "string" && payload.primaryEntity ? ibxEntityName(payload.primaryEntity) : "") || inboxCaptureLabel(item);
+        return ibxListItem("item:" + item.id, ibxChangeIcon(item), item.title, [inboxProposalKind(item).label, where, ibxDate(item.createdAt)].filter(Boolean).join(" · "), "", 'data-inspect="' + escapeAttr(item.id) + '"');
+      }
+      function ibxHelpItem(item) {
+        return ibxListItem("item:" + item.id, '<b class="ibx-warn">!</b>', item.title, ["The agent stopped and needs you", ibxDate(item.createdAt)].filter(Boolean).join(" · "), "", 'data-inspect="' + escapeAttr(item.id) + '"');
+      }
+      function ibxHistoryHtml() {
+        const history = state.curationPackageHistory || [], graphHistory = state.graphChangeHistory || [];
+        const historyState = state.curationPackageHistoryState || {}, graphHistoryState = state.graphChangeHistoryState || {};
+        const notices = (historyState.available === false
+          ? '<div class="inbox-problems"><strong>Review history unavailable</strong><span>' + escapeHtml(historyState.error || "The installed runtime cannot load accepted and rejected packages. Cached details remain read-only; no action is available until the backend is updated.") + '</span></div>'
+          : historyState.partial === true ? '<div class="inbox-problems"><strong>Recent history only</strong><span>The snapshot reached its 500-package safety cap. Older packages are not loaded.</span></div>' : '') +
+          (graphHistoryState.available === false
+            ? '<div class="inbox-problems"><strong>Graph history partially unavailable</strong><span>' + escapeHtml(graphHistoryState.error || "Some reviewed graph transactions could not be loaded.") + '</span></div>'
+            : graphHistoryState.partial === true ? '<div class="inbox-problems"><strong>Recent graph history only</strong><span>At least one decision list reached its 50-transaction safety cap.</span></div>' : '');
+        const total = history.length + graphHistory.length;
+        return '<details class="inbox-history ibx-history" id="inboxHistory"' + (inboxHistoryExpanded ? ' open' : '') + '><summary>Already decided · ' + total + '</summary>' +
+          history.map((detail) => renderCurationPackageCard(detail, true)).join("") +
+          graphHistory.map((item) => renderInboxCard(item, true)).join("") +
+          (total ? '' : '<div class="inbox-history-empty">Nothing decided yet.</div>') + notices + '</details>';
+      }
+
       function renderInbox() {
+        const root = document.querySelector("#inbox");
+        if (!root) return;
         const pendingIds = new Set((state.inbox || []).filter((item) => item.status === "pending").map((item) => item.id));
         for (const id of [...inboxQuickBusy.keys()]) if (!pendingIds.has(id)) inboxQuickBusy.delete(id);
-        const inbox = state.inbox || [];
-        const graphHistory = state.graphChangeHistory || [];
-        const graphHistoryState = state.graphChangeHistoryState || {};
-        const packages = state.curationPackages || [];
-        const history = state.curationPackageHistory || [];
-        const historyState = state.curationPackageHistoryState || {};
-        // Review status, not the storage pipeline, determines the human queue.
-        const pendingItems = inbox.filter(item => item.status === "pending");
-        const queue = [
-          ...packages.map(detail => ({ id: 'package:' + detail.package.id, createdAt: detail.package.createdAt, html: renderCurationPackageCard(detail, false) })),
-          ...pendingItems.map(item => ({ id: 'item:' + item.id, createdAt: item.createdAt, html: renderInboxCard(item, false) }))
-        ].sort((left, right) => (Date.parse(right.createdAt) || 0) - (Date.parse(left.createdAt) || 0) || left.id.localeCompare(right.id));
-        const packageHtml = '<section id="inboxToReview" aria-labelledby="inboxQueueTitle"><div class="inbox-section-head"><strong id="inboxQueueTitle">To review · ' + queue.length + '</strong><span>Validate directly, or review the detail</span></div>' +
-          (queue.length ? queue.map(entry => entry.html).join("") : '<div class="inbox-history-empty">No proposal waiting for review.</div>') + '</section>';
-        const historyNotice = historyState.available === false
-          ? '<div class="inbox-problems"><strong>Review history unavailable</strong><span>' + escapeHtml(historyState.error || "The installed runtime cannot load accepted and rejected packages. Cached details remain read-only; no action is available until the backend is updated.") + '</span></div>'
-          : historyState.partial === true
-            ? '<div class="inbox-problems"><strong>Recent history only</strong><span>The snapshot reached its 500-package safety cap. Current results remain reviewable, but older packages are not loaded in this Cockpit snapshot.</span></div>'
-            : '';
-        const historyHtml = '<div class="inbox-section-head"><strong>Reviewed information</strong><span>' + history.length + '</span></div>' +
-          (history.length
-            ? history.map((detail) => renderCurationPackageCard(detail, true)).join("")
-            : '<div class="inbox-history-empty">No sourced information reviewed yet.</div>') + historyNotice;
-        const graphHistoryHtml = graphHistory.length
-          ? '<div class="inbox-section-head"><strong>Graph changes decided</strong><span>' + graphHistory.length + '</span></div>' + graphHistory.map((item) => renderInboxCard(item, true)).join("")
-          : '';
-        const graphHistoryNotice = graphHistoryState.available === false
-          ? '<div class="inbox-problems"><strong>Graph history partially unavailable</strong><span>' + escapeHtml(graphHistoryState.error || "Some reviewed graph transactions could not be loaded.") + '</span></div>'
-          : graphHistoryState.partial === true
-            ? '<div class="inbox-problems"><strong>Recent graph history only</strong><span>At least one decision list reached its 50-transaction safety cap.</span></div>'
-            : '';
-        document.querySelector("#inbox").innerHTML = '<div class="title-row"><div><h1>Inbox</h1><p>Review the proposed documents and changes before validating them.</p></div><span class="chip">' + queue.length + ' to revisit</span></div>' +
-          packageHtml + '<details class="inbox-history" id="inboxHistory"' + (inboxHistoryExpanded ? ' open' : '') + '><summary>History of information and graph · ' + (history.length + graphHistory.length) + '</summary>' + historyHtml + graphHistoryHtml + graphHistoryNotice + '</details>';
-        document.querySelector("#inboxHistory").addEventListener("toggle", event => { if (event.currentTarget.isConnected) inboxHistoryExpanded = event.currentTarget.open; });
-        document.querySelectorAll("[data-curation-package-card]").forEach((card) => card.addEventListener("click", () => {
-          selectCurationPackage(card.dataset.curationPackageCard);
-        }));
-        document.querySelectorAll("[data-inbox-card]").forEach((card) => card.addEventListener("click", (event) => {
-          if (event.target.closest("button")) return;
-          selectInboxItem(card.dataset.inboxCard);
-        }));
-        document.querySelectorAll("[data-inspect]").forEach((button) => button.addEventListener("click", () => inspectInboxItem(button.dataset.inspect)));
-        document.querySelectorAll("[data-preview]").forEach((button) => button.addEventListener("click", () => runInboxAction("previewInbox", button.dataset.preview)));
-        document.querySelectorAll("[data-accept]").forEach((button) => button.addEventListener("click", () => runInboxAction("acceptInbox", button.dataset.accept)));
-        document.querySelectorAll("[data-quick-accept]").forEach((button) => button.addEventListener("click", (event) => { event.stopPropagation(); quickInboxDecision("acceptInbox", button.dataset.quickAccept); }));
-        document.querySelectorAll("[data-quick-reject]").forEach((button) => button.addEventListener("click", (event) => { event.stopPropagation(); quickInboxDecision("rejectInbox", button.dataset.quickReject); }));
-        document.querySelectorAll("[data-open-curation-package]").forEach((button) => button.addEventListener("click", (event) => { event.stopPropagation(); selectCurationPackage(button.dataset.openCurationPackage); }));
-        document.querySelectorAll("[data-reject]").forEach((button) => button.addEventListener("click", () => rejectInboxItem(button.dataset.reject)));
+        for (const [id, busy] of [...inboxObsBusy.entries()]) {
+          const found = ibxFindObs(id);
+          if (!found || !ibxOpen(found.observation) || (busy.updatedAt && found.observation.updatedAt !== busy.updatedAt)) inboxObsBusy.delete(id);
+        }
+        const groups = ibxGroups();
+        const counts = { all: groups.learned.length + groups.changes.length + groups.help.length, learned: groups.learned.length, changes: groups.changes.length, help: groups.help.length };
+        const show = { learned: ["all", "learned"].includes(inboxTab), changes: ["all", "changes"].includes(inboxTab), help: ["all", "help"].includes(inboxTab), auto: ["all", "changes"].includes(inboxTab) };
+        const order = [
+          ...(show.learned ? groups.learned.map((detail) => "package:" + detail.package.id) : []),
+          ...(show.changes ? groups.changes.map((item) => "item:" + item.id) : []),
+          ...(show.help ? groups.help.map((item) => "item:" + item.id) : []),
+          ...(show.auto && inboxAutoOpen ? groups.auto.map((item) => "item:" + item.id) : [])
+        ];
+        if (!inboxPick || !order.includes(inboxPick)) {
+          inboxPick = order[0];
+          inboxPickExplicit = false;
+          inboxNotesFor = undefined;
+          inboxCurrentObs = undefined;
+        }
+        ibxRequestDetail(groups);
+        const group = (title, n, html) => '<div class="ibx-g"><span>' + escapeHtml(title) + '</span><span>' + n + '</span></div>' + html;
+        let list = "";
+        if (show.learned && groups.learned.length) list += group("Learned from your documents", groups.learned.length, groups.learned.map(ibxPackageItem).join(""));
+        if (show.changes && groups.changes.length) list += group("Changes proposed by the agent", groups.changes.length, groups.changes.map(ibxChangeItem).join(""));
+        if (show.help && groups.help.length) list += group("Needs your help", groups.help.length, groups.help.map(ibxHelpItem).join(""));
+        if (show.auto && groups.auto.length) {
+          list += '<p class="ibx-auto">✓ ' + groups.auto.length + ' ' + (groups.auto.length === 1 ? 'check' : 'checks') + ' done automatically: nothing new to decide. <button type="button" class="ibx-linkish" data-ibx-auto>' + (inboxAutoOpen ? 'Hide them' : 'See them') + '</button></p>' +
+            (inboxAutoOpen ? '<div class="ibx-auto-list">' + groups.auto.map(ibxChangeItem).join("") + '<button type="button" class="ibx-linkish" data-ibx-auto-clear>Mark them all as seen</button></div>' : '');
+        }
+        if (!counts[inboxTab] && !(show.auto && groups.auto.length)) list += '<p class="ibx-empty">' + (inboxTab === "all" ? 'Nothing waiting for you. When OneAgent reads a document, what it learned shows here.' : 'Nothing here right now.') + '</p>';
+        list += ibxHistoryHtml();
+        const tabs = [["all", "All"], ["learned", "Learned"], ["changes", "Changes"], ["help", "Needs you"]];
+        const head = '<header class="ibx-head"><div><h1>Inbox</h1><p>What OneAgent learned from your documents, and what it wants to change, waiting for your OK.</p></div>' +
+          '<div class="ibx-tools"><div class="ibx-tabs" role="group" aria-label="Show">' + tabs.map(([id, label]) =>
+            '<button type="button" class="ibx-tab" aria-pressed="' + (inboxTab === id) + '" data-ibx-tab="' + id + '">' + label + '<b>' + counts[id] + '</b></button>').join("") + '</div>' +
+          (ibxHowHidden() ? '<button type="button" class="ibx-linkish" data-ibx-how="show">How it works</button>' : '') + '</div></header>';
+        const how = ibxHowHidden() ? '' : '<div class="ibx-how" id="inboxHow">' +
+          '<div><span class="ibx-n">1</span><b>You give OneAgent a document</b>Meeting notes, a pasted text, a file or a Google Doc. It is kept as is: nothing is rewritten.</div>' +
+          '<div><span class="ibx-n">2</span><b>The agent reads it</b>It proposes what it learned (decisions, insights, requests, tasks, links…), each with the exact sentence it comes from, and where it would go.</div>' +
+          '<div><span class="ibx-n">3</span><b>You decide here</b>Accepted, it enriches the entity (a product, a work item…); refused, it stays in the document only. Page edits, new entities and links wait here too.</div>' +
+          '<button type="button" class="ibx-x" data-ibx-how="hide" aria-label="Hide how it works" title="Hide">×</button></div>';
+        // A refresh keeps what was being typed, and where.
+        const active = document.activeElement;
+        let focus;
+        if (active && root.contains(active)) {
+          const attr = [...active.attributes].find((candidate) => candidate.name.startsWith("data-ibx-"));
+          if (attr) focus = { selector: '[' + attr.name + '="' + attr.value + '"]', start: active.selectionStart, end: active.selectionEnd };
+        }
+        root.innerHTML = head + how + '<div class="ibx-split' + (inboxPickExplicit ? ' has-pick' : '') + '"><nav class="ibx-list" aria-label="To review">' + list + '</nav>' +
+          '<section class="ibx-detail" aria-label="Detail">' + ibxDetailHtml(groups) + '</section></div>';
+        if (focus) {
+          try {
+            const field = root.querySelector(focus.selector);
+            if (field) { field.focus({ preventScroll: true }); if (typeof focus.start === "number") field.setSelectionRange(focus.start, focus.end); }
+          } catch { /* the field is gone */ }
+        }
+        root.querySelector("#inboxHistory")?.addEventListener("toggle", (event) => { if (event.currentTarget.isConnected) inboxHistoryExpanded = event.currentTarget.open; });
+        bindInbox(root);
       }
+
+      // A page change shows its lines: load them once when it is picked.
+      function ibxRequestDetail(groups) {
+        if (activeCockpitView !== "inbox" || !inboxPick || !inboxPick.startsWith("item:")) return;
+        const id = inboxPick.slice(5);
+        const item = groups.changes.find((entry) => entry.id === id);
+        if (!item || inboxDetailCache[id] || inboxDetailRequested.has(id)) return;
+        const kind = String(item.payload?.proposalKind || "");
+        if (!item.payload?.targetPath && !["markdown_document_review", "wiki_write_review"].includes(kind)) return;
+        inboxDetailRequested.add(id);
+        vscode?.postMessage({ type: "inspectInbox", id });
+      }
+
+      function ibxDetailHtml(groups) {
+        if (!inboxPick) return '<div class="ibx-none"><b>All clear.</b><span>Nothing to decide here.</span></div>';
+        const back = '<button type="button" class="ibx-back" data-ibx-back>← All</button>';
+        const split = inboxPick.indexOf(":");
+        const type = inboxPick.slice(0, split), id = inboxPick.slice(split + 1);
+        if (type === "package") {
+          const detail = groups.learned.find((entry) => entry.package.id === id);
+          if (!detail) return "";
+          const record = detail.package, capture = detail.capture || {};
+          if (inboxNotesFor === inboxPick) return back + ibxNotesView(capture.id || record.captureId, record.title || capture.title || "", ibxPackageMeta(detail), ibxObservations(detail), capture.path, "← What was learned");
+          return back + ibxPackageView(detail);
+        }
+        const item = (state.inbox || []).find((entry) => entry.id === id);
+        if (!item) return "";
+        if (groups.help.includes(item)) {
+          if (inboxNotesFor === inboxPick) return back + ibxNotesView(item.payload?.captureId, inboxCaptureLabel(item) || item.title, '<div class="ibx-meta"><span class="ibx-pill ibx-doc">Document</span></div>', [], "", "← Back");
+          return back + ibxHelpView(item);
+        }
+        return back + ibxChangeView(item, groups.auto.includes(item));
+      }
+
+      function ibxPackageMeta(detail) {
+        const record = detail.package, capture = detail.capture || {};
+        const subject = capture.primaryEntityKind && capture.primaryEntityId ? capture.primaryEntityKind + ":" + capture.primaryEntityId : "";
+        const date = ibxDate(capture.createdAt || record.createdAt, true);
+        return '<div class="ibx-meta"><span class="ibx-pill ibx-doc">' + escapeHtml(ibxDocKind(capture)) + '</span>' + (date ? '<span>' + escapeHtml(date) + '</span>' : '') + (subject ? ibxPill(subject) : '') + '</div>';
+      }
+
+      function ibxPackageView(detail) {
+        const record = detail.package, capture = detail.capture || {}, source = detail.source || {};
+        const all = ibxObservations(detail), open = all.filter(ibxOpen), decided = all.filter((observation) => !ibxOpen(observation));
+        const readOnly = !isCurationPackageLoaded(record.id);
+        if (!open.some((observation) => observation.id === inboxCurrentObs && !inboxObsBusy.has(observation.id))) inboxCurrentObs = (open.find((observation) => !inboxObsBusy.has(observation.id)) || open[0])?.id;
+        const captureId = capture.id || record.captureId;
+        const left = open.filter((observation) => !inboxObsBusy.has(observation.id));
+        const actions = '<div class="ibx-d-actions">' + (captureId ? '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-notes="' + escapeAttr(inboxPick) + '">▤ Read the notes</button>' : '') +
+          (left.length && !readOnly ? '<button type="button" class="vp-button vp-button--small" data-ibx-accept-rest="' + escapeAttr(record.id) + '">Accept the ' + left.length + ' left</button>' : '') + '</div>';
+        const pct = all.length ? Math.round(decided.length / all.length * 100) : 0;
+        const progress = all.length ? '<div class="ibx-bigprog"><b>' + decided.length + ' of ' + all.length + ' decided</b><span class="ibx-bar"><i style="width:' + pct + '%"></i></span><span class="ibx-keys"><kbd>A</kbd> accept · <kbd>C</kbd> correct · <kbd>R</kbd> refuse · <kbd>↓</kbd> next</span></div>' : '';
+        const needsList = open.some((observation) => inboxCorrect[observation.id] && !inboxCorrect[observation.id].sent && inboxCorrect[observation.id].mode === "self");
+        return '<div class="ibx-d-head"><div>' + ibxPackageMeta(detail) + '<h2>' + escapeHtml(record.title || capture.title || source.title || record.id) + '</h2></div>' + actions + '</div>' +
+          (readOnly ? '<div class="inbox-problems"><strong>Read only</strong><span>The detail of this document is no longer loaded: open the full review to see it.</span></div>' : '') +
+          (record.summary ? '<p class="ibx-summary">' + escapeHtml(record.summary) + '</p>' : '') + progress +
+          (open.length ? open.map((observation) => ibxObsCard(detail, observation, readOnly)).join("") : '<p class="ibx-alldone">' + (all.length ? '✓ Everything from this document is decided.' : 'The agent has not proposed anything from this document yet.') + '</p>') +
+          (decided.length ? '<div class="ibx-done-list">' + decided.map(ibxDoneRow).join("") + '</div>' : '') +
+          (needsList ? ibxEntityDatalist() : '') +
+          '<p class="ibx-more"><button type="button" class="ibx-linkish" data-open-curation-package="' + escapeAttr(record.id) + '">Open the full review ↗</button> to write a wiki page or propose a graph change from what you accepted.</p>';
+      }
+
+      function ibxEntityDatalist() {
+        const entities = (state.entities || []).slice().sort((left, right) => String(left.label || left.id).localeCompare(String(right.label || right.id))).slice(0, 2000);
+        return '<datalist id="ibxEntities">' + entities.map((entity) => '<option value="' + escapeAttr((entity.label || entity.id) + " (" + String(entity.kind).replace(/_/g, " ") + ")") + '"></option>').join("") + '</datalist>';
+      }
+
+      function ibxObsCard(detail, observation, readOnly) {
+        const id = escapeAttr(observation.id);
+        const kind = ibxKind(observation);
+        const meta = observation.metadata && typeof observation.metadata === "object" ? observation.metadata : {};
+        const busy = inboxObsBusy.get(observation.id);
+        const fix = inboxCorrect[observation.id];
+        const corrected = (Array.isArray(observation.events) ? observation.events : []).filter((event) => event && event.actor === "agent" && event.action === "edited").at(-1);
+        const was = corrected?.before && typeof corrected.before === "object" ? String(corrected.before.title || "") : "";
+        const confidence = Number(observation.confidence);
+        const confText = !Number.isFinite(confidence) ? "" : confidence >= 0.85 ? "clear in the document" : confidence >= 0.6 ? "fairly clear" : "unsure: check it";
+        const subject = observation.subjectKind && observation.subjectId ? observation.subjectKind + ":" + observation.subjectId : "";
+        const link = ibxLinkOf(observation);
+        const captureId = detail.capture?.id || detail.package?.captureId;
+        let where, hint;
+        if (link) {
+          where = '<span class="ibx-quiet">Creates a link</span>' + ibxPill(link.source) + relationTypeSelectHtml(link.type, 'data-ibx-linktype="' + id + '" aria-label="Link type"' + (readOnly ? ' disabled' : '')) + ibxPill(link.target) +
+            (readOnly ? '' : '<button type="button" class="ibx-linkish" data-ibx-swap="' + id + '">⇄ Swap</button>');
+          hint = "Change the type or swap the direction, then accept: the link is created with this quote as its source.";
+        } else if (meta.newEntity && meta.newEntity.kind) {
+          const newKind = String(meta.newEntity.kind);
+          where = '<span class="ibx-quiet">Creates the ' + escapeHtml(newKind.replace(/_/g, " ")) + '</span><span class="ibx-pill">' + graphTypeIcon(graphViewTypeForType(newKind)) + escapeHtml(String(meta.newEntity.label || observation.title || "")) + '</span>' +
+            (subject ? '<span class="ibx-quiet">linked to</span>' + ibxPill(subject) : '');
+          hint = "Accepted, the " + newKind.replace(/_/g, " ") + " is created in your memory.";
+        } else if (subject) {
+          where = '<span class="ibx-quiet">Adds to</span>' + ibxPill(subject);
+          hint = "Accepted, it enriches " + ibxEntityName(subject) + ", with this quote as its source.";
+        } else {
+          where = '<span class="ibx-quiet">Stays with the document: no entity picked.</span>';
+          hint = "Correct it to attach it to an entity.";
+        }
+        const quote = observation.excerpt
+          ? '<blockquote class="ibx-quote" style="--c:' + kind.color + '">“' + escapeHtml(observation.excerpt) + '”<small>In the document' + (captureId ? ' · <button type="button" class="ibx-linkish" data-ibx-notes="' + escapeAttr(inboxPick) + '" data-ibx-at="' + id + '">see it in place</button>' : '') + '</small></blockquote>'
+          : '';
+        const actions = readOnly ? '' : busy
+          ? '<div class="ibx-act"><span class="ibx-busy" role="status">' + escapeHtml(busy.text) + '</span></div>'
+          : '<div class="ibx-act"><button type="button" class="vp-button vp-button--small" data-ibx-accept="' + id + '">✓ Accept</button>' +
+            '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-correct="' + id + '" aria-pressed="' + Boolean(fix && !fix.sent) + '">✎ ' + (corrected ? 'Correct again' : 'Correct') + '</button>' +
+            '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-refuse="' + id + '">✕ Refuse</button>' +
+            '<span class="ibx-hint">' + escapeHtml(hint) + '</span></div>';
+        return '<article class="ibx-obs' + (observation.id === inboxCurrentObs ? ' cur' : '') + (corrected ? ' fixed' : '') + (busy ? ' busy' : '') + '" data-ibx-obs="' + id + '">' +
+          '<div class="ibx-obs-top"><span class="ibx-k" style="--c:' + kind.color + '"><i></i>' + escapeHtml(kind.label) + '</span>' +
+          (corrected ? '<span class="ibx-k" style="--c:#0ca678"><i></i>Corrected by the agent</span>' : '') +
+          (confText ? '<span class="ibx-conf">' + escapeHtml(confText) + '</span>' : '') + '</div>' +
+          '<div class="ibx-stmt">' + escapeHtml(observation.title || "") + '</div>' +
+          (observation.body && observation.body !== observation.title ? '<p class="ibx-body">' + escapeHtml(observation.body) + '</p>' : '') +
+          (was && was !== observation.title ? '<div class="ibx-was"><span class="ibx-quiet">Was:</span> <s>' + escapeHtml(was) + '</s></div>' : '') +
+          quote + '<div class="ibx-where">' + where + '</div>' + actions +
+          (fix && !readOnly && !busy ? ibxFixPanel(detail, observation, link) : '') + '</article>';
+      }
+
+      function ibxFixPanel(detail, observation, link) {
+        const id = escapeAttr(observation.id), fix = inboxCorrect[observation.id];
+        if (fix.sent) return '<div class="ibx-fix ibx-sent" role="status">✓ Sent to the agent. It rewrites it from the document and it comes back here, marked “Corrected by the agent”.' + (fix.remember === false ? '' : ' It keeps your note as a rule for the next documents.') + '</div>';
+        if (fix.pending) return '<div class="ibx-fix ibx-sent" role="status">Sending to the agent…</div>';
+        if (fix.prompt) {
+          return '<div class="ibx-fix"><b class="ibx-fix-l">The chat could not be opened: copy this message into it.</b><textarea readonly rows="6" data-ibx-prompt="' + id + '">' + escapeHtml(fix.prompt) + '</textarea>' +
+            '<div class="ibx-act"><button type="button" class="vp-button vp-button--small" data-ibx-copy="' + id + '">Copy</button><button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-cancel="' + id + '">Close</button></div></div>';
+        }
+        const self = fix.mode === "self";
+        const seg = '<div class="ibx-seg2" role="group" aria-label="How to correct it">' +
+          '<button type="button" class="ibx-seg-b" data-ibx-mode="agent" data-ibx-for="' + id + '" aria-pressed="' + !self + '">✦ Ask the agent<small>to rewrite it from the document</small></button>' +
+          '<button type="button" class="ibx-seg-b" data-ibx-mode="self" data-ibx-for="' + id + '" aria-pressed="' + self + '">✎ Edit myself<small>for a quick fix</small></button></div>';
+        if (!self) {
+          return '<div class="ibx-fix">' + seg + '<label class="ibx-fix-l" for="ibxFix-' + id + '">What is wrong, and how should it be?</label>' +
+            '<textarea id="ibxFix-' + id + '" rows="3" maxlength="2000" data-ibx-fix-text="' + id + '" placeholder="For example: it only concerns the stores with a pickup point, and the product owner said it.">' + escapeHtml(fix.text || "") + '</textarea>' +
+            '<label class="ibx-fix-mem"><input type="checkbox" data-ibx-fix-remember="' + id + '"' + (fix.remember === false ? '' : ' checked') + '> Remember it for the next documents <span class="ibx-quiet">— the agent keeps it as a rule when it reads your notes</span></label>' +
+            '<div class="ibx-act"><button type="button" class="vp-button vp-button--small" data-ibx-send="' + id + '">Send to the agent</button><button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-cancel="' + id + '">Cancel</button>' +
+            '<span class="ibx-hint">The agent rewrites it from the document and it comes back here to check.</span></div></div>';
+        }
+        if (link) {
+          const edit = inboxLinkEdits[observation.id] || {};
+          return '<div class="ibx-fix">' + seg + '<div class="ibx-edit-grid">' +
+            '<label for="ibxFrom-' + id + '">From</label><input id="ibxFrom-' + id + '" list="ibxEntities" autocomplete="off" data-ibx-link-source="' + id + '" value="' + escapeAttr(edit.sourceText !== undefined ? edit.sourceText : ibxEntityText(link.source)) + '">' +
+            '<label for="ibxTo-' + id + '">To</label><input id="ibxTo-' + id + '" list="ibxEntities" autocomplete="off" data-ibx-link-target="' + id + '" value="' + escapeAttr(edit.targetText !== undefined ? edit.targetText : ibxEntityText(link.target)) + '">' +
+            '</div><div class="ibx-act"><button type="button" class="vp-button vp-button--small" data-ibx-save-accept="' + id + '">Save and accept</button><button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-cancel="' + id + '">Cancel</button>' +
+            '<span class="ibx-hint">The type and the direction change above, in the sentence.</span></div></div>';
+        }
+        const edit = ibxEdit(observation.id);
+        const kinds = Object.keys(IBX_KINDS).filter((key) => key !== "relationship" || edit.kind === key);
+        if (!kinds.includes(edit.kind)) kinds.push(edit.kind);
+        return '<div class="ibx-fix">' + seg + '<div class="ibx-edit-grid">' +
+          '<label for="ibxKind-' + id + '">It is a</label><select id="ibxKind-' + id + '" data-vp-native class="ibx-select" data-ibx-edit-kind="' + id + '">' + kinds.map((key) => '<option value="' + escapeAttr(key) + '"' + (key === edit.kind ? ' selected' : '') + '>' + escapeHtml(IBX_KINDS[key] ? IBX_KINDS[key][0] : String(key).replace(/_/g, " ")) + '</option>').join("") + '</select>' +
+          '<label for="ibxTitle-' + id + '">It says</label><textarea id="ibxTitle-' + id + '" rows="2" maxlength="500" data-ibx-edit-title="' + id + '">' + escapeHtml(edit.title) + '</textarea>' +
+          '<label for="ibxBody-' + id + '">Details</label><textarea id="ibxBody-' + id + '" rows="2" maxlength="4000" placeholder="Optional" data-ibx-edit-body="' + id + '">' + escapeHtml(edit.body) + '</textarea>' +
+          '<label for="ibxEntity-' + id + '">Adds to</label><input id="ibxEntity-' + id + '" list="ibxEntities" autocomplete="off" placeholder="Search an entity, or leave empty" data-ibx-edit-entity="' + id + '" value="' + escapeAttr(edit.entityText) + '">' +
+          '</div><div class="ibx-act"><button type="button" class="vp-button vp-button--small" data-ibx-save-accept="' + id + '">Save and accept</button><button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-save="' + id + '">Save</button><button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-cancel="' + id + '">Cancel</button>' +
+          '<span class="ibx-hint">The quote stays the source; your version replaces the agent’s.</span></div></div>';
+      }
+
+      function ibxEdit(id) {
+        if (!inboxEdits[id]) {
+          const observation = ibxFindObs(id)?.observation || {};
+          const subject = observation.subjectKind && observation.subjectId ? observation.subjectKind + ":" + observation.subjectId : "";
+          inboxEdits[id] = { kind: String(observation.kind || "claim"), title: String(observation.title || ""), body: String(observation.body || ""), entityText: ibxEntityText(subject) };
+        }
+        return inboxEdits[id];
+      }
+
+      function ibxDoneRow(observation) {
+        const kind = ibxKind(observation), ok = observation.validationStatus === "accepted";
+        const subject = observation.subjectKind && observation.subjectId ? ibxEntityName(observation.subjectKind + ":" + observation.subjectId) : "";
+        const status = ok ? "Accepted" + (subject ? " · on " + subject : "") : "Refused" + (observation.reviewNote ? " · “" + observation.reviewNote + "”" : " · it stays in the document only");
+        return '<div class="ibx-done" data-ibx-done="' + escapeAttr(observation.id) + '"><span class="' + (ok ? 'ibx-ok' : 'ibx-no') + '">' + (ok ? '✓' : '✕') + '</span><span class="ibx-done-t"><b>' + escapeHtml(kind.label) + '</b> · ' + escapeHtml(observation.title || "") + '</span><span class="ibx-quiet ibx-push">' + escapeHtml(status) + '</span></div>';
+      }
+
+      // The document's text, with what was learned highlighted in place.
+      function ibxFind(text, excerpt) {
+        if (!excerpt) return undefined;
+        const exact = text.indexOf(excerpt);
+        if (exact >= 0) return [exact, exact + excerpt.length];
+        // Spaces, line breaks, emphasis marks and case may differ: compare without them.
+        const skip = (character) => /\\s/.test(character) || character === "*" || character === "_";
+        const map = [];
+        let flat = "", needle = "";
+        for (let index = 0; index < text.length; index++) { if (!skip(text[index])) { map.push(index); flat += text[index].toLowerCase(); } }
+        for (const character of excerpt) if (!skip(character)) needle += character.toLowerCase();
+        if (needle.length < 8) return undefined;
+        const at = flat.indexOf(needle);
+        return at < 0 ? undefined : [map[at], map[at + needle.length - 1] + 1];
+      }
+      function ibxNotesHtml(content, observations) {
+        let text = String(content || "").replace(/\\r\\n/g, "\\n");
+        const front = /^---\\n[\\s\\S]*?\\n---\\n?/.exec(text);
+        if (front) text = text.slice(front[0].length);
+        const ranges = [];
+        for (const observation of observations) {
+          const range = ibxFind(text, String(observation.excerpt || "").trim());
+          if (range) ranges.push({ start: range[0], end: range[1], observation });
+        }
+        ranges.sort((left, right) => left.start - right.start);
+        const kept = [];
+        for (const range of ranges) if (!kept.length || range.start >= kept[kept.length - 1].end) kept.push(range);
+        let html = "", offset = 0;
+        for (const line of text.split("\\n")) {
+          const start = offset, end = offset + line.length;
+          offset = end + 1;
+          const heading = /^#{1,6}\\s+/.exec(line);
+          let at = start + (heading ? heading[0].length : 0), inner = "";
+          for (const range of kept) {
+            if (range.end <= at || range.start >= end) continue;
+            const from = Math.max(range.start, at), to = Math.min(range.end, end);
+            const kind = ibxKind(range.observation), status = range.observation.validationStatus;
+            inner += escapeHtml(text.slice(at, from)) + '<mark class="ibx-mark' + (ibxOpen(range.observation) ? '' : ' decided') + '" style="--c:' + kind.color + '" data-ibx-mark="' + escapeAttr(range.observation.id) + '" title="' + escapeAttr(kind.label + (status === "accepted" ? " · accepted" : status === "rejected" ? " · refused" : " · to decide")) + '">' + escapeHtml(text.slice(from, to)) + '</mark>';
+            at = to;
+          }
+          inner += escapeHtml(text.slice(at, end));
+          html += !line.trim() ? '<div class="ibx-gap"></div>' : heading ? '<h3>' + inner + '</h3>' : '<p>' + inner + '</p>';
+        }
+        return { html, found: kept.length };
+      }
+      function ibxNotesView(captureId, title, metaHtml, observations, path, backLabel) {
+        if (captureId && !inboxCaptureText[captureId]) {
+          inboxCaptureText[captureId] = { loading: true };
+          vscode?.postMessage({ type: "loadInboxCapture", id: captureId });
+        }
+        const entry = captureId ? inboxCaptureText[captureId] : undefined;
+        const withQuotes = observations.filter((observation) => observation.excerpt);
+        let body;
+        if (!entry) body = '<p class="ibx-empty">OneAgent keeps no text for this document.</p>';
+        else if (entry.loading) body = '<p class="ibx-hint">Loading the document…</p>';
+        else if (!entry.content) body = '<p class="ibx-empty">' + escapeHtml(entry.error || "This document has no text.") + '</p>';
+        else {
+          const notes = ibxNotesHtml(entry.content, withQuotes);
+          const missing = withQuotes.length - notes.found;
+          body = (withQuotes.length ? '<p class="ibx-hint">Highlighted: what the agent learned. Click a highlight to decide on it.' + (missing > 0 ? ' ' + missing + ' ' + (missing === 1 ? 'quote is' : 'quotes are') + ' not in this version of the text.' : '') + '</p>' : '') +
+            '<div class="ibx-notes">' + notes.html + '</div>';
+        }
+        const absolute = typeof path === "string" && (path.startsWith("/") || /^[A-Za-z]:[\\\\/]/.test(path));
+        return '<div class="ibx-d-head"><div>' + metaHtml + '<h2>' + escapeHtml(title) + '</h2></div><div class="ibx-d-actions">' +
+          '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-notes-close>' + escapeHtml(backLabel) + '</button>' +
+          (absolute ? '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-open-file="' + escapeAttr(path) + '">↗ Open the file</button>' : '') + '</div></div>' + body;
+      }
+
+      function ibxChangeView(item, automatic) {
+        const kind = inboxProposalKind(item, inboxDetailCache[item.id]);
+        const payload = item.payload || {};
+        const quick = inboxQuickActions(item);
+        const busy = inboxQuickBusy.get(item.id);
+        const id = escapeAttr(item.id);
+        const page = Boolean(payload.targetPath) || ["markdown_document_review", "wiki_write_review"].includes(String(payload.proposalKind || ""));
+        const date = ibxDate(item.createdAt, true);
+        const primary = typeof payload.primaryEntity === "string" && payload.primaryEntity ? payload.primaryEntity : "";
+        const meta = '<div class="ibx-meta"><span class="ibx-pill ibx-doc">' + escapeHtml(kind.label) + '</span>' + (date ? '<span>' + escapeHtml(date) + '</span>' : '') + (primary ? ibxPill(primary) : '') + '</div>';
+        const actions = '<div class="ibx-d-actions">' + (busy ? '<span class="ibx-busy" role="status">' + escapeHtml(busy) + '</span>' :
+          (quick.accept ? '<button type="button" class="vp-button vp-button--small" data-quick-accept="' + id + '">' + (page || payload.proposalKind === "graph_change" ? "✓ Apply" : automatic ? "✓ Mark as seen" : "✓ Accept") + '</button>' : '') +
+          (quick.reject && !automatic ? '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-quick-reject="' + id + '"' + (quick.rejectNeedsReason ? ' title="A reason is required: the full review opens"' : '') + '>✕ Refuse</button>' : '') +
+          (quick.dismiss ? '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-quick-reject="' + id + '">Dismiss</button>' : '')) +
+          '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-inspect="' + id + '">Review in full ↗</button></div>';
+        const body = inboxDisplayBody(item);
+        return '<div class="ibx-d-head"><div>' + meta + '<h2>' + escapeHtml(item.title || "") + '</h2></div>' + actions + '</div>' +
+          (automatic ? '<p class="ibx-summary">The agent checked this document on its own: nothing new needs your decision.</p>' : '') +
+          (body ? '<p class="ibx-why">' + escapeHtml(body) + '</p>' : '') + ibxChangeContent(item);
+      }
+
+      function ibxChangeContent(item) {
+        const payload = item.payload || {}, kind = String(payload.proposalKind || ""), detail = inboxDetailCache[item.id];
+        if (kind === "graph_change") {
+          const changes = Array.isArray(payload.changes) ? payload.changes : [];
+          return (payload.reason ? '<p class="ibx-why"><span class="ibx-quiet">Why:</span> ' + escapeHtml(payload.reason) + '</p>' : '') +
+            (changes.length ? '<div class="ibx-obs"><ul class="ibx-changes">' + changes.map((change) => '<li>' + ibxGraphChangeHtml(change) + '</li>').join("") + '</ul></div>' : '');
+        }
+        if (kind === "work_item") {
+          const proposal = payload.proposal || {};
+          const type = (WORK_ITEM_TYPES.find(([value]) => value === proposal.kind) || [])[1] || "Work item";
+          const facts = [["Asked by", proposal.requester ? ibxEntityName(proposal.requester) : proposal.requesterText], ["Product", proposal.product ? ibxEntityName(proposal.product) : ""], ["Planned", proposal.quarter], ["Deadline", proposal.due], ["Workflow", proposal.workflow]].filter(([, value]) => value);
+          return '<div class="ibx-obs"><div class="ibx-obs-top"><span class="ibx-k" style="--c:#7a5af8"><i></i>' + escapeHtml(type) + '</span>' + (proposal.existing ? '<span class="ibx-conf">takes on ' + escapeHtml(ibxEntityName(proposal.existing)) + ', not a duplicate</span>' : '') + '</div>' +
+            '<div class="ibx-stmt">' + escapeHtml(proposal.label || item.title || "") + '</div>' +
+            (proposal.verbatim ? '<blockquote class="ibx-quote" style="--c:#7a5af8">“' + escapeHtml(proposal.verbatim) + '”<small>As it was said</small></blockquote>' : '') +
+            (proposal.description ? '<p class="ibx-body">' + escapeHtml(proposal.description) + '</p>' : '') +
+            (facts.length ? '<div class="ibx-where">' + facts.map(([name, value]) => '<span class="ibx-quiet">' + escapeHtml(name) + '</span><span class="ibx-pill">' + escapeHtml(String(value)) + '</span>').join("") + '</div>' : '') +
+            '<span class="ibx-hint">To change its type or title before accepting it, use Review in full.</span></div>';
+        }
+        if (kind === "entity_created" && payload.entity && typeof payload.entity === "object") {
+          const entity = payload.entity;
+          return '<div class="ibx-obs"><div class="ibx-where"><span class="ibx-quiet">Creates the ' + escapeHtml(String(entity.kind || "entity").replace(/_/g, " ")) + '</span><span class="ibx-pill">' + (entity.kind ? graphTypeIcon(graphViewTypeForType(String(entity.kind))) : '') + escapeHtml(String(entity.label || entity.id || "")) + '</span></div>' +
+            (entity.description ? '<p class="ibx-body">' + escapeHtml(entity.description) + '</p>' : '') + '</div>';
+        }
+        if (kind === "relation_created" && payload.relation && typeof payload.relation === "object") {
+          const relation = payload.relation;
+          return '<div class="ibx-obs"><div class="ibx-where"><span class="ibx-quiet">Creates a link</span>' + ibxPill(relation.source) + '<span class="ibx-quiet">' + escapeHtml(String(relation.type || "related_to").replace(/_/g, " ")) + '</span>' + ibxPill(relation.target) + '</div>' +
+            (relation.description ? '<p class="ibx-body">' + escapeHtml(relation.description) + '</p>' : '') + '</div>';
+        }
+        if (kind === "organization_link_created" && payload.link && typeof payload.link === "object") {
+          const link = payload.link;
+          return '<div class="ibx-obs"><div class="ibx-where"><span class="ibx-quiet">Creates a link</span><span class="ibx-pill">' + escapeHtml(String(link.sourceId || "")) + '</span><span class="ibx-quiet">' + escapeHtml(String(link.type || "").replace(/_/g, " ")) + '</span><span class="ibx-pill">' + escapeHtml(String(link.targetId || "")) + '</span></div>' +
+            (link.description ? '<p class="ibx-body">' + escapeHtml(link.description) + '</p>' : '') + '</div>';
+        }
+        if (payload.targetPath || ["markdown_document_review", "wiki_write_review"].includes(kind)) {
+          const path = payload.targetPath || payload.reviewPath || "";
+          const lines = detail?.diff && Array.isArray(detail.diff.lines) ? detail.diff.lines : undefined;
+          const changed = lines ? lines.filter((line) => line.type === "add" || line.type === "remove").length : 0;
+          const body = lines
+            ? (changed ? ibxDiffHtml(lines) + '<span class="ibx-hint">' + changed + ' ' + (changed === 1 ? 'line' : 'lines') + ' changed · nothing else on the page moves.</span>' : '<span class="ibx-hint">No line changes to show: open the full review to read the page.</span>')
+            : inboxDetailRequested.has(item.id) ? '<span class="ibx-hint">Loading the change…</span>' : '';
+          return '<div class="ibx-obs">' + (path ? '<div class="ibx-obs-top"><span class="ibx-path">' + escapeHtml(path) + '</span></div>' : '') + body + '</div>';
+        }
+        return '';
+      }
+
+      function ibxGraphChangeHtml(change) {
+        if (!change || typeof change !== "object") return "A change the Inbox cannot read";
+        if (change.op === "upsert_relation") return ibxPill(metadataEntityRef(change.source)) + ' <span class="ibx-quiet">' + escapeHtml(String(change.relationType || "related_to").replace(/_/g, " ")) + '</span> ' + ibxPill(metadataEntityRef(change.target));
+        if (change.op === "create_entity") return '<span class="ibx-quiet">Create</span> ' + escapeHtml(metadataEntityRef(change.entity));
+        if (change.op === "update_entity") return '<span class="ibx-quiet">Update</span> ' + ibxPill(metadataEntityRef(change.entity));
+        return escapeHtml(graphChangeLabel(change));
+      }
+
+      function ibxDiffHtml(lines) {
+        const keep = new Set();
+        lines.forEach((line, index) => { if (line.type === "add" || line.type === "remove") for (let near = index - 1; near <= index + 1; near++) keep.add(near); });
+        let html = "", last = -1, shown = 0;
+        for (let index = 0; index < lines.length && shown < 80; index++) {
+          if (!keep.has(index)) continue;
+          if (html && index > last + 1) html += '<div class="ibx-diff-gap">⋯</div>';
+          const line = lines[index], type = line.type === "add" || line.type === "remove" ? line.type : "context";
+          html += '<div class="ibx-diff ' + type + '"><span>' + (type === "add" ? "+" : type === "remove" ? "−" : " ") + '</span>' + escapeHtml(line.text || "") + '</div>';
+          last = index;
+          shown += 1;
+        }
+        return '<div class="ibx-diffs">' + html + '</div>';
+      }
+
+      function ibxHelpView(item) {
+        const payload = item.payload || {};
+        const violations = Array.isArray(payload.violations) ? payload.violations : [];
+        const codes = violations.map((violation) => String(violation.code || violation.rule || ""));
+        const unclassified = codes.some((code) => /unclassified|primary|subject/.test(code));
+        const problems = violations.map((violation) => String(violation.message || violation.code || violation.rule || "")).filter(Boolean);
+        const id = escapeAttr(item.id);
+        const draft = inboxHelpDraft[item.id] || (inboxHelpDraft[item.id] = { subject: "", text: "" });
+        const ask = inboxCorrect["help:" + item.id];
+        const subjects = (state.entities || []).filter((entity) => ["product", "project", "team", "domain"].includes(entity.kind))
+          .sort((left, right) => (left.kind === "product" ? 0 : 1) - (right.kind === "product" ? 0 : 1) || String(left.label || left.id).localeCompare(String(right.label || right.id)));
+        const date = ibxDate(item.createdAt, true);
+        const captureId = payload.captureId;
+        const status = ask?.sent ? '<span class="ibx-hint" role="status">✓ Sent to the agent: what it learns comes back here, quote by quote.</span>' : ask?.pending ? '<span class="ibx-hint" role="status">Sending…</span>' : '';
+        return '<div class="ibx-d-head"><div><div class="ibx-meta"><span class="ibx-pill ibx-doc ibx-help-pill">Needs your help</span>' + (date ? '<span>' + escapeHtml(date) + '</span>' : '') + '</div><h2>' + escapeHtml(item.title || "") + '</h2></div></div>' +
+          '<p class="ibx-why">' + (unclassified
+            ? 'The agent read the document but could not tell which product or team it is about, so it stopped before proposing what it learned. Tell it the main subject: it then proposes what it learned here, quote by quote.'
+            : 'The agent stopped while reading this document. Tell it how to continue: it then proposes what it learned here, quote by quote.') + '</p>' +
+          (problems.length ? '<details class="ibx-details"><summary>What the agent reported</summary><ul>' + problems.map((problem) => '<li>' + escapeHtml(problem) + '</li>').join("") + '</ul></details>' : '') +
+          (ask?.prompt ? '<div class="ibx-fix"><b class="ibx-fix-l">The chat could not be opened: copy this message into it.</b><textarea readonly rows="6" data-ibx-prompt="help:' + id + '">' + escapeHtml(ask.prompt) + '</textarea><div class="ibx-act"><button type="button" class="vp-button vp-button--small" data-ibx-copy="help:' + id + '">Copy</button></div></div>' :
+          '<div class="ibx-fix">' + (unclassified ? '<label class="ibx-fix-l" for="ibxHelpSubject-' + id + '">It is mostly about</label><select id="ibxHelpSubject-' + id + '" data-vp-native class="ibx-select" data-ibx-help-subject="' + id + '"><option value="">Choose…</option>' +
+            subjects.map((entity) => '<option value="' + escapeAttr(entity.kind + ":" + entity.id) + '"' + (draft.subject === entity.kind + ":" + entity.id ? ' selected' : '') + '>' + escapeHtml((entity.label || entity.id) + " · " + entity.kind) + '</option>').join("") + '</select>' : '') +
+            '<label class="ibx-fix-l" for="ibxHelpText-' + id + '">' + (unclassified ? 'Anything else the agent should know?' : 'How should the agent continue?') + '</label><textarea id="ibxHelpText-' + id + '" rows="3" maxlength="2000" placeholder="' + (unclassified ? 'Optional' : 'For example: the second half is about another product, skip it.') + '" data-ibx-help-text="' + id + '">' + escapeHtml(draft.text) + '</textarea>' +
+            '<div class="ibx-act"><button type="button" class="vp-button vp-button--small" data-ibx-help-send="' + id + '">Ask the agent to continue</button>' + status + '</div></div>') +
+          '<div class="ibx-links">' + (captureId ? '<button type="button" class="ibx-linkish" data-ibx-notes="' + escapeAttr(inboxPick) + '">▤ Read the notes</button><span class="ibx-quiet">·</span>' : '') +
+          '<button type="button" class="ibx-linkish" data-quick-reject="' + id + '">Not worth it: dismiss</button><span class="ibx-quiet">·</span><button type="button" class="ibx-linkish" data-inspect="' + id + '">Review in full ↗</button></div>';
+      }
+
+      // Decisions on what was learned.
+      function ibxBusy(id, text) {
+        const observation = ibxFindObs(id)?.observation;
+        inboxObsBusy.set(id, { text, updatedAt: text === "Saving…" ? observation?.updatedAt : undefined });
+        if (inboxCurrentObs === id) {
+          const open = ibxObservations(ibxFindObs(id)?.detail).filter((candidate) => ibxOpen(candidate) && !inboxObsBusy.has(candidate.id));
+          inboxCurrentObs = open[0]?.id;
+        }
+        window.setTimeout(() => { if (inboxObsBusy.get(id)?.text === text && inboxObsBusy.delete(id)) renderInbox(); }, 20000);
+      }
+      function ibxInvalid(selector, message) {
+        const field = document.querySelector("#inbox " + selector);
+        if (!field) return;
+        field.focus();
+        field.setCustomValidity(message);
+        field.reportValidity();
+        field.addEventListener("input", () => field.setCustomValidity(""), { once: true });
+      }
+      function ibxAccept(id) {
+        const found = ibxFindObs(id);
+        if (!found || !ibxOpen(found.observation) || inboxObsBusy.has(id)) return;
+        const link = ibxLinkOverride(found.observation);
+        ibxBusy(id, "Accepting…");
+        delete inboxCorrect[id];
+        vscode?.postMessage(link ? { type: "reviewObservation", id, decision: "accepted", link } : { type: "reviewObservation", id, decision: "accepted" });
+        renderInbox();
+      }
+      function ibxRefuse(id) {
+        const found = ibxFindObs(id);
+        if (!found || !ibxOpen(found.observation) || inboxObsBusy.has(id)) return;
+        ibxBusy(id, "Refusing…");
+        delete inboxCorrect[id];
+        vscode?.postMessage({ type: "reviewObservation", id, decision: "rejected", reason: "" });
+        renderInbox();
+      }
+      function ibxAcceptRest(packageId) {
+        const detail = (state.curationPackages || []).find((entry) => entry.package?.id === packageId);
+        if (!detail) return;
+        const open = ibxObservations(detail).filter((observation) => ibxOpen(observation) && !inboxObsBusy.has(observation.id));
+        const changed = open.filter((observation) => ibxLinkOverride(observation));
+        const plain = open.filter((observation) => !ibxLinkOverride(observation)).map((observation) => observation.id);
+        changed.forEach((observation) => vscode?.postMessage({ type: "reviewObservation", id: observation.id, decision: "accepted", link: ibxLinkOverride(observation) }));
+        if (plain.length) vscode?.postMessage({ type: "reviewCurationPackage", id: packageId, acceptObservationIds: plain });
+        open.forEach((observation) => { ibxBusy(observation.id, "Accepting…"); delete inboxCorrect[observation.id]; });
+        renderInbox();
+      }
+      function ibxToggleCorrect(id) {
+        if (inboxCorrect[id] && !inboxCorrect[id].sent) delete inboxCorrect[id];
+        else inboxCorrect[id] = { mode: ibxLinkOf(ibxFindObs(id)?.observation) ? "self" : "agent", remember: true };
+        renderInbox();
+        document.querySelector('#inbox [data-ibx-fix-text="' + id + '"], #inbox [data-ibx-edit-title="' + id + '"], #inbox [data-ibx-link-source="' + id + '"]')?.focus();
+      }
+      function ibxAskAgent(key, text) {
+        const requestId = "ibx-" + (++inboxAskSeq);
+        inboxAsks[requestId] = key;
+        inboxCorrect[key] = { ...(inboxCorrect[key] || {}), pending: true, lastPrompt: text, prompt: undefined, sent: false };
+        vscode?.postMessage({ type: "askAgentText", requestId, text });
+        // Without an answer from the host, the message is shown to copy.
+        window.setTimeout(() => { const fix = inboxCorrect[key]; if (fix?.pending) { fix.pending = false; fix.prompt = text; renderInbox(); } }, 10000);
+        renderInbox();
+      }
+      function ibxSendCorrection(id) {
+        const found = ibxFindObs(id), fix = inboxCorrect[id];
+        if (!found || !fix) return;
+        const text = String(fix.text || "").trim();
+        if (!text) { ibxInvalid('[data-ibx-fix-text="' + id + '"]', "Write what is wrong and how it should be."); return; }
+        const observation = found.observation, record = found.detail.package || {};
+        const prompt = [
+          "In the OneAgent Inbox, correct one piece of information you learned from “" + (record.title || found.detail.capture?.title || "the document") + "” (observation " + id + ").",
+          "It says: “" + (observation.title || "") + "”",
+          observation.excerpt ? "Quote: “" + observation.excerpt + "”" : "",
+          "What is wrong, and how it should be: " + text,
+          "Read the document again, then rewrite it with review_observation, decision edit (title, body, kind or entity). Leave it proposed: I decide in the Inbox.",
+          fix.remember === false ? "" : "Then keep this as a rule for the next documents: save a note titled “Curation rule: …” (the rule in a few words) under oneagent:oneagent, and follow it whenever you curate."
+        ].filter(Boolean).join("\\n");
+        inboxCorrect[id].remember = fix.remember !== false;
+        ibxAskAgent(id, prompt);
+      }
+      function ibxSaveEdit(id, accept) {
+        const found = ibxFindObs(id);
+        if (!found) return;
+        const link = ibxLinkOf(found.observation);
+        if (link) {
+          const edit = inboxLinkEdits[id] || (inboxLinkEdits[id] = {});
+          for (const [end, field, attr] of [["source", "sourceText", "data-ibx-link-source"], ["target", "targetText", "data-ibx-link-target"]]) {
+            if (edit[field] === undefined) continue;
+            const ref = ibxResolveEntity(edit[field]);
+            if (!ref) { ibxInvalid('[' + attr + '="' + id + '"]', "Pick an entity from the list."); return; }
+            edit[end] = ref;
+          }
+          ibxAccept(id);
+          return;
+        }
+        const edit = ibxEdit(id);
+        const title = String(edit.title || "").trim();
+        if (!title) { ibxInvalid('[data-ibx-edit-title="' + id + '"]', "Write what it says."); return; }
+        const entity = ibxResolveEntity(edit.entityText);
+        if (entity === undefined) { ibxInvalid('[data-ibx-edit-entity="' + id + '"]', "Pick an entity from the list, or leave it empty."); return; }
+        ibxBusy(id, accept ? "Accepting…" : "Saving…");
+        delete inboxCorrect[id];
+        delete inboxEdits[id];
+        vscode?.postMessage({ type: "editObservation", id, kind: edit.kind, title, body: String(edit.body || ""), subjectEntity: entity, reason: "Corrected in the Inbox", ...(accept ? { accept: true } : {}) });
+        renderInbox();
+      }
+      function ibxSendHelp(id) {
+        const item = (state.inbox || []).find((entry) => entry.id === id);
+        const draft = inboxHelpDraft[id] || {};
+        if (!item) return;
+        const unclassified = (Array.isArray(item.payload?.violations) ? item.payload.violations : []).some((violation) => /unclassified|primary|subject/.test(String(violation.code || violation.rule || "")));
+        if (unclassified && !draft.subject && !String(draft.text || "").trim()) { ibxInvalid('[data-ibx-help-subject="' + id + '"]', "Choose what the document is mostly about."); return; }
+        if (!unclassified && !String(draft.text || "").trim()) { ibxInvalid('[data-ibx-help-text="' + id + '"]', "Tell the agent how to continue."); return; }
+        const problems = (Array.isArray(item.payload?.violations) ? item.payload.violations : []).map((violation) => String(violation.message || violation.code || violation.rule || "")).filter(Boolean);
+        const captureId = item.payload?.captureId;
+        ibxAskAgent("help:" + id, [
+          "In the OneAgent Inbox, the curation of “" + (inboxCaptureLabel(item) || item.title) + "” stopped" + (problems.length ? ": " + problems.join("; ") : "") + ".",
+          draft.subject ? "It is mostly about " + ibxEntityName(draft.subject) + " (" + draft.subject + "): classify the capture" + (captureId ? " " + captureId : "") + " under it." : "",
+          String(draft.text || "").trim(),
+          "Then curate it again and propose what you learn with propose_observation: I decide in the Inbox."
+        ].filter(Boolean).join("\\n"));
+      }
+
+      function bindInbox(root) {
+        if (root.dataset.ibxBound) return;
+        root.dataset.ibxBound = "1";
+        root.addEventListener("click", (event) => {
+          const card = event.target.closest("[data-ibx-obs]");
+          if (card && card.dataset.ibxObs !== inboxCurrentObs) {
+            inboxCurrentObs = card.dataset.ibxObs;
+            root.querySelectorAll("[data-ibx-obs]").forEach((other) => other.classList.toggle("cur", other === card));
+          }
+          const mark = event.target.closest("[data-ibx-mark]");
+          if (mark) {
+            inboxNotesFor = undefined;
+            inboxCurrentObs = mark.dataset.ibxMark;
+            renderInbox();
+            root.querySelector('[data-ibx-obs="' + mark.dataset.ibxMark + '"], [data-ibx-done="' + mark.dataset.ibxMark + '"]')?.scrollIntoView?.({ block: "center" });
+            return;
+          }
+          const button = event.target.closest("button");
+          if (!button || !root.contains(button)) {
+            const history = event.target.closest("[data-curation-package-card], [data-inbox-card]");
+            if (history) { if (history.dataset.curationPackageCard) selectCurationPackage(history.dataset.curationPackageCard); else inspectInboxItem(history.dataset.inboxCard); }
+            return;
+          }
+          const data = button.dataset;
+          if (data.ibxTab) { inboxTab = data.ibxTab; inboxPick = undefined; renderInbox(); return; }
+          if (data.ibxHow) { ibxSetHowHidden(data.ibxHow === "hide"); renderInbox(); return; }
+          if (data.ibxPick) {
+            if (inboxPick !== data.ibxPick) { inboxNotesFor = undefined; inboxCurrentObs = undefined; }
+            inboxPick = data.ibxPick;
+            inboxPickExplicit = true;
+            renderInbox();
+            return;
+          }
+          if (data.ibxBack !== undefined) { inboxPickExplicit = false; renderInbox(); return; }
+          if (data.ibxAuto !== undefined) { inboxAutoOpen = !inboxAutoOpen; renderInbox(); return; }
+          if (data.ibxAutoClear !== undefined) { ibxGroups().auto.forEach((item) => quickInboxDecision("acceptInbox", item.id)); return; }
+          if (data.ibxNotes) { inboxNotesFor = data.ibxNotes; renderInbox(); if (data.ibxAt) root.querySelector('[data-ibx-mark="' + data.ibxAt + '"]')?.scrollIntoView?.({ block: "center" }); return; }
+          if (data.ibxNotesClose !== undefined) { inboxNotesFor = undefined; renderInbox(); return; }
+          if (data.ibxOpenFile) { vscode?.postMessage({ type: "openFile", path: data.ibxOpenFile }); return; }
+          if (data.ibxAccept) { ibxAccept(data.ibxAccept); return; }
+          if (data.ibxRefuse) { ibxRefuse(data.ibxRefuse); return; }
+          if (data.ibxAcceptRest) { ibxAcceptRest(data.ibxAcceptRest); return; }
+          if (data.ibxCorrect) { ibxToggleCorrect(data.ibxCorrect); return; }
+          if (data.ibxMode && data.ibxFor) { inboxCorrect[data.ibxFor] = { ...(inboxCorrect[data.ibxFor] || {}), mode: data.ibxMode }; renderInbox(); return; }
+          if (data.ibxCancel) { delete inboxCorrect[data.ibxCancel]; delete inboxEdits[data.ibxCancel]; delete inboxLinkEdits[data.ibxCancel]; renderInbox(); return; }
+          if (data.ibxSend) { ibxSendCorrection(data.ibxSend); return; }
+          if (data.ibxSave) { ibxSaveEdit(data.ibxSave, false); return; }
+          if (data.ibxSaveAccept) { ibxSaveEdit(data.ibxSaveAccept, true); return; }
+          if (data.ibxSwap) {
+            const observation = ibxFindObs(data.ibxSwap)?.observation, link = ibxLinkOf(observation);
+            if (link) { inboxLinkEdits[data.ibxSwap] = { ...(inboxLinkEdits[data.ibxSwap] || {}), source: link.target, target: link.source, sourceText: undefined, targetText: undefined }; renderInbox(); }
+            return;
+          }
+          if (data.ibxCopy) {
+            const field = root.querySelector('[data-ibx-prompt="' + data.ibxCopy + '"]');
+            if (field) { field.select(); try { navigator.clipboard?.writeText(field.value); } catch { document.execCommand?.("copy"); } button.textContent = "Copied"; }
+            return;
+          }
+          if (data.ibxHelpSend) { ibxSendHelp(data.ibxHelpSend); return; }
+          if (data.inspect) { inspectInboxItem(data.inspect); return; }
+          if (data.openCurationPackage) { selectCurationPackage(data.openCurationPackage); return; }
+          if (data.quickAccept) { quickInboxDecision("acceptInbox", data.quickAccept); return; }
+          if (data.quickReject) { quickInboxDecision("rejectInbox", data.quickReject); return; }
+        });
+        root.addEventListener("input", (event) => {
+          const data = event.target.dataset || {}, value = event.target.value;
+          if (data.ibxFixText) inboxCorrect[data.ibxFixText] = { ...(inboxCorrect[data.ibxFixText] || { mode: "agent" }), text: value };
+          if (data.ibxEditTitle) ibxEdit(data.ibxEditTitle).title = value;
+          if (data.ibxEditBody) ibxEdit(data.ibxEditBody).body = value;
+          if (data.ibxEditEntity) ibxEdit(data.ibxEditEntity).entityText = value;
+          if (data.ibxLinkSource) inboxLinkEdits[data.ibxLinkSource] = { ...(inboxLinkEdits[data.ibxLinkSource] || {}), sourceText: value };
+          if (data.ibxLinkTarget) inboxLinkEdits[data.ibxLinkTarget] = { ...(inboxLinkEdits[data.ibxLinkTarget] || {}), targetText: value };
+          if (data.ibxHelpText) (inboxHelpDraft[data.ibxHelpText] || (inboxHelpDraft[data.ibxHelpText] = {})).text = value;
+        });
+        root.addEventListener("change", (event) => {
+          const data = event.target.dataset || {}, value = event.target.value;
+          if (data.ibxFixRemember && inboxCorrect[data.ibxFixRemember]) inboxCorrect[data.ibxFixRemember].remember = event.target.checked;
+          if (data.ibxEditKind) ibxEdit(data.ibxEditKind).kind = value;
+          if (data.ibxLinktype) inboxLinkEdits[data.ibxLinktype] = { ...(inboxLinkEdits[data.ibxLinktype] || {}), type: value };
+          if (data.ibxHelpSubject) (inboxHelpDraft[data.ibxHelpSubject] || (inboxHelpDraft[data.ibxHelpSubject] = {})).subject = value;
+        });
+      }
+
+      // A, C, R and ↓ / ↑ decide what was learned without the mouse.
+      document.addEventListener("keydown", (event) => {
+        if (activeCockpitView !== "inbox" || event.metaKey || event.ctrlKey || event.altKey) return;
+        const target = event.target;
+        if (target && target.closest && target.closest("input, textarea, select, [contenteditable], dialog")) return;
+        if (document.querySelector("dialog[open]")) return;
+        const cards = [...document.querySelectorAll("#inbox [data-ibx-obs]:not(.busy)")];
+        if (!cards.length) return;
+        const index = Math.max(0, cards.findIndex((card) => card.dataset.ibxObs === inboxCurrentObs));
+        const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+        if (["ArrowDown", "ArrowUp", "j", "k"].includes(key)) {
+          event.preventDefault();
+          const next = cards[Math.min(cards.length - 1, Math.max(0, index + (key === "ArrowDown" || key === "j" ? 1 : -1)))];
+          inboxCurrentObs = next.dataset.ibxObs;
+          cards.forEach((card) => card.classList.toggle("cur", card === next));
+          next.scrollIntoView?.({ block: "nearest" });
+          return;
+        }
+        const id = cards[index].dataset.ibxObs;
+        if (key === "a") { event.preventDefault(); ibxAccept(id); }
+        else if (key === "r") { event.preventDefault(); ibxRefuse(id); }
+        else if (key === "c") { event.preventDefault(); ibxToggleCorrect(id); }
+      });
 
       function renderCurationPackageCard(detail, historical) {
         const item = detail.package || {};
@@ -8804,7 +9808,7 @@ ${VITAMIN_PLAY_TOKENS}
         if (!item) return;
         if (type === "rejectInbox" && item.payload?.proposalKind === "graph_change") { inspectInboxItem(id); document.querySelector("#inboxFeedback")?.focus(); return; }
         if (!documentReview.allowAction(type, item)) { inspectInboxItem(id); return; }
-        inboxQuickBusy.set(id, type === "acceptInbox" ? "Validation…" : "Refus…");
+        inboxQuickBusy.set(id, type === "acceptInbox" ? "Applying…" : "Refusing…");
         renderInbox();
         vscode?.postMessage(type === "acceptInbox" ? { type, id, revision: documentReview.revision(item) } : { type, id, feedback: "" });
         // The refreshed state removes the decided card; a declined confirmation leaves it.
@@ -9813,58 +10817,38 @@ ${VITAMIN_PLAY_TOKENS}
         root.querySelectorAll("[data-outcome-graph]").forEach((button) => button.addEventListener("click", () => focusGraphOnEntity(button.dataset.outcomeGraph)));
       }
 
+      // Today is drawn by the Product page in "today" mode; it keeps here, folded at the bottom,
+      // the mission with its OKRs and KPIs (a weekly look) and what else waits for a review.
+      let todayMounted = false;
       function renderToday() {
-        const root = document.querySelector("#today");
-        if (!root) return;
+        if (!todayMounted) { todayMounted = true; todayPage.mount(); return; }
+        todayPage.render();
+      }
+
+      function todayExtraHtml(folds) {
         const today = state.today;
-        if (!today) {
-          root.innerHTML = '<div class="title-row"><div><h1>Today</h1><p>Daily operational view. Refresh to load.</p></div></div>';
-          return;
-        }
-        const s = today.summary || {};
-        const metric = (label, value) => '<div class="metric"><span>' + escapeHtml(label) + '</span><strong>' + escapeHtml(String(value || 0)) + '</strong></div>';
-        const itemCard = (item) => '<div class="task"><strong>' + escapeHtml(item.title) + '</strong><span>' +
-          escapeHtml([item.status, item.priority, item.deadline ? "due " + item.deadline : "", (item.reasons || []).join("/")].filter(Boolean).join(" · ")) + '</span></div>';
-        const captureCard = (capture) => '<div class="task"><strong>' + escapeHtml(capture.title) + '</strong><span>' +
-          escapeHtml(capture.contentType + " · " + capture.primaryEntity.kind + ":" + capture.primaryEntity.id) + '</span></div>';
-        const inboxCard = (item) => '<div class="task"><strong>' + escapeHtml(item.title) + '</strong><span>' + escapeHtml(item.type) + '</span></div>';
-        const contradictionCard = (item) => '<div class="task"><strong>' + escapeHtml(item.title) + '</strong><span>' +
-          escapeHtml(["contradicted", item.validationStatus, item.subject ? item.subject.kind + ":" + item.subject.id : "", "source " + item.sourceId].filter(Boolean).join(" · ")) + '</span></div>';
-        const contextViewCard = (item) => '<div class="task"><strong>' + escapeHtml(item.name) + '</strong><span>' +
-          escapeHtml(String(item.proposedNodes || 0) + " proposed node(s) to review") + '</span></div>';
-        const notesToRevisit = manualNotes().filter((note) =>
-          manualNoteStatus(note) === "active" &&
-          (note.contentType === "question" || (note.tags || []).includes(NOTE_ATTENTION_TAG))
-        );
-        const noteCard = (note) => '<button type="button" class="note-card" data-today-note="' + escapeAttr(note.id) + '"><strong>' +
-          escapeHtml(note.title || "Untitled note") + '</strong><p>' + escapeHtml(manualNotePreview(note)) + '</p><div class="note-card-meta"><span class="badge inbox-kind">' +
-          escapeHtml(note.contentType === "question" ? "Open question" : "Note") + '</span><span class="badge">' + escapeHtml(manualNoteEntityLabel(note)) + '</span></div></button>';
-        const lane = (title, count, body) => '<section class="lane"><h2>' + escapeHtml(title) + '<span>' + count + '</span></h2>' + body + '</section>';
-        const activeScope = state.contextScope?.scope && state.contextScope.scope.mode !== "disabled"
-          ? "Active agent context"
-          : "Portfolio";
+        const s = today?.outcomes?.summary || {};
+        const notesToRevisit = manualNotes().filter((note) => manualNoteStatus(note) === "active" && (note.contentType === "question" || (note.tags || []).includes(NOTE_ATTENTION_TAG)));
+        const noteCard = (note) => '<button type="button" class="note-card" data-today-note="' + escapeAttr(note.id) + '"><strong>' + escapeHtml(note.title || "Untitled note") + '</strong><p>' + escapeHtml(manualNotePreview(note)) + '</p></button>';
+        const plainCard = (title, detail) => '<div class="task"><strong>' + escapeHtml(title) + '</strong><span>' + escapeHtml(detail) + '</span></div>';
+        const contradictions = today?.contradictions || [], views = today?.contextViewsToReview || [];
+        const also = notesToRevisit.length + contradictions.length + views.length;
+        const fold = (id, title, caption, body) => '<details class="pm-fold pm-td-fold" data-pm-fold="' + id + '"' + (folds && folds.has(id) ? " open" : "") + '><summary>' + escapeHtml(title) + ' <span class="pm-caption">' + escapeHtml(caption) + '</span></summary><div class="pm-fold-body">' + body + '</div></details>';
+        let html = '<div class="pm-td-folds">';
+        if (also) html += fold("also", "Also to review", [notesToRevisit.length ? notesToRevisit.length + " notes to revisit" : "", contradictions.length ? contradictions.length + " contradictions" : "", views.length ? views.length + " context views" : ""].filter(Boolean).join(" · "),
+          (notesToRevisit.length ? '<p class="pm-group">Notes to revisit</p><div class="pm-td-also">' + notesToRevisit.map(noteCard).join("") + '</div>' : "") +
+          (contradictions.length ? '<p class="pm-group">Contradictions to resolve</p><div class="pm-td-also">' + contradictions.map((item) => plainCard(item.title, ["contradicted", item.subject ? item.subject.kind + ":" + item.subject.id : ""].filter(Boolean).join(" · "))).join("") + '</div>' : "") +
+          (views.length ? '<p class="pm-group">Context views to review</p><div class="pm-td-also">' + views.map((item) => plainCard(item.name, String(item.proposedNodes || 0) + " proposed node(s) to review")).join("") + '</div>' : ""));
+        html += fold("mission", "Mission, OKRs and KPIs", today?.outcomes ? [s.atRiskOkrs ? s.atRiskOkrs + " OKRs at risk" : "", s.staleKpis ? s.staleKpis + " KPIs not measured lately" : "", "a weekly look"].filter(Boolean).join(" · ") : "Refresh to load", today ? renderTodayOutcomes(today) : "");
+        return html + '</div>';
+      }
 
-        let html = '<div class="title-row"><div><h1>Today</h1><p>What to look at first today — outcomes and operations inside the active OneAgent context.</p></div><div class="proposal-actions"><span class="chip">' + escapeHtml(activeScope) + '</span><button class="action" data-setting-action="refresh">Refresh</button></div></div>';
-        html += '<div class="metrics">' + metric("Due soon", s.dueSoon) + metric("Overdue", s.overdue) + metric("Blocked", s.blocked) + metric("Inbox", s.inboxPending) + metric("Notes", notesToRevisit.length) + metric("Contradictions", s.contradictions) + metric("Context views", s.contextViewsToReview) + metric("Agent", s.agentTasks) + metric("Objectives", s.objectives) + metric("Reviews", s.upcomingReviews) + '</div>';
-        html += renderTodayOutcomes(today);
+      // Today follows the resolved agent context: say which one.
+      function todayScopeLabel() {
+        return state.contextScope?.scope && state.contextScope.scope.mode !== "disabled" ? "Active agent context" : "Portfolio";
+      }
 
-        const columns = [];
-        if ((today.dueSoon || []).length) columns.push(lane("Due soon", today.dueSoon.length, today.dueSoon.map(itemCard).join("")));
-        if ((today.blocked || []).length) columns.push(lane("Blocked", today.blocked.length, today.blocked.map(itemCard).join("")));
-        if ((today.agentQueue || []).length) columns.push(lane("Agent queue", today.agentQueue.length, today.agentQueue.map(itemCard).join("")));
-        if (notesToRevisit.length) columns.push(lane("Notes to revisit", notesToRevisit.length, notesToRevisit.map(noteCard).join("")));
-        for (const group of today.activeWork || []) {
-          columns.push(lane("Active · " + group.entity.label, group.items.length, group.items.map(itemCard).join("")));
-        }
-        if ((today.objectives || []).length) columns.push(lane("Objectives", today.objectives.length, today.objectives.map(captureCard).join("")));
-        if ((today.upcomingReviews || []).length) columns.push(lane("Upcoming reviews", today.upcomingReviews.length, today.upcomingReviews.map(captureCard).join("")));
-        if ((today.contradictions || []).length) columns.push(lane("Contradictions to resolve", today.contradictions.length, today.contradictions.map(contradictionCard).join("")));
-        if ((today.contextViewsToReview || []).length) columns.push(lane("Context views to review", today.contextViewsToReview.length, today.contextViewsToReview.map(contextViewCard).join("")));
-        if ((today.inbox || []).length) columns.push(lane("Inbox to review", today.inbox.length, today.inbox.map(inboxCard).join("")));
-
-        html += columns.length ? '<div class="columns">' + columns.join("") + '</div>' : '<div class="empty">Nothing pressing today.</div>';
-        root.innerHTML = html;
-        bindSettingsActions(root);
+      function bindTodayExtra(root) {
         bindTodayOutcomeActions(root);
         root.querySelectorAll("[data-today-note]").forEach((card) => card.addEventListener("click", () => {
           setActiveView("notes");
@@ -10854,6 +11838,98 @@ ${VITAMIN_PLAY_TOKENS}
           .filter(Boolean);
       }
 
+      // The memory list reads the graph: the same Filters as the graph, and for each row where it
+      // lives, what holds it, its status, its people and its links. Computed once per graph.
+      const LIST_LEVELS = [["org", "1 · Organization", ["domain", "subdomain", "team", "person", "oneagent"]], ["prod", "2 · Products", ["product", "repository", "project"]],
+        ["work", "3–4 · Features and work items", ["feature", "problem", "feature_request", "bug", "commitment"]], ["disc", "5 · Discovery & evidence", ["discovery", "insight"]],
+        ["goals", "Goals & steering", ["initiative", "okr", "kpi", "mission", "practice"]], ["docs", "Documents & follow-up", null]];
+      const LIST_STATES = { to_qualify: ["To qualify", "quiet"], qualifying: ["Qualifying", "warn"], discovery: ["Discovery", "info"], defined: ["Defined", "info"], solution_design: ["Solution design", "info"], delivery: ["In delivery", "info"], measuring: ["Measuring", "ok"], closed: ["Closed", "quiet"] };
+      const LIST_PHASES = { framing: "Framing", planning: "Planning", collecting: "Collecting", synthesizing: "Synthesizing", concluded: "Concluded" };
+      const LIST_LEVELS_PM = { low: "Low", medium: "Medium", high: "High", very_high: "Very high" };
+      const LIST_DOC_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 1.5h5.2L12.5 4.8V14.5H4z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M9 1.8V5h3.2" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
+      let listCache = { graph: undefined };
+      function listIndex() {
+        const graph = state.graph || { nodes: [], edges: [] };
+        if (listCache.graph === graph) return listCache;
+        const byRef = new Map(), byId = new Map(), around = new Map();
+        for (const node of graph.nodes || []) { byId.set(node.id, node); const ref = entityRefForNode(node); if (ref) byRef.set(ref, node); }
+        for (const edge of graph.edges || []) for (const [from, to] of [[edge.source, edge.target], [edge.target, edge.source]]) {
+          if (!around.has(from)) around.set(from, []);
+          around.get(from).push({ id: to, predicate: String(edge.predicate || edge.label || "") });
+        }
+        const okrs = new Map();
+        for (const okr of [...(state.today?.outcomes?.standaloneOkrs || []), ...(state.today?.outcomes?.missions || []).flatMap((mission) => mission.okrs || [])]) if (okr?.id) okrs.set(String(okr.id), okr);
+        listCache = { graph, byRef, byId, around, okrs, details: new Map() };
+        return listCache;
+      }
+      // A note, capture, document or task is its own row: never the node of the entity it is about (its detailRef).
+      const LIST_OWN = ["note", "capture", "document", "source", "task"];
+      function listNodeOf(entry) {
+        const ix = listIndex();
+        if (LIST_OWN.includes(entry.category) || String(entry.id || "").startsWith("capture:")) return (entry.nodeId && ix.byId.get(entry.nodeId)) || ix.byId.get(entry.id);
+        return (entry.nodeId && ix.byId.get(entry.nodeId)) || (entry.detailRef && ix.byRef.get(entry.detailRef)) || ix.byId.get(entry.id);
+      }
+      function listLevelOf(kind) {
+        return (LIST_LEVELS.find(([, , kinds]) => kinds && kinds.includes(kind)) || LIST_LEVELS[LIST_LEVELS.length - 1]).slice(0, 2);
+      }
+      function listDetails(entry) {
+        const ix = listIndex();
+        if (ix.details.has(entry.id)) return ix.details.get(entry.id);
+        const node = listNodeOf(entry), kind = node ? graphViewType(node) : entry.kind;
+        const meta = node?.meta || {}, pm = meta.pm && typeof meta.pm === "object" ? meta.pm : {};
+        const document = LIST_OWN.includes(entry.category) || ["capture", "source", "task"].includes(node?.type) || (!node && entry.category !== "entity");
+        let path = "", belongs = [];
+        if (node) {
+          const cx = containmentIndex(), chain = graphContainment.chainTo(cx, node.id).filter((id) => id !== node.id && id !== graphContainment.TO_SORT);
+          path = chain.map(containmentLabel).join(" › ");
+          const holder = [...chain].reverse().find((id) => graphViewType(cx.nodes.get(id)) === "product") || [...chain].reverse().find((id) => graphViewType(cx.nodes.get(id)) === "team");
+          if (holder) belongs = [{ label: containmentLabel(holder), kind: graphViewType(cx.nodes.get(holder)) }];
+          // A work item, a feature or a document may also concern other products; an organisation entity does not belong to what it owns.
+          const others = ["domain", "subdomain", "team", "person", "product", "project", "repository"].includes(kind) ? [] : (ix.around.get(node.id) || []).map((link) => ix.byId.get(link.id)).filter((other) => other && graphViewType(other) === "product" && other.id !== holder);
+          for (const other of others) if (!belongs.some((item) => item.label === other.label)) belongs.push({ label: other.label, kind: "product", also: true });
+        }
+        // Without a holder in the graph, a document or a work item names the products it mentions; an organisation entity names none.
+        const organisation = ["domain", "subdomain", "team", "person", "oneagent", "product"].includes(kind);
+        if (!belongs.length && !organisation) belongs = (entry.refs || []).map((ref, index) => ref.startsWith("product:") ? { label: entry.labels?.[index] || ref.slice(8), kind: "product" } : undefined).filter(Boolean);
+        if (!path && !node) path = (entry.labels || []).slice(0, 2).join(" · ");
+        let status;
+        if (pm.state && LIST_STATES[pm.state]) status = { value: "pm:" + pm.state, label: LIST_STATES[pm.state][0], tone: LIST_STATES[pm.state][1] };
+        else if (meta.discovery?.phase) status = { value: "discovery:" + meta.discovery.phase, label: LIST_PHASES[meta.discovery.phase] || meta.discovery.phase, tone: meta.discovery.phase === "concluded" ? "ok" : "info" };
+        else if (kind === "okr" && ix.okrs.has(String(meta.entityId))) { const okr = ix.okrs.get(String(meta.entityId)); status = okr.atRisk ? { value: "okr:at_risk", label: "At risk", tone: "warn" } : { value: "okr:on_track", label: "On track", tone: "ok" }; }
+        const neighbours = node ? (ix.around.get(node.id) || []).map((link) => ix.byId.get(link.id)).filter(Boolean) : [];
+        const people = [...new Map(neighbours.filter((other) => graphViewType(other) === "person").map((other) => [other.id, other.label])).values()];
+        const evidence = new Set(neighbours.filter((other) => ["insight", "capture", "source"].includes(other.type) || ["insight", "capture", "source"].includes(graphViewType(other))).map((other) => other.id)).size;
+        const quarter = pm.quarter ? (pm.quarter === "later" ? "Later" : pm.quarter.slice(5) + " " + pm.quarter.slice(0, 4)) + (pm.level ? " · " + String(pm.level).toUpperCase() : "") : pm.level ? String(pm.level).toUpperCase() : "";
+        const details = {
+          icon: document ? '<span class="memory-doc-icon">' + LIST_DOC_ICON + '</span>' : graphTypeIcon(kind),
+          kind, path, belongs, status, people, links: node ? (ix.around.get(node.id) || []).length : (entry.refs || []).length, evidence,
+          quarter, due: pm.due || "", valueEffort: pm.value || pm.effort ? (LIST_LEVELS_PM[pm.value] || "?") + " · " + (LIST_LEVELS_PM[pm.effort] || "?") : "",
+          level: document ? LIST_LEVELS[LIST_LEVELS.length - 1].slice(0, 2) : listLevelOf(kind)
+        };
+        ix.details.set(entry.id, details);
+        return details;
+      }
+      // The graph's filters, without its search, focus window or levels: a row shows when its node would.
+      // Documents (sources, captures, notes, files) stay listed: the list is where you look for them.
+      function graphListAllows(entry) {
+        const node = listNodeOf(entry);
+        if (!node || ["source", "capture"].includes(node.type) || ["document", "note", "source", "capture", "task"].includes(entry.category)) return true;
+        if (graphPinnedNodeIds.has(node.id) || isNodeInContextScope(node)) return true;
+        const viewType = graphViewType(node);
+        if (viewType === "source") return true;
+        if (!activeGraphTypes.has(viewType)) return false;
+        if (!matchesGraphValueFilter(node)) return false;
+        return matchesGraphFocusFilter(node);
+      }
+      function showEntriesInGraph(entries) {
+        const nodes = entries.map(listNodeOf).filter(Boolean);
+        memoryExplorer?.setLayout("graph");
+        if (nodes.length === 1 && graphContainmentActive()) { showEntityInLevel(nodes[0].id); return; }
+        if (nodes.length === 1) { const ref = entityRefForNode(nodes[0]); if (ref) focusGraphOnEntity(ref); return; }
+        for (const node of nodes) graphPinnedNodeIds.add(node.id);
+        renderGraph();
+      }
+
       function escapeHtml(value) {
         return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[char]));
       }
@@ -10885,6 +11961,11 @@ ${VITAMIN_PLAY_TOKENS}
         toggleGraphFilters: () => toggleGraphFilterPanel(),
         graphFiltersOpen: () => graphFilterPanelOpen,
         graphFilterCount: () => activeGraphFilterCount(),
+        graphAllows: (entry) => graphListAllows(entry),
+        details: (entry) => listDetails(entry),
+        levels: LIST_LEVELS.map(([id, title]) => [id, title]),
+        showInGraph: (entries) => showEntriesInGraph(entries),
+        addToContext: (entries) => { addRefsToContextScope(entries.map((entry) => entry.detailRef || (listNodeOf(entry) ? entityRefForNode(listNodeOf(entry)) : "")).filter(Boolean)); renderGraph(); },
         open: (entry, action) => vscode?.postMessage({ type: "openMemoryEntry", id: entry.id, action }),
         inspect: (entry) => {
           // A note or capture opens itself, never the fiche of its main entity (its detailRef).

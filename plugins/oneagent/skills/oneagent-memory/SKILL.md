@@ -223,6 +223,8 @@ its entity, anything else in its holder (`part_of`). Link at the **most specific
 and never repeat what a holder already says: the request, problem or bug carries
 `requested_by`; its discovery and insights do not get that link again. An entity may have
 several holders when it really belongs to several (an insight that informs two problems).
+A project is cross-product: link a product that takes part in a project with
+`contributes_to`, never `part_of` or `scoped_to` (a product and a project never hold each other).
 
 The user's explicit creation request authorizes these scoped private writes; no extra
 manual cockpit step is required. In contrast, discovering a possible new entity in
@@ -448,8 +450,9 @@ its product with `scoped_to`; a product it only impacts or depends on “also co
 `step`, `state` (only without a workflow, or to close), `closure`, `tick` / `untick` (a
 judged criterion of the current step, by its exact label, only on the user's word); for a request `route` and
 `answer` (waiting, attached, as_asked, alternative, refused, transferred); for a bug
-`severity`; for a problem its goal (`outcomeLabel`, `outcomeKpi`, `outcomeBaseline`,
-`outcomeTarget`, `outcomeMeasureAt`, `guardrails` one per line). Outside "Preparing a step",
+`severity`; for any work item its expected outcome, what it will change once delivered
+(`outcomeLabel`, `outcomeKpi`, `outcomeBaseline`, `outcomeTarget`, `outcomeMeasureAt`,
+`guardrails` one per line). Outside "Preparing a step",
 you propose a change and make it once the user agrees.
 
 ## Curating captures in the conversation
@@ -474,6 +477,13 @@ failed ones), do it yourself with the MCP tools, one capture at a time:
    product), a confidence. Decisions, risks and questions are observations, never entities.
    Keep separate claims separate. The title you show the user is **exactly** the title you
    send: no ticket prefix, translation or rewording added only in the chat.
+   **Links and new entities go through the Inbox too.** A link the capture states between two
+   entities: kind `relationship`, `entity` its source, `linkTarget` its target, `linkType` the
+   relation type — accepted in the Inbox, the link is created with the quote as its source.
+   A person, team or product not in memory: kind `claim` with `newEntityKind` and
+   `newEntityLabel` (one per missing entity, attendees first). While curating, never call
+   `oneagent_upsert_relation` or `oneagent_create_entity` yourself, unless the user asks for
+   that link or entity in the conversation.
 6. For each clear new ask, bug, or commitment of the user found in the capture, propose a
    work item with `oneagent_propose_work_item` (see "Product work"): it goes to the Inbox,
    where the user triages it. Evidence about an existing item becomes an observation whose
@@ -508,8 +518,16 @@ left undecided and the history.
 3. Never accept, refuse or correct anything the user did not explicitly decide in this
    conversation, and never treat silence or "ok pour tout" on an unseen list as a decision.
    Undecided observations stay proposed in the Inbox; say how many remain.
-   For “To create?”, create only what the user accepts (`oneagent_create_entity`, then
-   `oneagent_upsert_relation` for the links), never the rest.
+   For “To create?”, the proposals already wait in the Inbox: apply the user's answer with
+   `oneagent_review_observation` (accepting creates the entity or the link), never the rest.
+4. **Corrections from the Inbox.** The user may send you, from the Inbox, what is wrong in an
+   observation and how it should be. Read the capture again, then `oneagent_review_observation`
+   with `edit` (never `edit_and_accept`): fix the title, body, kind or subject entity from the
+   capture, keep the exact excerpt (or choose a better exact one), and leave it proposed so the
+   user checks it in the Inbox. When they ask you to remember it, record the rule with
+   `oneagent_create_note` titled “Curation rule: …”, filed under `oneagent:oneagent`; before
+   curating, read the notes of `oneagent:oneagent` whose title starts with “Curation rule”
+   (`oneagent_list_notes`, then `oneagent_read_note`) and follow them.
 5. End with a recap **“What was recorded”** (in the user's language), built from the tool results, never from
    memory of your own table:
    - the capture (note or source) under its exact stored title — it is a row of the
