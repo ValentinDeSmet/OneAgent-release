@@ -832,3 +832,46 @@ details.pm-card[open] > summary { margin-bottom: var(--vp-semantic-spacing-2xs);
 .pm-td-preview > p { margin: 0; padding: 10px 12px; }
 .pm-td-drop-before { box-shadow: 0 -8px 0 -4px var(--vp-semantic-color-content-brand); }
 .pm-td-drop-end::after { content: ""; display: block; height: 4px; border-radius: 2px; background: var(--vp-semantic-color-content-brand); }
+
+/* Collect evidence: the agent fetches documents about the item from the user's tools. */
+.pm-col-line { gap: var(--vp-semantic-spacing-s); justify-content: flex-end; }
+.pm-col-last b { font-weight: 600; color: var(--vp-semantic-color-content-neutral); }
+.pm-col { display: grid; gap: 14px; padding: 16px 18px; border-radius: 14px; background: var(--vp-semantic-color-background-alternative);
+  --vp-semantic-typography-screen-s-body-m-font-size: 13px; --vp-semantic-typography-screen-s-body-m-line-height: 1.45; }
+.pm-col-h { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.pm-col-h b { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
+.pm-col-h b .vp-icon { color: var(--vp-semantic-color-content-brand); }
+.pm-col-h p { margin: 2px 0 0; max-width: 640px; }
+.pm-col-f { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 6px 12px; align-items: start; }
+.pm-col-lab { padding-top: 6px; font-size: 12.5px; font-weight: 600; }
+.pm-col-opts { display: grid; gap: 6px; min-width: 0; }
+.pm-col-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pm-col-src { width: 18px; height: 18px; border-radius: 5px; display: inline-grid; place-items: center; flex: none; margin-inline: -6px 2px; background: var(--c-bg); color: var(--c-fg); }
+.pm-col-src .vp-icon { width: 12px; height: 12px; }
+.pm-col-meetings, .pm-col-meeting { --c-bg: #e7f0ff; --c-fg: #1c5fd6; }
+.pm-col-mail { --c-bg: #fdecea; --c-fg: #c2341f; }
+.pm-col-chat { --c-bg: #e6f6ec; --c-fg: #157a3c; }
+.pm-col-drive, .pm-col-document { --c-bg: #fff4d6; --c-fg: #9a6a00; }
+.pm-col-since { font-weight: 400; color: var(--vp-semantic-color-content-quiet); margin-inline-start: 2px; }
+.pm-col-look, .pm-col-text { width: 100%; font: inherit; font-size: 13px; line-height: 1.5; resize: vertical; }
+.pm-col-text { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.pm-col-date { max-width: 170px; font-size: 13px; }
+.pm-col-msg { display: grid; gap: 6px; }
+.pm-col-foot { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding-top: 12px; border-top: 1px solid var(--vp-semantic-color-border-quiet); }
+.pm-col-run { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--vp-semantic-color-background-alternative); }
+.pm-col-run > div { display: grid; gap: 2px; }
+.pm-col-stale { grid-template-columns: minmax(0, 1fr) auto; }
+.pm-col-pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--vp-semantic-color-content-brand); animation: pm-col-pulse 1.6s infinite; }
+@keyframes pm-col-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--vp-semantic-color-content-brand) 45%, transparent); } 70% { box-shadow: 0 0 0 8px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .pm-col-pulse { animation: none; } }
+@container (max-width: 560px) { .pm-col-f { grid-template-columns: minmax(0, 1fr); gap: 4px; } .pm-col-lab { padding-top: 0; } .pm-col { padding: 14px; } }
+/* How it got here: a collected document shows where it comes from; a collection is a quiet line. */
+.pm-tl-list .pm-tl { grid-template-columns: 64px 20px minmax(0, 1fr); }
+.pm-tl-list .pm-tl-line::before { left: 9px; }
+.pm-tl-list .pm-tl-line::after { left: 5px; }
+.pm-tl-line-src::after { display: none; }
+.pm-tl-src { position: relative; z-index: 1; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--c-bg); color: var(--c-fg); }
+.pm-tl-src .vp-icon { width: 13px; height: 13px; }
+.pm-tl-line-run::after { width: 6px; height: 6px; top: 6px; background: var(--vp-semantic-color-background-main); border: 2px solid var(--vp-semantic-color-border-neutral); }
+.pm-tl-t { display: inline-flex; gap: 6px; align-items: center; min-width: 0; }
+.pm-tl-ext .vp-icon { width: 13px; height: 13px; }

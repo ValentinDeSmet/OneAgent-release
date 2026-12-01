@@ -24,6 +24,24 @@ Regular captures may be analyzed automatically when automatic curation is enable
 
 These three steps show at the top of the Inbox until you hide them with ×; **How it works** brings them back.
 
+## Collect from your meetings, mail and chat
+
+Instead of downloading a meeting report and giving it to OneAgent, ask the agent to fetch it. This works in the Copilot app when the agent also has a tool for your Google Workspace (for example the company plugin): OneAgent never reads your mail or chat itself, the agent does, and only on your request.
+
+- **Collect what’s new**, at the top of the Inbox, looks for what concerns your work: your products, the items you follow, the people you work with. Without a subject the agent narrows the search by itself: the meetings you attended, mail written to you (lists, newsletters and notifications are set aside by their sender, unopened), chat direct messages and mentions. **About** can also target one product or one work item.
+- **Collect evidence**, in **How it got here** on a work item, looks for that item only.
+
+Both panels have the same settings:
+
+- **Since**: by default, the last collection. Each source keeps its own date, so what was already searched is not read again and the agent spends less. A source never searched for this subject starts with the last 7 days (my work) or 30 days (an item). **7 days**, **30 days** or **Pick a date** search another period; documents already imported are still skipped.
+- **Search in**: meetings (their Gemini notes), mail, chat, Drive.
+- **Look for**: people, a chat space or mail thread link, words. The agent searches with them first, so it reads less. It is kept for the next collection of the same subject.
+- **See the message** shows what goes to the agent; you can change it before **Send to the agent**.
+
+The agent then works in the chat. It reads the subject line and first lines of everything, opens only what looks related, and keeps every document that brings something new (a decision, a request, a date, a figure, a risk, a commitment, someone’s position), with no fixed number. Before importing anything it shows you its list: what it found, opened and kept, each kept document with why, and what it left out grouped by reason. From the Inbox, the list has two groups: **possible new subjects** and documents that **add to items you follow**. You answer in the chat; only then does it import each kept document as it is (never a summary), analyse it, and record the collection, so the next one starts from there. While it works, the panel shows **Collecting · follow it in the chat**; **Cancel** clears that if nothing comes back.
+
+A collected document shows where it comes from in the Inbox (meeting, mail thread, chat or document, with its date and people) and **Open the original ↗**. A possible new subject arrives as a proposed request or bug, never created on its own: **Review it →** opens it where you create it, attach it to an item you already follow, or refuse it. The same document is never imported twice; a thread with new messages brings only what is new.
+
 ## Find what needs review
 
 The Inbox is split in two: the list on the left, the picked item on the right. The list is grouped by where things come from:

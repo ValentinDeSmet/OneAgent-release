@@ -78,7 +78,7 @@
       "summary": "Turn source material into reviewable suggestions without changing trusted memory automatically.",
       "category": "Review",
       "order": 90,
-      "keywords": ["analyze", "inbox", "observation", "accept", "reject", "evidence"],
+      "keywords": ["analyze", "inbox", "observation", "accept", "reject", "evidence", "collect", "collecter", "gemini", "meeting notes", "compte rendu", "mail", "chat", "google"],
       "file": "analyze-and-inbox.md"
     },
     {

@@ -13,13 +13,13 @@ const pageLoads = {
   sources: ["sources", "captures", "entities"],
   map: ["graph", "memoryIndex", "tasks", "manualNotes", "entities", "graphFilters", "contextScope", "graphViews", "taxonomy"],
   workspace: ["entities", "tasks", "manualNotes", "contextScope"],
-  inbox: ["inbox", "graphChangeHistoryState", "curationPackageState", "captures", "entities", "contextScope"],
+  inbox: ["inbox", "graphChangeHistoryState", "curationPackageState", "captures", "entities", "contextScope", "collections"],
   today: ["today", "manualNotes", "entities", "contextScope", "graph", "tasks", "inbox", "captures", "todayLayout"],
   settings: ["graph", "diagnostics", "taxonomy", "entities", "cockpitTheme", "contextScope", "githubBackup"],
   help: ["documentation", "documentationState"],
   career: [],
   priorities: [],
-  product: ["graph", "entities", "contextScope", "productBoard"]
+  product: ["graph", "entities", "contextScope", "productBoard", "collections"]
 };
 
 const { readMemoryLocations } = require("./memory-location.js");
@@ -2502,6 +2502,10 @@ async function handleCockpitMessage(cli, webview, message) {
           await webview.postMessage({ type: "productResult", requestId: message.requestId, payload: await askAgentToPrepareStep(cli, message.input || {}) });
           return;
         }
+        if (message.operation === "collect") {
+          await webview.postMessage({ type: "productResult", requestId: message.requestId, payload: await sendCollectToAgent(cli, message.input || {}) });
+          return;
+        }
         const payload = await product.runProductOperation(cli, message.operation, message.input || {});
         if (!["workflows", "work"].includes(message.operation)) await confirmEditorWrite();
         await webview.postMessage({ type: "productResult", requestId: message.requestId, payload });
@@ -3192,6 +3196,12 @@ async function handleCockpitMessage(cli, webview, message) {
         }
       }
     }
+    if (message.type === "collectAsk") {
+      let payload, error;
+      try { payload = await sendCollectToAgent(cli, message.input || {}); } catch (failure) { error = failure instanceof Error ? failure.message : String(failure); }
+      await webview.postMessage({ type: "collectAsked", requestId: message.requestId, ...(payload || {}), ...(error ? { error } : {}) });
+      return;
+    }
     if (message.type === "askAgentText") {
       // A correction written in the Inbox goes to the chat as the user wrote it, framed for the agent.
       const text = String(message.text || "").trim().slice(0, 8000);
@@ -3733,6 +3743,7 @@ async function loadCockpitState(cli, options = {}) {
       todayLayout: () => cli.json(["ui-state", "get", "todayLayout", "--json"]),
       tasksBoard: () => cli.json(["ui-state", "get", "tasksBoard", "--json"]),
       productBoard: () => cli.json(["ui-state", "get", "productBoard", "--json"]),
+      collections: () => cli.json(["collect", "list", "--json"]).catch(() => ({ subjects: {} })),
       contextScope: () => loadActiveContextPreview(cli),
       cockpitTheme: () => cli.json(["ui-state", "get", "cockpitTheme", "--json"]),
       graphViews: () => loadGraphViews(cli),
@@ -4808,6 +4819,31 @@ async function maybeCurateCapture(cli, webview, captureId) {
  * step, the type, the quarter or the level. Copilot: the request goes to the
  * chat the plugin runs in; VS Code: the chat opens with it.
  */
+/**
+ * Collect: remember what to look for and that a collection is under way, then hand
+ * the message to the chat agent, which searches the user's tools (OneAgent never
+ * reads mail or chat itself) and comes back with its list before importing.
+ */
+async function sendCollectToAgent(cli, input) {
+  const subject = String(input.subject || "my_work");
+  if (input.clear) {
+    await cli.run(["collect", "clear", "--subject", subject, "--json"], { logOutput: false });
+    return { cleared: true };
+  }
+  const text = String(input.text || "").trim().slice(0, 8000);
+  if (!text) throw new Error("Write what the agent should collect.");
+  const sources = Array.isArray(input.sources) ? input.sources.map(String) : [];
+  await cli.run(["collect", "save", "--stdin", "--json"], { input: JSON.stringify({ subject, lookFor: String(input.lookFor || ""), sources }), logOutput: false });
+  let sent = false;
+  try {
+    if (typeof vscode.oneagentAskAgent === "function") { await vscode.oneagentAskAgent(text); sent = true; }
+    else { await vscode.commands.executeCommand("workbench.action.chat.open", { query: text }); sent = true; }
+  } catch { sent = false; }
+  // Not sent: nothing is under way, the user copies the message instead.
+  if (!sent) await cli.run(["collect", "clear", "--subject", subject, "--json"], { logOutput: false }).catch(() => {});
+  return { sent, prompt: sent ? undefined : text };
+}
+
 async function askAgentToPrepareStep(cli, input) {
   const REF = /^[a-z][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9._-]*$/;
   let prompt;

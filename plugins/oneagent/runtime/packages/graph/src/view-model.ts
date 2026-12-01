@@ -626,7 +626,15 @@ function addCaptures(
         contentType: capture.contentType,
         captureStatus: capture.status,
         ingestionStatus: capture.ingestionStatus,
-        createdAt: capture.createdAt
+        createdAt: capture.createdAt,
+        // A document collected from the user's tools: what it is, where it is and when it happened.
+        ...(capture.origin ? { origin: {
+          kind: capture.origin.kind,
+          ...(capture.origin.url ? { url: capture.origin.url } : {}),
+          ...(capture.origin.date ? { date: capture.origin.date } : {}),
+          ...(capture.origin.participants ? { participants: capture.origin.participants } : {}),
+          ...(capture.origin.collectedAt ? { collectedAt: capture.origin.collectedAt } : {})
+        } } : {})
       }
     });
 

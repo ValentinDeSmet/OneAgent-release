@@ -15,6 +15,7 @@ import {
 } from "../../shared/src/index.ts";
 import type {
   CaptureEntityRef,
+  CaptureOrigin,
   CaptureRecord,
   CaptureUpdate,
   ConceptMentionRecord,
@@ -1246,6 +1247,7 @@ export class WorkMemoryDatabase {
     ingestionStatus?: CaptureRecord["ingestionStatus"];
     tags?: string[];
     contentHash?: string | null;
+    origin?: CaptureOrigin;
   }): CaptureRecord {
     const id = input.id ?? createId("cap");
     const now = nowIso();
@@ -1257,9 +1259,9 @@ export class WorkMemoryDatabase {
         .prepare(`
           INSERT INTO captures (
             id, path, title, content_type, status, primary_entity_kind, primary_entity_id,
-            source_kind, source_origin, ingestion_status, tags_json, content_hash, created_at, updated_at
+            source_kind, source_origin, ingestion_status, tags_json, content_hash, origin_json, created_at, updated_at
           )
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `)
         .run(
           id,
@@ -1274,6 +1276,7 @@ export class WorkMemoryDatabase {
           input.ingestionStatus ?? "not_ingested",
           toJson(input.tags),
           input.contentHash ?? null,
+          input.origin ? JSON.stringify(input.origin) : null,
           now,
           now
         );
@@ -4632,6 +4635,9 @@ export class WorkMemoryDatabase {
     if (!columns.has("tags_json")) {
       this.db.exec("ALTER TABLE captures ADD COLUMN tags_json TEXT;");
     }
+    if (!columns.has("origin_json")) {
+      this.db.exec("ALTER TABLE captures ADD COLUMN origin_json TEXT;");
+    }
   }
 
   private ensureObservationIntegrityColumns(): void {
@@ -5282,6 +5288,7 @@ interface CaptureRow {
   source_id: string | null;
   last_ingested_at: string | null;
   error: string | null;
+  origin_json?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -5323,6 +5330,7 @@ function rowToEntityRelation(row: EntityRelationRow): EntityRelationRecord {
 }
 
 function rowToCapture(row: CaptureRow, relatedEntities: CaptureEntityRef[]): CaptureRecord {
+  const origin = parseCaptureOrigin(row.origin_json);
   return {
     id: row.id,
     path: row.path ?? undefined,
@@ -5343,9 +5351,20 @@ function rowToCapture(row: CaptureRow, relatedEntities: CaptureEntityRef[]): Cap
     sourceId: row.source_id ?? undefined,
     lastIngestedAt: row.last_ingested_at ?? undefined,
     error: row.error ?? undefined,
+    ...(origin ? { origin } : {}),
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
+}
+
+function parseCaptureOrigin(value: string | null | undefined): CaptureOrigin | undefined {
+  if (!value) return undefined;
+  try {
+    const parsed = JSON.parse(value) as CaptureOrigin;
+    return parsed && typeof parsed === "object" && typeof parsed.externalId === "string" ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Returns input when provided (null clears the field), else keeps the existing value. */

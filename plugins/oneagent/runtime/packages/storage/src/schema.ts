@@ -516,6 +516,7 @@ CREATE TABLE IF NOT EXISTS captures (
   source_id TEXT,
   last_ingested_at TEXT,
   error TEXT,
+  origin_json TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );

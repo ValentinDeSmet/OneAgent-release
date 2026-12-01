@@ -53,7 +53,9 @@ The response includes a button that opens the most relevant guide directly insid
   where it comes from and why, then its **expected outcome** (what it will change once delivered
   and how you will measure it), then what to do now: a work item not started yet asks what it is
   (problem, request, bug or commitment) and which workflow it follows, then **Start**; once
-  started, the step lists what is left. **How it got here** lists its evidence by date. Its
+  started, the step lists what is left. **How it got here** lists its evidence, newest first;
+  **Collect evidence** there asks the agent to fetch what is new about it in your meetings, mail and
+  chat since the last collection (see [Analyze and Inbox](analyze-and-inbox.md)). Its
   properties (state, type, product, who asked, quarter, priority, deadline, value, effort, links)
   sit in a column on the right, under the summary on a narrow screen: click a value to change it.
   Every ✦ button (triage, prepare the step, propose the why or the outcome) first shows its
@@ -76,6 +78,7 @@ Choose the action that matches your need:
 - For a quick thought or question, open **Notes**, select **+ Note**, link an entity, and save.
 - For an action, open **Tasks** and select **Add task**.
 - For a meeting summary, document, feedback, or larger piece of information, open **Settings → Quick actions → Capture memory**.
+- To bring in your meeting notes, mail and chat from the Copilot app (with a Google tool available to the agent), use **Collect what’s new** in the Inbox, or **Collect evidence** on a work item.
 - To capture without leaving VS Code Chat, use `@memory /ingest` with pasted text, an attached file, selected editor text, or the open document.
 
 Linking an entity is important. It tells OneAgent what the item concerns and makes entity filters and focused searches useful later.

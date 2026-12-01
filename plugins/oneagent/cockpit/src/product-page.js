@@ -1389,13 +1389,136 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   }
 
   /** How it got here: its evidence by date, and when it was added. */
+  // Collect: the agent fetches documents about this item from the user's tools (meetings,
+  // mail, chat, drive), only what is new since the last collection, and shows its list in the
+  // chat before importing anything. What to look for and the date of each source are kept.
+  const COLLECT_SOURCES = [['meetings', 'Meetings', 'calendar', 'Meetings (Gemini notes)'], ['mail', 'Mail', 'mail', 'Mail'], ['chat', 'Chat', 'message', 'Chat'], ['drive', 'Drive', 'file', 'Drive']];
+  const ORIGIN_KINDS = { meeting: ['Meeting', 'calendar'], mail: ['Mail thread', 'mail'], chat: ['Chat', 'message'], document: ['Document', 'file'] };
+  const COLLECT_STALE_MS = 6 * 3600e3, COLLECT_WINDOW_DAYS = 30;
+  const collectOf = (ref) => (getState().collections?.subjects || {})[ref] || { lastAt: {}, runs: [] };
+  const latest = (dates) => dates.filter(Boolean).sort().pop();
+  const isoDay = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const colDay = (iso) => { const d = iso ? new Date(iso) : undefined; return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''; };
+  const agoText = (iso) => { const days = Math.floor((Date.now() - Date.parse(iso)) / 864e5); return days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`; };
+  const windowStart = () => new Date(Date.now() - COLLECT_WINDOW_DAYS * 864e5);
+
+  function collectDefaults(p) {
+    const state = collectOf(p.ref), searched = Object.keys(state.lastAt || {}).filter((source) => state.lastAt[source]);
+    const never = !searched.length && !(state.runs || []).length;
+    const added = p.node.meta?.createdAt && Date.parse(p.node.meta.createdAt) > Date.now() - 60 * 864e5;
+    return {
+      ref: p.ref,
+      since: never ? (added ? 'added' : '30') : 'last',
+      date: isoDay(windowStart()),
+      sources: Object.fromEntries(COLLECT_SOURCES.map(([id]) => [id, never || !searched.length ? id !== 'drive' : searched.includes(id)])),
+      lookFor: state.lookFor || '',
+      message: false
+    };
+  }
+  /** From when each chosen source is searched, as YYYY-MM-DD. */
+  function collectStarts(p, collect) {
+    const state = collectOf(p.ref);
+    return COLLECT_SOURCES.filter(([id]) => collect.sources[id]).map(([id, , , long]) => {
+      const last = state.lastAt?.[id];
+      const start = collect.since === 'last' ? (last ? last.slice(0, 10) : isoDay(windowStart()))
+        : collect.since === 'added' ? String(p.node.meta?.createdAt || '').slice(0, 10)
+        : collect.since === '30' ? isoDay(windowStart()) : collect.date;
+      return { id, long, start, never: collect.since === 'last' && !last };
+    });
+  }
+  function collectMessage(p, collect) {
+    const starts = collectStarts(p, collect);
+    const byStart = new Map();
+    for (const entry of starts) { const key = entry.start + (entry.never ? ' (never searched before)' : ''); if (!byStart.has(key)) byStart.set(key, []); byStart.get(key).push(entry.long); }
+    const when = [...byStart.entries()].map(([start, names]) => `${names.join(', ')} after ${start}`).join('; ');
+    return `Collect evidence for the OneAgent work item “${p.node.label}” (${p.ref}).\n` +
+      `Search ${when}.\n` +
+      (collect.lookFor.trim() ? `Look for: ${collect.lookFor.trim()}\n` : '') +
+      `Follow the OneAgent Collect rules: start with oneagent_collect_status for ${p.ref}, search only after these dates and with the people, spaces and words given, read titles first and open only what looks related, keep every document that brings something new about this item and nothing else, and show me what you would import (with why) and what you left out (by reason) before importing anything. Then import, analyse and record the collection.`;
+  }
+  function collectChip(attrs, pressed, inner) {
+    return `<button type="button" class="vp-chip vp-chip--small pm-col-chip" aria-pressed="${pressed ? 'true' : 'false'}" ${attrs}>${inner}</button>`;
+  }
+  function collectPanel(p) {
+    const collect = ui.collect, state = collectOf(p.ref);
+    const never = !Object.values(state.lastAt || {}).some(Boolean) && !(state.runs || []).length;
+    const last = latest(Object.values(state.lastAt || {}));
+    const sinceOptions = [
+      ...(never ? (p.node.meta?.createdAt ? [['added', `Since it was added · ${colDay(p.node.meta.createdAt)}`]] : []) : [['last', `Last collection · ${colDay(last)}`]]),
+      ['30', `${COLLECT_WINDOW_DAYS} days`], ['date', 'Pick a date']
+    ];
+    const sinceNote = collect.since === 'last' ? `Only what arrived after the last collection is searched: older mail and chats are not read again.`
+      : collect.since === 'added' ? 'First collection: from the day the item was added.'
+      : collect.since === '30' ? `The last ${COLLECT_WINDOW_DAYS} days, even what was already looked at; documents already imported are still skipped.` : 'From the date you pick.';
+    const sources = COLLECT_SOURCES.map(([id, text, glyph]) => {
+      const lastAt = state.lastAt?.[id];
+      const since = collect.since !== 'last' || !collect.sources[id] ? '' : lastAt ? ` · since ${colDay(lastAt)}` : ` · new: ${COLLECT_WINDOW_DAYS} days`;
+      return collectChip(`data-pm-collect-src="${id}"`, collect.sources[id], `<span class="pm-col-src pm-col-${id}">${icon(glyph)}</span>${esc(text)}${since ? `<span class="pm-col-since">${esc(since)}</span>` : ''}`);
+    }).join('');
+    const fresh = COLLECT_SOURCES.filter(([id]) => collect.sources[id] && !state.lastAt?.[id]).map(([, text]) => text);
+    const chosen = COLLECT_SOURCES.filter(([id]) => collect.sources[id]);
+    const starts = chosen.length ? collectStarts(p, collect).map((entry) => Date.parse(entry.start)).filter((time) => !Number.isNaN(time)) : [];
+    const span = starts.length ? Math.max(1, Math.ceil((Date.now() - Math.min(...starts)) / 864e5)) : 0;
+    const text = collect.text ?? collectMessage(p, collect);
+    return `<div class="pm-col" data-pm-collect-panel>
+      <div class="pm-col-h"><div><b>${icon('sparkles')} Collect evidence for this item</b><p class="pm-caption">The agent searches your tools for this item, keeps only what brings something new, and shows you its list in the chat. Nothing is imported before your OK.</p></div>
+        <button type="button" class="vp-icon-button vp-icon-button--small vp-icon-button--tertiary pm-col-x" data-pm-collect aria-label="Close">×</button></div>
+      <div class="pm-col-f"><span class="pm-col-lab">Since</span><div class="pm-col-opts"><div class="pm-col-chips">${sinceOptions.map(([id, label]) => collectChip(`data-pm-collect-since="${id}"`, collect.since === id, esc(label))).join('')}
+        ${collect.since === 'date' ? `<input type="date" class="vp-input pm-col-date" data-vp-native data-pm-collect-date value="${esc(collect.date)}" max="${esc(isoDay(new Date()))}" aria-label="Search from">` : ''}</div>
+        <span class="pm-caption">${esc(sinceNote)}</span></div></div>
+      <div class="pm-col-f"><span class="pm-col-lab">Search in</span><div class="pm-col-opts"><div class="pm-col-chips">${sources}</div>
+        <span class="pm-caption">${esc(collect.since === 'last' && fresh.length && !never ? `${fresh.join(' and ')} ${fresh.length > 1 ? 'were' : 'was'} never searched for this item: ${fresh.length > 1 ? 'they start' : 'it starts'} with the last ${COLLECT_WINDOW_DAYS} days, the others from their own date.` : 'Each source keeps its own date.')}</span></div></div>
+      <div class="pm-col-f"><span class="pm-col-lab">Look for</span><div class="pm-col-opts">
+        <textarea class="vp-textarea pm-col-look" data-vp-native data-pm-collect-look rows="2" maxlength="2000" aria-label="What to look for" placeholder="Optional. For example: mails with Julien and Tom; the chat space of the E2E tests (paste its link); skip Jira notifications.">${esc(collect.lookFor)}</textarea>
+        <span class="pm-caption">People, a chat space or a mail thread link, words: the agent searches with them first, so it reads less.</span>
+        <span class="pm-caption">${state.lookFor ? '✓ Kept from the last collection. Change it here; the new one is kept.' : 'Kept with the item for the next collections.'}</span></div></div>
+      ${collect.message ? `<div class="pm-col-msg"><span class="pm-caption">The message sent to the agent. You can change it before sending.</span><textarea class="vp-textarea pm-col-text" data-vp-native data-pm-collect-text rows="7" maxlength="8000" aria-label="Message to the agent">${esc(text)}</textarea></div>` : ''}
+      <div class="pm-col-foot">${btn('Send to the agent', '', `data-pm-collect-send${chosen.length ? '' : ' disabled'}`)}${btn(collect.message ? 'Hide the message' : 'See the message', 'tertiary', 'data-pm-collect-msg')}
+        <span class="pm-caption pm-push pm-col-budget">${chosen.length ? `${span} day${span > 1 ? 's' : ''} · ${chosen.length} source${chosen.length > 1 ? 's' : ''}` : 'Choose at least one source'}</span></div>
+    </div>`;
+  }
+  function collectLine(p) {
+    const state = collectOf(p.ref), last = latest(Object.values(state.lastAt || {}));
+    const pending = state.pending && Date.now() - Date.parse(state.pending.at) < COLLECT_STALE_MS ? state.pending : undefined;
+    if (pending) return '';
+    return `<span class="pm-caption pm-col-last">${last ? `Last collected <b>${esc(colDay(last))}</b> · ${esc(agoText(last))}` : 'Never collected'}</span>
+      ${ui.collect?.ref === p.ref ? '' : `<button type="button" class="vp-button vp-button--small vp-button--secondary" data-pm-collect>${icon('sparkles')} Collect evidence</button>`}`;
+  }
+  function collectRunning(p) {
+    const pending = collectOf(p.ref).pending;
+    if (!pending) return '';
+    const names = COLLECT_SOURCES.filter(([id]) => (pending.sources || []).includes(id)).map(([, text]) => text).join(', ');
+    const time = new Date(pending.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    if (Date.now() - Date.parse(pending.at) >= COLLECT_STALE_MS) {
+      return `<div class="pm-col-run pm-col-stale"><div><b>No answer from the agent</b><span class="pm-caption">Sent ${esc(colDay(pending.at))} at ${esc(time)}. Nothing was recorded, so the next collection searches the same period.</span></div>
+        <div class="pm-row">${btn('Collect again', 'secondary', 'data-pm-collect')}${btn('Dismiss', 'tertiary', 'data-pm-collect-cancel')}</div></div>`;
+    }
+    return `<div class="pm-col-run"><span class="pm-col-pulse" aria-hidden="true"></span><div><b>Collecting · follow it in the chat</b><span class="pm-caption">Sent at ${esc(time)}${names ? ` · ${esc(names)}` : ''}. The date moves only when the agent has finished.</span></div>
+      ${btn('Cancel', 'tertiary', 'data-pm-collect-cancel')}</div>`;
+  }
+
+  /** How it got here: its evidence and its collections, newest first, then when it was added. */
   function historySection(p) {
-    const entries = [...p.evidence].sort((a, b) => String(a.meta?.createdAt || '').localeCompare(String(b.meta?.createdAt || '')))
-      .map((item) => `<div class="pm-tl"><span class="pm-d">${esc(day(item.meta?.createdAt))}</span><span class="pm-tl-line"></span><div class="pm-tl-c"><span class="pm-label">${esc(KIND_LABELS[kindOf(item)] || kindOf(item))}</span><button type="button" class="vp-link vp-link--small pm-left" ${WORK_KINDS.has(kindOf(item)) ? `data-pm-open="${esc(refOf(item))}"` : `data-pm-node="${esc(item.id)}"`}>${esc(item.label)}</button></div></div>`);
-    if (p.node.meta?.createdAt) entries.push(`<div class="pm-tl"><span class="pm-d">${esc(day(p.node.meta.createdAt))}</span><span class="pm-tl-line"></span><div class="pm-tl-c"><span class="pm-label">Added</span><span>Added to the memory as a ${esc(typeLabel(p.kind).toLowerCase())}</span></div></div>`);
-    return `<section class="pm-wi-sec" aria-label="How it got here"><div class="pm-wi-sec-h"><h2>How it got here</h2>${ui.picker === 'evidence' ? '' : '<button type="button" class="vp-link vp-link--small" data-pm-picker="evidence">+ Link evidence</button>'}</div>
+    const when = (item) => item.meta?.origin?.date || item.meta?.createdAt || '';
+    const rows = p.evidence.map((item) => {
+      const origin = item.meta?.origin, kind = origin && ORIGIN_KINDS[origin.kind];
+      const mark = kind ? `<span class="pm-tl-line pm-tl-line-src"><span class="pm-tl-src pm-col-${esc(origin.kind)}" title="${esc(kind[0])}">${icon(kind[1])}</span></span>` : '<span class="pm-tl-line"></span>';
+      const meta = kind ? [kind[0], (origin.participants || []).slice(0, 4).join(', '), origin.collectedAt ? `collected ${colDay(origin.collectedAt)}` : ''].filter(Boolean).join(' · ') : '';
+      const label = kind ? '' : `<span class="pm-label">${esc(KIND_LABELS[kindOf(item)] || kindOf(item))}</span>`;
+      const link = origin?.url ? `<button type="button" class="vp-link vp-link--small pm-left pm-tl-ext" data-pm-external="${esc(origin.url)}" title="Open the original">${icon('external-link')}</button>` : '';
+      return { at: when(item), html: `<div class="pm-tl${kind ? ' pm-tl-doc' : ''}"><span class="pm-d">${esc(day(when(item)))}</span>${mark}<div class="pm-tl-c">${label}<span class="pm-tl-t"><button type="button" class="vp-link vp-link--small pm-left" ${WORK_KINDS.has(kindOf(item)) ? `data-pm-open="${esc(refOf(item))}"` : `data-pm-node="${esc(item.id)}"`}>${esc(item.label)}</button>${link}</span>${meta ? `<span class="pm-caption">${esc(meta)}</span>` : ''}</div></div>` };
+    });
+    for (const run of collectOf(p.ref).runs || []) {
+      const text = run.declined || !run.kept ? `Collected: ${run.found} found, nothing kept` : `Collected: ${run.found} found, ${run.kept} kept`;
+      rows.push({ at: run.at, html: `<div class="pm-tl pm-tl-run"><span class="pm-d">${esc(day(run.at))}</span><span class="pm-tl-line pm-tl-line-run"></span><div class="pm-tl-c"><span class="pm-caption">${esc(text)}</span></div></div>` });
+    }
+    rows.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    if (p.node.meta?.createdAt) rows.push({ html: `<div class="pm-tl"><span class="pm-d">${esc(day(p.node.meta.createdAt))}</span><span class="pm-tl-line"></span><div class="pm-tl-c"><span class="pm-label">Added</span><span>Added to the memory as a ${esc(typeLabel(p.kind).toLowerCase())}</span></div></div>` });
+    return `<section class="pm-wi-sec" aria-label="How it got here"><div class="pm-wi-sec-h"><h2>How it got here</h2><div class="pm-row pm-col-line">${collectLine(p)}${ui.picker === 'evidence' ? '' : '<button type="button" class="vp-link vp-link--small" data-pm-picker="evidence">+ Link evidence</button>'}</div></div>
+      ${collectRunning(p)}
+      ${ui.collect?.ref === p.ref ? collectPanel(p) : ''}
       ${ui.picker === 'evidence' ? picker('evidence', p) : ''}
-      ${entries.length ? `<div>${entries.join('')}</div>` : '<p class="pm-quiet">Meeting notes and documents the agent links to this item appear here, by date.</p>'}</section>`;
+      ${rows.length ? `<div class="pm-tl-list">${rows.map((row) => row.html).join('')}</div>` : '<p class="pm-quiet">Meeting notes and documents the agent links to this item appear here, by date.</p>'}</section>`;
   }
 
   // A property: its name, then a quiet value you click to change it in a small menu.
@@ -2371,6 +2494,28 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (data.cvAdd && ui.draft) { addNode(data.cvAdd); return; }
     if (data.cvAction && ui.draft) { editorAction(data.cvAction); return; }
     if (data.cvOutRemove !== undefined && ui.draft) { const node = ui.draft.nodes.find((candidate) => candidate.id === ui.cvSelected); if (node?.outputs?.length > 2) { const [removed] = node.outputs.splice(Number(data.cvOutRemove), 1); ui.draft.edges = ui.draft.edges.filter((edge) => !(edge.from === node.id && edge.output === removed.id)); ui.dirty = true; render(true); } return; }
+    if (data.pmCollect !== undefined) {
+      const m = model(), node = m.byRef.get(ui.current);
+      ui.collect = ui.collect?.ref === ui.current || !node ? undefined : collectDefaults(itemInfo(m, node));
+      render(); return;
+    }
+    if (data.pmCollectSince && ui.collect) { ui.collect.since = data.pmCollectSince; ui.collect.text = undefined; render(); return; }
+    if (data.pmCollectSrc && ui.collect) { ui.collect.sources[data.pmCollectSrc] = !ui.collect.sources[data.pmCollectSrc]; ui.collect.text = undefined; render(); return; }
+    if (data.pmCollectMsg !== undefined && ui.collect) { ui.collect.message = !ui.collect.message; render(); return; }
+    if (data.pmCollectSend !== undefined && ui.collect) {
+      const m = model(), node = m.byRef.get(ui.collect.ref);
+      if (!node) return;
+      const p = itemInfo(m, node), collect = ui.collect;
+      const sources = COLLECT_SOURCES.filter(([id]) => collect.sources[id]).map(([id]) => id);
+      const text = collect.text ?? collectMessage(p, collect);
+      void run('collect', { subject: p.ref, lookFor: collect.lookFor, sources, text }, (payload) => {
+        if (payload?.sent) { ui.collect = undefined; ui.notice = 'Sent to the chat: the agent searches, then shows you its list before importing anything.'; }
+        else { collect.message = true; collect.text = String(payload?.prompt || text); ui.error = 'The chat could not be opened: copy the message and paste it in the chat.'; }
+      });
+      return;
+    }
+    if (data.pmCollectCancel !== undefined) { void run('collect', { subject: ui.current, clear: true }); return; }
+    if (data.pmExternal) { postMessage({ type: 'openExternal', url: data.pmExternal }); return; }
     if (data.pmTab) { if (ui.editing !== undefined) leaveEditor(); ui.view = data.pmTab; ui.current = undefined; ui.workflowsOpen = false; ui.picker = undefined; ui.prompt = undefined; ui.pop = undefined; ui.error = ''; render(true); return; }
     if (data.pmFopen !== undefined) { ui.filterOpen = !ui.filterOpen; root.querySelector('[data-pm-fpop]')?.toggleAttribute('hidden', !ui.filterOpen); target.setAttribute('aria-expanded', String(ui.filterOpen)); return; }
     if (data.pmFclear !== undefined) { ui.filters = { type: [], product: [], level: [] }; render(); return; }
@@ -2500,6 +2645,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (!root.contains(control)) return;
     const data = control.dataset;
     if (editorInput(control, true)) return;
+    if (data.pmCollectDate !== undefined && ui.collect) { if (/^\d{4}-\d{2}-\d{2}$/.test(control.value)) { ui.collect.date = control.value; ui.collect.text = undefined; } render(); return; }
     if (data.pmCreateKind !== undefined) {
       // Changing the type redraws the form: keep what was already typed.
       const form = control.closest('form');
@@ -2599,6 +2745,13 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const control = event.target;
     if (!root.contains(control)) return;
     if (control.matches('[data-pm-search]')) { ui.search = control.value; render(); return; }
+    if (control.matches('[data-pm-collect-look]') && ui.collect) {
+      ui.collect.lookFor = control.value; ui.collect.text = undefined;
+      const message = root.querySelector('[data-pm-collect-text]');
+      if (message) { const m = model(), node = m.byRef.get(ui.collect.ref); if (node) message.value = collectMessage(itemInfo(m, node), ui.collect); }
+      return;
+    }
+    if (control.matches('[data-pm-collect-text]') && ui.collect) { ui.collect.text = control.value; return; }
     if (editorInput(control, false)) return;
     if (control.closest('form')) ui.dirty = true;
   }

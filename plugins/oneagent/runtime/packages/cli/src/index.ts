@@ -80,6 +80,7 @@ import { archiveTask, createTask, listTaskReadModel, updateTask } from "../../ta
 import { listPriorities, savePriority, reorderPriority, deletePriority, promotePriority } from "../../tasks/src/priorities.ts";
 import { listPriorityTasks, attachPriorityTask, detachPriorityTask, savePriorityTask } from "../../tasks/src/priority-tasks.ts";
 import { listPriorityViews, savePriorityView, deletePriorityView } from "../../tasks/src/priority-views.ts";
+import { clearCollectPending, collectStatus, normalizeCollectImport, previousImports, readCollections, recordCollection, saveCollectRequest } from "./collect.ts";
 import { WORK_ITEM_PROPOSAL_TYPE, retypedPm, acceptWorkItemProposal, attachTaskToWorkItem, createWorkItem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, proposeWorkItem, removePmWorkflow, reorderRoadmap, roadmapCapacity, savePmWorkflow, setRoadmapCapacity, updateWorkItemFields } from "./pm-workflows.ts";
 import type { TaskDraft, TaskReadModelItem } from "../../tasks/src/index.ts";
 import {
@@ -160,7 +161,11 @@ import type {
   AgentContextScope,
   AgentContextScopeMode,
   CaptureEntityRef,
+  CaptureOrigin,
   CaptureRecord,
+  CaptureSourceKind,
+  CaptureSourceOrigin,
+  ContentType,
   ContextPack,
   CurationPackageRecord,
   CurationPackageStatus,
@@ -397,6 +402,11 @@ async function executeCommand(argv: string[]): Promise<void> {
     await workflowCommand(rest);
     return;
   }
+  if (command === "collect") {
+    await collectCommand(rest);
+    return;
+  }
+
   if (command === "work") {
     await workCommand(rest);
     return;
@@ -914,6 +924,90 @@ async function workflowCommand(argv: string[]): Promise<void> {
   } finally {
     runtime.close();
   }
+}
+
+/**
+ * Collect: documents an agent fetches from the user's tools for a subject (a
+ * work item, a product) or for "my work". status tells the agent what to look
+ * for and from when; import writes one document as a capture (never twice);
+ * record closes a collection; save and clear are the cockpit's side.
+ */
+async function collectCommand(argv: string[]): Promise<void> {
+  const [subcommand = "status"] = positionalValues(argv);
+  const input = ["import", "record", "save"].includes(subcommand) && hasFlag(argv, "--stdin") ? await readJsonStdin<Record<string, unknown>>() : undefined;
+  const runtime = createCliRuntime(argv);
+  try {
+    let result: unknown;
+    if (subcommand === "status") {
+      result = collectStatus(runtime.db, optionValue(argv, "--subject"));
+    } else if (subcommand === "list") {
+      result = readCollections(runtime.db);
+    } else if (subcommand === "save") {
+      result = saveCollectRequest(runtime.db, input ?? { subject: optionValue(argv, "--subject"), lookFor: optionValue(argv, "--look-for"), sources: optionValue(argv, "--sources") });
+    } else if (subcommand === "clear") {
+      result = clearCollectPending(runtime.db, optionValue(argv, "--subject"));
+    } else if (subcommand === "record") {
+      if (!input) throw new Error("Use: pnpm wm collect record --stdin (JSON).");
+      result = recordCollection(runtime.db, input);
+    } else if (subcommand === "import") {
+      if (!input) throw new Error("Use: pnpm wm collect import --stdin (JSON).");
+      result = await importCollectedDocument(runtime, argv, input);
+    } else {
+      throw new Error("Use: pnpm wm collect status [--subject kind:id|my_work]|list|save --stdin|clear --subject s|record --stdin|import --stdin");
+    }
+    console.log(JSON.stringify(result, null, hasFlag(argv, "--json") ? 2 : 0));
+  } finally {
+    runtime.close();
+  }
+}
+
+/**
+ * Import one collected document as a capture, then index it so it can be
+ * curated. The same version of the same document is never imported twice; a
+ * newer version (new messages in a thread) is a capture of its own, holding
+ * only what is new.
+ */
+async function importCollectedDocument(runtime: ReturnType<typeof createCliRuntime>, argv: string[], raw: Record<string, unknown>) {
+  const document = normalizeCollectImport(runtime.db, raw);
+  const previous = previousImports(runtime.db, document.origin);
+  const same = previous.find((capture) => (capture.origin?.version ?? "") === (document.origin.version ?? ""));
+  if (same) {
+    return { created: false, captureId: same.id, title: same.title, reason: "Already imported: same document, same version. Nothing was written." };
+  }
+  const contextScope = activeResolvedContextScope(runtime, argv);
+  const primaryRef = document.primary ? { kind: document.primary.kind, id: document.primary.id } : undefined;
+  const relatedRefs: CaptureEntityRef[] = document.related.map((entity) => ({ entityKind: entity.kind, entityId: entity.id, relationType: "related_to" }));
+  // Like a note: an addition the user asked for. Under a strict context it must stay inside it.
+  if (contextScope?.scope.mode === "strict" && !hasFlag(argv, "--allow-boundary-change")) {
+    assertStrictSourceAccess(contextScope, "full", "Importing a collected document");
+    if (!primaryRef) throw new Error("A document collected under a strict context must have an in-scope primary entity.");
+    assertWritableEntityInStrictScope(contextScope, primaryRef);
+    for (const related of relatedRefs) assertWritableEntityInStrictScope(contextScope, { kind: related.entityKind, id: related.entityId });
+  }
+  const capture = createCaptureWithFile(runtime, {
+    title: document.title,
+    contentType: document.contentType,
+    body: document.body,
+    primaryRef,
+    relatedRefs,
+    sourceKind: "import",
+    sourceOrigin: "external_import",
+    origin: document.origin
+  });
+  let ingestion: { status: string; error?: string };
+  try {
+    const result = await reingestCapture(runtime, capture.id, { force: false });
+    ingestion = { status: result.status, ...(result.error ? { error: result.error } : {}) };
+  } catch (error) {
+    ingestion = { status: "failed", error: error instanceof Error ? error.message : String(error) };
+  }
+  return {
+    created: true,
+    captureId: capture.id,
+    title: capture.title,
+    ingestion,
+    ...(previous.length ? { previousVersions: previous.map((entry) => ({ captureId: entry.id, version: entry.origin?.version })) } : {})
+  };
 }
 
 /**
@@ -1671,7 +1765,10 @@ function curationCommand(argv: string[]): void {
             primaryEntity: `${capture.primaryEntityKind}:${capture.primaryEntityId}`,
             curationStatus: capture.curationStatus,
             ingestionStatus: capture.ingestionStatus,
-            createdAt: capture.createdAt
+            createdAt: capture.createdAt,
+            // A collected document: its facts date from the original, not from the import.
+            ...(capture.origin?.date ? { sourceDate: capture.origin.date } : {}),
+            ...(capture.origin ? { origin: { kind: capture.origin.kind, ...(capture.origin.url ? { url: capture.origin.url } : {}), ...(capture.origin.participants ? { participants: capture.origin.participants } : {}) } } : {})
           })),
           null,
           2
@@ -2457,6 +2554,67 @@ function printCurationPackageDetail(detail: ReturnType<typeof getCurationPackage
   }
 }
 
+/**
+ * Write a capture: its Markdown file (the source of truth) and its row, in one
+ * transaction, so the database never points at a missing file.
+ */
+function createCaptureWithFile(
+  runtime: ReturnType<typeof createCliRuntime>,
+  input: {
+    title: string;
+    contentType: ContentType;
+    body: string;
+    primaryRef?: EntityRef;
+    relatedRefs: CaptureEntityRef[];
+    sourceKind: CaptureSourceKind;
+    sourceOrigin: CaptureSourceOrigin;
+    tags?: string[];
+    origin?: CaptureOrigin;
+  }
+): CaptureRecord {
+  const memoryRoot = path.resolve(runtime.config.workspaceRoot, runtime.config.workspace.memoryRoot);
+  const captureDir = path.join(memoryRoot, "captures");
+  fs.mkdirSync(captureDir, { recursive: true });
+  const id = createId("cap");
+  const capturePath = path.join(captureDir, `${id}.md`);
+  let captureFileWritten = false;
+  try {
+    return runtime.db.runInImmediateTransaction(() => {
+      const created = runtime.db.createCapture({
+        id,
+        path: capturePath,
+        title: input.title,
+        contentType: input.contentType,
+        primaryEntityKind: input.primaryRef?.kind,
+        primaryEntityId: input.primaryRef?.id,
+        relatedEntities: input.relatedRefs,
+        sourceKind: input.sourceKind,
+        sourceOrigin: input.sourceOrigin,
+        tags: input.tags,
+        contentHash: `sha256:${sha256(input.body)}`,
+        origin: input.origin
+      });
+      const markdown = serializeCaptureFile(
+        runtime.db.getCapture(id) ?? created,
+        input.body,
+        (kind, entityId) => runtime.db.getEntity(kind, entityId)?.label
+      );
+      // If the source-of-truth cannot be created, the surrounding transaction
+      // removes the capture row and its entity links instead of leaving a ghost.
+      atomicWriteFile(capturePath, markdown);
+      captureFileWritten = true;
+      return created;
+    });
+  } catch (error) {
+    // A rare SQLite COMMIT failure can happen after the atomic rename. Remove
+    // the brand-new file as compensation so disk never gets ahead of the DB.
+    if (captureFileWritten) {
+      try { fs.unlinkSync(capturePath); } catch { /* preserve the transaction error */ }
+    }
+    throw error;
+  }
+}
+
 async function captureCreateCommand(argv: string[]): Promise<void> {
   const contentType = assertContentType(optionValue(argv, "--content-type") ?? "raw_input");
   const title = optionValue(argv, "--title");
@@ -2499,51 +2657,17 @@ async function captureCreateCommand(argv: string[]): Promise<void> {
         assertRelationInStrictScope(contextScope, related.relationType);
       }
     }
-    // Markdown source-of-truth: every capture is written to a file before any ingestion.
-    const memoryRoot = path.resolve(runtime.config.workspaceRoot, runtime.config.workspace.memoryRoot);
-    const captureDir = path.join(memoryRoot, "captures");
-    fs.mkdirSync(captureDir, { recursive: true });
-    const id = createId("cap");
-    const capturePath = path.join(captureDir, `${id}.md`);
-
     const tagsOption = optionValue(argv, "--tags");
-    let captureFileWritten = false;
-    let capture: CaptureRecord;
-    try {
-      capture = runtime.db.runInImmediateTransaction(() => {
-        const created = runtime.db.createCapture({
-          id,
-          path: capturePath,
-          title,
-          contentType,
-          primaryEntityKind: primaryRef?.kind,
-          primaryEntityId: primaryRef?.id,
-          relatedEntities: relatedRefs,
-          sourceKind,
-          sourceOrigin,
-          tags: tagsOption ? tagsOption.split(",").map((tag) => tag.trim()).filter(Boolean) : undefined,
-          contentHash: `sha256:${sha256(body)}`
-        });
-
-        const markdown = serializeCaptureFile(
-          runtime.db.getCapture(id) ?? created,
-          body,
-          (kind, entityId) => runtime.db.getEntity(kind, entityId)?.label
-        );
-        // If the source-of-truth cannot be created, the surrounding transaction
-        // removes the capture row and its entity links instead of leaving a ghost.
-        atomicWriteFile(capturePath, markdown);
-        captureFileWritten = true;
-        return created;
-      });
-    } catch (error) {
-      // A rare SQLite COMMIT failure can happen after the atomic rename. Remove
-      // the brand-new file as compensation so disk never gets ahead of the DB.
-      if (captureFileWritten) {
-        try { fs.unlinkSync(capturePath); } catch { /* preserve the transaction error */ }
-      }
-      throw error;
-    }
+    const capture = createCaptureWithFile(runtime, {
+      title,
+      contentType,
+      body,
+      primaryRef,
+      relatedRefs,
+      sourceKind,
+      sourceOrigin,
+      tags: tagsOption ? tagsOption.split(",").map((tag) => tag.trim()).filter(Boolean) : undefined
+    });
 
     if (hasFlag(argv, "--json")) {
       console.log(JSON.stringify(captureForStrictScope(capture, contextScope), null, 2));
@@ -8479,6 +8603,10 @@ Commands:
   pnpm wm relation list [--entity <kind:id>] [--json]
   pnpm wm relation delete <relation-id>
   pnpm wm capture create --content-type <type> --title <title> [--primary <kind:id>] [--related <kind:id:relation> ...] [--source-kind paste|file|clipboard|copilot|manual|import] [--source-origin cockpit|cli|copilot_tool|vscode_command|external_import] [--body <text> | --stdin] [--json]
+  pnpm wm collect status [--subject <kind:id>|my_work] [--json]
+  pnpm wm collect import --stdin [--json]   (one collected document: {title, body, kind, externalId, version?, url?, date?, participants?, subject?, primaryEntity?, relatedEntities?})
+  pnpm wm collect record --stdin [--json]   ({subject, sources, searchedAt?, found, opened, kept, captureIds, lookFor?, search?, declined?})
+  pnpm wm collect list|save --stdin|clear --subject <s> [--json]
   pnpm wm capture update <capture-id> [--title <title>] [--content-type <type>] [--primary <kind:id>] [--tags <comma-separated>] [--body <text> | --stdin] [--expected-updated-at <iso>] [--json]
   pnpm wm capture archive|restore <capture-id> [--context-scope active] [--json]
   pnpm wm capture resolve <question-capture-id> [--context-scope active] [--json]

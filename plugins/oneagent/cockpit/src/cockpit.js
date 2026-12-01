@@ -2,7 +2,7 @@ const { createCareerPage } = require("./career-page.js");
 const { createProductPage } = require("./product-page.js");
 const { createGraphContainment } = require("./graph-containment.js");
 const { vpIcon } = require("./vitamin-icons.js");
-const PRODUCT_PAGE_ICONS = Object.fromEntries(["sparkles", "arrow-left", "check-circle", "warning-error", "user", "settings", "time", "external-link", "filter"].map((name) => [name, vpIcon(name, 16)]));
+const PRODUCT_PAGE_ICONS = Object.fromEntries(["sparkles", "arrow-left", "check-circle", "warning-error", "user", "settings", "time", "external-link", "filter", "calendar", "mail", "message", "file"].map((name) => [name, vpIcon(name, 16)]));
 const { createTableColumns } = require("./table-columns.js");
 const { createMemoryTable } = require("./memory-table.js");
 const { createMemoryExplorer } = require("./memory-explorer.js");
@@ -708,6 +708,16 @@ ${VITAMIN_PLAY_TOKENS}
       #inbox .ibx-head h1 { margin: 0; }
       #inbox .ibx-head p { margin: 2px 0 0; color: var(--muted); }
       #inbox .ibx-tools { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+      #inbox .ibx-col-wrap { display: grid; gap: 10px; }
+      #inbox .ibx-col-wrap:not(:empty) { margin-top: 12px; }
+      #inbox .ibx-col-notice { margin: 0; font-size: 12.5px; color: var(--muted); }
+      #inbox .ibx-ic .ibx-src { width: 100%; height: 100%; margin: 0; border-radius: inherit; }
+      #inbox .ibx-pill .ibx-src { width: 16px; height: 16px; margin: 0 2px 0 -4px; }
+      #inbox .ibx-for { grid-column: 2; font-size: 11.5px; color: var(--vp-semantic-color-content-brand); }
+      #inbox .ibx-for-new { color: var(--vp-semantic-color-content-neutral); font-weight: 600; }
+      #inbox .ibx-origin { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: var(--vp-semantic-color-background-alternative); font-size: 12.5px; color: var(--muted); }
+      #inbox .ibx-newsub { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--vp-semantic-color-border-quiet); border-radius: 12px; font-size: 13px; }
+      #inbox .pm-col-target { max-width: 320px; font-size: 13px; }
       #inbox .ibx-tabs { display: flex; gap: 2px; max-width: 100%; overflow-x: auto; padding: 3px; border-radius: var(--vp-semantic-border-radius-full); background: var(--hover); }
       #inbox .ibx-tab { flex: none; border: 0; border-radius: var(--vp-semantic-border-radius-full); padding: 5px 12px; background: none; color: var(--text); font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
       #inbox .ibx-tab[aria-pressed="true"] { background: var(--panel); box-shadow: 0 1px 3px #0002; font-weight: 600; }
@@ -1836,6 +1846,21 @@ ${VITAMIN_PLAY_TOKENS}
       const inboxAsks = {};
       const inboxObsBusy = new Map();
       const inboxDetailRequested = new Set();
+      // Collect what's new: the panel's choices while it is open, and the requests sent to the chat.
+      let inboxCollect = undefined;
+      let inboxCollectNotice = "";
+      let inboxCollectSeq = 0;
+      const inboxCollectAsks = {};
+      const IBX_ICONS = ${JSON.stringify(PRODUCT_PAGE_ICONS).replace(/</g, "\\u003c")};
+      const IBX_ORIGIN = { meeting: ["Meeting", "calendar"], mail: ["Mail thread", "mail"], chat: ["Chat", "message"], document: ["Document", "file"] };
+      const IBX_COL_SOURCES = [
+        ["meetings", "Meetings", "calendar", "yours", "Meetings I attended (Gemini notes)", "Meetings (Gemini notes)"],
+        ["mail", "Mail", "mail", "written to you", "Mail written to me", "Mail"],
+        ["chat", "Chat", "message", "direct messages and mentions", "Chat (direct messages and mentions)", "Chat"],
+        ["drive", "Drive", "file", "", "Drive", "Drive"]
+      ];
+      const IBX_WORK_KINDS = ["problem", "feature_request", "bug", "commitment"];
+      const IBX_COLLECT_STALE_MS = 6 * 3600e3;
 
       let selectedObservationReviewIds = new Set();
       let pendingInboxDetailId = undefined;
@@ -2133,6 +2158,17 @@ ${VITAMIN_PLAY_TOKENS}
         }
         if (event.data?.type === "inboxCapture" && event.data.id) {
           inboxCaptureText[event.data.id] = { content: typeof event.data.content === "string" ? event.data.content : "", title: event.data.title, error: event.data.error };
+          renderInbox();
+        }
+        if (event.data?.type === "collectAsked" && event.data.requestId && inboxCollectAsks[event.data.requestId]) {
+          delete inboxCollectAsks[event.data.requestId];
+          if (event.data.cleared) { renderInbox(); return; }
+          if (inboxCollect) {
+            inboxCollect.busy = false;
+            if (event.data.error) inboxCollect.error = event.data.error;
+            else if (event.data.sent) { inboxCollect = undefined; inboxCollectNotice = "Sent to the chat: the agent searches, then shows you its list before importing anything."; }
+            else { inboxCollect.message = true; inboxCollect.text = event.data.prompt || inboxCollect.text; inboxCollect.error = "The chat could not be opened: copy the message and paste it in the chat."; }
+          }
           renderInbox();
         }
         if (event.data?.type === "agentAsked" && event.data.requestId && inboxAsks[event.data.requestId]) {
@@ -9030,11 +9066,17 @@ ${VITAMIN_PLAY_TOKENS}
         const record = detail.package, capture = detail.capture || {}, source = detail.source || {};
         const all = ibxObservations(detail), decided = all.filter((observation) => !ibxOpen(observation)).length;
         const subject = capture.primaryEntityKind && capture.primaryEntityId ? ibxEntityName(capture.primaryEntityKind + ":" + capture.primaryEntityId) : "";
-        const meta = [ibxDocKind(capture), ibxDate(capture.createdAt || record.createdAt), subject].filter(Boolean).join(" · ");
+        const origin = ibxOriginOf(capture), from = origin && IBX_ORIGIN[origin.kind];
+        const meta = from ? [from[0], ibxDate(origin.date || capture.createdAt || record.createdAt)].filter(Boolean).join(" · ")
+          : [ibxDocKind(capture), ibxDate(capture.createdAt || record.createdAt), subject].filter(Boolean).join(" · ");
         const pct = all.length ? Math.round(decided / all.length * 100) : 0;
-        const extra = (all.length ? '<span class="ibx-kinds">' + ibxChips(all) + '</span>' : '') +
+        const fresh = ibxNewSubjects(capture.id || record.captureId);
+        const tag = fresh.length ? '<span class="ibx-for ibx-for-new">✦ ' + (fresh.length > 1 ? fresh.length + ' possible new subjects' : 'Possible new subject') + '</span>'
+          : from && subject ? '<span class="ibx-for">→ ' + escapeHtml(subject) + '</span>' : '';
+        const extra = tag + (all.length ? '<span class="ibx-kinds">' + ibxChips(all) + '</span>' : '') +
           '<span class="ibx-prog"><span class="ibx-bar"><i style="width:' + pct + '%"></i></span>' + (all.length ? decided + ' of ' + all.length + ' decided' : 'Nothing proposed yet') + '</span>';
-        return ibxListItem("package:" + record.id, "▤", record.title || capture.title || source.title || record.id, meta, extra, 'data-open-curation-package="' + escapeAttr(record.id) + '"');
+        const icon = from ? '<span class="pm-col-src ibx-src pm-col-' + escapeAttr(origin.kind) + '">' + (IBX_ICONS[from[1]] || "") + '</span>' : "▤";
+        return ibxListItem("package:" + record.id, icon, record.title || capture.title || source.title || record.id, meta, extra, 'data-open-curation-package="' + escapeAttr(record.id) + '"');
       }
       function ibxChangeIcon(item) {
         const kind = String(item.payload?.proposalKind || "");
@@ -9108,7 +9150,8 @@ ${VITAMIN_PLAY_TOKENS}
         const head = '<header class="ibx-head"><div><h1>Inbox</h1><p>What OneAgent learned from your documents, and what it wants to change, waiting for your OK.</p></div>' +
           '<div class="ibx-tools"><div class="ibx-tabs" role="group" aria-label="Show">' + tabs.map(([id, label]) =>
             '<button type="button" class="ibx-tab" aria-pressed="' + (inboxTab === id) + '" data-ibx-tab="' + id + '">' + label + '<b>' + counts[id] + '</b></button>').join("") + '</div>' +
-          (ibxHowHidden() ? '<button type="button" class="ibx-linkish" data-ibx-how="show">How it works</button>' : '') + '</div></header>';
+          (ibxHowHidden() ? '<button type="button" class="ibx-linkish" data-ibx-how="show">How it works</button>' : '') +
+          '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-collect aria-expanded="' + Boolean(inboxCollect) + '">' + (IBX_ICONS.sparkles || "✦") + ' Collect what’s new</button></div></header>';
         const how = ibxHowHidden() ? '' : '<div class="ibx-how" id="inboxHow">' +
           '<div><span class="ibx-n">1</span><b>You give OneAgent a document</b>Meeting notes, a pasted text, a file or a Google Doc. It is kept as is: nothing is rewritten.</div>' +
           '<div><span class="ibx-n">2</span><b>The agent reads it</b>It proposes what it learned (decisions, insights, requests, tasks, links…), each with the exact sentence it comes from, and where it would go.</div>' +
@@ -9121,7 +9164,9 @@ ${VITAMIN_PLAY_TOKENS}
           const attr = [...active.attributes].find((candidate) => candidate.name.startsWith("data-ibx-"));
           if (attr) focus = { selector: '[' + attr.name + '="' + attr.value + '"]', start: active.selectionStart, end: active.selectionEnd };
         }
-        root.innerHTML = head + how + '<div class="ibx-split' + (inboxPickExplicit ? ' has-pick' : '') + '"><nav class="ibx-list" aria-label="To review">' + list + '</nav>' +
+        const collect = '<div class="ibx-col-wrap">' + ibxCollectRunning() + (inboxCollect ? ibxCollectPanel() : '') +
+          (inboxCollectNotice && !inboxCollect ? '<p class="ibx-col-notice" role="status">' + escapeHtml(inboxCollectNotice) + '</p>' : '') + '</div>';
+        root.innerHTML = head + collect + how + '<div class="ibx-split' + (inboxPickExplicit ? ' has-pick' : '') + '"><nav class="ibx-list" aria-label="To review">' + list + '</nav>' +
           '<section class="ibx-detail" aria-label="Detail">' + ibxDetailHtml(groups) + '</section></div>';
         if (focus) {
           try {
@@ -9169,8 +9214,11 @@ ${VITAMIN_PLAY_TOKENS}
       function ibxPackageMeta(detail) {
         const record = detail.package, capture = detail.capture || {};
         const subject = capture.primaryEntityKind && capture.primaryEntityId ? capture.primaryEntityKind + ":" + capture.primaryEntityId : "";
-        const date = ibxDate(capture.createdAt || record.createdAt, true);
-        return '<div class="ibx-meta"><span class="ibx-pill ibx-doc">' + escapeHtml(ibxDocKind(capture)) + '</span>' + (date ? '<span>' + escapeHtml(date) + '</span>' : '') + (subject ? ibxPill(subject) : '') + '</div>';
+        const origin = ibxOriginOf(capture), from = origin && IBX_ORIGIN[origin.kind];
+        const date = ibxDate((origin && origin.date) || capture.createdAt || record.createdAt, true);
+        const people = origin && Array.isArray(origin.participants) ? origin.participants.slice(0, 6).join(", ") : "";
+        return '<div class="ibx-meta"><span class="ibx-pill ibx-doc">' + (from ? '<span class="pm-col-src ibx-src pm-col-' + escapeAttr(origin.kind) + '">' + (IBX_ICONS[from[1]] || "") + '</span>' : '') + escapeHtml(from ? from[0] : ibxDocKind(capture)) + '</span>' +
+          (date ? '<span>' + escapeHtml(date) + '</span>' : '') + (people ? '<span>' + escapeHtml(people) + '</span>' : '') + (subject ? ibxPill(subject) : '') + '</div>';
       }
 
       function ibxPackageView(detail) {
@@ -9185,7 +9233,13 @@ ${VITAMIN_PLAY_TOKENS}
         const pct = all.length ? Math.round(decided.length / all.length * 100) : 0;
         const progress = all.length ? '<div class="ibx-bigprog"><b>' + decided.length + ' of ' + all.length + ' decided</b><span class="ibx-bar"><i style="width:' + pct + '%"></i></span><span class="ibx-keys"><kbd>A</kbd> accept · <kbd>C</kbd> correct · <kbd>R</kbd> refuse · <kbd>↓</kbd> next</span></div>' : '';
         const needsList = open.some((observation) => inboxCorrect[observation.id] && !inboxCorrect[observation.id].sent && inboxCorrect[observation.id].mode === "self");
-        return '<div class="ibx-d-head"><div>' + ibxPackageMeta(detail) + '<h2>' + escapeHtml(record.title || capture.title || source.title || record.id) + '</h2></div>' + actions + '</div>' +
+        const origin = ibxOriginOf(capture);
+        const originRow = origin ? '<div class="ibx-origin"><span>Collected ' + escapeHtml(ibxDate(origin.collectedAt || capture.createdAt, true)) +
+          (origin.collectedFor && origin.collectedFor !== "my_work" ? ' for ' + escapeHtml(ibxEntityName(origin.collectedFor)) : ' · what’s new') + '</span>' +
+          (origin.url ? '<button type="button" class="ibx-linkish" data-ibx-external="' + escapeAttr(origin.url) + '">Open the original ↗</button>' : '') + '</div>' : '';
+        const newSubjects = ibxNewSubjects(captureId).map((item) => '<div class="ibx-newsub"><span class="vp-sticker vp-sticker--small vp-sticker--info">Possible new subject</span><b>' + escapeHtml(item.title) + '</b>' +
+          '<button type="button" class="ibx-linkish" data-ibx-pick="item:' + escapeAttr(item.id) + '">Review it →</button></div>').join("");
+        return '<div class="ibx-d-head"><div>' + ibxPackageMeta(detail) + '<h2>' + escapeHtml(record.title || capture.title || source.title || record.id) + '</h2></div>' + actions + '</div>' + originRow + newSubjects +
           (readOnly ? '<div class="inbox-problems"><strong>Read only</strong><span>The detail of this document is no longer loaded: open the full review to see it.</span></div>' : '') +
           (record.summary ? '<p class="ibx-summary">' + escapeHtml(record.summary) + '</p>' : '') + progress +
           (open.length ? open.map((observation) => ibxObsCard(detail, observation, readOnly)).join("") : '<p class="ibx-alldone">' + (all.length ? '✓ Everything from this document is decided.' : 'The agent has not proposed anything from this document yet.') + '</p>') +
@@ -9610,6 +9664,131 @@ ${VITAMIN_PLAY_TOKENS}
         ].filter(Boolean).join("\\n"));
       }
 
+      // Collect: where a collected document comes from, and the panel that asks the agent for what is new.
+      function ibxOriginOf(capture) {
+        if (!capture) return undefined;
+        if (capture.origin) return capture.origin;
+        const known = (state.captures || []).find((candidate) => candidate.id === capture.id);
+        return known ? known.origin : undefined;
+      }
+      function ibxNewSubjects(captureId) {
+        if (!captureId) return [];
+        return (state.inbox || []).filter((item) => item.status === "pending" && item.payload?.proposalKind === "work_item" && item.payload?.proposal?.captureId === captureId);
+      }
+      function ibxIsoDay(date) { return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0"); }
+      function ibxDaysAgo(days) { return ibxIsoDay(new Date(Date.now() - days * 864e5)); }
+      function ibxCollectState(subject) { return ((state.collections && state.collections.subjects) || {})[subject] || { lastAt: {}, runs: [] }; }
+      function ibxCollectSubject(collect) { return collect.about === "my_work" ? "my_work" : collect.target || ""; }
+      function ibxCollectLast(subject) { return Object.values(ibxCollectState(subject).lastAt || {}).filter(Boolean).sort().pop(); }
+      function ibxCollectReset(collect) {
+        const subject = ibxCollectSubject(collect), saved = ibxCollectState(subject);
+        const searched = Object.keys(saved.lastAt || {}).filter((key) => saved.lastAt[key]);
+        collect.since = searched.length ? "last" : "7";
+        collect.sources = { meetings: true, mail: true, chat: true, drive: false };
+        if (searched.length) IBX_COL_SOURCES.forEach(([id]) => { collect.sources[id] = searched.includes(id); });
+        collect.lookFor = saved.lookFor || "";
+        collect.text = undefined;
+        collect.error = "";
+      }
+      function ibxCollectOpen() {
+        const collect = { about: "my_work", target: "", date: ibxDaysAgo(7), message: false };
+        ibxCollectReset(collect);
+        return collect;
+      }
+      function ibxCollectStarts(collect) {
+        const saved = ibxCollectState(ibxCollectSubject(collect)), mine = collect.about === "my_work";
+        return IBX_COL_SOURCES.filter(([id]) => collect.sources[id]).map(([id, , , , long, short]) => {
+          const last = saved.lastAt && saved.lastAt[id];
+          const start = collect.since === "last" ? (last ? last.slice(0, 10) : ibxDaysAgo(mine ? 7 : 30)) : collect.since === "7" ? ibxDaysAgo(7) : collect.since === "30" ? ibxDaysAgo(30) : collect.date;
+          return { id, label: mine ? long : short, start, never: collect.since === "last" && !last };
+        });
+      }
+      function ibxCollectMessage(collect) {
+        const subject = ibxCollectSubject(collect), byStart = new Map();
+        for (const entry of ibxCollectStarts(collect)) {
+          const key = entry.start + (entry.never ? " (never searched before)" : "");
+          if (!byStart.has(key)) byStart.set(key, []);
+          byStart.get(key).push(entry.label);
+        }
+        const when = [...byStart.entries()].map(([start, names]) => names.join(", ") + " after " + start).join("; ");
+        const look = collect.lookFor.trim() ? "Look for: " + collect.lookFor.trim() + "\\n" : "";
+        if (subject === "my_work") {
+          return "Collect what’s new for my work in OneAgent (my_work).\\nSearch " + when + ".\\n" + look +
+            "Follow the OneAgent Collect rules: start with oneagent_collect_status for my_work, search only after these dates, narrow by yourself without a subject (mail written to me, without lists, newsletters or notifications; chat direct messages and mentions), read titles first and open only what concerns my work, keep every document that brings something new and nothing else, and before importing anything show me two groups, possible new subjects and what adds to the items I follow (with the item), then what you left out by reason. Then import, analyse and record the collection.";
+        }
+        const what = subject.startsWith("product:") ? "the product" : "the work item";
+        return "Collect evidence for " + what + " “" + ibxEntityName(subject) + "” (" + subject + ") in OneAgent.\\nSearch " + when + ".\\n" + look +
+          "Follow the OneAgent Collect rules: start with oneagent_collect_status for " + subject + ", search only after these dates and with the people, spaces and words given, read titles first and open only what looks related, keep every document that brings something new about it and nothing else, and show me what you would import (with why) and what you left out (by reason) before importing anything. Then import, analyse and record the collection.";
+      }
+      function ibxCollectPanel() {
+        const collect = inboxCollect, subject = ibxCollectSubject(collect), mine = collect.about === "my_work";
+        const saved = subject ? ibxCollectState(subject) : { lastAt: {}, runs: [] }, last = subject ? ibxCollectLast(subject) : undefined;
+        const chip = (attrs, pressed, inner) => '<button type="button" class="vp-chip vp-chip--small pm-col-chip" aria-pressed="' + (pressed ? "true" : "false") + '" ' + attrs + '>' + inner + '</button>';
+        const byLabel = (left, right) => String(left.label || left.id).localeCompare(String(right.label || right.id));
+        const entities = state.entities || [];
+        const products = entities.filter((entity) => entity.kind === "product" && entity.status !== "archived").sort(byLabel);
+        const items = entities.filter((entity) => IBX_WORK_KINDS.includes(entity.kind) && entity.status !== "archived" && entity.metadata?.pm?.state !== "closed").sort(byLabel);
+        const followed = items.filter((entity) => entity.metadata?.pm?.tracked !== false);
+        const mineProducts = products.filter((entity) => entity.focusLevel === "primary" || entity.focusLevel === "supporting").map((entity) => entity.label || entity.id);
+        const options = collect.about === "product" ? products : collect.about === "item" ? items : [];
+        const target = mine ? '' : '<select class="vp-select pm-col-target" data-vp-native data-ibx-col-target aria-label="' + (collect.about === "product" ? "Product" : "Work item") + '"><option value="">' + (collect.about === "product" ? "Choose a product…" : "Choose a work item…") + '</option>' +
+          options.map((entity) => { const ref = entity.kind + ":" + entity.id; return '<option value="' + escapeAttr(ref) + '"' + (collect.target === ref ? ' selected' : '') + '>' + escapeHtml(entity.label || entity.id) + '</option>'; }).join("") + '</select>';
+        const aboutNote = mine ? 'My work: ' + (mineProducts.length ? mineProducts.slice(0, 4).join(" and ") + ', ' : '') + 'the ' + followed.length + ' item' + (followed.length === 1 ? '' : 's') + ' you follow and the people you work with.'
+          : 'From a work item, you can also use Collect evidence on its page.';
+        const sinceOptions = (last ? [["last", "Last collection · " + ibxDate(last)]] : []).concat([["7", "7 days"], ["30", "30 days"], ["date", "Pick a date"]]);
+        const sinceNote = collect.since === "last" ? "Only what arrived after the last collection is searched." : collect.since === "date" ? "From the date you pick." : "Documents already imported are skipped.";
+        const sources = IBX_COL_SOURCES.map(([id, text, glyph, scope]) => {
+          const lastAt = saved.lastAt && saved.lastAt[id];
+          const sub = mine ? (scope ? " · " + scope : "") : collect.since === "last" && collect.sources[id] ? (lastAt ? " · since " + ibxDate(lastAt) : " · new: 30 days") : "";
+          return chip('data-ibx-col-src="' + id + '"', collect.sources[id], '<span class="pm-col-src pm-col-' + id + '">' + (IBX_ICONS[glyph] || "") + '</span>' + escapeHtml(text) + (sub ? '<span class="pm-col-since">' + escapeHtml(sub) + '</span>' : ''));
+        }).join("");
+        const chosen = IBX_COL_SOURCES.filter(([id]) => collect.sources[id]);
+        const ready = chosen.length && (mine || collect.target);
+        const starts = ready ? ibxCollectStarts(collect).map((entry) => Date.parse(entry.start)).filter((time) => !Number.isNaN(time)) : [];
+        const span = starts.length ? Math.max(1, Math.ceil((Date.now() - Math.min(...starts)) / 864e5)) : 0;
+        const text = ready ? (collect.text ?? ibxCollectMessage(collect)) : "";
+        return '<div class="pm-col ibx-col" data-ibx-col-panel>' +
+          '<div class="pm-col-h"><div><b>' + (IBX_ICONS.sparkles || "✦") + ' Collect what’s new</b><p class="pm-caption">The agent looks through your tools since the last collection, keeps what concerns your work and sorts it: evidence for an item you already follow, or a possible new subject. You see its list in the chat before anything is imported.</p></div>' +
+          '<button type="button" class="vp-icon-button vp-icon-button--small vp-icon-button--tertiary pm-col-x" data-ibx-collect aria-label="Close">×</button></div>' +
+          '<div class="pm-col-f"><span class="pm-col-lab">About</span><div class="pm-col-opts"><div class="pm-col-chips">' +
+          [["my_work", "My work"], ["product", "A product…"], ["item", "A work item…"]].map(([id, label]) => chip('data-ibx-col-about="' + id + '"', collect.about === id, escapeHtml(label))).join("") + target + '</div>' +
+          '<span class="pm-caption">' + escapeHtml(aboutNote) + '</span></div></div>' +
+          '<div class="pm-col-f"><span class="pm-col-lab">Since</span><div class="pm-col-opts"><div class="pm-col-chips">' +
+          sinceOptions.map(([id, label]) => chip('data-ibx-col-since="' + id + '"', collect.since === id, escapeHtml(label))).join("") +
+          (collect.since === "date" ? '<input type="date" class="vp-input pm-col-date" data-vp-native data-ibx-col-date value="' + escapeAttr(collect.date) + '" max="' + escapeAttr(ibxIsoDay(new Date())) + '" aria-label="Search from">' : '') + '</div>' +
+          '<span class="pm-caption">' + escapeHtml(sinceNote) + '</span></div></div>' +
+          '<div class="pm-col-f"><span class="pm-col-lab">Search in</span><div class="pm-col-opts"><div class="pm-col-chips">' + sources + '</div>' +
+          '<span class="pm-caption">' + escapeHtml(mine ? "Without a subject, the agent narrows by itself: mail written to you (no lists, no notifications), chats where you are addressed. Name a space or a list below to add it." : "Each source keeps its own date.") + '</span></div></div>' +
+          '<div class="pm-col-f"><span class="pm-col-lab">Look for</span><div class="pm-col-opts"><textarea class="vp-textarea pm-col-look" data-vp-native data-ibx-col-look rows="2" maxlength="2000" aria-label="What to look for" placeholder="' + escapeAttr(mine ? "Optional. For example: also the OneFF squad space; skip the all-hands and the newsletters." : "Optional. For example: mails with Julien and Tom; the chat space of the E2E tests (paste its link).") + '">' + escapeHtml(collect.lookFor) + '</textarea>' +
+          '<span class="pm-caption">People, a chat space or a mail thread link, words: the agent searches with them first.' + (saved.lookFor ? ' Kept from the last collection.' : '') + '</span></div></div>' +
+          (collect.message && ready ? '<div class="pm-col-msg"><span class="pm-caption">The message sent to the agent. You can change it before sending.</span><textarea class="vp-textarea pm-col-text" data-vp-native data-ibx-col-text rows="7" maxlength="8000" aria-label="Message to the agent">' + escapeHtml(text) + '</textarea></div>' : '') +
+          (collect.error ? '<p class="pm-error" role="alert">' + escapeHtml(collect.error) + '</p>' : '') +
+          '<div class="pm-col-foot"><button type="button" class="vp-button vp-button--small" data-ibx-col-send' + (ready && !collect.busy ? '' : ' disabled') + '>' + (collect.busy ? 'Sending…' : 'Send to the agent') + '</button>' +
+          '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-col-msg' + (ready ? '' : ' disabled') + '>' + (collect.message ? 'Hide the message' : 'See the message') + '</button>' +
+          '<span class="pm-caption pm-push pm-col-budget">' + escapeHtml(!chosen.length ? "Choose at least one source" : !ready ? "Choose what to collect for" : span + " day" + (span > 1 ? "s" : "") + " · " + chosen.length + " source" + (chosen.length > 1 ? "s" : "")) + '</span></div></div>';
+      }
+      function ibxCollectRunning() {
+        const subjects = (state.collections && state.collections.subjects) || {};
+        return Object.entries(subjects).filter(([, saved]) => saved.pending && Date.now() - Date.parse(saved.pending.at) < IBX_COLLECT_STALE_MS).map(([subject, saved]) => {
+          const time = new Date(saved.pending.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+          return '<div class="pm-col-run"><span class="pm-col-pulse" aria-hidden="true"></span><div><b>' + escapeHtml(subject === "my_work" ? "Collecting what’s new" : "Collecting for " + ibxEntityName(subject)) + ' · follow it in the chat</b>' +
+            '<span class="pm-caption">Sent at ' + escapeHtml(time) + '. The date moves only when the agent has finished.</span></div>' +
+            '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-collect-cancel="' + escapeAttr(subject) + '">Cancel</button></div>';
+        }).join("");
+      }
+      function ibxCollectSend() {
+        const collect = inboxCollect;
+        if (!collect || collect.busy) return;
+        const subject = ibxCollectSubject(collect);
+        const sources = IBX_COL_SOURCES.filter(([id]) => collect.sources[id]).map(([id]) => id);
+        if (!subject || !sources.length) return;
+        const requestId = "collect-" + (++inboxCollectSeq);
+        inboxCollectAsks[requestId] = subject;
+        collect.busy = true; collect.error = "";
+        vscode?.postMessage({ type: "collectAsk", requestId, input: { subject, lookFor: collect.lookFor, sources, text: collect.text ?? ibxCollectMessage(collect) } });
+        renderInbox();
+      }
+
       function bindInbox(root) {
         if (root.dataset.ibxBound) return;
         root.dataset.ibxBound = "1";
@@ -9635,6 +9814,14 @@ ${VITAMIN_PLAY_TOKENS}
           }
           const data = button.dataset;
           if (data.ibxTab) { inboxTab = data.ibxTab; inboxPick = undefined; renderInbox(); return; }
+          if (data.ibxCollect !== undefined) { inboxCollect = inboxCollect ? undefined : ibxCollectOpen(); inboxCollectNotice = ""; renderInbox(); return; }
+          if (data.ibxColAbout && inboxCollect) { inboxCollect.about = data.ibxColAbout; inboxCollect.target = ""; ibxCollectReset(inboxCollect); renderInbox(); return; }
+          if (data.ibxColSince && inboxCollect) { inboxCollect.since = data.ibxColSince; inboxCollect.text = undefined; renderInbox(); return; }
+          if (data.ibxColSrc && inboxCollect) { inboxCollect.sources[data.ibxColSrc] = !inboxCollect.sources[data.ibxColSrc]; inboxCollect.text = undefined; renderInbox(); return; }
+          if (data.ibxColMsg !== undefined && inboxCollect) { inboxCollect.message = !inboxCollect.message; renderInbox(); return; }
+          if (data.ibxColSend !== undefined) { ibxCollectSend(); return; }
+          if (data.ibxCollectCancel) { const requestId = "collect-" + (++inboxCollectSeq); inboxCollectAsks[requestId] = data.ibxCollectCancel; vscode?.postMessage({ type: "collectAsk", requestId, input: { subject: data.ibxCollectCancel, clear: true } }); return; }
+          if (data.ibxExternal) { vscode?.postMessage({ type: "openExternal", url: data.ibxExternal }); return; }
           if (data.ibxHow) { ibxSetHowHidden(data.ibxHow === "hide"); renderInbox(); return; }
           if (data.ibxPick) {
             if (inboxPick !== data.ibxPick) { inboxNotesFor = undefined; inboxCurrentObs = undefined; }
@@ -9683,6 +9870,12 @@ ${VITAMIN_PLAY_TOKENS}
           if (data.ibxLinkSource) inboxLinkEdits[data.ibxLinkSource] = { ...(inboxLinkEdits[data.ibxLinkSource] || {}), sourceText: value };
           if (data.ibxLinkTarget) inboxLinkEdits[data.ibxLinkTarget] = { ...(inboxLinkEdits[data.ibxLinkTarget] || {}), targetText: value };
           if (data.ibxHelpText) (inboxHelpDraft[data.ibxHelpText] || (inboxHelpDraft[data.ibxHelpText] = {})).text = value;
+          if (data.ibxColLook !== undefined && inboxCollect) {
+            inboxCollect.lookFor = value; inboxCollect.text = undefined;
+            const message = root.querySelector("[data-ibx-col-text]");
+            if (message) message.value = ibxCollectMessage(inboxCollect);
+          }
+          if (data.ibxColText !== undefined && inboxCollect) inboxCollect.text = value;
         });
         root.addEventListener("change", (event) => {
           const data = event.target.dataset || {}, value = event.target.value;
@@ -9690,6 +9883,8 @@ ${VITAMIN_PLAY_TOKENS}
           if (data.ibxEditKind) ibxEdit(data.ibxEditKind).kind = value;
           if (data.ibxLinktype) inboxLinkEdits[data.ibxLinktype] = { ...(inboxLinkEdits[data.ibxLinktype] || {}), type: value };
           if (data.ibxHelpSubject) (inboxHelpDraft[data.ibxHelpSubject] || (inboxHelpDraft[data.ibxHelpSubject] = {})).subject = value;
+          if (data.ibxColTarget !== undefined && inboxCollect) { inboxCollect.target = value; ibxCollectReset(inboxCollect); renderInbox(); }
+          if (data.ibxColDate !== undefined && inboxCollect) { if (/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) { inboxCollect.date = value; inboxCollect.text = undefined; } renderInbox(); }
         });
       }
 

@@ -212,11 +212,37 @@ export interface CaptureEntityRef {
   relationType: string;
 }
 
+/** The kinds of external documents an agent collects from the user's tools. */
+export const CAPTURE_ORIGIN_KINDS = ["meeting", "mail", "chat", "document"] as const;
+export type CaptureOriginKind = (typeof CAPTURE_ORIGIN_KINDS)[number];
+
+/**
+ * Where a collected document comes from: a meeting's notes, a mail thread, a chat
+ * conversation or a document in one of the user's tools. externalId (with tool)
+ * identifies it so it is never imported twice; a newer version (new messages in
+ * a thread) is imported as its own capture holding only what is new.
+ */
+export interface CaptureOrigin {
+  tool: string;
+  kind: CaptureOriginKind;
+  externalId: string;
+  version?: string;
+  url?: string;
+  /** Date of the original (YYYY-MM-DD): the meeting day or the last message. */
+  date?: string;
+  participants?: string[];
+  /** The subject it was collected for: a kind:id, or "my_work". */
+  collectedFor?: string;
+  collectedAt?: string;
+}
+
 export interface CaptureRecord {
   id: string;
   path?: string;
   title: string;
   contentType: ContentType;
+  /** Set when an agent collected it from one of the user's tools. */
+  origin?: CaptureOrigin;
   status: CaptureStatus;
   primaryEntityKind: EntityKind;
   primaryEntityId: string;

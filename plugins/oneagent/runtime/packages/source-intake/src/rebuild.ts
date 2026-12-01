@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { frontmatterRelatedEntities, parseCaptureFile } from "./capture-file.ts";
+import { frontmatterOrigin, frontmatterRelatedEntities, parseCaptureFile } from "./capture-file.ts";
 import { reingestCapture, type IngestServices } from "./ingest.ts";
 
 export interface RebuildFileResult {
@@ -57,7 +57,8 @@ export async function rebuildFromCaptures(
           relatedEntities: frontmatterRelatedEntities(frontmatter),
           sourceKind: (frontmatter.source?.kind || "import") as never,
           sourceOrigin: (frontmatter.source?.origin || "external_import") as never,
-          contentHash: frontmatter.ingestion?.content_hash
+          contentHash: frontmatter.ingestion?.content_hash,
+          origin: frontmatterOrigin(frontmatter)
         });
       }
 

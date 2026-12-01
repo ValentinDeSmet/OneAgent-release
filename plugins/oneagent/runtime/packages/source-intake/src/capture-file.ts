@@ -1,4 +1,5 @@
-import type { CaptureEntityRef, CaptureRecord } from "../../shared/src/index.ts";
+import type { CaptureEntityRef, CaptureOrigin, CaptureRecord } from "../../shared/src/index.ts";
+import { CAPTURE_ORIGIN_KINDS } from "../../shared/src/index.ts";
 
 export interface CaptureEntityFrontmatter {
   kind: string;
@@ -15,6 +16,7 @@ export interface CaptureFrontmatter {
   primary_entity?: CaptureEntityFrontmatter;
   related_entities?: CaptureEntityFrontmatter[];
   source?: { kind?: string; origin?: string };
+  origin?: CaptureOriginFrontmatter;
   created_at?: string;
   updated_at?: string;
   ingestion?: {
@@ -30,6 +32,19 @@ export interface CaptureFrontmatter {
     summary?: string;
   };
   tags?: string[];
+}
+
+/** Where a collected document comes from (see CaptureOrigin). */
+export interface CaptureOriginFrontmatter {
+  tool?: string;
+  kind?: string;
+  external_id?: string;
+  version?: string;
+  url?: string;
+  date?: string;
+  collected_for?: string;
+  collected_at?: string;
+  participants?: string[];
 }
 
 export interface ParsedCaptureFile {
@@ -64,6 +79,21 @@ export function serializeCaptureFile(
   lines.push("source:");
   lines.push(`  kind: ${scalar(capture.sourceKind)}`);
   lines.push(`  origin: ${scalar(capture.sourceOrigin)}`);
+
+  if (capture.origin) {
+    const origin = capture.origin;
+    lines.push("origin:");
+    lines.push(`  tool: ${scalar(origin.tool)}`);
+    lines.push(`  kind: ${scalar(origin.kind)}`);
+    lines.push(`  external_id: ${scalar(origin.externalId)}`);
+    for (const [key, value] of [["version", origin.version], ["url", origin.url], ["date", origin.date], ["collected_for", origin.collectedFor], ["collected_at", origin.collectedAt]] as const) {
+      if (value) lines.push(`  ${key}: ${scalar(value)}`);
+    }
+    if (origin.participants?.length) {
+      lines.push("  participants:");
+      for (const name of origin.participants) lines.push(`    - ${scalar(name)}`);
+    }
+  }
 
   lines.push(`created_at: ${scalar(capture.createdAt)}`);
   lines.push(`updated_at: ${scalar(capture.updatedAt)}`);
@@ -131,12 +161,13 @@ export function parseCaptureFile(raw: string): ParsedCaptureFile {
   return { frontmatter: parseFrontmatter(frontmatterLines), body };
 }
 
-type FrontmatterSection = "primary_entity" | "source" | "ingestion" | "curation" | "related_entities" | "tags" | "";
+type FrontmatterSection = "primary_entity" | "source" | "origin" | "ingestion" | "curation" | "related_entities" | "tags" | "";
 
 function parseFrontmatter(lines: string[]): CaptureFrontmatter {
   const data: CaptureFrontmatter = {};
   let section: FrontmatterSection = "";
   let currentRelated: CaptureEntityFrontmatter | undefined;
+  let originList = false;
 
   for (const rawLine of lines) {
     if (!rawLine.trim()) {
@@ -157,6 +188,9 @@ function parseFrontmatter(lines: string[]): CaptureFrontmatter {
           data.primary_entity = { kind: "", id: "" };
         } else if (section === "source") {
           data.source = {};
+        } else if (section === "origin") {
+          data.origin = {};
+          originList = false;
         } else if (section === "ingestion") {
           data.ingestion = {};
         } else if (section === "curation") {
@@ -190,6 +224,23 @@ function parseFrontmatter(lines: string[]): CaptureFrontmatter {
       continue;
     }
 
+    if (section === "origin") {
+      data.origin = data.origin ?? {};
+      if (line === "participants:") {
+        data.origin.participants = [];
+        originList = true;
+      } else if (originList && line.startsWith("- ")) {
+        data.origin.participants?.push(unquote(line.slice(2).trim()));
+      } else {
+        originList = false;
+        const { key, value } = splitKeyValue(line);
+        if (["tool", "kind", "external_id", "version", "url", "date", "collected_for", "collected_at"].includes(key)) {
+          (data.origin as Record<string, string>)[key] = value;
+        }
+      }
+      continue;
+    }
+
     const { key, value } = splitKeyValue(line);
     if (section === "primary_entity") {
       data.primary_entity = data.primary_entity ?? { kind: "", id: "" };
@@ -209,6 +260,25 @@ function parseFrontmatter(lines: string[]): CaptureFrontmatter {
   }
 
   return data;
+}
+
+/** The origin of a collected capture, from its frontmatter; undefined for anything else. */
+export function frontmatterOrigin(frontmatter: CaptureFrontmatter): CaptureOrigin | undefined {
+  const origin = frontmatter.origin;
+  if (!origin?.tool || !origin.external_id || !(CAPTURE_ORIGIN_KINDS as readonly string[]).includes(origin.kind ?? "")) {
+    return undefined;
+  }
+  return {
+    tool: origin.tool,
+    kind: origin.kind as CaptureOrigin["kind"],
+    externalId: origin.external_id,
+    ...(origin.version ? { version: origin.version } : {}),
+    ...(origin.url ? { url: origin.url } : {}),
+    ...(origin.date ? { date: origin.date } : {}),
+    ...(origin.participants?.length ? { participants: origin.participants } : {}),
+    ...(origin.collected_for ? { collectedFor: origin.collected_for } : {}),
+    ...(origin.collected_at ? { collectedAt: origin.collected_at } : {})
+  };
 }
 
 /** Derive capture related-entity refs from parsed frontmatter (relation defaults to related_to). */
