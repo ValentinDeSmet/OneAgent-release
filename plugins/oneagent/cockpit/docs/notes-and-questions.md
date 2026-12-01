@@ -2,6 +2,8 @@
 
 Use **Notes** for information you want to keep without preparing a full capture: a thought, a point to clarify, a reminder, or a question that should not be lost.
 
+Notes are yours. In the chat, the agent creates one only when you ask for a note. When you ask it to record, remember or keep something for later (“enregistre ces problématiques dans OneAgent”), it saves a **document** instead, analyses it at once and its suggestions wait in the **Inbox**: once accepted, they are part of the memory the agent reads later. If the agent created a note by mistake, ask it to turn the note into a document: it leaves Notes and is analysed.
+
 ## Create a note
 
 1. Open **Notes**.

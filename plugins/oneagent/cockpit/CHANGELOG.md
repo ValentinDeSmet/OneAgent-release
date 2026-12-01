@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.173
+
+- Copilot 0.6.50 and VS Code 0.1.173: **what you ask the agent to keep goes to the Inbox, not to your notes.** “Enregistre ces problématiques dans OneAgent”, “garde ça en mémoire” or “ingère ce compte rendu” now saves a **document**: the agent analyses it at once and its suggestions wait in the Inbox, so once accepted they are part of the memory it reads later. Notes stay yours: the agent creates one only when you ask for a note.
+- A note the agent created by mistake can be turned into a document: ask the agent, it leaves Notes and is analysed.
+- For the agent: `oneagent_ingest_document` and `oneagent_note_to_document`, and stricter rules for `oneagent_create_note` in the skill.
+
 ## 0.1.172
 
 - Copilot 0.6.49 and VS Code 0.1.172: **collect from your meetings, mail and chat.** Instead of downloading a meeting report and giving it to OneAgent, ask the agent to fetch it: **Collect evidence** in **How it got here** on a work item looks for that item; **Collect what’s new** at the top of the Inbox looks for what concerns your work (your products, the items you follow, the people you work with). It works in the Copilot app when the agent also has a tool for your Google Workspace; OneAgent never reads mail or chat itself.

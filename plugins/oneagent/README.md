@@ -2,6 +2,7 @@
 
 ## Recent versions
 
+- **0.6.50**: what you ask the agent to record or keep goes to the memory as a **document**, analysed into the Inbox, instead of a personal note; notes only when you ask for one, and a mistaken note can be turned into a document. New tools `oneagent_ingest_document` and `oneagent_note_to_document`.
 - **0.6.49**: **Collect**: Collect evidence on a work item and Collect what’s new in the Inbox ask the agent to fetch meeting notes, mail and chat from your Google tools, only what is new since the last collection and narrowed by the people, spaces and words you give; it shows its list before importing, keeps what is relevant with no fixed number, and each collected document shows where it comes from. New tools `oneagent_collect_status`, `oneagent_import_document` and `oneagent_record_collection`.
 - **0.6.48**: the **Inbox** by document, with quote cards to accept, correct (by the agent or yourself) or refuse, links and new entities validated there, and the notes highlighted; **Tasks and the Product board** share one board with views, columns, rows, filters and display; the memory list, Today, the work item page and link editing in the graph are redesigned.
 - **0.6.47**: **My products** in Settings: your products come first in the Product filter, and Me with Products only in the graph shows exactly them. A work item belongs to the product that holds it (directly or through its feature); a product it only impacts “also concerns” it. Repositories owned by a product sit inside it in the graph.
