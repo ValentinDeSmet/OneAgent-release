@@ -73,8 +73,61 @@ export interface DiscoveryMetadata {
   conclusionCriteria?: string[];
   /** Hypotheses about the problem (never about solutions), written at the start. */
   hypotheses?: DiscoveryHypothesis[];
+  /** The study template it was started with: simple, discovery, experiment, functional_design or feasibility. */
+  template?: string;
+  /** The text of each part of the study, by part id (STUDY_TEMPLATE_PARTS). */
+  parts?: Record<string, string>;
+  /** When the study was handed to BMAD, and the BMAD document it continues in. */
+  handoff?: { at: string; to?: string };
 }
 
+/** The templates a study (a discovery entity) starts from. */
+export const STUDY_TEMPLATES = ["discovery", "simple", "experiment", "functional_design", "feasibility"] as const;
+/**
+ * The parts of each study template, in reading order. "text" parts are written in the study;
+ * the others show what the memory already holds: the problem's evidence, its expected outcome,
+ * the study's hypotheses, the problem's solutions. Every template ends with its decision.
+ */
+export const STUDY_TEMPLATE_PARTS: Record<(typeof STUDY_TEMPLATES)[number], Array<{ id: string; label: string; kind: "text" | "evidence" | "outcome" | "hypotheses" | "solutions"; hint: string }>> = {
+  discovery: [
+    { id: "problem", label: "The problem", kind: "text", hint: "Who has it, what happens, how often." },
+    { id: "impact", label: "Impact", kind: "text", hint: "What it costs, for whom, with figures." },
+    { id: "evidence", label: "Evidence", kind: "evidence", hint: "The facts it rests on." },
+    { id: "outcome", label: "Expected outcome", kind: "outcome", hint: "What will change, and how you will know." },
+    { id: "hypotheses", label: "Hypotheses", kind: "hypotheses", hint: "What you believe, and what checked it." },
+    { id: "options", label: "Options", kind: "solutions", hint: "What could solve it." },
+    { id: "decision", label: "Decision", kind: "text", hint: "Whether, when and what." }
+  ],
+  simple: [
+    { id: "context", label: "Context", kind: "text", hint: "Why this comes up now." },
+    { id: "known", label: "What we know", kind: "text", hint: "The facts, with their source." },
+    { id: "proposal", label: "Proposal", kind: "text", hint: "What you propose." },
+    { id: "decision", label: "Decision", kind: "text", hint: "What was decided, and why." }
+  ],
+  experiment: [
+    { id: "hypothesis", label: "Hypothesis", kind: "text", hint: "The risky belief to test." },
+    { id: "test", label: "Test", kind: "text", hint: "Method, scope, duration." },
+    { id: "success", label: "Success criterion", kind: "text", hint: "What result would prove it." },
+    { id: "result", label: "Result", kind: "text", hint: "What happened." },
+    { id: "decision", label: "Decision", kind: "text", hint: "What it means for the solution." }
+  ],
+  functional_design: [
+    { id: "tracks", label: "Tracks explored", kind: "text", hint: "The ways it could work, and what each one gives." },
+    { id: "direction", label: "Chosen direction", kind: "text", hint: "The track kept, and why." },
+    { id: "journeys", label: "User journeys", kind: "text", hint: "Draft: what the user sees and does." },
+    { id: "rules", label: "Rules", kind: "text", hint: "Draft: the business rules." },
+    { id: "out_of_scope", label: "Out of scope", kind: "text", hint: "What it does not do." },
+    { id: "questions", label: "Open questions", kind: "text", hint: "What is left to settle." },
+    { id: "decision", label: "Decision", kind: "text", hint: "Build it, adapt it, or drop it." }
+  ],
+  feasibility: [
+    { id: "check", label: "What to check", kind: "text", hint: "The questions to answer." },
+    { id: "systems", label: "Systems and teams touched", kind: "text", hint: "Who and what it depends on." },
+    { id: "options", label: "Options and effort", kind: "text", hint: "The ways to do it, and what each costs." },
+    { id: "risks", label: "Risks", kind: "text", hint: "What could go wrong." },
+    { id: "decision", label: "Decision", kind: "text", hint: "Feasible or not, at what cost." }
+  ]
+};
 export const DISCOVERY_HYPOTHESIS_STATUSES = ["open", "supported", "refuted"] as const;
 export type DiscoveryHypothesisStatus = (typeof DISCOVERY_HYPOTHESIS_STATUSES)[number];
 export interface DiscoveryHypothesis {
@@ -96,7 +149,8 @@ export const PM_HORIZONS = ["now", "next", "later"] as const;
 export type PmHorizon = (typeof PM_HORIZONS)[number];
 // Order of a full workflow: discovery validates the problem before it is
 // defined; solution design ("how might we solve this?") always follows it.
-export const PM_PROBLEM_STATES = ["to_qualify", "qualifying", "discovery", "defined", "solution_design", "delivery", "measuring", "closed"] as const;
+// "planned": a solution chosen with its quarter, not yet specified.
+export const PM_PROBLEM_STATES = ["to_qualify", "qualifying", "discovery", "defined", "planned", "solution_design", "delivery", "measuring", "closed"] as const;
 export type PmProblemState = (typeof PM_PROBLEM_STATES)[number];
 export const PM_CLOSURES = ["solved", "refused", "merged", "on_hold", "transferred"] as const;
 export type PmClosure = (typeof PM_CLOSURES)[number];
@@ -104,9 +158,16 @@ export const PM_REQUEST_ANSWERS = ["waiting", "attached", "as_asked", "alternati
 export type PmRequestAnswer = (typeof PM_REQUEST_ANSWERS)[number];
 export const PM_LEVELS = ["low", "medium", "high", "very_high"] as const;
 export type PmLevel = (typeof PM_LEVELS)[number];
-/** Entity kinds the user works on in the Product space: each follows a workflow. */
-export const PM_WORK_ITEM_KINDS = ["problem", "feature_request", "bug", "commitment", "dependency"] as const;
+/**
+ * Entity kinds the user works on in the Product space: each follows a workflow.
+ * A "feature" is a solution: what is done to solve a problem (it addresses it),
+ * planned, specified in BMAD and delivered.
+ */
+export const PM_WORK_ITEM_KINDS = ["problem", "feature_request", "bug", "commitment", "dependency", "feature"] as const;
 export type PmWorkItemKind = (typeof PM_WORK_ITEM_KINDS)[number];
+/** What the decision on a problem says about one of its solutions: do it, study it first, later, or drop it. */
+export const PM_SOLUTION_CHOICES = ["go", "study", "later", "drop"] as const;
+export type PmSolutionChoice = (typeof PM_SOLUTION_CHOICES)[number];
 export const PM_SEVERITIES = ["blocking", "major", "minor"] as const;
 export type PmSeverity = (typeof PM_SEVERITIES)[number];
 /** Where a request goes once its need is understood. */
@@ -147,13 +208,43 @@ export function pmDueDay(value: string | undefined): string | undefined {
   return undefined;
 }
 
+/** One way to tell the outcome is reached: today's value, the target, when it is measured, and what was measured. */
+export interface PmIndicator {
+  label: string;
+  baseline?: string;
+  target?: string;
+  measureAt?: string;
+  kpi?: string;
+  measured?: string;
+}
+
+/**
+ * The expected outcome: what will change, in free text, as many indicators as
+ * needed, and what must not get worse. Older outcomes carry a single indicator
+ * in label/baseline/target/measureAt/kpi: they are read as the first indicator.
+ */
 export interface PmOutcome {
+  summary?: string;
+  indicators?: PmIndicator[];
   label?: string;
   kpi?: string;
   baseline?: string;
   target?: string;
   measureAt?: string;
   guardrails?: string[];
+}
+
+/** The indicators of an outcome, older single-indicator outcomes included. */
+export function pmIndicatorsOf(outcome: PmOutcome | undefined): PmIndicator[] {
+  if (!outcome) return [];
+  if (outcome.indicators?.length) return outcome.indicators;
+  return outcome.label ? [{ label: outcome.label, ...(outcome.baseline ? { baseline: outcome.baseline } : {}), ...(outcome.target ? { target: outcome.target } : {}), ...(outcome.measureAt ? { measureAt: outcome.measureAt } : {}), ...(outcome.kpi ? { kpi: outcome.kpi } : {}) }] : [];
+}
+
+/** The decision recorded on a problem: when, and why (reused in the answers to the requesters). */
+export interface PmDecision {
+  at: string;
+  reason?: string;
 }
 
 export interface PmMetadata {
@@ -194,6 +285,11 @@ export interface PmMetadata {
   trail?: string[];
   /** The day it entered its current phase (YYYY-MM-DD): boards show how long it stays there. */
   stateSince?: string;
+  /** Solution only: what the problem's decision says about it, and the day. */
+  choice?: PmSolutionChoice;
+  choiceAt?: string;
+  /** Problem only: the decision on its solutions. */
+  decision?: PmDecision;
 }
 
 export interface CustomEntityKindConfig {
@@ -519,7 +615,9 @@ export function normalizeDiscoveryEntityMetadata(
   if (outcome !== undefined && outcome !== null && !isDiscoveryOutcome(outcome)) {
     throw new Error(`Unknown discovery outcome: ${String(outcome)}. Allowed: ${DISCOVERY_OUTCOMES.join(", ")}.`);
   }
-  if (phase === "concluded" && !outcome) {
+  // A discovery concludes with its outcome; other study templates conclude with their Decision part.
+  const studyTemplate = input.template === undefined || input.template === null || input.template === "" ? "discovery" : input.template;
+  if (phase === "concluded" && !outcome && studyTemplate === "discovery") {
     throw new Error("A concluded discovery requires an outcome.");
   }
   if (phase !== "concluded" && outcome) {
@@ -556,6 +654,30 @@ export function normalizeDiscoveryEntityMetadata(
       throw new Error(`Discovery ${key} must be an ISO date or date-time string.`);
     }
   }
+  const template = input.template === undefined || input.template === null || input.template === "" ? undefined : input.template;
+  if (template !== undefined && !(STUDY_TEMPLATES as readonly unknown[]).includes(template)) throw new Error(`Unknown study template: ${String(template)}. Allowed: ${STUDY_TEMPLATES.join(", ")}.`);
+  // The text of each part of the study, by part id (see STUDY_TEMPLATE_PARTS).
+  let parts: Record<string, string> | undefined;
+  if (input.parts !== undefined && input.parts !== null) {
+    if (typeof input.parts !== "object" || Array.isArray(input.parts)) throw new Error("Study parts must map a part id to its text.");
+    const entries = Object.entries(input.parts as Record<string, unknown>).filter(([, text]) => text !== null && text !== undefined && text !== "");
+    if (entries.length > 30) throw new Error("A study has at most 30 parts.");
+    parts = Object.fromEntries(entries.map(([id, text]) => {
+      if (!/^[a-z][a-z0-9_]{0,40}$/.test(id)) throw new Error(`Invalid study part id: ${id}.`);
+      if (typeof text !== "string") throw new Error(`Study part ${id} must be text.`);
+      const trimmed = text.trim();
+      if (trimmed.length > 20000) throw new Error(`Study part ${id} is too long (20000 characters max).`);
+      return [id, trimmed];
+    }).filter(([, text]) => text));
+  }
+  // When the study was handed to BMAD: the spec continues there, from this study.
+  let handoff: { at: string; to?: string } | undefined;
+  if (input.handoff !== undefined && input.handoff !== null) {
+    const raw = input.handoff as Record<string, unknown>;
+    if (typeof raw !== "object" || Array.isArray(raw) || typeof raw.at !== "string" || !Number.isFinite(Date.parse(raw.at))) throw new Error("A study handoff needs its date (handoff.at).");
+    if (raw.to !== undefined && (typeof raw.to !== "string" || raw.to.length > 500)) throw new Error("handoff.to is the BMAD document, as text.");
+    handoff = { at: raw.at, ...(typeof raw.to === "string" && raw.to.trim() ? { to: raw.to.trim() } : {}) };
+  }
   return {
     ...root,
     discovery: {
@@ -566,18 +688,21 @@ export function normalizeDiscoveryEntityMetadata(
       ...(typeof input.targetEndAt === "string" ? { targetEndAt: input.targetEndAt } : {}),
       ...(typeof input.concludedAt === "string" ? { concludedAt: input.concludedAt } : {}),
       ...(Array.isArray(conclusionCriteria) ? { conclusionCriteria: conclusionCriteria.map((criterion) => criterion.trim()) } : {}),
-      ...(hypotheses?.length ? { hypotheses } : {})
+      ...(hypotheses?.length ? { hypotheses } : {}),
+      ...(template ? { template: template as string } : {}),
+      ...(parts && Object.keys(parts).length ? { parts } : {}),
+      ...(handoff ? { handoff } : {})
     }
   };
 }
 
 const PM_TEXT_LIMIT = 2000;
 
-function pmText(value: unknown, field: string): string | undefined {
+function pmText(value: unknown, field: string, limit = PM_TEXT_LIMIT): string | undefined {
   if (value === undefined || value === null || value === "") return undefined;
   if (typeof value !== "string") throw new Error(`Product field ${field} must be text.`);
   const trimmed = value.trim();
-  if (trimmed.length > PM_TEXT_LIMIT) throw new Error(`Product field ${field} is too long (${PM_TEXT_LIMIT} characters max).`);
+  if (trimmed.length > limit) throw new Error(`Product field ${field} is too long (${limit} characters max).`);
   return trimmed || undefined;
 }
 
@@ -642,6 +767,16 @@ export function pmSourceUrl(value: unknown): string | undefined {
   return url.href;
 }
 
+function pmDecision(value: unknown): PmDecision | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "object" || Array.isArray(value)) throw new Error("Product field decision must be an object with its day.");
+  const raw = value as Record<string, unknown>;
+  const at = pmDay(raw.at, "decision.at");
+  if (!at) throw new Error("A decision needs its day (decision.at).");
+  const reason = pmText(raw.reason, "decision.reason");
+  return { at, ...(reason ? { reason } : {}) };
+}
+
 export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== "object" || Array.isArray(value)) throw new Error("Product metadata (pm) must be an object.");
@@ -671,7 +806,23 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
       throw new Error("Product outcome.guardrails must be a list of text.");
     }
     const cleanGuardrails = (guardrails as string[] | undefined)?.map((item) => item.trim()).filter(Boolean);
+    let indicators: PmIndicator[] | undefined;
+    if (raw.indicators !== undefined && raw.indicators !== null) {
+      if (!Array.isArray(raw.indicators) || raw.indicators.length > 20) throw new Error("Product outcome.indicators must be a list of at most 20 indicators.");
+      indicators = raw.indicators.map((entry, index) => {
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error(`Indicator ${index + 1} must be an object with a label.`);
+        const item = entry as Record<string, unknown>;
+        const label = pmText(item.label, `outcome.indicators[${index}].label`);
+        if (!label) throw new Error(`Indicator ${index + 1} needs a label.`);
+        const indicatorKpi = pmText(item.kpi, `outcome.indicators[${index}].kpi`);
+        if (indicatorKpi && !/^kpi:[A-Za-z0-9][A-Za-z0-9._-]*$/.test(indicatorKpi)) throw new Error("An indicator's kpi must be a kpi:id reference.");
+        const field = (name: string) => pmText(item[name], `outcome.indicators[${index}].${name}`);
+        return { label, ...(field("baseline") ? { baseline: field("baseline") } : {}), ...(field("target") ? { target: field("target") } : {}), ...(field("measureAt") ? { measureAt: field("measureAt") } : {}), ...(indicatorKpi ? { kpi: indicatorKpi } : {}), ...(field("measured") ? { measured: field("measured") } : {}) } as PmIndicator;
+      });
+    }
     const next: PmOutcome = {
+      ...(pmText(raw.summary, "outcome.summary", 8000) ? { summary: pmText(raw.summary, "outcome.summary", 8000) } : {}),
+      ...(indicators?.length ? { indicators } : {}),
       ...(pmText(raw.label, "outcome.label") ? { label: pmText(raw.label, "outcome.label") } : {}),
       ...(kpi ? { kpi } : {}),
       ...(pmText(raw.baseline, "outcome.baseline") ? { baseline: pmText(raw.baseline, "outcome.baseline") } : {}),
@@ -704,7 +855,10 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
     end,
     ticks: pmTicks(input.ticks),
     trail: pmTrail(input.trail),
-    stateSince: pmDay(input.stateSince, "stateSince")
+    stateSince: pmDay(input.stateSince, "stateSince"),
+    choice: pmChoice(input.choice, "choice", PM_SOLUTION_CHOICES),
+    choiceAt: pmDay(input.choiceAt, "choiceAt"),
+    decision: pmDecision(input.decision)
   };
   if (input.tracked !== undefined && input.tracked !== null && input.tracked !== "" && ![true, false, "true", "false"].includes(input.tracked as never)) throw new Error("Product field tracked must be true or false.");
   if (fields.step && !fields.workflow) throw new Error("A workflow step needs its workflow.");

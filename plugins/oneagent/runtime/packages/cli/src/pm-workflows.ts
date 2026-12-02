@@ -13,6 +13,8 @@ import {
   pmQuarterOf,
   pmSourceUrl,
   pmFirstNode,
+  pmIndicatorsOf,
+  pmResolveStep,
   pmWorkflowFits,
   pmWorkflowId,
   pmWorkflowPosition,
@@ -39,7 +41,7 @@ export const WORK_ITEM_PROPOSAL_TYPE = "work_item_proposal";
 const EVIDENCE_KINDS = new Set(["insight", "feature_request", "bug", "decision", "question", "risk", "concept"]);
 const SOLUTION_KINDS = new Set(["feature", "project", "initiative"]);
 const REQUESTER_RELATIONS = new Set(["requested_by", "reported_by"]);
-const KIND_LABELS: Record<PmWorkItemKind, string> = { problem: "Problem", feature_request: "Request", bug: "Bug", commitment: "Commitment", dependency: "Dependency" };
+const KIND_LABELS: Record<PmWorkItemKind, string> = { problem: "Problem", feature_request: "Request", bug: "Bug", commitment: "Commitment", dependency: "Dependency", feature: "Solution" };
 
 interface Store { version: 1; items: PmWorkflow[] }
 
@@ -56,7 +58,18 @@ function store(db: WorkMemoryDatabase): Store {
 const builtIn = (id: string) => BUILT_IN_PM_WORKFLOWS.find((workflow) => workflow.id === id);
 
 export function workItems(db: WorkMemoryDatabase): EntityRecord[] {
-  return PM_WORK_ITEM_KINDS.flatMap((kind) => db.listEntities(kind));
+  return PM_WORK_ITEM_KINDS.flatMap((kind) => kind === "feature" ? db.listEntities(kind).filter((feature) => isSolutionWork(db, feature)) : db.listEntities(kind));
+}
+
+/**
+ * A feature is a work item (a solution) once it is worked on: it follows a workflow, a
+ * problem's decision chose it, it is planned, or it addresses a problem. Other features
+ * stay plain memory (a capability described in BMAD, for example).
+ */
+export function isSolutionWork(db: WorkMemoryDatabase, feature: EntityRecord): boolean {
+  const pm = pmOf(feature);
+  if (pm.workflow || pm.choice || pm.quarter || pm.horizon || pm.level) return true;
+  return db.listEntityRelations({ kind: feature.kind, id: feature.id }).some((relation) => relation.relationType === "addresses" && relation.sourceKind === "feature" && relation.sourceId === feature.id && relation.targetKind === "problem");
 }
 
 export const pmOf = (entity: EntityRecord): Partial<PmMetadata> =>
@@ -90,7 +103,7 @@ function stranded(db: WorkMemoryDatabase, workflow: PmWorkflow): string[] {
   const steps = new Set(workflow.nodes.filter((node) => node.type !== "start").map((node) => node.id));
   return workItems(db).filter((item) => {
     const pm = pmOf(item);
-    return pm.workflow === workflow.id && isOpen(item) && ((pm.step && !steps.has(pm.step)) || !(workflow.appliesTo as string[]).includes(item.kind));
+    return pm.workflow === workflow.id && isOpen(item) && ((pm.step && !steps.has(pm.step) && !pmResolveStep(workflow, pm.step)) || !(workflow.appliesTo as string[]).includes(item.kind));
   }).map(refOf);
 }
 
@@ -186,7 +199,8 @@ export function pmItemProducts(db: WorkMemoryDatabase, item: EntityRecord): { ma
 export function pmWorkSnapshot(db: WorkMemoryDatabase, item: EntityRecord): PmProblemSnapshot & { discoveryRefs: string[]; problemRefs: string[]; requesterRefs: string[]; productRefs: string[]; otherProductRefs: string[] } {
   const evidence = new Set<string>(), solutions = new Set<string>(), requesters = new Set<string>();
   const discoveries = new Map<string, { phase?: string; outcome?: string; hypotheses?: number }>();
-  const problems = new Map<string, { state?: string }>();
+  const problems = new Map<string, { state?: string; decided?: boolean }>();
+  const solutionStates = new Map<string, { choice?: string; state?: string; closure?: string }>();
   for (const link of neighbours(db, item)) {
     // Who asked, reported or, for a dependency, owes it (owned_by): the person or team on the other side.
     const who = REQUESTER_RELATIONS.has(link.relation) || (item.kind === "dependency" && link.relation === "owned_by" && link.outgoing);
@@ -196,12 +210,27 @@ export function pmWorkSnapshot(db: WorkMemoryDatabase, item: EntityRecord): PmPr
       discoveries.set(link.ref, { phase: discovery?.phase ?? "framing", ...(discovery?.outcome ? { outcome: discovery.outcome } : {}), hypotheses: Array.isArray(discovery?.hypotheses) ? discovery.hypotheses.length : 0 });
     } else if (link.kind === "problem" && item.kind !== "problem" && !problems.has(link.ref)) {
       const problem = db.getEntity("problem", link.id);
-      problems.set(link.ref, { state: problem ? pmOf(problem).state ?? "to_qualify" : undefined });
+      problems.set(link.ref, { state: problem ? pmOf(problem).state ?? "to_qualify" : undefined, ...(problem && pmOf(problem).decision?.at ? { decided: true } : {}) });
     } else if (EVIDENCE_KINDS.has(link.kind) && item.kind === "problem") evidence.add(link.ref);
-    else if (SOLUTION_KINDS.has(link.kind)) solutions.add(link.ref);
+    else if (SOLUTION_KINDS.has(link.kind)) {
+      solutions.add(link.ref);
+      if (item.kind === "problem" && link.kind === "feature" && !solutionStates.has(link.ref)) {
+        const solution = db.getEntity("feature", link.id), spm = solution ? pmOf(solution) : {};
+        solutionStates.set(link.ref, { ...(spm.choice ? { choice: spm.choice } : {}), state: spm.state ?? "to_qualify", ...(spm.closure ? { closure: spm.closure } : {}) });
+      }
+    }
     else if (link.kind === "insight") evidence.add(link.ref);
   }
   for (const capture of db.listCapturesForEntity(item.kind, item.id)) evidence.add(`capture:${capture.id}`);
+  // A problem is asked for by the people behind its requests.
+  if (item.kind === "problem") {
+    for (const link of neighbours(db, item)) {
+      if (link.kind !== "feature_request") continue;
+      const request = db.getEntity("feature_request", link.id);
+      if (!request) continue;
+      for (const who of neighbours(db, request)) if (REQUESTER_RELATIONS.has(who.relation) && who.outgoing && (who.kind === "person" || who.kind === "team")) requesters.add(who.ref);
+    }
+  }
   return {
     kind: item.kind,
     description: item.description,
@@ -214,6 +243,7 @@ export function pmWorkSnapshot(db: WorkMemoryDatabase, item: EntityRecord): PmPr
     requesterRefs: [...requesters],
     problems: [...problems.values()],
     problemRefs: [...problems.keys()],
+    solutions: [...solutionStates.values()],
     ...(() => { const owned = pmItemProducts(db, item); return { productRefs: owned.main, otherProductRefs: owned.others }; })()
   };
 }
@@ -293,7 +323,8 @@ function applyPmWorkflowRules(db: WorkMemoryDatabase, previous: Partial<PmMetada
   }
   const sameWorkflow = workflowId === previous.workflow;
   const stepId = typeof change.step === "string" ? change.step : sameWorkflow && previous.step ? previous.step : pmFirstNode(workflow).id;
-  const step = workflow.nodes.find((candidate) => candidate.id === stepId && candidate.type !== "start");
+  // A step of an older built-in workflow is read as the step that replaced it.
+  const step = pmResolveStep(workflow, stepId);
   if (!step) throw new Error(`Workflow ${workflow.id} has no node ${stepId}. Nodes: ${workflow.nodes.filter((candidate) => candidate.type !== "start").map((candidate) => candidate.id).join(", ")}.`);
   next.workflow = workflow.id;
   next.step = step.id;
@@ -301,9 +332,10 @@ function applyPmWorkflowRules(db: WorkMemoryDatabase, previous: Partial<PmMetada
   if (!sameWorkflow) next.tracked = null;
   // The path taken: going back to the last node removes it, moving on adds the node left.
   const trail = sameWorkflow ? [...(previous.trail ?? [])] : [];
-  if (sameWorkflow && previous.step && previous.step !== step.id) {
+  const previousStep = sameWorkflow && previous.step ? pmResolveStep(workflow, previous.step)?.id ?? previous.step : undefined;
+  if (previousStep && previousStep !== step.id) {
     if (trail[trail.length - 1] === step.id) trail.pop();
-    else trail.push(previous.step);
+    else trail.push(previousStep);
   }
   next.trail = trail.length ? trail.slice(-30) : null;
   // Reaching an end closes the item with that end's closure.
@@ -320,15 +352,16 @@ export function assertPmFieldsForKind(kind: string, change: Record<string, unkno
   // Every work item carries its expected outcome: what it will change, and how it is measured.
   const workOnly = ["state", "closure", "workflow", "step", "due", "rank", "value", "effort", "tracked", "quarter", "level", "start", "end", "ticks", "tick", "untick", "outcome", "stateSince", "source"];
   const allowed: Record<string, string[]> = {
-    problem: workOnly,
+    problem: [...workOnly, "decision"],
     feature_request: [...workOnly, "answer", "route"],
     bug: [...workOnly, "severity"],
     commitment: workOnly,
-    dependency: workOnly
+    dependency: workOnly,
+    feature: [...workOnly, "choice", "choiceAt"]
   };
   const misplaced = given.filter((key) => !["why", "horizon"].includes(key) && !(allowed[kind] ?? []).includes(key));
   if (!misplaced.length) return;
-  if (!isPmWorkItemKind(kind)) throw new Error(`Only a work item (problem, request, bug, commitment or dependency) carries ${misplaced.join(", ")}; give other subjects a why or a horizon.`);
+  if (!isPmWorkItemKind(kind)) throw new Error(`Only a work item (problem, solution, request, bug, commitment or dependency) carries ${misplaced.join(", ")}; give other subjects a why or a horizon.`);
   throw new Error(`A ${KIND_LABELS[kind]?.toLowerCase() ?? kind} does not carry ${misplaced.join(", ")}.`);
 }
 
@@ -390,6 +423,63 @@ export function updateWorkItemFields(db: WorkMemoryDatabase, entity: EntityRecor
   const ruled = isPmWorkItemKind(entity.kind) ? applyPmWorkflowChange(db, pmOf(entity), change, entity.kind) : change;
   const metadata = mergePmMetadata(entity.metadata, ruled);
   return db.upsertEntity({ id: entity.id, kind: entity.kind, metadata: metadata ?? null });
+}
+
+export interface SolutionChoiceInput { ref: string; choice: string; quarter?: string | null; level?: string | null }
+
+/**
+ * Record the decision on a problem: for each of its solutions, go (with its quarter and
+ * priority), study it first, later, or drop. Each solution moves to the step that follows
+ * from it; the problem keeps the day and the reason, then waits for its chosen solutions.
+ */
+export function decideProblem(db: WorkMemoryDatabase, problemRef: string, raw: unknown, day = today()) {
+  const [kind, ...rest] = String(problemRef || "").split(":");
+  if (kind !== "problem" || !rest.length) throw new Error("Give the problem to decide on: problem:<id>.");
+  const problem = db.getEntity("problem", rest.join(":"));
+  if (!problem) throw new Error(`Problem does not exist: ${problemRef}`);
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Give the decision as { choices: [{ ref, choice, quarter?, level? }], reason? }.");
+  const input = raw as { choices?: unknown; reason?: unknown };
+  if (!Array.isArray(input.choices) || !input.choices.length) throw new Error("A decision needs at least one solution and its choice (go, study, later or drop).");
+  const reason = typeof input.reason === "string" ? input.reason.trim().slice(0, 2000) : "";
+  const linked = new Set(neighbours(db, problem).filter((link) => link.kind === "feature").map((link) => link.ref));
+  const choices = (input.choices as SolutionChoiceInput[]).map((entry, index) => {
+    if (!entry || typeof entry !== "object") throw new Error(`Choice ${index + 1} must be { ref, choice }.`);
+    const ref = String(entry.ref || "");
+    if (!linked.has(ref)) throw new Error(`${ref || "Choice " + (index + 1)} is not a solution of this problem: link it first.`);
+    if (!["go", "study", "later", "drop"].includes(String(entry.choice))) throw new Error(`Unknown choice for ${ref}: ${String(entry.choice)}. Use go, study, later or drop.`);
+    return { ref, choice: entry.choice as "go" | "study" | "later" | "drop", quarter: entry.quarter ?? undefined, level: entry.level ?? undefined };
+  });
+  if (new Set(choices.map((choice) => choice.ref)).size !== choices.length) throw new Error("Each solution is decided once.");
+  {
+    const results = choices.map((entry) => {
+      const solution = db.getEntity("feature", entry.ref.slice("feature:".length))!;
+      const pm = pmOf(solution);
+      const workflow = getPmWorkflow(db, pm.workflow && pm.workflow !== "" ? pm.workflow : PM_DEFAULT_WORKFLOWS.feature);
+      const target = { go: "planned", study: "study", later: "later", drop: "dropped" }[entry.choice];
+      const change: Record<string, unknown> = { choice: entry.choice, choiceAt: day };
+      if (workflow) {
+        change.workflow = workflow.id;
+        // Only move a solution its workflow can take there: a custom workflow keeps its step.
+        if (workflow.nodes.some((node) => node.id === target)) change.step = target;
+      }
+      if (entry.choice === "go") {
+        if (entry.quarter !== undefined) change.quarter = entry.quarter;
+        if (entry.level !== undefined) change.level = entry.level;
+      } else if (entry.choice === "study" && entry.level !== undefined) change.level = entry.level;
+      const updated = updateWorkItemFields(db, solution, change, day);
+      const after = pmOf(updated);
+      return { ref: entry.ref, label: updated.label, choice: entry.choice, step: after.step ?? null, state: after.state ?? null, ...(after.quarter ? { quarter: after.quarter } : {}), ...(after.level ? { level: after.level } : {}) };
+    });
+    const ppm = pmOf(problem);
+    const change: Record<string, unknown> = { decision: { at: day, ...(reason ? { reason } : {}) } };
+    const workflow = ppm.workflow ? getPmWorkflow(db, ppm.workflow) : undefined;
+    const current = workflow ? pmResolveStep(workflow, ppm.step) : undefined;
+    // Deciding moves the problem on to wait for its solutions, from any step before it.
+    if (workflow && workflow.nodes.some((node) => node.id === "being_solved") && ppm.state !== "closed" && current?.id !== "being_solved") change.step = "being_solved";
+    const updated = updateWorkItemFields(db, problem, change, day);
+    const requesters = pmWorkSnapshot(db, updated).requesterRefs;
+    return { problem: problemRef, decision: pmOf(updated).decision, step: pmOf(updated).step ?? null, solutions: results, requesters };
+  }
 }
 
 /**
@@ -478,7 +568,11 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
           if (position!.moves.some((move) => move.met)) reasons.push(`${position!.node.label}: ready to move on`);
         } else if (actor === "you") reasons.push(`${position!.step.label}: your step`);
         else if (actor === "agent") reasons.push(`${position!.step.label}: the agent proposes, you decide`);
-        if (position && position.step.id === "wait_problem" && snapshot.problems?.length && snapshot.problems.every((problem) => problem.state === "closed")) reasons.push("The problem it waited for is closed: answer the requester");
+        else if (actor === "wait" && position!.criteria.length && position!.automaticCriteriaMet) {
+          // A wait whose condition is met comes back to the user.
+          reasons.push(position!.step.id === "wait_problem" ? "The problem it waited for has decided: answer the requester"
+            : position!.step.id === "being_solved" ? "Its solutions are delivered: follow up the outcome" : `${position!.step.label}: ready to move on`);
+        }
         if (plannedAfterDue) reasons.push("Planned after its deadline");
         if (overdue) reasons.push(`Deadline passed ${-daysLeft!} day(s) ago`);
         else if (dueSoon) reasons.push(daysLeft === 0 ? "Due today" : `Due in ${daysLeft} day(s)`);
@@ -506,8 +600,11 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
         ...(pm.answer ? { answer: pm.answer } : {}),
         ...(pm.value ? { value: pm.value } : {}),
         ...(pm.effort ? { effort: pm.effort } : {}),
-        ...(pm.outcome?.label ? { goal: pm.outcome.label } : {}),
-        ...(pm.outcome?.measureAt ? { measureAt: pm.outcome.measureAt } : {}),
+        ...(goalOf(pm) ? { goal: goalOf(pm) } : {}),
+        ...(measureAtOf(pm) ? { measureAt: measureAtOf(pm) } : {}),
+        ...(pm.choice ? { choice: pm.choice } : {}),
+        ...(pm.decision ? { decision: pm.decision } : {}),
+        ...(item.kind === "problem" && snapshot.solutions?.length ? { solutionsProgress: solutionsProgress(snapshot.solutions) } : {}),
         ...(pm.source ? { source: pm.source } : {}),
         ...(extra?.fields ?? {}),
         overdue,
@@ -569,6 +666,25 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
       // Rows still in the old Priorities list, not yet moved into work items.
       priorities: tasks.filter((task) => !task.tracking?.migratedTo && (task.tracking?.inPriorities === true || (task.tracking?.inPriorities === undefined && task.tracking?.itemType === "subject"))).length
     }
+  };
+}
+
+/** The outcome's goal in a few words: its first indicator, else the start of its summary. */
+function goalOf(pm: Partial<PmMetadata>): string | undefined {
+  const first = pmIndicatorsOf(pm.outcome)[0];
+  return first?.label ?? (pm.outcome?.summary ? pm.outcome.summary.split(/(?<=[.;!?])\s/)[0].slice(0, 200) : undefined);
+}
+const measureAtOf = (pm: Partial<PmMetadata>) => pmIndicatorsOf(pm.outcome).find((indicator) => indicator.measureAt)?.measureAt;
+
+/** How far a problem's chosen solutions are: chosen (go or study first), delivered, dropped on the way. */
+function solutionsProgress(solutions: Array<{ choice?: string; state?: string; closure?: string }>) {
+  const chosen = solutions.filter((solution) => solution.choice === "go" || solution.choice === "study");
+  return {
+    total: solutions.length,
+    chosen: chosen.length,
+    delivered: chosen.filter((solution) => solution.state === "closed" && solution.closure === "solved").length,
+    stopped: chosen.filter((solution) => solution.state === "closed" && solution.closure !== "solved").length,
+    undecided: solutions.filter((solution) => !solution.choice).length
   };
 }
 

@@ -3,9 +3,9 @@
 // Priorities rows. Every write goes through the memory CLI so the same
 // validation applies to the cockpit, the Copilot agent and the command line.
 
-const OPERATIONS = ["work", "retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "workflows", "save-workflow", "delete-workflow", "reset-workflow", "migrate-priorities", "attach-task", "capacity", "sheets", "sheet", "sheet-save", "sheet-delete", "sheet-apply", "sheet-row", "sheet-request", "sheet-discard"];
+const OPERATIONS = ["work", "retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "workflows", "save-workflow", "delete-workflow", "reset-workflow", "migrate-priorities", "attach-task", "capacity", "sheets", "sheet", "sheet-save", "sheet-delete", "sheet-apply", "sheet-row", "sheet-request", "sheet-discard"];
 /** Operations that change entities or relations: the cockpit state is refreshed after them. */
-const GRAPH_OPERATIONS = new Set(["retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "migrate-priorities", "attach-task", "sheet-apply", "sheet-row"]);
+const GRAPH_OPERATIONS = new Set(["retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "migrate-priorities", "attach-task", "sheet-apply", "sheet-row"]);
 /** Operations that only read. */
 const READ_OPERATIONS = new Set(["work", "workflows", "sheets", "sheet"]);
 const SHEET_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -13,7 +13,9 @@ const sheetId = (value) => { const text = String(value || ""); if (!SHEET_ID.tes
 const LINK_TYPES = new Set(["informs", "addresses", "measured_by", "requested_by", "reported_by", "owned_by", "depends_on", "scoped_to", "related_to", "implements", "contributes_to", "supports"]);
 const REF = /^[a-z][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const WORKFLOW_ID = /^[a-z][a-z0-9_-]{0,63}$/;
-const KINDS = new Set(["problem", "feature_request", "bug", "commitment", "dependency"]);
+const KINDS = new Set(["problem", "feature", "feature_request", "bug", "commitment", "dependency"]);
+/** Study templates: a study is a discovery entity that carries the template it was started with. */
+const STUDY_TEMPLATES = new Set(["simple", "discovery", "experiment", "functional_design", "feasibility"]);
 const HORIZONS = new Set(["now", "next", "later"]);
 
 function slug(value, fallback = "problem") {
@@ -56,7 +58,7 @@ async function link(cli, source, target, type) {
 /** A work item definition from the page, checked before it reaches the CLI. */
 function itemDefinition(input) {
   const kind = String(input.kind || "");
-  if (!KINDS.has(kind)) throw new Error("Choose the type: problem, request, bug, commitment or dependency.");
+  if (!KINDS.has(kind)) throw new Error("Choose the type: problem, solution, request, bug, commitment or dependency.");
   const label = String(input.label || "").trim();
   if (!label) throw new Error("Give the item a title.");
   const definition = { kind, label };
@@ -91,7 +93,8 @@ function itemDefinition(input) {
  * - reorder { quarter, order: [ref] }: plan items in a quarter (or later) in this order
  * - describe { ref, description }: the context, or what is expected, of an item
  * - set-discovery { ref, change }: phase, outcome, dates, hypotheses of a discovery
- * - create-discovery { label, problem }: a discovery that addresses the problem
+ * - create-discovery { label, problem, template? }: a study that addresses the problem or the solution
+ * - decide { ref, choices: [{ ref, choice, quarter?, level? }], reason? }: the decision on a problem's solutions
  * - link / unlink { source, target, type }
  * - workflows {} / save-workflow { definition } / delete-workflow { id } / reset-workflow { id }
  * - migrate-priorities { dryRun? }: propose every open Priorities subject in the Inbox
@@ -143,7 +146,7 @@ async function runProductOperation(cli, operation, input = {}) {
     return cli.json(["work", "capacity", "--quarter", quarter, "--points", String(points), "--json"]);
   }
   if (operation === "retype") {
-    if (!KINDS.has(String(input.kind || ""))) throw new Error("Choose the type: problem, request, bug, commitment or dependency.");
+    if (!KINDS.has(String(input.kind || ""))) throw new Error("Choose the type: problem, solution, request, bug, commitment or dependency.");
     const result = JSON.parse(await cli.run(["entity", "retype", ref(input.ref), "--kind", input.kind, "--json"], { logOutput: false }));
     return { item: result.item };
   }
@@ -179,13 +182,27 @@ async function runProductOperation(cli, operation, input = {}) {
   }
   if (operation === "create-discovery") {
     const label = String(input.label || "").trim();
-    if (!label) throw new Error("Give the discovery a name.");
+    if (!label) throw new Error("Give the study a name.");
     const problem = ref(input.problem, "problem");
+    const template = input.template === undefined || input.template === "" ? "discovery" : String(input.template);
+    if (!STUDY_TEMPLATES.has(template)) throw new Error("Unknown study template.");
     const id = await uniqueId(cli, "discovery", label);
     await cli.run(["entity", "upsert", id, "--kind", "discovery", "--label", label, "--status", "active", "--fail-if-exists",
-      "--metadata", JSON.stringify({ discovery: { schemaVersion: 1, phase: "framing", startedAt: new Date().toISOString().slice(0, 10) } })]);
+      "--metadata", JSON.stringify({ discovery: { schemaVersion: 1, phase: "framing", template, startedAt: new Date().toISOString().slice(0, 10) } })]);
     await link(cli, `discovery:${id}`, problem, "addresses");
     return { discovery: `discovery:${id}` };
+  }
+  if (operation === "decide") {
+    const problem = ref(input.ref, "problem");
+    const choices = (Array.isArray(input.choices) ? input.choices : []).map((entry) => ({
+      ref: ref(entry?.ref, "solution"),
+      choice: String(entry?.choice || ""),
+      ...(entry?.quarter ? { quarter: String(entry.quarter) } : {}),
+      ...(entry?.level ? { level: String(entry.level) } : {})
+    }));
+    if (!choices.length) throw new Error("Choose go, study first, later or drop for at least one solution.");
+    const reason = String(input.reason || "").trim().slice(0, 2000);
+    return JSON.parse(await cli.run(["work", "decide", problem, "--stdin", "--json"], { input: JSON.stringify({ choices, ...(reason ? { reason } : {}) }), logOutput: false }));
   }
   const source = ref(input.source, "source"), target = ref(input.target, "target"), type = String(input.type || "");
   if (operation === "link") {

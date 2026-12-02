@@ -1,4 +1,4 @@
-import { PM_CLOSURES, PM_PROBLEM_STATES, PM_ROUTES, PM_WORK_ITEM_KINDS, type PmClosure, type PmMetadata, type PmProblemState, type PmWorkItemKind } from "./taxonomy.ts";
+import { PM_CLOSURES, PM_PROBLEM_STATES, PM_ROUTES, PM_SOLUTION_CHOICES, pmIndicatorsOf, PM_WORK_ITEM_KINDS, type PmClosure, type PmMetadata, type PmProblemState, type PmWorkItemKind } from "./taxonomy.ts";
 
 /**
  * Product workflows: the path a work item follows (a problem, a request, a bug
@@ -43,20 +43,23 @@ export const PM_CHECKS = [
   "routed_to_problem",
   "small_change",
   "problem_closed",
-  "requester_answered"
+  "requester_answered",
+  "decision_recorded",
+  "solutions_delivered",
+  "problem_decided"
 ] as const;
 export type PmCheck = (typeof PM_CHECKS)[number];
 
 export const PM_CHECK_LABELS: Record<PmCheck, string> = {
   statement: "Statement and context written",
   evidence: "At least two pieces of evidence",
-  discovery_linked: "A discovery addresses the problem",
+  discovery_linked: "A study is linked",
   hypotheses_written: "Hypotheses about the problem written",
-  discovery_concluded: "The discovery is concluded",
-  outcome_indicator: "Goal indicator",
-  outcome_target: "Baseline and target",
-  outcome_guardrails: "Guardrails",
-  outcome_measure_at: "Measurement dates",
+  discovery_concluded: "A study is concluded",
+  outcome_indicator: "Expected outcome written",
+  outcome_target: "Today and target of an indicator",
+  outcome_guardrails: "What must not get worse",
+  outcome_measure_at: "When to measure",
   value_effort: "Value and effort assessed",
   horizon: "Planned for a quarter",
   level_set: "Priority level set (P1 to P4)",
@@ -68,14 +71,19 @@ export const PM_CHECK_LABELS: Record<PmCheck, string> = {
   routed_to_problem: "Attached to a problem",
   small_change: "Handled as a small change",
   problem_closed: "The problem it waits for is closed",
-  requester_answered: "The requester got an answer"
+  requester_answered: "The requester got an answer",
+  decision_recorded: "Decision recorded for its solutions",
+  solutions_delivered: "Its chosen solutions are delivered",
+  problem_decided: "The problem it is attached to has decided"
 };
 
 /** What a decision answer or a wait can depend on: a check, a discovery conclusion or a request route. */
 export const PM_DISCOVERY_CONDITIONS = ["discovery_validated", "discovery_pivoted", "discovery_invalidated", "discovery_inconclusive", "discovery_cancelled"] as const;
 export const PM_ROUTE_CONDITIONS = PM_ROUTES.map((route) => `route_${route}`) as `route_${(typeof PM_ROUTES)[number]}`[];
-export const PM_CONDITIONS = [...PM_CHECKS, ...PM_DISCOVERY_CONDITIONS, ...PM_ROUTE_CONDITIONS] as string[];
-export type PmCondition = PmCheck | (typeof PM_DISCOVERY_CONDITIONS)[number] | (typeof PM_ROUTE_CONDITIONS)[number];
+/** A solution follows what the problem's decision says about it. */
+export const PM_CHOICE_CONDITIONS = PM_SOLUTION_CHOICES.map((choice) => `choice_${choice}`) as `choice_${(typeof PM_SOLUTION_CHOICES)[number]}`[];
+export const PM_CONDITIONS = [...PM_CHECKS, ...PM_DISCOVERY_CONDITIONS, ...PM_ROUTE_CONDITIONS, ...PM_CHOICE_CONDITIONS] as string[];
+export type PmCondition = PmCheck | (typeof PM_DISCOVERY_CONDITIONS)[number] | (typeof PM_ROUTE_CONDITIONS)[number] | (typeof PM_CHOICE_CONDITIONS)[number];
 export const PM_CONDITION_LABELS: Record<string, string> = {
   ...PM_CHECK_LABELS,
   discovery_validated: "The discovery validated the problem",
@@ -86,7 +94,11 @@ export const PM_CONDITION_LABELS: Record<string, string> = {
   route_problem: "Routed to a problem",
   route_small_change: "Routed as a small change",
   route_refused: "Refused",
-  route_transferred: "Transferred"
+  route_transferred: "Transferred",
+  choice_go: "The problem's decision: go",
+  choice_study: "The problem's decision: study it first",
+  choice_later: "The problem's decision: later",
+  choice_drop: "The problem's decision: drop"
 };
 
 export interface PmCriterion {
@@ -159,7 +171,8 @@ export const PM_DEFAULT_WORKFLOWS: Record<PmWorkItemKind, string> = {
   feature_request: "request",
   bug: "bug",
   commitment: "commitment",
-  dependency: "dependency"
+  dependency: "dependency",
+  feature: "solution"
 };
 
 const check = (id: PmCheck): PmCriterion => ({ label: PM_CHECK_LABELS[id], check: id });
@@ -175,72 +188,58 @@ const edges = (list: Array<[string, string, string]>): PmWorkflowEdge[] => list.
 export const BUILT_IN_PM_WORKFLOWS: readonly PmWorkflow[] = [
   {
     id: "full",
-    label: "Problem · full, with discovery",
-    description: "Discovery validates the problem first; the solution is designed only afterwards, in BMAD.",
-    whenToUse: "The problem is uncertain: you are not sure it is real, how big it is, or who has it, and being wrong would be expensive.",
+    label: "Problem · with studies",
+    description: "Study the problem, decide which solutions to do and when, wait for them, then measure the outcome. The problem is never built itself: its solutions are.",
+    whenToUse: "Most problems: you are not sure it is real, how big it is, or what would solve it, or several solutions could answer it.",
     appliesTo: ["problem"],
     nodes: [
-      start(0, 160, "A problem is created"),
+      start(0, 160, "A problem is raised"),
       step("qualify", 260, 140, "Qualify", "agent", "qualifying", [check("statement"), check("evidence")],
-        "Gather the evidence (requests, insights, data) and check that the problem sits in your perimeter.",
-        "Search the memory for related insights, requests and captures and propose linking them as evidence, each with its source and date. Say what is missing and whether a discovery is needed. Do not propose solutions."),
-      decision("worth", 530, 120, "Worth investigating?", "qualifying", [["uncertain", "Uncertain: run a discovery"], ["proven", "Already proven"], ["not_worth", "Not worth it"]],
-        "Run a discovery only when uncertainty is high and being wrong is expensive.",
-        "Propose the answer with its reason: uncertainty, evidence, cost of being wrong. The user decides."),
-      step("discovery", 820, 20, "Problem discovery", "you", "discovery", [check("discovery_linked"), check("hypotheses_written"), check("discovery_concluded")],
-        "Confirm the problem is real and well framed: who has it, how often, what it costs, how people cope today, why now, which result would prove it solved.",
-        "Help write hypotheses about the problem, never about solutions, choose the methods (interviews, data, support tickets, field observation) and a decision date two to six weeks ahead. Curate interview captures into insights linked to the discovery."),
-      decision("outcome", 1090, 0, "Discovery outcome", "discovery", [["validated", "Validated", "discovery_validated"], ["pivoted", "A different problem", "discovery_pivoted"], ["invalidated", "No real problem", "discovery_invalidated"], ["inconclusive", "Inconclusive", "discovery_inconclusive"], ["cancelled", "Cancelled", "discovery_cancelled"]],
-        "Follows the conclusion of the discovery.",
-        "When the discovery concludes, say which answer it gives and why."),
-      step("define", 1380, 170, "Define problem and goal", "you", "defined", [check("statement"), check("outcome_indicator"), check("outcome_target"), check("outcome_guardrails"), check("outcome_measure_at")],
-        "Write the validated problem statement and its goal: indicator, baseline, target, measurement dates and guardrails.",
-        "Propose a statement (who, what, how often, what it costs) and a goal grounded in the evidence. Suggest an existing KPI when one fits."),
-      step("prioritize", 1650, 170, "Plan and prioritize", "you", "defined", [check("value_effort"), check("horizon"), check("level_set")],
-        "Assess value and effort, then plan the quarter it is worked on and set its priority level (P1 to P4).",
-        "Show what is already planned in that quarter with its levels and effort. Never set the quarter or the level without the user's decision."),
-      step("solution_design", 1920, 170, "Solution design", "external", "solution_design", [judged("Options compared and one chosen"), check("solution_linked")],
-        "How might we solve this problem? The solution is designed in BMAD from the problem, its goal and its evidence.",
-        "Prepare what BMAD needs: statement, goal, guardrails, evidence and the ideas attached as options. Never design the solution in OneAgent."),
-      step("delivery", 2190, 170, "Delivery", "external", "delivery", [judged("Linked stories are done")],
-        "The chosen solution is specified and built in the BMAD repository.",
-        "Read the linked BMAD documents and Jira keys and report their status. Never write specifications in OneAgent."),
-      step("measure", 2460, 170, "Measure the goal", "you", "measuring", [judged("Indicator and guardrails measured")],
-        "At the planned dates, measure the indicator and the guardrails and compare them with the target.",
-        "On the measurement dates, remind the user and help record the values."),
-      decision("reached", 2730, 150, "Goal reached?", "measuring", [["yes", "Yes"], ["iterate", "Not yet: iterate"]],
-        "Compare the measures with the target and the guardrails.",
+        "Gather the evidence (requests, insights, data, documents) and check that the problem sits in your perimeter.",
+        "Search the memory for related insights, requests, documents and existing studies and propose linking them as evidence, each with its source and date. Say what is missing and whether a study is needed. Do not propose solutions yet."),
+      decision("worth", 530, 120, "Study it?", "qualifying", [["uncertain", "Yes: start a study"], ["proven", "Already known: decide"], ["not_worth", "Not worth it"]],
+        "Study when the problem, its size or its solutions are uncertain and being wrong is expensive.",
+        "Propose the answer with its reason: uncertainty, evidence, cost of being wrong, and the study template that fits (Discovery for a problem). The user decides."),
+      step("discovery", 820, 20, "Study", "you", "discovery", [check("discovery_linked"), check("discovery_concluded")],
+        "Study it with the template that fits (Discovery in most cases): the problem, its impact, the evidence, the expected outcome, hypotheses, and the solutions that could answer it.",
+        "Help fill the study from the evidence, never invent figures. Propose the expected outcome (what will change, indicators with today, target and when, what must not get worse) and the possible solutions, each as a solution that addresses the problem. The user validates in the chat before anything is saved."),
+      step("decide", 1100, 140, "Decide", "you", "defined", [check("decision_recorded")],
+        "For each solution: go (with its quarter and priority), study it first, later, or drop. Or decide not now, or that there is no real problem.",
+        "Prepare the decision: for each solution its value, effort, dependencies and what the study says, and what is already planned in each quarter. Never record the decision yourself: the user decides. Then draft the answers to the requesters."),
+      step("being_solved", 1380, 140, "Being solved", "wait", "delivery", [check("solutions_delivered")],
+        "The problem waits for its chosen solutions: they are studied if needed, planned, specified in BMAD and delivered. Nothing to do on the problem itself.",
+        "Report where each chosen solution stands. When they are all delivered, propose to measure the outcome. If a solution is dropped on the way, propose to change the decision."),
+      step("measure", 1660, 140, "Follow up", "you", "measuring", [judged("Indicators measured")],
+        "At the planned dates, measure the indicators and what must not get worse, and compare them with the target.",
+        "On the measurement dates, remind the user and help record the measured values in the expected outcome."),
+      decision("reached", 1940, 120, "Outcome reached?", "measuring", [["yes", "Yes"], ["iterate", "Not yet: decide again"]],
+        "Compare the measures with the target and what must not get worse.",
         "Propose the answer from the measures; the user decides."),
-      end("solved", 3010, 140, "Solved · inform the requesters", "solved"),
-      end("refused", 1380, 400, "Refused · tell the requesters why", "refused"),
-      end("on_hold", 1380, -170, "On hold", "on_hold")
+      end("solved", 2220, 130, "Solved · inform the requesters", "solved"),
+      end("refused", 1100, 400, "Not a real problem · tell the requesters why", "refused"),
+      end("on_hold", 1100, -150, "On hold", "on_hold")
     ],
-    edges: edges([["start", "next", "qualify"], ["qualify", "next", "worth"], ["worth", "uncertain", "discovery"], ["worth", "proven", "define"], ["worth", "not_worth", "refused"],
-      ["discovery", "next", "outcome"], ["outcome", "validated", "define"], ["outcome", "pivoted", "qualify"], ["outcome", "invalidated", "refused"], ["outcome", "inconclusive", "discovery"], ["outcome", "cancelled", "on_hold"],
-      ["define", "next", "prioritize"], ["prioritize", "next", "solution_design"], ["solution_design", "next", "delivery"], ["delivery", "next", "measure"], ["measure", "next", "reached"], ["reached", "yes", "solved"], ["reached", "iterate", "solution_design"]])
+    edges: edges([["start", "next", "qualify"], ["qualify", "next", "worth"], ["worth", "uncertain", "discovery"], ["worth", "proven", "decide"], ["worth", "not_worth", "refused"],
+      ["discovery", "next", "decide"], ["decide", "next", "being_solved"], ["being_solved", "next", "measure"], ["measure", "next", "reached"], ["reached", "yes", "solved"], ["reached", "iterate", "decide"]])
   },
   {
     id: "direct_delivery",
     label: "Problem · direct",
-    description: "No discovery: the problem is already proven or imposed, only the solution remains to design.",
-    whenToUse: "The problem is clear and backed by evidence, or imposed (a regulation). Write why no discovery is needed.",
+    description: "No study: the problem and its solution are already known or imposed. Decide, then wait for the solutions and measure.",
+    whenToUse: "The problem is clear and backed by evidence, or imposed (a regulation). Write why no study is needed.",
     appliesTo: ["problem"],
     nodes: [
-      start(0, 120, "A problem is created"),
-      step("qualify", 260, 100, "Qualify", "agent", "qualifying", [check("statement"), check("evidence"), judged("Why no discovery is needed is written")],
-        "Gather the evidence and write why no discovery is needed.",
-        "Search the memory for evidence and propose it. Check that nothing is uncertain; otherwise suggest the full workflow."),
-      step("define", 530, 100, "Define problem and goal", "you", "defined", [check("statement"), check("outcome_indicator"), check("outcome_target")],
-        "Write the problem statement and its goal.", "Propose a statement and a goal grounded in the evidence."),
-      step("prioritize", 800, 100, "Plan and prioritize", "you", "defined", [check("value_effort"), check("horizon"), check("level_set")],
-        "Plan the quarter and set the priority level.", "Show what is already planned in that quarter. Never set the quarter or the level without the user's decision."),
-      step("solution_design", 1070, 100, "Solution design", "external", "solution_design", [check("solution_linked")],
-        "The solution is designed in BMAD.", "Prepare what BMAD needs. Never design the solution in OneAgent."),
-      step("delivery", 1340, 100, "Delivery", "external", "delivery", [judged("Linked stories are done")], "Built in the BMAD repository.", "Report the status of the linked stories."),
-      step("measure", 1610, 100, "Measure the goal", "you", "measuring", [judged("Indicator and guardrails measured")], "Measure the indicator and the guardrails.", "Help record the values."),
-      end("solved", 1880, 110, "Solved · inform the requesters", "solved")
+      start(0, 120, "A problem is raised"),
+      step("qualify", 260, 100, "Qualify", "agent", "qualifying", [check("statement"), check("evidence"), judged("Why no study is needed is written")],
+        "Gather the evidence and write why no study is needed.",
+        "Search the memory for evidence and propose it. Check that nothing is uncertain; otherwise suggest the workflow with studies."),
+      step("decide", 530, 100, "Decide", "you", "defined", [check("decision_recorded")],
+        "For each solution: go (with its quarter and priority), later, or drop.", "Prepare the decision; never record it yourself."),
+      step("being_solved", 800, 100, "Being solved", "wait", "delivery", [check("solutions_delivered")], "Waits for its chosen solutions.", "Report where each chosen solution stands."),
+      step("measure", 1070, 100, "Follow up", "you", "measuring", [judged("Indicators measured")], "Measure the indicators and what must not get worse.", "Help record the measured values."),
+      end("solved", 1340, 110, "Solved · inform the requesters", "solved")
     ],
-    edges: edges([["start", "next", "qualify"], ["qualify", "next", "define"], ["define", "next", "prioritize"], ["prioritize", "next", "solution_design"], ["solution_design", "next", "delivery"], ["delivery", "next", "measure"], ["measure", "next", "solved"]])
+    edges: edges([["start", "next", "qualify"], ["qualify", "next", "decide"], ["decide", "next", "being_solved"], ["being_solved", "next", "measure"], ["measure", "next", "solved"]])
   },
   {
     id: "fast_track",
@@ -271,9 +270,9 @@ export const BUILT_IN_PM_WORKFLOWS: readonly PmWorkflow[] = [
       decision("route", 540, 90, "Route", "defined", [["problem", "Attach to a problem", "route_problem"], ["small_change", "Small change", "route_small_change"], ["refused", "Refuse", "route_refused"], ["transferred", "Transfer", "route_transferred"]],
         "Attach it to an existing problem, start a new problem from it, handle it as a small change, or refuse or transfer it.",
         "Propose the route with its reason: the existing problem it belongs to, a new problem when several signals point to the same need, a small change when it is cheap and certain, or refuse or transfer. The user decides."),
-      step("wait_problem", 840, -30, "Wait for the problem", "wait", "delivery", [check("routed_to_problem"), check("problem_closed")],
-        "The request is evidence for the problem it is attached to; it is answered when that problem closes, or earlier if you decide.",
-        "When the problem closes, propose moving to the answer with a draft that explains what was done."),
+      step("wait_problem", 840, -30, "Wait for the decision", "wait", "delivery", [check("routed_to_problem"), check("problem_decided")],
+        "The request is evidence for the problem it is attached to; it is answered as soon as that problem decides which solutions are done and when.",
+        "When the problem has decided, propose moving to the answer with a draft that says what will be done, when and why."),
       step("small_change", 840, 130, "Deliver the small change", "external", "delivery", [judged("Change delivered")],
         "One BMAD story or Jira ticket delivers it.", "Prepare the story input (need, verbatim, acceptance) for BMAD; keep only the link and the status."),
       step("answer", 1120, 140, "Answer the requester", "you", "measuring", [check("requester_answered")],
@@ -283,6 +282,38 @@ export const BUILT_IN_PM_WORKFLOWS: readonly PmWorkflow[] = [
     ],
     edges: edges([["start", "next", "understand"], ["understand", "next", "route"], ["route", "problem", "wait_problem"], ["route", "small_change", "small_change"], ["route", "refused", "answer"], ["route", "transferred", "answer"],
       ["wait_problem", "next", "answer"], ["small_change", "next", "answer"], ["answer", "next", "answered"]])
+  },
+  {
+    id: "solution",
+    label: "Solution",
+    description: "What is done to solve a problem: chosen by the problem's decision, studied if needed, planned, specified in BMAD and delivered.",
+    whenToUse: "A way to solve a problem: from a study, the agent, you, or a small change someone asked for.",
+    appliesTo: ["feature"],
+    nodes: [
+      start(0, 160, "A solution is proposed"),
+      step("candidate", 260, 140, "Candidate", "agent", "qualifying", [check("value_effort"), judged("Its part of the outcome is written")],
+        "What it is, its part of the problem's expected outcome, its value and effort. It waits for the problem's decision.",
+        "Write what the solution is and its part of the problem's outcome, and propose its value and effort with their source. Never choose it yourself: the problem's decision does."),
+      decision("chosen", 540, 120, "The problem's decision", "defined", [["go", "Go", "choice_go"], ["study", "Study it first", "choice_study"], ["later", "Later", "choice_later"], ["drop", "Drop", "choice_drop"]],
+        "Follows what the problem's decision says about this solution.", "When the problem decides, say what it means for this solution."),
+      step("study", 830, 20, "Study", "you", "discovery", [check("discovery_concluded")],
+        "Study it with the template that fits: functional design (exploratory), feasibility, experiment, or a simple one.",
+        "Help fill the study from the evidence: tracks explored, chosen direction, draft journeys and rules, systems and teams touched, effort, risks. Never write the detailed spec here: it goes to BMAD."),
+      decision("go", 1110, 0, "Go?", "defined", [["build", "Build it"], ["adapt", "Adapt: study again"], ["drop", "Drop it"]],
+        "Build it, study it again, or drop it.", "Propose the answer from the study; the user decides, with the quarter and the priority."),
+      step("planned", 1380, 160, "Planned", "you", "planned", [check("horizon"), check("level_set")],
+        "Its quarter and priority are set; it waits for its turn.", "Show what is already planned in that quarter. Never set the quarter or the level without the user's decision."),
+      step("specify", 1650, 160, "Specify", "external", "solution_design", [judged("BMAD brief or PRD linked")],
+        "Send it to BMAD: the brief or PRD starts from its studies. BMAD holds the detailed spec.",
+        "Prepare the handoff to BMAD from the problem, its outcome and the studies of this solution; keep only the links to the BMAD documents."),
+      step("delivery", 1920, 160, "Delivery", "external", "delivery", [judged("Linked stories are done")],
+        "Built from the BMAD stories; OneAgent follows the Jira keys.", "Read the linked BMAD documents and Jira keys and report their status."),
+      end("delivered", 2190, 170, "Delivered", "solved"),
+      end("later", 830, 300, "Later", "on_hold"),
+      end("dropped", 1110, 300, "Dropped", "refused")
+    ],
+    edges: edges([["start", "next", "candidate"], ["candidate", "next", "chosen"], ["chosen", "go", "planned"], ["chosen", "study", "study"], ["chosen", "later", "later"], ["chosen", "drop", "dropped"],
+      ["study", "next", "go"], ["go", "build", "planned"], ["go", "adapt", "study"], ["go", "drop", "dropped"], ["planned", "next", "specify"], ["specify", "next", "delivery"], ["delivery", "next", "delivered"]])
   },
   {
     id: "bug",
@@ -514,8 +545,10 @@ export interface PmProblemSnapshot {
   discoveries: Array<{ phase?: string; outcome?: string; hypotheses?: number }>;
   /** People or teams who asked for or reported the item. */
   requesterCount?: number;
-  /** Problems the item is attached to (a request routed to a problem), with their state. */
-  problems?: Array<{ state?: string }>;
+  /** Problems the item is attached to (a request routed to a problem), with their state and whether they decided. */
+  problems?: Array<{ state?: string; decided?: boolean }>;
+  /** A problem's solutions: what its decision chose, and where they stand. */
+  solutions?: Array<{ choice?: string; state?: string; closure?: string }>;
 }
 export type PmWorkSnapshot = PmProblemSnapshot;
 
@@ -523,6 +556,7 @@ const ANSWERED = new Set(["as_asked", "alternative", "refused", "transferred"]);
 
 export function evaluatePmCheck(id: PmCheck, item: PmProblemSnapshot): boolean {
   const outcome = item.pm.outcome ?? {};
+  const indicators = pmIndicatorsOf(outcome);
   const problems = item.problems ?? [];
   switch (id) {
     case "statement": return Boolean(item.description?.trim());
@@ -530,10 +564,10 @@ export function evaluatePmCheck(id: PmCheck, item: PmProblemSnapshot): boolean {
     case "discovery_linked": return item.discoveries.length > 0;
     case "hypotheses_written": return item.discoveries.some((discovery) => (discovery.hypotheses ?? 0) > 0);
     case "discovery_concluded": return item.discoveries.some((discovery) => discovery.phase === "concluded");
-    case "outcome_indicator": return Boolean(outcome.label);
-    case "outcome_target": return Boolean(outcome.baseline && outcome.target);
+    case "outcome_indicator": return Boolean(outcome.summary || indicators.length);
+    case "outcome_target": return indicators.some((indicator) => indicator.baseline && indicator.target);
     case "outcome_guardrails": return Boolean(outcome.guardrails?.length);
-    case "outcome_measure_at": return Boolean(outcome.measureAt);
+    case "outcome_measure_at": return indicators.some((indicator) => indicator.measureAt);
     case "value_effort": return Boolean(item.pm.value && item.pm.effort);
     case "horizon": return Boolean(item.pm.quarter || item.pm.horizon);
     case "level_set": return Boolean(item.pm.level);
@@ -546,6 +580,12 @@ export function evaluatePmCheck(id: PmCheck, item: PmProblemSnapshot): boolean {
     case "small_change": return item.pm.route === "small_change";
     case "problem_closed": return problems.length > 0 && problems.every((problem) => problem.state === "closed");
     case "requester_answered": return ANSWERED.has(item.pm.answer ?? "");
+    case "decision_recorded": return Boolean(item.pm.decision?.at);
+    case "solutions_delivered": {
+      const chosen = (item.solutions ?? []).filter((solution) => solution.choice === "go" || solution.choice === "study");
+      return chosen.length > 0 && chosen.every((solution) => solution.state === "closed");
+    }
+    case "problem_decided": return problems.length > 0 && problems.some((problem) => problem.decided || problem.state === "closed");
   }
 }
 
@@ -554,6 +594,7 @@ export function evaluatePmCheck(id: PmCheck, item: PmProblemSnapshot): boolean {
 export function evaluatePmCondition(id: string, item: PmProblemSnapshot): boolean {
   if (id.startsWith("discovery_") && (PM_DISCOVERY_CONDITIONS as readonly string[]).includes(id)) return item.discoveries.some((discovery) => discovery.phase === "concluded" && discovery.outcome === id.slice("discovery_".length));
   if (id.startsWith("route_")) return item.pm.route === id.slice("route_".length);
+  if (id.startsWith("choice_")) return item.pm.choice === id.slice("choice_".length);
   return (PM_CHECKS as readonly string[]).includes(id) ? evaluatePmCheck(id as PmCheck, item) : false;
 }
 
@@ -596,10 +637,28 @@ export interface PmMove {
   yourCall?: boolean;
 }
 
+/**
+ * Steps of older built-in workflows that no longer exist, and the step that
+ * replaced them: problems on the previous "full" workflow keep their place.
+ */
+export const PM_STEP_ALIASES: Record<string, Record<string, string>> = {
+  full: { outcome: "decide", define: "decide", prioritize: "decide", solution_design: "being_solved", delivery: "being_solved" },
+  direct_delivery: { define: "decide", prioritize: "decide", solution_design: "being_solved", delivery: "being_solved" }
+};
+
+/** The node a stored step id points to, following the aliases of older built-in steps. */
+export function pmResolveStep(workflow: PmWorkflow, stepId: string | undefined): PmWorkflowNode | undefined {
+  if (!stepId) return undefined;
+  const direct = workflow.nodes.find((candidate) => candidate.id === stepId && candidate.type !== "start");
+  if (direct) return direct;
+  const alias = PM_STEP_ALIASES[workflow.id]?.[stepId];
+  return alias ? workflow.nodes.find((candidate) => candidate.id === alias && candidate.type !== "start") : undefined;
+}
+
 /** Where an item stands in its workflow: the node, its criteria, and where it can go from there. */
 export function pmWorkflowPosition(workflow: PmWorkflow | undefined, stepId: string | undefined, item: PmProblemSnapshot) {
   if (!workflow) return undefined;
-  const node = workflow.nodes.find((candidate) => candidate.id === stepId && candidate.type !== "start") ?? pmFirstNode(workflow);
+  const node = pmResolveStep(workflow, stepId) ?? pmFirstNode(workflow);
   // A criterion the user judges is met once they ticked it for this node.
   const ticked = new Set(item.pm.ticks?.[node.id] ?? []);
   const criteria = (node.criteria ?? []).map((criterion) => ({

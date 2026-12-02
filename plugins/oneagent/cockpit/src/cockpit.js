@@ -2589,13 +2589,6 @@ ${VITAMIN_PLAY_TOKENS}
           if (searchResults) searchResults.hidden = true;
         }
       });
-      document.addEventListener("mousemove", (event) => {
-        updateTaskPointerDrag(event);
-      });
-      document.addEventListener("mouseup", (event) => {
-        finishTaskPointerDrag(event);
-      });
-
       ${prioritiesBootstrap()}
       ${documentReviewBootstrap()}
       let reviewWindowItemId;

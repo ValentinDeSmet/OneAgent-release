@@ -116,6 +116,15 @@
       "order": 75,
       "keywords": ["mission", "EI", "EID", "EIDD", "entretien", "objectifs", "KPI", "bilan", "hors mission", "performance"],
       "file": "mission-and-interviews.md"
+    },
+    {
+      "id": "product-work",
+      "title": "Problems, solutions and studies",
+      "summary": "Start from the problem, study it, decide which solutions to do and when, then follow them and measure the outcome.",
+      "category": "Daily work",
+      "order": 72,
+      "keywords": ["product", "work item", "problem", "problématique", "solution", "study", "discovery", "étude", "decision", "décision", "outcome", "request", "demande", "journey", "shared sheet"],
+      "file": "product-work.md"
     }
   ]
 }

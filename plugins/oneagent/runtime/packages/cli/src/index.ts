@@ -81,7 +81,7 @@ import { listPriorities, savePriority, reorderPriority, deletePriority, promoteP
 import { listPriorityTasks, attachPriorityTask, detachPriorityTask, savePriorityTask } from "../../tasks/src/priority-tasks.ts";
 import { listPriorityViews, savePriorityView, deletePriorityView } from "../../tasks/src/priority-views.ts";
 import { clearCollectPending, collectStatus, normalizeCollectImport, previousImports, readCollections, recordCollection, saveCollectRequest } from "./collect.ts";
-import { WORK_ITEM_PROPOSAL_TYPE, retypedPm, acceptWorkItemProposal, attachTaskToWorkItem, createWorkItem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, proposeWorkItem, recoverWorkItemSources, removePmWorkflow, reorderRoadmap, roadmapCapacity, savePmWorkflow, setRoadmapCapacity, updateWorkItemFields } from "./pm-workflows.ts";
+import { WORK_ITEM_PROPOSAL_TYPE, retypedPm, acceptWorkItemProposal, attachTaskToWorkItem, createWorkItem, decideProblem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, proposeWorkItem, recoverWorkItemSources, removePmWorkflow, reorderRoadmap, roadmapCapacity, savePmWorkflow, setRoadmapCapacity, updateWorkItemFields } from "./pm-workflows.ts";
 import { applySheetUpdates, deleteSharedSheet, discardSheetPlan, listSharedSheets, planSheetSend, readSharedSheet, recordSheetSend, saveSharedSheet, setSheetRequest, sharedSheetDetail, sheetLinksByItem, sheetReasons, updateSheetRow } from "./shared-sheets.ts";
 import type { TaskDraft, TaskReadModelItem } from "../../tasks/src/index.ts";
 import {
@@ -876,7 +876,9 @@ function entityDiscoveryCommand(argv: string[]): void {
     if (target.kind !== "discovery") throw new Error("entity discovery applies to a discovery.");
     const change = parseJsonOption(raw);
     if (!change || typeof change !== "object" || Array.isArray(change)) throw new Error("--set must be a JSON object.");
-    for (const key of Object.keys(change)) if (!["phase", "outcome", "startedAt", "targetEndAt", "concludedAt", "conclusionCriteria", "hypotheses"].includes(key)) throw new Error(`Unknown discovery field: ${key}.`);
+    for (const key of Object.keys(change)) if (!["phase", "outcome", "startedAt", "targetEndAt", "concludedAt", "conclusionCriteria", "hypotheses", "template", "parts", "handoff"].includes(key)) throw new Error(`Unknown discovery field: ${key}.`);
+    const template = (change as Record<string, unknown>).template;
+    if (template !== undefined && template !== null && !["simple", "discovery", "experiment", "functional_design", "feasibility"].includes(String(template))) throw new Error("Unknown study template: use simple, discovery, experiment, functional_design or feasibility.");
     const existing = runtime.db.getEntity(target.kind, target.id);
     if (!existing) throw new Error(`Entity does not exist: ${target.kind}:${target.id}`);
     const contextScope = activeResolvedContextScope(runtime, argv);
@@ -885,11 +887,14 @@ function entityDiscoveryCommand(argv: string[]): void {
     const next: Record<string, unknown> = { ...before };
     for (const [key, value] of Object.entries(change as Record<string, unknown>)) {
       if (value === null || value === "") delete next[key];
+      // Parts are merged one by one: a part set to null or "" is removed, the others stay.
+      else if (key === "parts" && typeof value === "object" && !Array.isArray(value)) next.parts = { ...((before.parts as Record<string, unknown>) ?? {}), ...(value as Record<string, unknown>) };
       else next[key] = value;
     }
     // Leaving the concluded phase drops the outcome; concluding stamps the date.
     if (next.phase !== "concluded") { delete next.outcome; delete next.concludedAt; }
     else if (!next.concludedAt) next.concludedAt = new Date().toISOString().slice(0, 10);
+    // The storage checks it like any discovery: phase, outcome, template, parts and handoff.
     const entity = runtime.db.upsertEntity({ id: existing.id, kind: existing.kind, metadata: { ...(existing.metadata ?? {}), discovery: next } });
     console.log(hasFlag(argv, "--json") ? JSON.stringify({ entity: `${entity.kind}:${entity.id}`, discovery: entity.metadata?.discovery ?? null }, null, 2) : `Updated discovery ${entity.kind}:${entity.id}`);
   } finally {
@@ -1055,7 +1060,7 @@ async function importCollectedDocument(runtime: ReturnType<typeof createCliRunti
  */
 async function workCommand(argv: string[]): Promise<void> {
   const [subcommand = "list"] = positionalValues(argv);
-  const input = subcommand === "propose" || subcommand === "create" ? await readJsonStdin<Record<string, unknown>>() : undefined;
+  const input = subcommand === "propose" || subcommand === "create" || subcommand === "decide" ? await readJsonStdin<Record<string, unknown>>() : undefined;
   const runtime = createCliRuntime(argv);
   try {
     let result: unknown;
@@ -1084,6 +1089,9 @@ async function workCommand(argv: string[]): Promise<void> {
     } else if (subcommand === "create") {
       const created = createWorkItem(runtime.db, input);
       result = { item: created.item };
+    } else if (subcommand === "decide") {
+      // The decision on a problem: one choice per solution (go, study, later, drop) and its reason.
+      result = decideProblem(runtime.db, positionalValues(argv)[1] ?? "", input);
     } else if (subcommand === "check") {
       result = normalizeWorkItemProposal(runtime.db, await readJsonStdin<Record<string, unknown>>());
     } else if (subcommand === "migrate-priorities") {
@@ -1093,7 +1101,7 @@ async function workCommand(argv: string[]): Promise<void> {
     } else if (subcommand === "capacity") {
       const quarter = optionValue(argv, "--quarter");
       result = quarter ? setRoadmapCapacity(runtime.db, quarter, optionValue(argv, "--points")) : { capacity: roadmapCapacity(runtime.db) };
-    } else throw new Error("Use: pnpm wm work list [--waiting-on me] [--kind k] [--all]|reorder --quarter 2027-Q1 --order a,b|propose --stdin|create --stdin|migrate-priorities [--dry-run]|attach-task --task <id> --to <kind:id>|capacity [--quarter 2027-Q1 --points 10|none] [--json].");
+    } else throw new Error("Use: pnpm wm work list [--waiting-on me] [--kind k] [--all]|reorder --quarter 2027-Q1 --order a,b|propose --stdin|create --stdin|decide <problem:id> --stdin|migrate-priorities [--dry-run]|attach-task --task <id> --to <kind:id>|capacity [--quarter 2027-Q1 --points 10|none] [--json].");
     console.log(JSON.stringify(result, null, hasFlag(argv, "--json") ? 2 : 0));
   } finally {
     runtime.close();
@@ -1144,8 +1152,8 @@ function entityMergeCommand(argv: string[]): void {
  * new type's default workflow.
  */
 function retypeWorkItem(runtime: ReturnType<typeof createCliRuntime>, from: EntityRef, kind: string): EntityRef {
-  const workKinds = ["problem", "feature_request", "bug", "commitment", "dependency"];
-  if (!workKinds.includes(from.kind) || !workKinds.includes(kind)) throw new Error("Only a problem, a request, a bug, a commitment or a dependency changes type, into one of these.");
+  const workKinds = ["problem", "feature_request", "bug", "commitment", "dependency", "feature"];
+  if (!workKinds.includes(from.kind) || !workKinds.includes(kind)) throw new Error("Only a problem, a solution, a request, a bug, a commitment or a dependency changes type, into one of these.");
   const existing = runtime.db.getEntity(from.kind, from.id);
   if (!existing) throw new Error(`Entity does not exist: ${from.kind}:${from.id}`);
   if (kind === from.kind) return from;
@@ -1162,6 +1170,14 @@ function retypeWorkItem(runtime: ReturnType<typeof createCliRuntime>, from: Enti
     metadata
   });
   mergeEntityIntoTarget(runtime, from, into);
+  // A solution addresses the problems it was attached to (a request was "part of" them).
+  if (into.kind === "feature") {
+    for (const relation of runtime.db.listEntityRelations({ kind: into.kind, id: into.id })) {
+      const outgoing = relation.sourceKind === into.kind && relation.sourceId === into.id;
+      const otherKind = outgoing ? relation.targetKind : relation.sourceKind, otherId = outgoing ? relation.targetId : relation.sourceId;
+      if (otherKind === "problem") runtime.db.upsertEntityRelation({ sourceKind: "feature", sourceId: into.id, targetKind: "problem", targetId: otherId, relationType: "addresses" });
+    }
+  }
   // The old page is the item's page: put it back in place of the one generated for the new kind.
   const newPage = entityPagePath(runtime.config, runtime.db, into);
   const parsed = path.parse(newPage);
@@ -1179,7 +1195,7 @@ function retypeWorkItem(runtime: ReturnType<typeof createCliRuntime>, from: Enti
 function entityRetypeCommand(argv: string[]): void {
   const ref = positionalValues(argv)[1];
   const kind = optionValue(argv, "--kind");
-  if (!ref || !kind) throw new Error("Usage: pnpm wm entity retype <kind:id> --kind problem|feature_request|bug|commitment [--json].");
+  if (!ref || !kind) throw new Error("Usage: pnpm wm entity retype <kind:id> --kind problem|feature|feature_request|bug|commitment|dependency [--json].");
   const runtime = createCliRuntime(argv);
   try {
     const from = parseEntityRef(ref);
@@ -1232,12 +1248,14 @@ function mergeEntityIntoTarget(
       }
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.renameSync(absolute, target);
-      if (/\.(md|markdown)$/i.test(target) && intoHome.status === "resolved" && intoHome.home) {
+      if (/\.(md|markdown)$/i.test(target)) {
         const content = fs.readFileSync(target, "utf8");
         const metadata = parseWikiMetadata(content);
-        fs.writeFileSync(target, withWikiMetadata(content, {
+        // The page now belongs to the target: its subject follows, even when the target has no home yet.
+        const home = intoHome.status === "resolved" && intoHome.home ? intoHome.home : metadata?.home;
+        if (home) fs.writeFileSync(target, withWikiMetadata(content, {
           subject: into,
-          home: intoHome.home,
+          home,
           related: metadata?.related ?? []
         }), "utf8");
       }

@@ -4906,8 +4906,26 @@ async function askAgentToPrepareStep(cli, input) {
       prompt = `Propose the “why” of ${named} in one sentence: the problem or need it answers, from its description, its evidence and its source documents (oneagent_get_work_workflow). ` +
         "Do not save it: show it to me with its source first.";
     } else if (input.purpose === "outcome") {
-      prompt = `Propose the expected outcome of ${named}: what it will change once delivered, the indicator that will show it, its baseline and target, when to measure it, and the guardrails. ` +
-        "Read oneagent_get_work_workflow, its evidence and the KPIs it could feed. Do not save it: show it to me with your sources first.";
+      prompt = `Propose the expected outcome of ${named}: what will change once it is solved (a few sentences), the indicators that will show it, each with today's value, the target and when to measure it (as many as needed), and what must not get worse. ` +
+        "Read oneagent_get_work_workflow, its studies, its evidence and the KPIs it could feed; never invent a figure. Show it to me with your sources first; once I agree, save it with oneagent_update_product_fields (outcomeSummary, outcomeIndicators one per line “indicator | today | target | when”, guardrails).";
+    } else if (input.purpose === "decide") {
+      prompt = `Prepare the decision on ${named}: for each of its solutions, its value, effort, dependencies and what the studies say, what is already planned in each quarter, and your proposal (go with a quarter and a priority, study it first, later or drop) with its reason. ` +
+        "Read oneagent_get_work_workflow, the solutions, the studies and oneagent_list_work. Do not record it: I decide, in the chat or on the page. Once I agree in the chat, record it with oneagent_decide_problem.";
+    } else if (input.purpose === "study") {
+      const study = String(input.study || ""), part = String(input.part || "");
+      if (!/^discovery:[A-Za-z0-9][A-Za-z0-9._-]*$/.test(study) || !/^[a-z][a-z0-9_]{0,40}$/.test(part)) throw new Error("Invalid study part.");
+      const text = (value, max) => String(value || "").replace(/\s+/g, " ").trim().slice(0, max);
+      prompt = `Draft the part “${text(input.partLabel, 80) || part}” of the study “${text(input.studyLabel, 200) || study}” (${study}) about ${named}: ${text(input.hint, 200)} ` +
+        `Read the study (oneagent_get_entity_context ${study}), oneagent_get_work_workflow and its evidence; never invent a figure. Show it to me with its sources; once I agree, save it with oneagent_update_study (entity ${study}, part ${part}).`;
+    } else if (input.purpose === "bmad") {
+      const study = String(input.study || "");
+      if (!/^discovery:[A-Za-z0-9][A-Za-z0-9._-]*$/.test(study)) throw new Error("Invalid study.");
+      const studyLabel = String(input.studyLabel || "").replace(/\s+/g, " ").trim().slice(0, 200) || study;
+      prompt = `Hand the study “${studyLabel}” (${study}) of ${named} to BMAD: start the BMAD brief or PRD in the product's specs repository with its BMAD skills, from this study, the problem it solves, its expected outcome and its evidence (read them with oneagent_get_entity_context and oneagent_get_work_workflow). ` +
+        "Show me your plan first. Never copy the spec back into OneAgent. Once the BMAD document exists, record the handoff with oneagent_update_study (handoffTo: the document's path) and link the document to this solution.";
+    } else if (input.purpose === "answers") {
+      prompt = `Draft the answers to the people who asked through the requests of ${named}: for each person, in their language and in a few lines, what was decided, which solution answers their need and when, and why. ` +
+        "Read oneagent_get_work_workflow, the decision, the solutions and each request's words. Do not send anything: I send them myself, then record each answer on its request.";
     } else if (input.purpose === "answer") {
       prompt = `Draft the answer to the people who asked for ${named}: what was decided and why, what happens next and when, in their language and in a few lines. ` +
         "Read oneagent_get_work_workflow, its route and its evidence. Do not send it and do not change anything: I send it myself, then record the answer.";
@@ -4924,7 +4942,14 @@ async function askAgentToPrepareStep(cli, input) {
   if (input.preview === true) return { sent: false, prompt };
   if (typeof input.text === "string" && input.text.trim()) prompt = input.text.trim().slice(0, 8000);
   if (typeof vscode.oneagentAskAgent === "function") {
-    await vscode.oneagentAskAgent(prompt);
+    // The chat must take the message quickly: a refused or stuck send comes back to the page with its reason.
+    let timer;
+    try {
+      await Promise.race([
+        vscode.oneagentAskAgent(prompt),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("the chat did not answer within 20 seconds")), 20000); })
+      ]);
+    } finally { clearTimeout(timer); }
     return { sent: true, where: "conversation" };
   }
   try {

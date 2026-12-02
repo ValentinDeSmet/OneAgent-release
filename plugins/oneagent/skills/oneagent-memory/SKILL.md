@@ -300,10 +300,23 @@ language. Verbatims (what someone said) stay as they were said.
 
 ### Work items
 
-A work item is an entity the user works on. Five kinds, each with its own workflow:
+A work item is an entity the user works on. Six kinds, each with its own workflow. Think in
+**entries** (what the user starts from: a problem, a bug, a commitment, a dependency) and
+**exits** (what is planned and delivered: solutions). Always start from the problem.
 
+- `problem` (**Problem**): a problem or opportunity in the user's perimeter. The label is a
+  statement of the problem, not a solution or a question. It is the umbrella: it is studied,
+  decided, then it **waits for its solutions** and is measured; it is never built itself.
+- `feature` (**Solution**): a way to solve a problem (`feature addresses problem`), proposed
+  by a study, by you, by the user, or a small change someone asked for. It is what is
+  planned (quarter, priority), specified in BMAD and delivered, and what goes on the board
+  and the roadmap. What a study proposes and nobody asked for is a solution, never a
+  request; a request already filed that way can be retyped to `feature` on the user's word.
 - `feature_request` (**Request**): an ask as it was said, by a person or a team
-  (`requested_by`). A clear request is a request, not a vague signal.
+  (`requested_by`). It is evidence for a problem (`informs`) and the person is owed an
+  answer: answer as soon as the problem decides, not when it closes. Once attached to a
+  problem it is feedback: the page shows it on its problem, not in the lists, and it comes
+  back in Waiting on me when its answer is due.
 - `bug` (**Bug**): something that does not work as expected (`reported_by`), with a
   severity (blocking, major, minor).
 - `commitment` (**Commitment**): the user's part in someone else's project where they are
@@ -313,21 +326,35 @@ A work item is an entity the user works on. Five kinds, each with its own workfl
   user (`owned_by` that team or person); the user's own item `depends_on` it. Its workflow:
   Agree what and when → Waiting on them → Check what you received → Does it work for you?
   Their date is its `due`. Raise it when it is late or later than the item that depends on it.
-- `problem` (**Problem**): a problem or opportunity in the user's own perimeter that needs a
-  choice. The label is a statement of the problem, not a solution or a question. Create one
-  only when several signals point to the same need, or when the user asks.
 
-Not work items: an **idea** is a solution, filed as a `feature` (state candidate) that
-`addresses` a problem, used at solution design; an idea with no problem yet means
-proposing a problem ("what problem does this solve?"). A **task** is a personal action
+Not work items: a `feature` that addresses no problem, follows no workflow and is not
+planned stays plain memory (a capability). An idea with no problem yet means proposing a
+problem ("what problem does this solve?"). A **study** (a `discovery` entity) is how the
+user learns, on a problem or a solution, with a template chosen when it starts: Discovery
+(problem, impact, evidence, expected outcome, hypotheses, options), Simple, Experiment,
+Functional design (exploratory: tracks, chosen direction, draft journeys and rules, open
+questions; the detailed spec goes to BMAD later and starts from it) or Feasibility (what to
+check, systems and teams touched, options and effort, risks). Every study ends with a
+decision. A solution can reuse the study of its problem when one problem has one solution.
+Write a study part by part with `oneagent_update_study` (part ids: discovery problem, impact,
+decision; simple context, known, proposal, decision; experiment hypothesis, test, success,
+result, decision; functional_design tracks, direction, journeys, rules, out_of_scope,
+questions, decision; feasibility check, systems, options, risks, decision), only after the
+user agreed in the chat to the text you proposed. A discovery's evidence, expected outcome,
+hypotheses and options come from the memory itself (linked evidence, the problem's outcome,
+its solutions). A new study is a `discovery` entity (`oneagent_create_entity`) that
+`addresses` the problem or the solution, with its template set by `oneagent_update_study`.
+When the user sends a study to BMAD, start the brief or PRD there from it, never copy the
+spec back, then record `handoffTo` (the BMAD document) on the study.
+A **task** is a personal action
 (prepare a meeting, chase someone): a native task, attached to the item it serves.
 Insights, captures and observations are evidence: they `informs` an item, never create
 work by themselves.
 
 Links: evidence with `<insight|feature_request|bug> informs problem`; solutions, projects
-and discoveries with `<x> addresses problem`; the product with `<item> scoped_to product`;
-a goal with `problem supports okr` or the goal's KPI (`outcomeKpi`). Every request and every
-solution needs a one-line **why**.
+and studies with `<x> addresses problem` (a study of a solution `addresses` the solution);
+the product with `<item> scoped_to product`; a goal with `problem supports okr` or an
+indicator's KPI. A solution's **why** is its part of the problem's expected outcome.
 
 ### Workflows
 
@@ -337,17 +364,21 @@ or the data does, like the conclusion of a discovery), **waits** and **ends** (t
 closes with that end's closure). Edges join a node's output to the next node; loops are
 allowed. Each workflow applies to some kinds. Built-ins:
 
-- **Problem · full, with discovery** (`full`): Qualify → decision "Worth investigating?"
-  (uncertain → Problem discovery, already proven → Define, not worth it → end refused) →
-  Problem discovery → decision "Discovery outcome" from the data (validated → Define,
-  a different problem → back to Qualify, no real problem → end refused, inconclusive →
-  back to the discovery, cancelled → end on hold) → Define problem and goal → Plan and
-  prioritize → Solution design (BMAD) → Delivery → Measure the goal → decision "Goal
-  reached?" (yes → end solved, not yet → back to Solution design).
-- **Problem · direct** (`direct_delivery`): the same without discovery, for a problem
-  already proven or imposed (regulation).
+- **Problem · with studies** (`full`): Qualify → decision "Study it?" (yes → Study, already
+  known → Decide, not worth it → end refused) → Study (any template, Discovery in most
+  cases) → **Decide** (per solution: go with its quarter and priority, study it first,
+  later, or drop) → **Being solved** (waits until its chosen solutions are delivered) →
+  Follow up (measure the indicators) → "Outcome reached?" (yes → solved, inform the
+  requesters; not yet → back to Decide). Problems on the older steps (define, prioritize,
+  solution design, delivery) are read at Decide or Being solved.
+- **Problem · direct** (`direct_delivery`): Qualify → Decide → Being solved → Follow up, for
+  a problem already proven or imposed (regulation).
+- **Solution** (`solution`): Candidate → the problem's decision (go → Planned, study first →
+  Study, later → end later, drop → end dropped) → Study → "Go?" (build → Planned, adapt →
+  Study again, drop) → Planned (quarter, priority) → Specify (BMAD brief or PRD, starting
+  from its studies) → Delivery (Jira keys) → Delivered (the problem counts it).
 - **Request** (`request`): Understand the need → decision **Route** (attach to a problem →
-  wait for the problem; small change → deliver it; refuse or transfer) → Answer the
+  wait for the decision; small change → deliver it; refuse or transfer) → Answer the
   requester → end.
 - **Bug** (`bug`): Triage → "Recurring or structural?" (no → Fix → Verify → "Fixed?" →
   Inform the reporters; yes → start a problem → end merged).
@@ -364,6 +395,12 @@ answers, conditions, the instructions you follow at each node).
 complete graph. Closing (solved, refused, merged, on hold, transferred) also works at any
 node.
 
+- **Deciding on a problem's solutions** is the user's call. Prepare it when asked: for each
+  solution its value, effort, dependencies, what the studies say, the load of each quarter,
+  and your proposal. Record it with `oneagent_decide_problem` (choices JSON
+  `[{ref, choice: go|study|later|drop, quarter?, level?}]`, reason) only once the user agreed
+  in the chat; it moves each solution and puts the problem in Being solved. Then offer to
+  draft the answers to the requesters it returns.
 - A **discovery validates the problem itself**, when uncertainty is high and being wrong is
   expensive (several requests without a clear need, an unproven opportunity, a large
   investment). Not for a bug, a regulation, a commitment or a small reversible change. It
@@ -371,8 +408,8 @@ node.
   today, why now, which result would prove it solved, and whether it is the problem we
   thought. Write hypotheses about the problem first (never about solutions), choose the
   methods (interviews, data, support tickets, field observation) and a decision date two to
-  six weeks ahead. **Solution design** always comes after it and is delegated to BMAD:
-  never propose solutions for a problem still in Qualify or Problem discovery.
+  six weeks ahead. The solutions it proposes become `feature` items that address the
+  problem; their detailed specification is delegated to BMAD.
 - Before proposing any next move on an item, read `oneagent_get_work_workflow`: the
   current node, its `agentInstructions` (do what they say), its criteria (`met` true or
   false when OneAgent can check them, null when the user judges), its `moves` (one per
@@ -385,8 +422,8 @@ node.
   validated → next step; pivoted → reframe the statement and go back to the first step;
   invalidated → close as refused; inconclusive → keep collecting or decide anyway;
   cancelled → close on hold.
-- When a problem closes, propose moving its attached requests to **Answer the requester**,
-  with a draft answer the user sends.
+- When a problem decides, propose moving its attached requests to **Answer the requester**,
+  with a draft answer the user sends (what will be done, when, why).
 
 ### Triage, type and "not my work"
 
@@ -472,10 +509,11 @@ its product with `scoped_to`; a product it only impacts or depends on “also co
 `step`, `state` (only without a workflow, or to close), `closure`, `tick` / `untick` (a
 judged criterion of the current step, by its exact label, only on the user's word); for a request `route` and
 `answer` (waiting, attached, as_asked, alternative, refused, transferred); for a bug
-`severity`; for any work item its expected outcome, what it will change once delivered
-(`outcomeLabel`, `outcomeKpi`, `outcomeBaseline`, `outcomeTarget`, `outcomeMeasureAt`,
-`guardrails` one per line). Outside "Preparing a step",
-you propose a change and make it once the user agrees.
+`severity`; for a problem its **expected outcome**: `outcomeSummary` (what will change, free
+text), `outcomeIndicators` (one per line, as many as needed: `indicator | today | target |
+when`) and `guardrails` (what must not get worse, one per line). Propose the outcome in the
+chat with its sources, never invent a figure, and save it once the user agrees. Outside
+"Preparing a step", you propose a change and make it once the user agrees.
 
 ## Shared sheets (sync and follow-up sheets)
 
