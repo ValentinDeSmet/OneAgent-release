@@ -1,4 +1,4 @@
-import { runMemoryCommand } from "./cli-bridge.ts";
+import { runMemoryToolCommand } from "./cli-bridge.ts";
 const text = (maxLength: number) => ({ type: "string", minLength: 1, maxLength });
 const entity = { ...text(512), description: "Exact existing kind:id returned by list_entities. The document stays in the bound private memory." };
 const schema = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties, required, additionalProperties: false });
@@ -13,5 +13,5 @@ export const documentTools = [
 export async function callDocumentTool(configPath: string, name: string, raw: unknown) {
   const operation = ["propose", "list", "read", "revise"][documentTools.findIndex(tool => tool.name === name)];
   if (!operation) throw new Error("Unknown document proposal tool.");
-  return runMemoryCommand(configPath, ["inbox", "documents", operation, "--stdin", "--context-scope", "active"], JSON.stringify(raw));
+  return runMemoryToolCommand(configPath, ["inbox", "documents", operation, "--stdin", "--context-scope", "active"], JSON.stringify(raw));
 }

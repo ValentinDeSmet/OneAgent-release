@@ -1,5 +1,5 @@
 import { priorityViewPresentationSchema } from "../../tasks/src/priority-views.ts";
-import { runMemoryCommand } from "./cli-bridge.ts";
+import { runMemoryToolCommand } from "./cli-bridge.ts";
 import { deadlineQuarters, workTypeLabels } from "../../tasks/src/priorities.ts";
 const text = (maxLength: number) => ({ type: "string", maxLength });
 const multiple = (item: Record<string, unknown>) => ({ anyOf: [item, { type: "array", items: item, maxItems: 40, uniqueItems: true }], description: "One value or several alternatives (OR); empty means all. Combined fields use AND." });
@@ -68,5 +68,5 @@ export async function callPriorityTool(configPath: string, name: string, raw: un
   if (!raw || typeof raw !== "object" || Array.isArray(raw) || Buffer.byteLength(JSON.stringify(raw)) > 65536) throw new Error("Invalid priorities input.");
   const operations: Record<string, string> = { oneagent_list_priorities: "list", oneagent_save_priority: "save", oneagent_reorder_priority: "reorder", oneagent_delete_priority: "delete", oneagent_promote_task_to_priority: "promote", oneagent_list_priority_tasks: "tasks", oneagent_attach_priority_task: "task-attach", oneagent_detach_priority_task: "task-detach", oneagent_save_priority_task: "task-save", oneagent_list_priority_views: "views", oneagent_save_priority_view: "view-save", oneagent_delete_priority_view: "view-delete" };
   const operation = operations[name];
-  return runMemoryCommand(configPath, ["priorities", operation!, "--stdin", ...(options.humanView ? [] : ["--context-scope", "active"])], JSON.stringify(raw));
+  return runMemoryToolCommand(configPath, ["priorities", operation!, "--stdin", ...(options.humanView ? [] : ["--context-scope", "active"])], JSON.stringify(raw));
 }

@@ -1,4 +1,4 @@
-import { runMemoryCommand } from "./cli-bridge.ts";
+import { runMemoryCommand, runMemoryToolCommand } from "./cli-bridge.ts";
 
 type Property = { type: "string" | "integer"; description?: string; enum?: string[]; minLength?: number; maxLength?: number; pattern?: string; minimum?: number; maximum?: number };
 type Arguments = Record<string, string | number>;
@@ -212,7 +212,7 @@ export async function callMemoryTool(configPath: string, name: string, raw: unkn
   const definition = mcpTools.find((candidate) => candidate.name === name);
   if (!definition) throw new Error(`Unknown OneAgent tool: ${name}`);
   const args = validate(definition, raw);
-  const run = (argv: string[], input?: string) => runMemoryCommand(configPath, argv.includes("--context-scope") ? argv : [...argv, "--context-scope", "active"], input);
+  const run = (argv: string[], input?: string) => runMemoryToolCommand(configPath, argv.includes("--context-scope") ? argv : [...argv, "--context-scope", "active"], input);
   // Index a capture right away so it can be curated in the same turn; a failure is reported, not thrown.
   const ingestStatus = async (captureId: string, force = false) => {
     try {

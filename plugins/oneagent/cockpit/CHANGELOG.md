@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.175
+
+- Copilot 0.6.52 and VS Code 0.1.175: **the Copilot app answers right away.** The cockpit, the Priorities tab and the agent’s OneAgent tools now keep one memory engine open instead of starting a new one for every command; opening the cockpit, switching pages and accepting in the Inbox take a fraction of a second instead of several seconds. The engine still releases the memory between two commands, so the agent and VS Code keep writing at the same time, and it stops by itself after a few minutes unused.
+- **After your own action, the page reloads once**: accepting, refusing or editing no longer triggers a second reload a moment later. What the agent writes still shows without a refresh.
+
 ## 0.1.174
 
 - Copilot 0.6.51 and VS Code 0.1.174: **in the Copilot app, the cockpit updates by itself** when the agent writes to the memory (a document saved, proposals filed, a collection recorded), as in VS Code: no more Refresh to see what the agent just did.

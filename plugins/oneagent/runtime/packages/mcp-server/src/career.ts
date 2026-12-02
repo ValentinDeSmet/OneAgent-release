@@ -1,4 +1,4 @@
-import { runMemoryCommand } from './cli-bridge.ts';
+import { runMemoryToolCommand } from './cli-bridge.ts';
 import { careerOperations, careerSections } from '../../impact/src/career.ts';
 
 const deleteOperations = ['interview-delete', 'contribution-delete'] as const;
@@ -42,5 +42,5 @@ export async function callCareerTool(configPath: string, name: string, raw: unkn
   const allowed = tool.inputSchema.properties.operation.enum;
   if (v.scope !== 'portfolio' || typeof v.operation !== 'string' || !allowed.includes(v.operation) || !v.input || typeof v.input !== 'object' || Array.isArray(v.input))
     throw new Error('Scope, operation and input are required.');
-  return runMemoryCommand(configPath, ['career', v.operation, '--stdin', '--json', '--context-scope', 'active'], JSON.stringify({ ...v.input, scope: 'portfolio' }));
+  return runMemoryToolCommand(configPath, ['career', v.operation, '--stdin', '--json', '--context-scope', 'active'], JSON.stringify({ ...v.input, scope: 'portfolio' }));
 }

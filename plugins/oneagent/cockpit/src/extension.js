@@ -3711,6 +3711,7 @@ async function loadScopedManualNotes(cli) {
 
 async function loadCockpitState(cli, options = {}) {
   const load = async () => {
+    const startedAt = Date.now();
     const graphConfig = vscode.workspace.getConfiguration("workMemory");
     const visibleMaxNodes = 0; // The human graph is complete; agent graph tools remain bounded.
     const visibleMaxEdges = 0;
@@ -3766,6 +3767,8 @@ async function loadCockpitState(cli, options = {}) {
     }
     if (result.graph) Object.assign(result, { graphLimits: { visibleMaxNodes, visibleMaxEdges, loadedMaxNodes, loadedMaxEdges }, contextTokenBudget });
     if (!result.documentation) delete result.documentation;
+    // A host watching the memory skips reloading what this load already shows (its own writes).
+    cli.stateLoaded?.(startedAt, pageLoads[options.page] ? options.page : undefined);
     return { ...result, extensionVersion: cli.extensionVersion() };
   };
 

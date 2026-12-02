@@ -13,11 +13,16 @@ const { createCockpitRuntime } = require(path.join(cockpitRoot, "src/extension.j
 const { createCopilotTools } = require(path.join(cockpitRoot, "src/copilot-tools.js"));
 const { readMemoryLocations } = require(path.join(cockpitRoot, "src/memory-location.js"));
 const { GitHubMemoryBackup } = require(path.join(cockpitRoot, "src/github-backup.js"));
-const { runMemoryTextCommand } = await import(pathToFileURL(path.join(pluginRoot, "runtime/packages/mcp-server/src/cli-bridge.ts")));
+const { runMemoryTextCommand, createMemoryEngine } = await import(pathToFileURL(path.join(pluginRoot, "runtime/packages/mcp-server/src/cli-bridge.ts")));
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 
 /** One UI instance, one injected host. No VS Code module or real workspace activation. */
-export function createCockpitHost({ connection, updates, emit, runAgentLoop, openFile, manageUpdate, askAgent, draftCareer = runCareerDraft, runCommand = runMemoryTextCommand }) {
+export function createCockpitHost({ connection, updates, emit, runAgentLoop, openFile, manageUpdate, askAgent, draftCareer = runCareerDraft, runCommand }) {
+  // One engine process serves this cockpit's commands (an Inbox refresh is about ten of them);
+  // a GitHub backup, long and rare, keeps its own worker so it never holds the cockpit's queue.
+  const engine = runCommand ? undefined : createMemoryEngine();
+  const runEngine = runCommand ?? ((config, args, input) => engine.run(config, args, input));
+  const runOnce = runCommand ?? runMemoryTextCommand;
   const tracked = (operation) => updates.run ? updates.run(operation) : operation();
   const pending = new Map(), tools = new Map(), draftRequests = new Set();
   let closed = false, cli, controller;
@@ -118,7 +123,7 @@ export function createCockpitHost({ connection, updates, emit, runAgentLoop, ope
       if (backupAction) {
         // Guided set-up with the canvas dialogs; GitHub access is OneAgent's code sign-in on this Mac.
         const local = ensureCli();
-        const backup = new GitHubMemoryBackup({}, host, { output, json: (args) => local.json(args), runNow: (args) => tracked(() => runCommand(connection.requireConfig(), args)) });
+        const backup = new GitHubMemoryBackup({}, host, { output, json: (args) => local.json(args), runNow: (args) => tracked(() => runOnce(connection.requireConfig(), args)) });
         return backup[backupAction]();
       }
       if (command === "workMemory.restoreFromGitHub") {
@@ -169,11 +174,12 @@ export function createCockpitHost({ connection, updates, emit, runAgentLoop, ope
     projectRoot() { return path.join(pluginRoot, "runtime"); }
     extensionVersion() { return updates.currentVersion; }
     ensureDefaultConfig() { connection.requireConfig(); }
+    stateLoaded(startedAt, page = "*") { loadedAt.set(page, Math.max(loadedAt.get(page) ?? 0, startedAt)); }
     run(args, options = {}) {
       return this.enqueueCommand(() => tracked(async () => {
         if (closed) throw new Error("The cockpit was closed.");
         updates.assertSessionCurrent();
-        const value = await runCommand(connection.requireConfig(), args, options.input);
+        const value = await runEngine(connection.requireConfig(), args, options.input);
         if (options.logOutput !== false && value.trim()) output.appendLine(value.trim());
         return value;
       }));
@@ -190,8 +196,11 @@ export function createCockpitHost({ connection, updates, emit, runAgentLoop, ope
   const webview = { postMessage: async (value) => { emit(value); return true; } };
   // What the agent writes with the OneAgent tools (another process) shows without a manual
   // refresh, as in VS Code: the storage touches last-write.json on every real write, and the
-  // open page reloads what it shows.
-  let hostApi, watchedSentinel, refreshTimer, lastWrite = 0;
+  // open page reloads what it shows. The cockpit's own writes are already followed by their
+  // own page load: a load that started after the write shows it, so it is not loaded twice.
+  let hostApi, watchedSentinel, refreshTimer, lastWrite = 0, currentPage;
+  const loadedAt = new Map();
+  const shown = (written) => written <= Math.max(loadedAt.get("*") ?? 0, currentPage ? loadedAt.get(currentPage) ?? 0 : 0);
   const watchMemory = () => {
     if (watchedSentinel || closed) return;
     let sentinel;
@@ -202,20 +211,24 @@ export function createCockpitHost({ connection, updates, emit, runAgentLoop, ope
       if (closed || !current.mtimeMs || current.mtimeMs <= lastWrite) return;
       lastWrite = current.mtimeMs;
       clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => { if (!closed) hostApi?.dispatch({ type: "refresh" })?.catch?.(() => {}); }, 600);
+      refreshTimer = setTimeout(() => {
+        const written = lastWrite;
+        if (!closed && !shown(written)) hostApi?.dispatch({ type: "refresh" }, () => !shown(written))?.catch?.(() => {});
+      }, 600);
     });
   };
   hostApi = {
     async state() { return tracked(async () => { updates.assertSessionCurrent(); connection.requireConfig(); const loaded = await controller.loadCockpitState(ensureCli(), { silent: true, includeDocumentation: true }); watchMemory(); return loaded; }); },
     fallback(error) { output.appendLine(`Cockpit: ${error.message}`); const local = ensureCli(); return Promise.all([local.documentationPayload(), local.documentationState()]).then(([documentation]) => controller.createDocumentationOnlyCockpitState({ documentation, extensionVersion: updates.currentVersion })); },
-    dispatch(message) {
+    dispatch(message, stillNeeded) {
+      if (typeof message.cockpitPage === "string") currentPage = message.cockpitPage;
       // Drafting releases the command queue after its read-only evidence query.
       // Keep writes responsive while the isolated model pass is running.
       if (message.type === "careerAi") {
         const work = tracked(async () => {if (closed) throw new Error("Cockpit closed.");updates.assertSessionCurrent();connection.requireConfig();await controller.handleCockpitMessage(ensureCli(),webview,message);});
         draftRequests.add(work);work.then(()=>draftRequests.delete(work),()=>draftRequests.delete(work));return work;
       }
-      const next = operationQueue.then(() => tracked(async () => { if (closed) throw new Error("Cockpit closed."); updates.assertSessionCurrent(); connection.requireConfig(); await controller.handleCockpitMessage(ensureCli(), webview, message); }));
+      const next = operationQueue.then(() => tracked(async () => { if (closed) throw new Error("Cockpit closed."); if (stillNeeded && !stillNeeded()) return; updates.assertSessionCurrent(); connection.requireConfig(); await controller.handleCockpitMessage(ensureCli(), webview, message); }));
       operationQueue = next.catch((error) => emitHost({ kind: "notice", level: "error", message: error.message }));
       return next;
     },
@@ -233,7 +246,7 @@ export function createCockpitHost({ connection, updates, emit, runAgentLoop, ope
     async saveDocument({ file, revision, content }) {
       return documents.save({ file, revision, content });
     },
-    async close() { closed = true; clearTimeout(refreshTimer); if (watchedSentinel) fs.unwatchFile(watchedSentinel); for (const entry of pending.values()) entry.resolve(undefined); pending.clear(); await operationQueue; await Promise.allSettled([...draftRequests]); if (cli) await cli.commandQueue; }
+    async close() { closed = true; clearTimeout(refreshTimer); if (watchedSentinel) fs.unwatchFile(watchedSentinel); for (const entry of pending.values()) entry.resolve(undefined); pending.clear(); await operationQueue; await Promise.allSettled([...draftRequests]); if (cli) await cli.commandQueue; await engine?.close(); }
   };
   return hostApi;
 }
