@@ -2,6 +2,7 @@
 
 ## Recent versions
 
+- **0.6.53**: Shared sheets: follow the Google Sheets you share with another team or on a project. The agent reads them, OneAgent shows what changed for you and prepares the cells to write on your rows only, and the agent writes exactly what you agreed to. New work item type Dependency (“waiting on them”), and work items keep their source link.
 - **0.6.52**: much faster in the Copilot app: the cockpit, the Priorities tab and the agent’s tools keep one memory engine open instead of starting one per command, and your own actions reload the page once instead of twice.
 - **0.6.51**: the cockpit updates by itself when the agent writes to the memory; in the Inbox a document keeps its own title and its possible new subject shows right under it; the agent leads with the main need, picks the right document type and never says a proposal was created.
 - **0.6.50**: what you ask the agent to record or keep goes to the memory as a **document**, analysed into the Inbox, instead of a personal note; notes only when you ask for one, and a mistaken note can be turned into a document. New tools `oneagent_ingest_document` and `oneagent_note_to_document`.

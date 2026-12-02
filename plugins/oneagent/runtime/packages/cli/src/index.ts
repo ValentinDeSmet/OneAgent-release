@@ -81,7 +81,8 @@ import { listPriorities, savePriority, reorderPriority, deletePriority, promoteP
 import { listPriorityTasks, attachPriorityTask, detachPriorityTask, savePriorityTask } from "../../tasks/src/priority-tasks.ts";
 import { listPriorityViews, savePriorityView, deletePriorityView } from "../../tasks/src/priority-views.ts";
 import { clearCollectPending, collectStatus, normalizeCollectImport, previousImports, readCollections, recordCollection, saveCollectRequest } from "./collect.ts";
-import { WORK_ITEM_PROPOSAL_TYPE, retypedPm, acceptWorkItemProposal, attachTaskToWorkItem, createWorkItem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, proposeWorkItem, removePmWorkflow, reorderRoadmap, roadmapCapacity, savePmWorkflow, setRoadmapCapacity, updateWorkItemFields } from "./pm-workflows.ts";
+import { WORK_ITEM_PROPOSAL_TYPE, retypedPm, acceptWorkItemProposal, attachTaskToWorkItem, createWorkItem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, proposeWorkItem, recoverWorkItemSources, removePmWorkflow, reorderRoadmap, roadmapCapacity, savePmWorkflow, setRoadmapCapacity, updateWorkItemFields } from "./pm-workflows.ts";
+import { applySheetUpdates, deleteSharedSheet, discardSheetPlan, listSharedSheets, planSheetSend, readSharedSheet, recordSheetSend, saveSharedSheet, setSheetRequest, sharedSheetDetail, sheetLinksByItem, sheetReasons, updateSheetRow } from "./shared-sheets.ts";
 import type { TaskDraft, TaskReadModelItem } from "../../tasks/src/index.ts";
 import {
   appendWikiLog,
@@ -404,6 +405,10 @@ async function executeCommand(argv: string[]): Promise<void> {
   }
   if (command === "collect") {
     await collectCommand(rest);
+    return;
+  }
+  if (command === "sheets" || command === "sheet") {
+    await sheetsCommand(rest);
     return;
   }
 
@@ -914,7 +919,7 @@ async function workflowCommand(argv: string[]): Promise<void> {
     } else if (subcommand === "status") {
       if (!value) throw new Error("Usage: pnpm wm workflow status <kind:id> --json.");
       const ref = parseEntityRef(value);
-      if (!["problem", "feature_request", "bug", "commitment"].includes(ref.kind)) throw new Error("Workflow status applies to a work item: problem, feature_request, bug or commitment.");
+      if (!["problem", "feature_request", "bug", "commitment", "dependency"].includes(ref.kind)) throw new Error("Workflow status applies to a work item: problem, feature_request, bug, commitment or dependency.");
       const item = runtime.db.getEntity(ref.kind, ref.id);
       if (!item) throw new Error(`Entity does not exist: ${ref.kind}:${ref.id}`);
       assertEntityInStrictScope(activeResolvedContextScope(runtime, argv), ref);
@@ -955,6 +960,39 @@ async function collectCommand(argv: string[]): Promise<void> {
     } else {
       throw new Error("Use: pnpm wm collect status [--subject kind:id|my_work]|list|save --stdin|clear --subject s|record --stdin|import --stdin");
     }
+    console.log(JSON.stringify(result, null, hasFlag(argv, "--json") ? 2 : 0));
+  } finally {
+    runtime.close();
+  }
+}
+
+/**
+ * Shared sheets: the spreadsheets followed with another team or on a project.
+ * The agent reads and writes the sheet with the user's tools; these commands
+ * keep the sheet's settings, compare what was read with what OneAgent knew,
+ * apply the user's decisions and prepare the cells to write.
+ */
+async function sheetsCommand(argv: string[]): Promise<void> {
+  const [subcommand = "list", id] = positionalValues(argv);
+  const needsInput = ["save", "read", "apply", "send-plan", "record-send", "row", "request", "discard"].includes(subcommand);
+  const input = needsInput && hasFlag(argv, "--stdin") ? await readJsonStdin<Record<string, unknown>>() : undefined;
+  const runtime = createCliRuntime(argv);
+  try {
+    const day = optionValue(argv, "--today");
+    const body = () => { if (!input) throw new Error(`Use: pnpm wm sheets ${subcommand} --stdin (JSON).`); return input; };
+    let result: unknown;
+    if (subcommand === "list") result = listSharedSheets(runtime.db, day);
+    else if (subcommand === "show") result = sharedSheetDetail(runtime.db, id ?? optionValue(argv, "--sheet"), day);
+    else if (subcommand === "save") result = saveSharedSheet(runtime.db, body());
+    else if (subcommand === "delete") result = deleteSharedSheet(runtime.db, id ?? optionValue(argv, "--sheet"));
+    else if (subcommand === "read") result = readSharedSheet(runtime.db, body(), day);
+    else if (subcommand === "apply") result = applySheetUpdates(runtime.db, body(), day);
+    else if (subcommand === "send-plan") result = planSheetSend(runtime.db, body());
+    else if (subcommand === "record-send") result = recordSheetSend(runtime.db, body());
+    else if (subcommand === "row") result = updateSheetRow(runtime.db, body());
+    else if (subcommand === "request") { const request = body(); result = setSheetRequest(runtime.db, request.sheet, request.kind); }
+    else if (subcommand === "discard") { const request = body(); result = discardSheetPlan(runtime.db, request.sheet, request.kind); }
+    else throw new Error("Use: pnpm wm sheets list|show <id>|save --stdin|delete <id>|read --stdin|apply --stdin|send-plan --stdin|record-send --stdin|row --stdin|request --stdin|discard --stdin [--json]");
     console.log(JSON.stringify(result, null, hasFlag(argv, "--json") ? 2 : 0));
   } finally {
     runtime.close();
@@ -1022,11 +1060,19 @@ async function workCommand(argv: string[]): Promise<void> {
   try {
     let result: unknown;
     if (subcommand === "list") {
+      // Items moved from Priorities kept their origin as text: it becomes their source link, once.
+      try { recoverWorkItemSources(runtime.db); } catch { /* reading still works */ }
+      const day = optionValue(argv, "--today");
+      const sheets = sheetLinksByItem(runtime.db, day);
       result = listWork(runtime.db, {
         waitingOnMe: optionValue(argv, "--waiting-on") === "me" || hasFlag(argv, "--waiting-on-me"),
         kind: optionValue(argv, "--kind"),
         includeClosed: hasFlag(argv, "--all"),
-        today: optionValue(argv, "--today")
+        today: day,
+        extras: (item) => {
+          const links = sheets.get(`${item.kind}:${item.id}`);
+          return links?.length ? { fields: { sheets: links }, reasons: sheetReasons(links, item.kind) } : undefined;
+        }
       });
     } else if (subcommand === "reorder") {
       const quarter = optionValue(argv, "--quarter") ?? optionValue(argv, "--horizon") ?? "";
@@ -1098,8 +1144,8 @@ function entityMergeCommand(argv: string[]): void {
  * new type's default workflow.
  */
 function retypeWorkItem(runtime: ReturnType<typeof createCliRuntime>, from: EntityRef, kind: string): EntityRef {
-  const workKinds = ["problem", "feature_request", "bug", "commitment"];
-  if (!workKinds.includes(from.kind) || !workKinds.includes(kind)) throw new Error("Only a problem, a request, a bug or a commitment changes type, into one of these.");
+  const workKinds = ["problem", "feature_request", "bug", "commitment", "dependency"];
+  if (!workKinds.includes(from.kind) || !workKinds.includes(kind)) throw new Error("Only a problem, a request, a bug, a commitment or a dependency changes type, into one of these.");
   const existing = runtime.db.getEntity(from.kind, from.id);
   if (!existing) throw new Error(`Entity does not exist: ${from.kind}:${from.id}`);
   if (kind === from.kind) return from;
@@ -8603,6 +8649,9 @@ Commands:
   pnpm wm relation list [--entity <kind:id>] [--json]
   pnpm wm relation delete <relation-id>
   pnpm wm capture create --content-type <type> --title <title> [--primary <kind:id>] [--related <kind:id:relation> ...] [--source-kind paste|file|clipboard|copilot|manual|import] [--source-origin cockpit|cli|copilot_tool|vscode_command|external_import] [--body <text> | --stdin] [--json]
+  pnpm wm sheets list|show <id> [--json]   Shared sheets followed with other teams or on projects
+  pnpm wm sheets save --stdin   ({id?, label, url, tab?, headerRow?, linkedTo?, product?, meeting?, columns: [{index|letter, header, role, writable?}], mine, awaited?, statusWords?, doneWords?, lateWords?})
+  pnpm wm sheets read|apply|send-plan|record-send|row|request|discard --stdin [--json]
   pnpm wm collect status [--subject <kind:id>|my_work] [--json]
   pnpm wm collect import --stdin [--json]   (one collected document: {title, body, kind, externalId, version?, url?, date?, participants?, subject?, primaryEntity?, relatedEntities?})
   pnpm wm collect record --stdin [--json]   ({subject, sources, searchedAt?, found, opened, kept, captureIds, lookFor?, search?, declined?})

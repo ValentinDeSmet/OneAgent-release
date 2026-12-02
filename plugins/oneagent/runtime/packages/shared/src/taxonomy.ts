@@ -31,6 +31,9 @@ export const ENTITY_KINDS = [
   // The user's part in someone else's project where they are on the critical
   // path (requested_by the other team or person, contributes_to their project).
   "commitment",
+  // The reverse of a commitment: what another team or person owes the user
+  // (owned_by them); the user's own work depends_on it. Followed until received.
+  "dependency",
   "practice",
   "mission",
   // An OKR is one aggregate graph entity. Its key results remain structured
@@ -102,7 +105,7 @@ export type PmRequestAnswer = (typeof PM_REQUEST_ANSWERS)[number];
 export const PM_LEVELS = ["low", "medium", "high", "very_high"] as const;
 export type PmLevel = (typeof PM_LEVELS)[number];
 /** Entity kinds the user works on in the Product space: each follows a workflow. */
-export const PM_WORK_ITEM_KINDS = ["problem", "feature_request", "bug", "commitment"] as const;
+export const PM_WORK_ITEM_KINDS = ["problem", "feature_request", "bug", "commitment", "dependency"] as const;
 export type PmWorkItemKind = (typeof PM_WORK_ITEM_KINDS)[number];
 export const PM_SEVERITIES = ["blocking", "major", "minor"] as const;
 export type PmSeverity = (typeof PM_SEVERITIES)[number];
@@ -172,6 +175,8 @@ export interface PmMetadata {
   severity?: PmSeverity;
   /** Request only: where it goes once its need is understood. */
   route?: PmRoute;
+  /** Where the item comes from: the link to its origin, such as the row of a shared sheet (https). */
+  source?: string;
   /** Order inside its roadmap horizon (0 first). The roadmap is the only priority. */
   rank?: number;
   /** false: "not my work" — the item leaves the Product space and stays in the memory. */
@@ -627,6 +632,16 @@ function pmTicks(value: unknown): Record<string, string[]> | undefined {
  * Validate metadata.pm. Empty values drop the field; a closure is only kept on a
  * closed problem. Returns undefined when nothing is left.
  */
+/** A link to where an item comes from: an https URL without credentials (for example the row of a shared sheet). */
+export function pmSourceUrl(value: unknown): string | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  const text = typeof value === "string" ? value.trim() : "";
+  let url: URL | undefined;
+  try { url = new URL(text); } catch { url = undefined; }
+  if (!url || url.protocol !== "https:" || url.username || url.password || text.length > 2048) throw new Error("Product field source must be an https link (2048 characters at most, no credentials).");
+  return url.href;
+}
+
 export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== "object" || Array.isArray(value)) throw new Error("Product metadata (pm) must be an object.");
@@ -680,6 +695,7 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
     due,
     severity: pmChoice(input.severity, "severity", PM_SEVERITIES),
     route: pmChoice(input.route, "route", PM_ROUTES),
+    source: pmSourceUrl(input.source),
     rank,
     tracked: input.tracked === false || input.tracked === "false" ? false as const : undefined,
     quarter: pmQuarter(input.quarter),

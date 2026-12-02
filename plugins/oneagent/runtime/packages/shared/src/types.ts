@@ -575,6 +575,7 @@ export type GraphNodeType =
   | "problem"
   | "bug"
   | "commitment"
+  | "dependency"
   | "practice"
   | "mission"
   | "okr"

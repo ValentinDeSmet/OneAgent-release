@@ -3,13 +3,17 @@
 // Priorities rows. Every write goes through the memory CLI so the same
 // validation applies to the cockpit, the Copilot agent and the command line.
 
-const OPERATIONS = ["work", "retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "workflows", "save-workflow", "delete-workflow", "reset-workflow", "migrate-priorities", "attach-task", "capacity"];
+const OPERATIONS = ["work", "retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "workflows", "save-workflow", "delete-workflow", "reset-workflow", "migrate-priorities", "attach-task", "capacity", "sheets", "sheet", "sheet-save", "sheet-delete", "sheet-apply", "sheet-row", "sheet-request", "sheet-discard"];
 /** Operations that change entities or relations: the cockpit state is refreshed after them. */
-const GRAPH_OPERATIONS = new Set(["retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "migrate-priorities", "attach-task"]);
-const LINK_TYPES = new Set(["informs", "addresses", "measured_by", "requested_by", "reported_by", "scoped_to", "related_to", "implements", "contributes_to", "supports"]);
+const GRAPH_OPERATIONS = new Set(["retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "link", "unlink", "migrate-priorities", "attach-task", "sheet-apply", "sheet-row"]);
+/** Operations that only read. */
+const READ_OPERATIONS = new Set(["work", "workflows", "sheets", "sheet"]);
+const SHEET_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const sheetId = (value) => { const text = String(value || ""); if (!SHEET_ID.test(text)) throw new Error("Invalid shared sheet."); return text; };
+const LINK_TYPES = new Set(["informs", "addresses", "measured_by", "requested_by", "reported_by", "owned_by", "depends_on", "scoped_to", "related_to", "implements", "contributes_to", "supports"]);
 const REF = /^[a-z][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const WORKFLOW_ID = /^[a-z][a-z0-9_-]{0,63}$/;
-const KINDS = new Set(["problem", "feature_request", "bug", "commitment"]);
+const KINDS = new Set(["problem", "feature_request", "bug", "commitment", "dependency"]);
 const HORIZONS = new Set(["now", "next", "later"]);
 
 function slug(value, fallback = "problem") {
@@ -52,7 +56,7 @@ async function link(cli, source, target, type) {
 /** A work item definition from the page, checked before it reaches the CLI. */
 function itemDefinition(input) {
   const kind = String(input.kind || "");
-  if (!KINDS.has(kind)) throw new Error("Choose the type: problem, request, bug or commitment.");
+  if (!KINDS.has(kind)) throw new Error("Choose the type: problem, request, bug, commitment or dependency.");
   const label = String(input.label || "").trim();
   if (!label) throw new Error("Give the item a title.");
   const definition = { kind, label };
@@ -93,10 +97,27 @@ function itemDefinition(input) {
  * - migrate-priorities { dryRun? }: propose every open Priorities subject in the Inbox
  * - attach-task { taskId, ref }: attach one of the user's tasks to a work item
  * - capacity { quarter, points }: the user's capacity for a quarter in effort points (null removes it)
+ * - sheets {} / sheet { id }: the shared sheets, or one with its rows, the updates and the cells waiting
+ * - sheet-save { definition } / sheet-delete { id }: change a sheet's settings, or stop following it
+ * - sheet-apply { sheet, plan, decisions }: apply the updates read from a sheet with the user's decisions
+ * - sheet-row { item, sheet?, note?, noteMode?, unlink?, row? }: a work item's row: a comment to send, a link
+ * - sheet-request { sheet, kind }: mark (or clear, kind null) what the agent was asked to do with a sheet
+ * - sheet-discard { sheet, kind: read|send }: drop the updates waiting, or the cells prepared
  */
 async function runProductOperation(cli, operation, input = {}) {
   if (!OPERATIONS.includes(operation)) throw new Error("Unknown action on the Product page.");
   if (operation === "work") return cli.json(["work", "list", "--all", "--json"]);
+  if (operation === "sheets") return cli.json(["sheets", "list", "--json"]);
+  if (operation === "sheet") return cli.json(["sheets", "show", sheetId(input.id), "--json"]);
+  if (operation === "sheet-delete") return cli.json(["sheets", "delete", sheetId(input.id), "--json"]);
+  if (["sheet-save", "sheet-apply", "sheet-row", "sheet-request", "sheet-discard"].includes(operation)) {
+    const body = operation === "sheet-save" ? (input.definition && typeof input.definition === "object" && !Array.isArray(input.definition) ? input.definition : undefined) : input;
+    if (!body) throw new Error("Missing sheet settings.");
+    if (operation !== "sheet-save" && operation !== "sheet-row") sheetId(body.sheet);
+    if (operation === "sheet-row") ref(body.item, "item");
+    const command = { "sheet-save": "save", "sheet-apply": "apply", "sheet-row": "row", "sheet-request": "request", "sheet-discard": "discard" }[operation];
+    return JSON.parse(await cli.run(["sheets", command, "--stdin", "--json"], { input: JSON.stringify(body), logOutput: false }));
+  }
   if (operation === "workflows") return { workflows: await cli.json(["workflow", "list", "--json"]) };
   if (operation === "save-workflow") {
     const definition = input.definition && typeof input.definition === "object" && !Array.isArray(input.definition) ? input.definition : undefined;
@@ -122,7 +143,7 @@ async function runProductOperation(cli, operation, input = {}) {
     return cli.json(["work", "capacity", "--quarter", quarter, "--points", String(points), "--json"]);
   }
   if (operation === "retype") {
-    if (!KINDS.has(String(input.kind || ""))) throw new Error("Choose the type: problem, request, bug or commitment.");
+    if (!KINDS.has(String(input.kind || ""))) throw new Error("Choose the type: problem, request, bug, commitment or dependency.");
     const result = JSON.parse(await cli.run(["entity", "retype", ref(input.ref), "--kind", input.kind, "--json"], { logOutput: false }));
     return { item: result.item };
   }
@@ -183,4 +204,6 @@ async function runProductOperation(cli, operation, input = {}) {
 
 const productOperationChangesGraph = (operation) => GRAPH_OPERATIONS.has(operation);
 
-module.exports = { runProductOperation, productOperationChangesGraph, PRODUCT_OPERATIONS: OPERATIONS, productProblemSlug: slug };
+const productOperationReadsOnly = (operation) => READ_OPERATIONS.has(operation);
+
+module.exports = { runProductOperation, productOperationChangesGraph, productOperationReadsOnly, PRODUCT_OPERATIONS: OPERATIONS, productProblemSlug: slug };

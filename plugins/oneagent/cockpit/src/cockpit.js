@@ -2,7 +2,7 @@ const { createCareerPage } = require("./career-page.js");
 const { createProductPage } = require("./product-page.js");
 const { createGraphContainment } = require("./graph-containment.js");
 const { vpIcon } = require("./vitamin-icons.js");
-const PRODUCT_PAGE_ICONS = Object.fromEntries(["sparkles", "arrow-left", "check-circle", "warning-error", "user", "settings", "time", "external-link", "filter", "calendar", "mail", "message", "file"].map((name) => [name, vpIcon(name, 16)]));
+const PRODUCT_PAGE_ICONS = Object.fromEntries(["sparkles", "arrow-left", "check-circle", "warning-error", "user", "settings", "time", "external-link", "filter", "calendar", "mail", "message", "file", "lock"].map((name) => [name, vpIcon(name, 16)]));
 const { createTableColumns } = require("./table-columns.js");
 const { createMemoryTable } = require("./memory-table.js");
 const { createMemoryExplorer } = require("./memory-explorer.js");
@@ -1861,7 +1861,7 @@ ${VITAMIN_PLAY_TOKENS}
         ["chat", "Chat", "message", "direct messages and mentions", "Chat (direct messages and mentions)", "Chat"],
         ["drive", "Drive", "file", "", "Drive", "Drive"]
       ];
-      const IBX_WORK_KINDS = ["problem", "feature_request", "bug", "commitment"];
+      const IBX_WORK_KINDS = ["problem", "feature_request", "bug", "commitment", "dependency"];
       const IBX_COLLECT_STALE_MS = 6 * 3600e3;
 
       let selectedObservationReviewIds = new Set();
@@ -1911,7 +1911,7 @@ ${VITAMIN_PLAY_TOKENS}
       const DEFAULT_GRAPH_SHAPES = {
         domain: "hexagon", subdomain: "hexagon", team: "octagon", oneagent: "octagon", person: "circle",
         product: "square", feature: "square", repository: "square", project: "square", initiative: "square", task: "square",
-        problem: "diamond", feature_request: "diamond", bug: "diamond", commitment: "diamond",
+        problem: "diamond", feature_request: "diamond", bug: "diamond", commitment: "diamond", dependency: "diamond",
         discovery: "triangle", insight: "star", concept: "star", mission: "pentagon", okr: "pentagon", kpi: "pentagon", practice: "pentagon"
       };
       const GRAPH_SHAPE_CHOICES = ["circle", "square", "diamond", "hexagon", "octagon", "triangle", "pentagon", "star"];
@@ -1921,9 +1921,9 @@ ${VITAMIN_PLAY_TOKENS}
          graph canvas each time the theme changes. */
       const THEMES = { light: { mode: "light" }, dark: { mode: "dark" } };
       let colors = {};
-      const BASE_RAW_TYPE_ORDER = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "problem", "bug", "commitment", "practice", "mission", "okr", "kpi", "person", "oneagent", "capture", "insight", "concept", "decision", "question", "risk", "task", "source"];
-      const BASE_TYPE_ORDER = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "problem", "bug", "commitment", "practice", "mission", "okr", "kpi", "person", "oneagent", "insight", "concept", "decision", "question", "risk", "task", "source"];
-      const BASE_ENTITY_NODE_KINDS = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "problem", "bug", "commitment", "practice", "mission", "okr", "kpi", "insight", "person", "oneagent"];
+      const BASE_RAW_TYPE_ORDER = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "problem", "bug", "commitment", "dependency", "practice", "mission", "okr", "kpi", "person", "oneagent", "capture", "insight", "concept", "decision", "question", "risk", "task", "source"];
+      const BASE_TYPE_ORDER = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "problem", "bug", "commitment", "dependency", "practice", "mission", "okr", "kpi", "person", "oneagent", "insight", "concept", "decision", "question", "risk", "task", "source"];
+      const BASE_ENTITY_NODE_KINDS = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "problem", "bug", "commitment", "dependency", "practice", "mission", "okr", "kpi", "insight", "person", "oneagent"];
       let rawTypeOrder = BASE_RAW_TYPE_ORDER.slice();
       let typeOrder = BASE_TYPE_ORDER.slice();
       let ENTITY_NODE_KINDS = BASE_ENTITY_NODE_KINDS.slice();
@@ -3989,6 +3989,7 @@ ${VITAMIN_PLAY_TOKENS}
           problem: "Problems",
           bug: "Bugs",
           commitment: "Commitments",
+          dependency: "Dependencies",
           practice: "Practices",
           mission: "Missions",
           okr: "OKRs",
@@ -5514,7 +5515,7 @@ ${VITAMIN_PLAY_TOKENS}
       // Entity card (prototypes/ui-proposals.html, screen 3): one structure for
       // every kind (header, Summary, Links, Activity, Document, counters) and a
       // block specific to the kind at the top of the synthesis.
-      const CARD_KIND_LABELS = { domain: "Domain", subdomain: "Subdomain", team: "Team", person: "Person", product: "Product", repository: "Repository", project: "Project", discovery: "Discovery", initiative: "Initiative", feature: "Feature", feature_request: "Request", problem: "Problem", bug: "Bug", commitment: "Commitment", practice: "Practice", mission: "Mission", okr: "OKR", kpi: "KPI", insight: "Insight", oneagent: "OneAgent" };
+      const CARD_KIND_LABELS = { domain: "Domain", subdomain: "Subdomain", team: "Team", person: "Person", product: "Product", repository: "Repository", project: "Project", discovery: "Discovery", initiative: "Initiative", feature: "Feature", feature_request: "Request", problem: "Problem", bug: "Bug", commitment: "Commitment", dependency: "Dependency", practice: "Practice", mission: "Mission", okr: "OKR", kpi: "KPI", insight: "Insight", oneagent: "OneAgent" };
       const CARD_STATUS_LABELS = { active: "Active", inactive: "Inactive", candidate: "To validate", archived: "Archived" };
       const CARD_BLOCKS = {
         domain: [["Organization", ["subdomain", "team"]], ["Products", ["product"]]],
@@ -5530,6 +5531,7 @@ ${VITAMIN_PLAY_TOKENS}
         problem: [["Product", ["product"]], ["Evidence", ["insight", "feature_request", "bug"]], ["Solutions", ["feature", "project", "initiative"]], ["Discovery", ["discovery"]], ["Goal", ["kpi", "okr"]]],
         bug: [["Product", ["product"]], ["Reported by", ["person", "team"]], ["Problem", ["problem"]]],
         commitment: [["Requested by", ["person", "team"]], ["Contributes to", ["project", "initiative"]], ["Product", ["product"]]],
+        dependency: [["Owed by", ["person", "team"]], ["Product", ["product"]]],
         mission: [["KPI", ["kpi"]]],
         okr: [["Mission", ["mission"]], ["KPI", ["kpi"]]],
         kpi: [["Measures", ["okr", "product", "project", "feature"]]],
@@ -6588,7 +6590,7 @@ ${VITAMIN_PLAY_TOKENS}
         ["1 · Organization", ["domain", "subdomain", "team", "person", "oneagent"]],
         ["2 · Products", ["product", "repository", "project"]],
         ["3 · Features", ["feature"]],
-        ["4 · Work items", ["problem", "feature_request", "bug", "commitment"]],
+        ["4 · Work items", ["problem", "feature_request", "bug", "commitment", "dependency"]],
         ["5 · Discovery & evidence", ["discovery", "insight"]],
         ["Goals & steering", ["initiative", "okr", "kpi", "mission", "practice"]],
         ["Follow-up", null]
@@ -6596,10 +6598,10 @@ ${VITAMIN_PLAY_TOKENS}
       // The presets keep their own type lists, whatever the grouping above.
       const FILTER_PRESET_TYPES = {
         org: ["domain", "subdomain", "team", "person", "oneagent"],
-        product: ["product", "repository", "feature", "feature_request", "problem", "bug", "commitment", "project", "discovery"],
+        product: ["product", "repository", "feature", "feature_request", "problem", "bug", "commitment", "dependency", "project", "discovery"],
         steer: ["initiative", "okr", "kpi", "mission", "practice"]
       };
-      const FILTER_TYPE_LABELS = { domain: "Domains", subdomain: "Subdomains", team: "Teams", person: "People", oneagent: "OneAgent", product: "Products", repository: "Repositories", feature: "Features", feature_request: "Requests", problem: "Problems", bug: "Bugs", commitment: "Commitments", project: "Projects", discovery: "Discoveries", initiative: "Initiatives", okr: "OKRs", kpi: "KPIs", mission: "Missions", practice: "Practices", insight: "Insights", concept: "Concepts", decision: "Decisions", question: "Questions", risk: "Risks", task: "Tasks", source: "Sources and captures" };
+      const FILTER_TYPE_LABELS = { domain: "Domains", subdomain: "Subdomains", team: "Teams", person: "People", oneagent: "OneAgent", product: "Products", repository: "Repositories", feature: "Features", feature_request: "Requests", problem: "Problems", bug: "Bugs", commitment: "Commitments", dependency: "Dependencies", project: "Projects", discovery: "Discoveries", initiative: "Initiatives", okr: "OKRs", kpi: "KPIs", mission: "Missions", practice: "Practices", insight: "Insights", concept: "Concepts", decision: "Decisions", question: "Questions", risk: "Risks", task: "Tasks", source: "Sources and captures" };
       const QUIET_FILTER_TYPES = ["source", "question", "concept", "discovery"];
       let graphFilterQuery = "";
       let graphFilterValuesType = "";
@@ -10798,7 +10800,7 @@ ${VITAMIN_PLAY_TOKENS}
         return html;
       }
 
-      const WORK_ITEM_TYPES = [["problem", "Problem / opportunity"], ["feature_request", "Request"], ["bug", "Bug"], ["commitment", "Commitment"]];
+      const WORK_ITEM_TYPES = [["problem", "Problem / opportunity"], ["feature_request", "Request"], ["bug", "Bug"], ["commitment", "Commitment"], ["dependency", "Dependency"]];
       function inboxProposalKind(item, detail) {
         const payload = item?.payload || {};
         const proposalKind = String(payload.proposalKind || "");
@@ -12044,7 +12046,7 @@ ${VITAMIN_PLAY_TOKENS}
       // The memory list reads the graph: the same Filters as the graph, and for each row where it
       // lives, what holds it, its status, its people and its links. Computed once per graph.
       const LIST_LEVELS = [["org", "1 · Organization", ["domain", "subdomain", "team", "person", "oneagent"]], ["prod", "2 · Products", ["product", "repository", "project"]],
-        ["work", "3–4 · Features and work items", ["feature", "problem", "feature_request", "bug", "commitment"]], ["disc", "5 · Discovery & evidence", ["discovery", "insight"]],
+        ["work", "3–4 · Features and work items", ["feature", "problem", "feature_request", "bug", "commitment", "dependency"]], ["disc", "5 · Discovery & evidence", ["discovery", "insight"]],
         ["goals", "Goals & steering", ["initiative", "okr", "kpi", "mission", "practice"]], ["docs", "Documents & follow-up", null]];
       const LIST_STATES = { to_qualify: ["To qualify", "quiet"], qualifying: ["Qualifying", "warn"], discovery: ["Discovery", "info"], defined: ["Defined", "info"], solution_design: ["Solution design", "info"], delivery: ["In delivery", "info"], measuring: ["Measuring", "ok"], closed: ["Closed", "quiet"] };
       const LIST_PHASES = { framing: "Framing", planning: "Planning", collecting: "Collecting", synthesizing: "Synthesizing", concluded: "Concluded" };

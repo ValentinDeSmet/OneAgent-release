@@ -1,8 +1,9 @@
 /**
  * Product page: the user's work hub. Every work item (a problem, a request, a
- * bug or a commitment) follows a workflow and sits at one step; the roadmap
- * (horizon and order) is the only priority. Views: Waiting on me, List, Board,
- * Matrix, Roadmap and Goals, plus the item card and the workflow templates.
+ * bug, a commitment or a dependency) follows a workflow and sits at one step;
+ * the roadmap (horizon and order) is the only priority. Views: Waiting on me,
+ * List, Board, Matrix, Roadmap, Goals and Shared sheets, plus the item card and
+ * the workflow templates.
  * It reads the work items through productRequest messages (the same read model
  * the agent uses) and the memory graph already in the cockpit state for the
  * links, and writes through productRequest too. Stringified into the cockpit
@@ -13,7 +14,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   // mode "today": the Today page, built on the same work list; a work item opens in Product.
   const root = document.querySelector(rootSelector), win = document.defaultView;
   const settingsMode = mode === 'workflows', todayMode = mode === 'today';
-  const TYPES = [['problem', 'Problem / opportunity', 'Problems & opportunities'], ['feature_request', 'Request', 'Requests'], ['bug', 'Bug', 'Bugs'], ['commitment', 'Commitment', 'Commitments']];
+  const TYPES = [['problem', 'Problem / opportunity', 'Problems & opportunities'], ['feature_request', 'Request', 'Requests'], ['bug', 'Bug', 'Bugs'], ['commitment', 'Commitment', 'Commitments'], ['dependency', 'Dependency', 'Dependencies']];
   const WORK_KINDS = new Set(TYPES.map(([id]) => id));
   const STATES = [['to_qualify', 'To qualify', 'neutral'], ['qualifying', 'Qualifying', 'warning'], ['discovery', 'Discovery', 'info'], ['defined', 'Defined', 'secondary'], ['solution_design', 'Solution design', 'secondary'], ['delivery', 'Delivery', 'secondary'], ['measuring', 'Measuring', 'positive'], ['closed', 'Closed', 'quiet']];
   // Board columns: the phase every step maps to, named for any type of item.
@@ -66,8 +67,8 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   const EVIDENCE_KINDS = new Set(['insight', 'feature_request', 'bug', 'capture', 'decision', 'question', 'risk', 'concept']);
   const SOLUTION_KINDS = new Set(['feature', 'project', 'initiative']);
   const KIND_LABELS = { insight: 'Insight', feature_request: 'Request', bug: 'Bug', commitment: 'Commitment', capture: 'Capture', decision: 'Decision', question: 'Question', risk: 'Risk', concept: 'Concept', feature: 'Solution', project: 'Project', initiative: 'Initiative', discovery: 'Discovery', kpi: 'KPI', okr: 'OKR', problem: 'Problem', person: 'Person', team: 'Team', product: 'Product' };
-  const VIEWS = [['mine', 'Waiting on me'], ['list', 'All work items'], ['board', 'Board'], ['matrix', 'Matrix'], ['roadmap', 'Roadmap'], ['goals', 'Goals']];
-  const ui = { wmKinds: {}, wmOpen: { others: false, tasks: false }, wmFilter: '', wmHidePriorities: false, wmTriageAll: false, wmTasksAll: false, mxPending: new Map(), mxExpanded: new Set(), mxColour: 'priority', mxGoal: '', mxQuarter: '', mxPinned: undefined, mxUndo: undefined, mxFlash: undefined, mxFocus: undefined, listSort: undefined, listFilters: {}, listGroup: 'none', openFilter: undefined, canvases: {}, views: {}, cvSelected: undefined, folds: new Set(), view: 'mine', filters: { type: [], product: [], level: [] }, filterOpen: false, keepX: {}, rmView: 'quarters', rmGroup: 'level', rmSort: 'rank', rmColour: 'priority', rmZoom: 'months', rmPending: new Map(), rmUndo: undefined, rmCapEdit: undefined, rmFlash: undefined, rmFocus: undefined, current: undefined, search: '', showClosed: false, creating: false, createKind: 'feature_request', picker: undefined, dirty: false, busy: false, error: '', notice: '', workflows: undefined, workflowsError: '', work: undefined, workError: '', workKey: '', editing: undefined, draft: undefined, showOthers: false, showTasks: false };
+  const VIEWS = [['mine', 'Waiting on me'], ['list', 'All work items'], ['board', 'Board'], ['matrix', 'Matrix'], ['roadmap', 'Roadmap'], ['goals', 'Goals'], ['sheets', 'Shared sheets']];
+  const ui = { wmKinds: {}, wmOpen: { others: false, tasks: false }, wmFilter: '', wmHidePriorities: false, wmTriageAll: false, wmTasksAll: false, mxPending: new Map(), mxExpanded: new Set(), mxColour: 'priority', mxGoal: '', mxQuarter: '', mxPinned: undefined, mxUndo: undefined, mxFlash: undefined, mxFocus: undefined, listSort: undefined, listFilters: {}, listGroup: 'none', openFilter: undefined, canvases: {}, views: {}, cvSelected: undefined, folds: new Set(), view: 'mine', filters: { type: [], product: [], level: [] }, filterOpen: false, keepX: {}, rmView: 'quarters', rmGroup: 'level', rmSort: 'rank', rmColour: 'priority', rmZoom: 'months', rmPending: new Map(), rmUndo: undefined, rmCapEdit: undefined, rmFlash: undefined, rmFocus: undefined, current: undefined, search: '', showClosed: false, creating: false, createKind: 'feature_request', picker: undefined, dirty: false, busy: false, error: '', notice: '', workflows: undefined, workflowsError: '', work: undefined, workError: '', workKey: '', editing: undefined, draft: undefined, showOthers: false, showTasks: false, sheets: undefined, sheetId: undefined, sheetDetail: undefined, sheetDecisions: {}, sendChoices: {} };
   const pending = new Map();
   let mounted = false, queued = false, loadingWork = false, cvDrag = null, mxDrag = null, rmDrag = null;
 
@@ -160,7 +161,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
 
   const unique = (list) => [...new Map(list.map((item) => [item.id, item])).values()];
   function requestersOf(m, node) {
-    return m.around(node).filter((link) => ['person', 'team'].includes(kindOf(link.node)) && ['requested_by', 'reported_by'].includes(link.predicate)).map((link) => link.node);
+    // Who asked or reported it, or, for a dependency, who owes it.
+    const roles = kindOf(node) === 'dependency' ? ['requested_by', 'reported_by', 'owned_by'] : ['requested_by', 'reported_by'];
+    return m.around(node).filter((link) => ['person', 'team'].includes(kindOf(link.node)) && roles.includes(link.predicate)).map((link) => link.node);
   }
 
   /** Everything the page shows about a work item, read from the graph and the work list. */
@@ -1136,14 +1139,14 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const choices = workflowList().filter((workflow) => fits(workflow, kind)).map((workflow) => [workflow.id, workflow.label]);
     const people = [...m.ofKind('person'), ...m.ofKind('team')].map((node) => [refOf(node), `${KIND_LABELS[kindOf(node)]} · ${node.label}`]).sort((a, b) => a[1].localeCompare(b[1]));
     const products = m.ofKind('product').map((node) => [refOf(node), node.label]);
-    const titles = { problem: 'Problem statement', feature_request: 'What is asked', bug: 'What does not work', commitment: 'What is expected from you' };
-    const placeholders = { problem: 'e.g. Orders are lost when the preparation zone saturates', feature_request: 'e.g. Let stores shift the promise instead of cutting the order', bug: 'e.g. Labels print twice on the second printer', commitment: 'e.g. Expose the dock API for the warehouse team' };
+    const titles = { problem: 'Problem statement', feature_request: 'What is asked', bug: 'What does not work', commitment: 'What is expected from you', dependency: 'What you need from them' };
+    const placeholders = { problem: 'e.g. Orders are lost when the preparation zone saturates', feature_request: 'e.g. Let stores shift the promise instead of cutting the order', bug: 'e.g. Labels print twice on the second printer', commitment: 'e.g. Expose the dock API for the warehouse team', dependency: 'e.g. Real-time store stock feed from the stock team' };
     return `<form class="pm-card pm-form" data-pm-form="create"><span class="pm-label">New work item</span>
       <div class="pm-fields"><label class="pm-field"><span>Type</span>${select('name="kind" data-pm-create-kind', TYPES.map(([id, text]) => [id, text]), kind)}</label>
-        ${choices.length ? `<label class="pm-field"><span>Workflow</span>${select('name="workflow"', choices, choices.find(([id]) => id === ({ problem: 'full', feature_request: 'request', bug: 'bug', commitment: 'commitment' })[kind])?.[0])}</label>` : ''}</div>
+        ${choices.length ? `<label class="pm-field"><span>Workflow</span>${select('name="workflow"', choices, choices.find(([id]) => id === ({ problem: 'full', feature_request: 'request', bug: 'bug', commitment: 'commitment', dependency: 'dependency' })[kind])?.[0])}</label>` : ''}</div>
       <label class="pm-field"><span>${esc(titles[kind])}</span>${input(`name="label" required maxlength="300" placeholder="${esc(placeholders[kind])}"`, draft.label || '')}</label>
       <label class="pm-field"><span>${kind === 'problem' ? 'Context (who, when, what it costs)' : 'As it was said, and the context'}</span><textarea class="vp-textarea" name="description" rows="3" maxlength="4000">${esc(draft.description || '')}</textarea></label>
-      <div class="pm-fields">${kind !== 'problem' && people.length ? `<label class="pm-field"><span>${kind === 'bug' ? 'Reported by' : 'Asked by'}</span>${select('name="requester"', people, draft.requester, 'Nobody linked')}</label>` : ''}
+      <div class="pm-fields">${kind !== 'problem' && people.length ? `<label class="pm-field"><span>${kind === 'bug' ? 'Reported by' : kind === 'dependency' ? 'Owed by' : 'Asked by'}</span>${select('name="requester"', people, draft.requester, 'Nobody linked')}</label>` : ''}
         ${products.length ? `<label class="pm-field"><span>Product</span>${select('name="product"', products, draft.product, 'None')}</label>` : ''}
         <label class="pm-field"><span>Deadline (day or quarter)</span>${input('name="due" maxlength="10" placeholder="2027-03-31 or 2027-Q1"', draft.due || '')}</label>
         ${kind === 'bug' ? `<label class="pm-field"><span>Severity</span>${select('name="severity"', SEVERITIES, undefined, 'To assess')}</label>` : ''}</div>
@@ -1293,7 +1296,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   const fold = (id, title, count, body) => `<details class="pm-fold" data-pm-fold="${id}"${ui.folds.has(id) ? ' open' : ''}><summary>${esc(title)}${count !== undefined && count !== '' ? ` <span class="pm-caption">${esc(String(count))}</span>` : ''}</summary><div class="pm-fold-body">${body}</div></details>`;
 
   // The work item page: what it is about and its outcome, the step to do now, how it got here; its properties on the side.
-  const TYPE_SHORT = { problem: 'Problem', feature_request: 'Request', bug: 'Bug', commitment: 'Commitment' };
+  const TYPE_SHORT = { problem: 'Problem', feature_request: 'Request', bug: 'Bug', commitment: 'Commitment', dependency: 'Dependency' };
   const kindShape = (kind) => `<i class="pm-wi-shape pm-wi-shape-${esc(kind)}" aria-hidden="true"></i>`;
   const askBtn = (text, place, purpose, variant = 'secondary') => `<button type="button" class="vp-button vp-button--small vp-button--${variant}" data-pm-action="ask-agent" data-pm-place="${place}"${purpose ? ` data-pm-purpose="${purpose}"` : ''}>${icon('sparkles')} ${esc(text)}</button>`;
   const askLink = (text, place, purpose) => `<button type="button" class="vp-link vp-link--small pm-wi-ask" data-pm-action="ask-agent" data-pm-place="${place}" data-pm-purpose="${purpose}">${icon('sparkles')} ${esc(text)}</button>`;
@@ -1352,11 +1355,11 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const asked = p.requesters.map((person) => `<span class="pm-wi-person"><span class="pm-wi-avatar" style="background:${personColour(person.label)}">${esc(initials(person.label))}</span>${esc(person.label)}</span>`).join('');
     const mentions = mentionsOf(p), concerns = (p.row?.otherProducts || []).map((product) => product.label);
     const facts = [
-      asked ? `<span class="pm-wi-fact"><span class="pm-caption">${p.kind === 'bug' ? 'Reported by' : 'Asked by'}</span>${asked}</span>` : '',
+      asked ? `<span class="pm-wi-fact"><span class="pm-caption">${p.kind === 'bug' ? 'Reported by' : p.kind === 'dependency' ? 'Owed by' : 'Asked by'}</span>${asked}</span>` : '',
       first ? `<span class="pm-wi-fact"><span class="pm-caption">From</span><button type="button" class="vp-link vp-link--small pm-left" ${openAttr(first)}>${esc(first.label)}</button>${first.meta?.createdAt ? `<span class="pm-caption">${esc(day(first.meta.createdAt))}</span>` : ''}</span>` : '',
       mentions.length ? `<span class="pm-wi-fact"><span class="pm-caption">Mentions</span>${esc(mentions.join(' · '))}</span>` : '',
       concerns.length ? `<span class="pm-wi-fact"><span class="pm-caption">Also concerns</span>${esc(concerns.join(', '))}</span>` : ''].filter(Boolean).join('');
-    const title = p.kind === 'problem' ? 'Context' : p.kind === 'commitment' ? 'What is expected' : 'As it was said';
+    const title = p.kind === 'problem' ? 'Context' : p.kind === 'commitment' ? 'What is expected' : p.kind === 'dependency' ? 'What you need' : 'As it was said';
     return `<section class="pm-wi-about" aria-label="${esc(title)}">
       ${text ? `<p class="pm-said${long && !open ? ' pm-wi-clamp' : ''}">${esc(text)}</p>` : `<p class="pm-quiet">${esc(title)}: nothing written yet.</p>`}
       <div class="pm-row">${long ? `<button type="button" class="vp-link vp-link--small" data-pm-said="${esc(p.ref)}">${open ? 'Show less' : 'Show all'}</button><span class="pm-caption" aria-hidden="true">·</span>` : ''}${ui.picker === 'describe' ? '' : `<button type="button" class="vp-link vp-link--small" data-pm-picker="describe">${text ? 'Edit' : 'Write it'}</button>`}</div>
@@ -1551,7 +1554,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       : `<span class="pm-wi-static">${sticker(p.pm.workflow ? 'Unknown workflow' : 'Not started', p.pm.workflow ? 'warning' : 'neutral')}</span>`;
     const people = p.requesters.length ? p.requesters.map((person) => `<span class="pm-wi-avatar" style="background:${personColour(person.label)}">${esc(initials(person.label))}</span>`).join('') + propText(p.requesters.map((person) => person.label).join(', ')) : propText('Nobody yet');
     const products = (p.row?.products || p.products).map((product) => product.label);
-    const linked = p.links.filter((link) => ['project', 'initiative', 'problem', 'commitment', 'bug', 'feature_request', 'feature', 'okr', 'kpi'].includes(kindOf(link.node)) && !(p.kind === 'problem' && link.predicate === 'informs' && EVIDENCE_KINDS.has(kindOf(link.node))));
+    const linked = p.links.filter((link) => ['project', 'initiative', 'problem', 'commitment', 'dependency', 'bug', 'feature_request', 'feature', 'okr', 'kpi'].includes(kindOf(link.node)) && !(p.kind === 'problem' && link.predicate === 'informs' && EVIDENCE_KINDS.has(kindOf(link.node))));
     const linkLine = (link) => { const source = link.out ? p.ref : refOf(link.node), target = link.out ? refOf(link.node) : p.ref, open = WORK_KINDS.has(kindOf(link.node)) ? `data-pm-open="${esc(refOf(link.node))}"` : `data-pm-node="${esc(link.node.id)}"`;
       return `<div class="pm-wi-link">${kindShape(kindOf(link.node))}<button type="button" class="vp-link vp-link--small pm-left" ${open}>${esc(link.node.label)}</button><span class="pm-caption">${esc(String(link.predicate || '').replace(/_/g, ' '))}</span><button type="button" class="pm-x" data-pm-unlink="${esc(JSON.stringify({ source, target, type: link.predicate }))}" aria-label="Remove the link to ${esc(link.node.label)}">×</button></div>`; };
     const levelMenu = LEVEL_LIST.map(([id, text]) => opt(text, p.pm.level === id, setAttr({ level: id }), `<i class="pm-wi-dot pm-wi-dot-${id}"></i>`)).join('') + '<hr>' + opt('No level', !p.pm.level, setAttr({ level: null }));
@@ -1564,20 +1567,33 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       <div class="pm-wi-prop"><span class="pm-caption">State</span>${state}</div>
       ${prop('Type', 'type', `${kindShape(kind)}${propText(typeLabel(kind))}`, false, typeMenu(p))}
       <div class="pm-wi-prop"><span class="pm-caption">Product</span><div class="pm-wi-pv"><button type="button" class="pm-wi-val${products.length ? '' : ' pm-wi-empty'}" data-pm-picker="context">${products.length ? kindShape('product') : ''}${propText(products.join(', ') || 'None')}<span class="pm-wi-caret" aria-hidden="true">+</span></button></div></div>
-      ${prop(p.kind === 'bug' ? 'Reported by' : 'Asked by', 'asked', people, !p.requesters.length, askedMenu(p))}
+      ${prop(p.kind === 'bug' ? 'Reported by' : p.kind === 'dependency' ? 'Owed by' : 'Asked by', 'asked', people, !p.requesters.length, askedMenu(p))}
       ${ui.picker === 'requester' ? `<div class="pm-wi-span">${picker('requester', p)}</div>` : ''}
       ${p.kind === 'bug' ? prop('Severity', 'severity', propText(label(SEVERITIES, p.pm.severity) || 'To set'), !p.pm.severity, SEVERITIES.map(([id, text]) => opt(text, p.pm.severity === id, setAttr({ severity: id }))).join('')) : ''}
       <div class="pm-wi-group">Planning</div>
       ${prop('Quarter', 'quarter', propText(q ? (q === currentQuarter() ? `${quarterName(q)} · now` : quarterName(q)) : 'Not planned'), !q, quarterMenu)}
       ${prop('Priority', 'level', p.pm.level ? `<i class="pm-wi-dot pm-wi-dot-${esc(p.pm.level)}"></i>${propText(label(LEVEL_LIST, p.pm.level))}` : propText('No level'), !p.pm.level, levelMenu)}
-      ${prop('Their deadline', 'due', propText(due ? dueText(due) : 'No deadline'), !due, dueMenu)}
+      ${prop(p.kind === 'dependency' ? 'Their date' : 'Their deadline', 'due', propText(due ? dueText(due) : 'No deadline'), !due, dueMenu)}
       ${prop('Value', 'value', propText(label(LEVELS, p.pm.value) || 'To assess'), !p.pm.value, levels('value'))}
       ${prop('Effort', 'effort', propText(label(LEVELS, p.pm.effort) || 'To assess'), !p.pm.effort, levels('effort'))}
+      ${p.pm.source || (p.row?.sheets || []).length ? `<div class="pm-wi-group">Source</div>
+      ${(p.row?.sheets || []).map((link) => `<div class="pm-wi-prop"><span class="pm-caption">Sheet</span><div class="pm-wi-pv"><button type="button" class="pm-wi-val" data-pm-external="${esc(link.url)}" title="Open in the sheet">${icon('file')}${propText(`Row ${link.row} · ${link.sheetLabel}`)}</button></div></div>`).join('')}
+      ${p.pm.source && !(p.row?.sheets || []).some((link) => link.url === p.pm.source) ? `<div class="pm-wi-prop"><span class="pm-caption">Source</span><div class="pm-wi-pv"><button type="button" class="pm-wi-val" data-pm-external="${esc(p.pm.source)}" title="${esc(p.pm.source)}">${icon('external-link')}${propText(sourceName(p.pm.source))}</button></div></div>` : ''}` : ''}
       <div class="pm-wi-group">Links</div>
       <div class="pm-wi-span">${linked.map(linkLine).join('') || '<p class="pm-caption">No product, project or problem linked yet.</p>'}
         ${ui.picker === 'context' ? picker('context', p) : `<button type="button" class="vp-link vp-link--small pm-left" data-pm-picker="context">${p.kind === 'problem' ? '+ Link a product, project or goal' : '+ Link a product, project or problem'}</button>`}
         ${p.kind !== 'problem' && !p.problems.length && p.kind !== 'feature_request' ? `<button type="button" class="vp-link vp-link--small pm-left" data-pm-promote="${esc(p.ref)}">Start a problem from it</button>` : ''}</div>
     </div></aside>`;
+  }
+
+  /** A source link in a few words: “Google Sheet · row 14”, or its site. */
+  function sourceName(url) {
+    try {
+      const parsed = new win.URL(url), row = (parsed.hash.match(/range=[A-Z]+(\d+)/) || [])[1];
+      if (parsed.hostname === 'docs.google.com' && parsed.pathname.includes('/spreadsheets/')) return `Google Sheet${row ? ` · row ${row}` : ''}`;
+      if (parsed.hostname === 'docs.google.com') return 'Google Doc';
+      return parsed.hostname.replace(/^www\./, '');
+    } catch { return 'Link'; }
   }
 
   function detailScreen(m) {
@@ -1608,8 +1624,10 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
         <p class="pm-caption pm-wi-sub">${esc(sub)}</p>${closeForm}${promptBox('head')}</header>
       <div class="pm-wi-layout"><div class="pm-wi-main">
         ${aboutSection(p)}
+        ${sheetSection(p)}${promptBox('sheet-item')}
         ${outcomeSection(m, p)}
         ${nowCard(m, p)}
+        ${dependsSection(m, p)}
         ${historySection(p)}
         <div class="pm-folds">
           ${p.kind === 'problem' ? fold('discovery', 'Discovery', p.discoveries.length ? label(DISCOVERY_PHASES, discoveryOf(p)?.meta.phase) : 'none', discovery) : ''}
@@ -2021,10 +2039,325 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     return `${ui.tdEdit ? editHead : head}${loading}${todayLayoutHtml(blocks)}`;
   }
 
+  // ---------------------------------------------------------------- Shared sheets
+  // The sheets the user follows with another team or on a project. OneAgent never reads or
+  // writes a sheet itself: the agent does, with the user's Google tools. This page shows what the
+  // agent read, lets the user decide, and sends the agent exactly the cells to write.
+  const SHEET_ROLES = [['title', 'Title of the row'], ['owner', 'Who owns the row'], ['expected', 'What is expected'], ['due', 'Their date'], ['status', 'Status'], ['comment', 'Comment'], ['priority', 'Their priority'], ['info', 'Information'], ['ignore', 'Not used']];
+  const SHEET_WRITABLE = new Set(['status', 'comment', 'due']);
+  const NEW_ROW_AS = [['commitment', 'Commitment'], ['feature_request', 'Request'], ['dependency', 'Waiting on them'], ['task', 'Task'], ['link', 'An existing item'], ['skip', 'Not about me']];
+  const SHEET_WAIT_MS = 10 * 60 * 1000;
+  const SHEET_LINK_KINDS = ['team', 'project', 'product', 'initiative', 'person'];
+  const sheetsList = () => Array.isArray(ui.sheets?.sheets) ? ui.sheets.sheets : [];
+  const sheetOf = (id) => sheetsList().find((sheet) => sheet.id === id);
+  const sheetLive = (request) => Boolean(request && Date.now() - Date.parse(request.at) < SHEET_WAIT_MS);
+  const hhmm = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const REQUEST_TEXT = { read: 'Reading the sheet', send: 'Preparing or writing your updates', connect: 'Connecting the sheet', meeting: 'Preparing the meeting' };
+
+  async function loadSheets() {
+    if (ui.sheetsLoading) return;
+    ui.sheetsLoading = true;
+    try {
+      ui.sheets = await api('sheets', {});
+      if (!sheetOf(ui.sheetId)) ui.sheetId = sheetsList()[0]?.id;
+      ui.sheetDetail = ui.sheetId ? await api('sheet', { id: ui.sheetId }) : undefined;
+      ui.sheetsError = '';
+    } catch (error) {
+      ui.sheetsError = `Shared sheets unavailable: ${error.message || error}`;
+    } finally {
+      ui.sheetsLoading = false;
+    }
+    scheduleSheetsPoll();
+    render();
+  }
+  /** While the agent works on a sheet, read it again every few seconds: its answer shows by itself. */
+  function scheduleSheetsPoll() {
+    win.clearTimeout(ui.sheetTimer);
+    const waiting = sheetsList().some((sheet) => sheetLive(sheet.request)) || (ui.connectSentAt && Date.now() - ui.connectSentAt < SHEET_WAIT_MS);
+    if (!waiting || !mounted) return;
+    ui.sheetTimer = win.setTimeout(() => {
+      if (ui.view !== 'sheets' && !ui.current) return;
+      const before = JSON.stringify(sheetsList().map((sheet) => [sheet.id, sheet.updatedAt]));
+      void loadSheets().then(() => { if (JSON.stringify(sheetsList().map((sheet) => [sheet.id, sheet.updatedAt])) !== before) void loadWork(); });
+    }, 4000);
+  }
+
+  /** What the agent is asked to do with a sheet: shown in the chat, editable before it is sent. */
+  function sheetMessage(kind, sheet, extra = {}) {
+    const where = `the shared sheet “${sheet.label}” (OneAgent id ${sheet.id}): tab “${sheet.tab || 'the first tab'}” of ${sheet.openUrl}${sheet.headerRow ? `, header on row ${sheet.headerRow}` : ''}`;
+    if (kind === 'read') return `Get the updates of ${where}.\nRead the tab with my Google tool (formatted values, from the top, header row included), then call oneagent_read_shared_sheet with the rows. Give me a short summary: new rows that are mine or that I wait on, what changed and what it changes, rows that may have been renamed, rows gone from the tab. I decide in OneAgent (Product → Shared sheets) or here: apply nothing before my answer.`;
+    if (kind === 'send') return `Prepare my updates for ${where}${extra.item ? `, only for “${extra.label}” (${extra.item})` : ''}.\nRead the tab again with my Google tool, then call oneagent_plan_sheet_send with the rows${extra.item ? ` and items ${extra.item}` : ''}. Show me the cells you would write (row, column, now → new, why) and the conflicts. Write nothing yet: I check them in OneAgent (Product → Shared sheets) or answer here.`;
+    if (kind === 'meeting') return `Prepare my ${sheet.meeting ? `meeting “${sheet.meeting}”` : 'review'} on ${where}.\nRead the tab, get its updates (oneagent_read_shared_sheet) and read oneagent_list_shared_sheets with sheet ${sheet.id} and the linked work items. Give me the agenda: what needs a decision or an answer first, then what changed on their side since the last read, my rows (with what is not in the sheet yet) and what I wait on (late first). Change nothing.`;
+    if (kind === 'write') {
+      const lines = extra.cells.map((cell) => `- ${cell.a1} (${cell.label} · ${cell.header}): write ${JSON.stringify(cell.value)} — it shows ${JSON.stringify(cell.from)} now`).join('\n');
+      return `Write my updates in ${where}. I checked them in OneAgent (send plan ${extra.plan}).\nRead these cells first: if one no longer shows the value below, stop and tell me. Then write exactly these cells with my Google tool, and nothing else (no row added, moved or deleted, no format change):\n${lines}\nThen call oneagent_record_sheet_send with sheet ${sheet.id}, plan ${extra.plan} and written ${JSON.stringify(extra.cells.map((cell) => ({ id: cell.id, value: cell.value })))}.`;
+    }
+    return '';
+  }
+  function connectMessage(connect) {
+    const m = model(), linked = connect.linkedTo ? m.byRef.get(connect.linkedTo) : undefined;
+    return `Connect a shared sheet in OneAgent: ${connect.url.trim()}${linked ? `\nIt follows ${linked.label} (${connect.linkedTo}).` : ''}${connect.meeting.trim() ? `\nMeeting: ${connect.meeting.trim()}.` : '\nThere is no regular meeting.'}\n` +
+      'Read the tab with my Google tool (header and values). Then propose: what each column means (title, owner, what is expected, their date, status, comment…), which columns you would write on my rows (the status and a comment), the owner values that mean me or my team, the owner values I wait on, and the status words for my steps. Save it with oneagent_save_shared_sheet only after my OK, then get its first updates.';
+  }
+  function askSheet(kind, sheet, extra = {}) {
+    const text = sheetMessage(kind, sheet, extra);
+    void run('sheet-ask', { sheet: sheet.id, kind: kind === 'write' ? 'send' : kind, text }, (payload) => {
+      if (payload?.sent) ui.notice = kind === 'write' ? 'Sent to the chat: the agent writes these cells, then records them. This page updates when it is done.' : 'Sent to the chat: follow it there. This page updates when the agent answers.';
+      else { ui.prompt = { input: { free: true }, place: ui.current ? 'sheet-item' : 'sheets', text: String(payload?.prompt || text) }; ui.error = 'The chat could not be opened: copy the message and paste it in the chat.'; }
+      void loadSheets();
+    });
+  }
+
+  function sheetsScreen() {
+    const tools = `<div class="pm-row">${btn('+ Connect a sheet', 'secondary', 'data-pm-sheet-connect')}</div>`;
+    const top = head('Shared sheets', 'The sheets you follow with another team or on a project. The agent reads them with your Google tools; OneAgent shows what changed and writes only your rows, once you agree.', tools);
+    if (!ui.sheets) return top + `<div class="pm-body">${ui.sheetsError ? `<div class="pm-error" role="alert">${esc(ui.sheetsError)}</div>` : '<p class="pm-quiet">Loading the shared sheets…</p>'}</div>`;
+    const sheets = sheetsList(), d = ui.sheetDetail && ui.sheetDetail.id === ui.sheetId ? ui.sheetDetail : undefined;
+    const waitingConnect = ui.connectSentAt && Date.now() - ui.connectSentAt < SHEET_WAIT_MS;
+    return top + `<div class="pm-body">${ui.connect ? connectForm() : ''}${promptBox('sheets')}
+      ${waitingConnect ? `<div class="pm-col-run"><span class="pm-col-pulse" aria-hidden="true"></span><div><b>Connecting a sheet · follow it in the chat</b><span class="pm-caption">The agent reads the sheet and proposes what each column means. It appears here once you agreed.</span></div>${btn('Dismiss', 'tertiary', 'data-pm-sheet-connect-done')}</div>` : ''}
+      ${sheets.length ? `<div class="pm-sh-cards">${sheets.map(sheetCard).join('')}</div>` : ui.connect ? '' : '<p class="pm-quiet">No sheet yet. Connect the sync sheet of a team or the follow-up sheet of a project: paste its link, the agent reads it and proposes what each column means. A work item does not need a sheet: most come from elsewhere.</p>'}
+      ${d ? sheetDetailHtml(d) : ''}</div>`;
+  }
+  function sheetCard(s) {
+    const p = s.pending?.summary;
+    const reviewCount = p ? p.newForYou + p.changed + p.sameRow + p.gone : 0;
+    const flags = [
+      reviewCount ? sticker(plural(reviewCount, 'update to review', 'updates to review'), 'info') : '',
+      s.sendPlan ? sticker(plural(s.sendPlan.cells, 'cell ready to write', 'cells ready to write'), 'warning') : s.counts.toSend ? sticker(`${s.counts.toSend} to send`, 'warning') : '',
+      s.counts.late ? sticker(`${s.counts.late} late`, 'negative') : '',
+      sheetLive(s.request) ? sticker(REQUEST_TEXT[s.request.kind] || 'With the agent', 'neutral') : ''
+    ].filter(Boolean).join('');
+    const follows = s.linkedTo ? `${kindShape(s.linkedTo.kind)}<span>${esc(s.linkedTo.label)}</span>${sticker(KIND_LABELS[s.linkedTo.kind] || s.linkedTo.kind[0].toUpperCase() + s.linkedTo.kind.slice(1), 'quiet')}` : '<span class="pm-caption">Follows nothing yet: set it in the settings</span>';
+    return `<button type="button" class="pm-sh-card" data-vp="1" data-pm-sheet="${esc(s.id)}" aria-current="${ui.sheetId === s.id}">
+      <span class="pm-sh-name">${esc(s.label)}</span>
+      <span class="pm-sh-line">${follows}</span>
+      <span class="pm-sh-line pm-caption">${icon('file')}<span>${esc(s.tab ? `Tab ${s.tab}` : 'First tab')}</span></span>
+      <span class="pm-sh-line pm-caption">${icon('calendar')}<span>${esc(s.meeting || 'No regular meeting')}</span></span>
+      <span class="pm-sh-counts"><span><b>${s.counts.yours}</b> yours</span><span><b>${s.counts.awaited}</b> waiting on them</span>${s.counts.notAboutYou ? `<span class="pm-caption">${s.counts.notAboutYou} not about you</span>` : ''}</span>
+      <span class="pm-row">${flags}<span class="pm-caption pm-push">${s.lastReadAt ? `Read ${esc(agoText(s.lastReadAt))}` : 'Never read'}</span></span></button>`;
+  }
+  function connectForm() {
+    const m = model(), c = ui.connect;
+    const choices = m.nodes.filter((node) => SHEET_LINK_KINDS.includes(kindOf(node))).map((node) => [refOf(node), `${(KIND_LABELS[kindOf(node)] || kindOf(node)).replace(/^./, (ch) => ch.toUpperCase())} · ${node.label}`]).sort((a, b) => a[1].localeCompare(b[1]));
+    return `<form class="pm-card pm-form pm-sh-connect" data-pm-form="sheet-connect"><span class="pm-label">Connect a shared sheet</span>
+      <label class="pm-field"><span>Link of the Google Sheet (open it on the tab you follow)</span>${input('name="url" required maxlength="2048" placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=…" data-pm-connect-field="url"', c.url)}</label>
+      <div class="pm-fields"><label class="pm-field"><span>It follows</span>${select('name="linkedTo" data-pm-connect-field="linkedTo"', choices, c.linkedTo, 'Choose later')}</label>
+        <label class="pm-field"><span>Meeting (optional)</span>${input('name="meeting" maxlength="300" placeholder="e.g. Sync with DKT FF, every 2 weeks" data-pm-connect-field="meeting"', c.meeting)}</label></div>
+      <p class="pm-caption">A team for a sync sheet, a project for a follow-up sheet. The agent reads the sheet and proposes what each column means; nothing is saved before your OK in the chat.</p>
+      <div class="pm-row">${btn('Send to the agent', '', 'type="submit"')}${btn('Cancel', 'tertiary', 'data-pm-sheet-connect')}</div></form>`;
+  }
+  function sheetDetailHtml(d) {
+    const live = sheetLive(d.request);
+    const actions = `${btn('Get updates', '', `data-pm-sheet-ask="read"${live ? ' disabled' : ''}`)}${btn('Send my updates', 'secondary', `data-pm-sheet-ask="send"${live ? ' disabled' : ''}`)}${btn(d.meeting ? 'Prepare the meeting' : 'Review with the agent', 'secondary', `data-pm-sheet-ask="meeting"${live ? ' disabled' : ''}`)}${btn('Settings', 'tertiary', 'data-pm-sheet-settings')}<button type="button" class="vp-link vp-link--small" data-pm-external="${esc(d.openUrl)}">Open the sheet ${icon('external-link')}</button>`;
+    const running = live ? `<div class="pm-col-run"><span class="pm-col-pulse" aria-hidden="true"></span><div><b>${esc(REQUEST_TEXT[d.request.kind] || 'With the agent')} · follow it in the chat</b><span class="pm-caption">Sent at ${esc(hhmm(d.request.at))}. This page updates when the agent answers.</span></div>${btn('Dismiss', 'tertiary', 'data-pm-sheet-cancel')}</div>` : '';
+    return `<section class="pm-section pm-sh-detail" aria-label="${esc(d.label)}">
+      <div class="pm-sh-detail-h"><h2>${esc(d.label)}${d.tab ? ` <span class="pm-caption">${esc(d.tab)}</span>` : ''}</h2><div class="pm-row">${actions}</div></div>
+      ${running}
+      ${ui.sheetSettings === d.id ? settingsForm(d) : ''}
+      ${d.pendingPlan ? updatesReview(d) : ''}
+      ${d.sendPlanDetail ? sendReview(d) : ''}
+      ${rowsTable(d)}
+      ${d.history?.length ? `<details class="pm-fold"><summary>History <span class="pm-caption">${d.history.length}</span></summary><div class="pm-fold-body">${d.history.map((entry) => `<div class="pm-line"><span>${esc(entry.text)}</span><span class="pm-caption">${esc(day(entry.at))}</span></div>`).join('')}</div></details>` : ''}
+    </section>`;
+  }
+  function rowItem(row) {
+    if (row.item) return `<span class="pm-sh-item">${kindShape(row.item.kind)}<button type="button" class="vp-link vp-link--small pm-left" data-pm-open="${esc(row.item.ref)}">${esc(row.item.label)}</button></span><span class="pm-caption">${esc(row.item.state === 'closed' ? 'Closed' : row.item.step || 'Not started')}</span>`;
+    if (row.task) return `<span class="pm-sh-item">${icon('check-circle')}<button type="button" class="vp-link vp-link--small pm-left" data-pm-task="${esc(row.task.id)}">${esc(row.task.title)}</button></span><span class="pm-caption">Task · ${esc(row.task.status)}</span>`;
+    return '<span class="pm-caption">—</span>';
+  }
+  const rowSync = (row) => row.missingSince ? sticker('Gone from the tab', 'negative') : row.toSend?.length ? sticker(`${row.toSend.length} to send`, 'warning') : row.late ? sticker('Late', 'negative') : row.done && !row.mine ? sticker('Delivered', 'positive') : sticker('In sync', 'positive');
+  function rowsTable(d) {
+    const rows = d.rows || [];
+    if (!rows.length) return '<p class="pm-quiet">No row followed yet. Get the updates: the rows that are yours or that you wait on are proposed, and become work items once you agree.</p>';
+    const mine = rows.filter((row) => row.mine), theirs = rows.filter((row) => !row.mine);
+    const line = (row) => `<tr><td class="pm-sh-rn">${row.row}</td><td class="pm-sh-said">${esc(row.title)}</td><td>${esc(row.owner || '')}</td><td>${esc(row.theirDate || '')}</td><td>${esc(row.theirStatus || '')}</td><td><div class="pm-line">${rowItem(row)}</div></td><td>${rowSync(row)}</td></tr>`;
+    const group = (title, list) => list.length ? `<tr class="pm-sh-grp"><td colspan="7">${esc(title)} · ${list.length}</td></tr>${list.map(line).join('')}` : '';
+    const card = (row) => `<article class="pm-card"><div class="pm-row"><span class="pm-caption">Row ${row.row}${row.mine ? ' · yours' : ''}</span><span class="pm-push">${rowSync(row)}</span></div><span class="pm-sh-said">${esc(row.title)}</span><div class="pm-line">${rowItem(row)}</div><span class="pm-caption">${esc([row.owner, row.theirDate, row.theirStatus].filter(Boolean).join(' · '))}</span></article>`;
+    return `<div class="pm-wide-wrap"><table class="pm-table pm-wide pm-sh-table"><thead><tr><th>Row</th><th>As written in the sheet</th><th>Owner</th><th>Their date</th><th>Their status</th><th>Work item</th><th>Sync</th></tr></thead><tbody>${group('Yours', mine)}${group('Waiting on them', theirs)}</tbody></table></div>
+      <div class="pm-narrow">${rows.map(card).join('')}</div>
+      <span class="pm-caption">${d.counts.notAboutYou ? `${plural(d.counts.notAboutYou, 'row is', 'rows are')} not about you: kept as context, with no work item. ` : ''}The sheet has no row ids: OneAgent recognises a row by its content, and asks you when one may have been renamed.</span>`;
+  }
+
+  /** The updates read from a sheet, to accept, change or leave for later. */
+  function updatesReview(d) {
+    const plan = d.pendingPlan;
+    if (ui.decisionsPlan !== plan.plan) { ui.decisionsPlan = plan.plan; ui.sheetDecisions = {}; }
+    const dec = (id) => ui.sheetDecisions[id] || (ui.sheetDecisions[id] = {});
+    const changes = plan.changes || [];
+    const on = (change) => dec(change.id).include !== false;
+    const box = (change) => `<input type="checkbox" class="pm-tick-box" data-pm-sheet-include="${esc(change.id)}"${on(change) ? ' checked' : ''} aria-label="Include this update">`;
+    const diff = (fields) => `<div class="pm-sh-diff">${(fields || []).map((field) => `<span class="pm-caption">${esc(field.header)}</span><span><del>${esc(field.from || '—')}</del> → <ins>${esc(field.to || '—')}</ins>${field.yours ? ' <span class="pm-caption">· a column you write</span>' : ''}</span>`).join('')}</div>`;
+    const effects = (change) => (change.effects || []).map((effect) => `<span class="pm-sh-effect${/late|later|Marked/.test(effect) ? ' pm-sh-warn' : ''}">${esc(effect)}</span>`).join('');
+    const item = (change) => change.ref ? `${kindShape(change.kind)}<button type="button" class="vp-link vp-link--small pm-left" data-pm-open="${esc(change.ref)}">${esc(change.label || change.ref)}</button>` : change.label ? `<span>${esc(change.label)}</span>` : '';
+    const card = (change, title, body) => `<div class="pm-sh-change${on(change) ? '' : ' pm-sh-off'}">${box(change)}<div class="pm-sh-change-b"><div class="pm-sh-change-t"><b>${title}</b><span class="pm-caption">${esc(change.type === 'gone' ? `was row ${change.lastRow}` : `row ${change.row}`)}${change.owner ? ` · ${esc(change.owner)}` : ''}</span></div>${body}</div></div>`;
+    const asChoice = (change) => {
+      const choice = dec(change.id).as || change.suggested || 'skip';
+      const options = (change.candidates || []).map((candidate) => [candidate.ref, candidate.label]);
+      const linkPick = choice === 'link' ? (options.length ? select(`data-pm-sheet-link="${esc(change.id)}" aria-label="Existing item"`, options, dec(change.id).link || change.suggestedLink || options[0][0]) : '<span class="pm-caption">No similar item found: choose another way.</span>') : '';
+      const label = ['feature_request', 'commitment', 'dependency', 'task'].includes(choice) ? `<label class="pm-sh-title"><span class="pm-caption">Title</span>${input(`data-pm-sheet-label="${esc(change.id)}" maxlength="300"`, dec(change.id).label ?? change.title ?? '')}</label>` : '';
+      return `<div class="pm-row">${seg('What it becomes', NEW_ROW_AS.filter(([id]) => id !== 'link' || options.length), choice, `data-pm-sheet-as="${esc(change.id)}" data-pm-sheet-asval`)}${linkPick}</div>${label}`;
+    };
+    const fresh = changes.filter((change) => change.type === 'new' && change.suggested !== 'skip');
+    const notMine = changes.filter((change) => change.type === 'new' && change.suggested === 'skip');
+    const changed = changes.filter((change) => change.type === 'changed'), same = changes.filter((change) => change.type === 'same_row'), gone = changes.filter((change) => change.type === 'gone');
+    const section = (title, list, html) => list.length ? `<div class="pm-sh-sec"><p class="pm-group">${esc(title)} · ${list.length}</p>${html}</div>` : '';
+    const included = changes.filter((change) => on(change) && !(change.type === 'new' && (dec(change.id).as || change.suggested) === 'skip')).length;
+    const s = plan.summary;
+    return `<div class="pm-sh-review" aria-label="Updates to review">
+      ${agent(`Read ${plan.rows} rows ${esc(agoText(plan.readAt))} at ${esc(hhmm(plan.readAt))}: ${[s.newForYou ? plural(s.newForYou, 'new row for you', 'new rows for you') : '', s.changed ? `${s.changed} changed` : '', s.sameRow ? plural(s.sameRow, 'row maybe renamed', 'rows maybe renamed') : '', s.gone ? `${s.gone} gone from the tab` : '', `${s.unchanged} unchanged`].filter(Boolean).join(', ')}.${(plan.warnings || []).length ? ` ${esc(plan.warnings.join(' '))}` : ''}`)}
+      ${section('New rows for you', fresh, fresh.map((change) => card(change, esc(change.title), `${change.expected ? `<p class="pm-said">${esc(change.expected)}</p>` : ''}${change.due ? `<span class="pm-caption">Their date ${esc(dueText(change.due))}${change.dueText && change.dueText !== change.due ? ` (from “${esc(change.dueText)}”)` : ''}</span>` : ''}${asChoice(change)}`)).join(''))}
+      ${section('Changed', changed, changed.map((change) => card(change, item(change) || esc(change.title), `${diff(change.fields)}${effects(change)}`)).join(''))}
+      ${section('Same row?', same, same.map((change) => { const yes = dec(change.id).same !== false; return card(change, item(change) || esc(change.title), `${diff(change.fields)}<div class="pm-sh-clues"><span class="pm-caption">Probably the same row, renamed:</span>${(change.clues || []).map((clue) => `<span class="pm-sh-clue${clue.same ? '' : ' pm-sh-clue-no'}">${esc(clue.same ? `same ${clue.header}` : `${clue.header} changed`)}</span>`).join('')}</div><div class="pm-row">${seg('Same row?', [['yes', 'Same subject'], ['no', 'A different subject']], yes ? 'yes' : 'no', `data-pm-sheet-same="${esc(change.id)}" data-pm-sheet-sameval`)}</div>${yes ? '' : asChoice(change)}`); }).join(''))}
+      ${section('Gone from the tab', gone, gone.map((change) => card(change, item(change) || esc(change.title), `<span class="pm-caption">“${esc(change.title)}” is no longer in the tab. It may have been archived in another tab: check the sheet.</span><div class="pm-row">${seg('What to do', [['keep', 'Keep it open'], ['close', 'Close it'], ['unlink', 'Stop following the row']], dec(change.id).gone || 'keep', `data-pm-sheet-gone="${esc(change.id)}" data-pm-sheet-goneval`)}</div>`)).join(''))}
+      ${notMine.length ? `<details class="pm-fold"><summary>Not about you <span class="pm-caption">${notMine.length} new rows, kept as context</span></summary><div class="pm-fold-body">${notMine.map((change) => card(change, esc(change.title), asChoice(change))).join('')}</div></details>` : ''}
+      <div class="pm-row pm-sh-foot">${btn(included ? `Apply ${plural(included, 'update', 'updates')}` : 'Apply', '', 'data-pm-sheet-apply')}${btn('Later', 'tertiary', 'data-pm-sheet-later')}<span class="pm-caption pm-push">Nothing is written to the sheet here. A step, a quarter or a priority never changes from a sheet. What you untick comes back at the next read.</span></div>
+    </div>`;
+  }
+
+  /** The cells the agent would write: check them, settle the conflicts, then send them to the agent. */
+  function sendReview(d) {
+    const plan = d.sendPlanDetail;
+    if (ui.sendPlan !== plan.id) { ui.sendPlan = plan.id; ui.sendChoices = {}; }
+    const choice = sendChoice, valueOf = sendValue;
+    const writes = sendWrites(plan);
+    const cellCard = (cell) => {
+      const c = choice(cell), conflict = cell.conflict;
+      const modes = conflict ? (cell.role === 'comment' ? [['append', 'Add mine below theirs'], ['write', 'Replace theirs'], ['keep', 'Keep theirs']] : [['write', 'Write mine'], ['keep', 'Keep theirs']]) : [];
+      return `<div class="pm-sh-change${c.include && c.mode !== 'keep' ? '' : ' pm-sh-off'}">${conflict ? '<span></span>' : `<input type="checkbox" class="pm-tick-box" data-pm-send-include="${esc(cell.id)}"${c.include ? ' checked' : ''} aria-label="Write this cell">`}
+        <div class="pm-sh-change-b"><div class="pm-sh-change-t"><b>${kindShape(String(cell.ref).split(':')[0])}${esc(cell.label)}</b><span class="pm-caption">${esc(cell.a1)} · ${esc(cell.header)}</span></div>
+        ${conflict ? `<div class="pm-sh-conflict"><b>Changed in the sheet after OneAgent last read it.</b><div class="pm-sh-versions"><div><span class="pm-caption">In the sheet now</span><span>${esc(conflict.now || '—')}</span></div><div><span class="pm-caption">Yours · ${esc(cell.reason)}</span><span>${esc(cell.to)}</span></div></div><div class="pm-row">${seg('Conflict', modes, c.mode, `data-pm-send-mode="${esc(cell.id)}" data-pm-send-modeval`)}</div></div>`
+          : `<div class="pm-sh-diff"><span class="pm-caption">${esc(cell.header)}</span><span><del>${esc(cell.from || '—')}</del> → <ins>${esc(cell.to)}</ins></span></div><span class="pm-caption">${esc(cell.reason)}</span>`}</div></div>`;
+    };
+    const preview = writes.length ? `<div class="pm-wide-wrap"><table class="pm-table pm-sh-preview"><thead><tr><th>Cell</th><th>Now</th><th>Will show</th></tr></thead><tbody>${writes.map((cell) => `<tr><td>${esc(cell.a1)}</td><td>${esc(cell.from || '—')}</td><td class="pm-sh-written">${esc(valueOf(cell)).replace(/\n/g, '<br>')}</td></tr>`).join('')}</tbody></table></div>` : '';
+    return `<div class="pm-sh-review" aria-label="Cells to write">
+      ${agent(plan.cells.length ? `Only your rows and the columns OneAgent writes. ${plural(plan.cells.length, 'cell differs', 'cells differ')} from where your items stand${plan.cells.some((cell) => cell.conflict) ? '; a cell someone changed since the last read waits for your choice' : ''}.` : 'Your rows already say what your items say: nothing to write.')}
+      ${(plan.skipped || []).map((text) => `<p class="pm-caption">${esc(text)}</p>`).join('')}
+      ${plan.cells.map(cellCard).join('')}
+      ${preview}
+      <div class="pm-row pm-sh-foot">${btn(writes.length ? `Write ${plural(writes.length, 'cell', 'cells')}` : 'Nothing to write', '', `data-pm-send-write${writes.length && !sheetLive(d.request) ? '' : ' disabled'}`)}${btn('Discard', 'tertiary', 'data-pm-send-discard')}<span class="pm-caption pm-push">The agent writes them with your Google tool and records them. Nothing is deleted, moved or reformatted.</span></div>
+    </div>`;
+  }
+
+  const sendChoice = (cell) => ui.sendChoices[cell.id] || (ui.sendChoices[cell.id] = { include: !cell.conflict, mode: cell.conflict ? 'keep' : 'write' });
+  const sendValue = (cell) => cell.conflict && cell.role === 'comment' && sendChoice(cell).mode === 'append' ? `${String(cell.from).trimEnd()}\n${cell.to}` : cell.to;
+  const sendWrites = (plan) => (plan?.cells || []).filter((cell) => sendChoice(cell).include && sendChoice(cell).mode !== 'keep');
+  /** The sheet a work item's row belongs to, as the messages to the agent need it. */
+  const sheetOfLink = (link) => sheetOf(link.sheet) || { id: link.sheet, label: link.sheetLabel, tab: link.tab, openUrl: link.url, headerRow: link.headerRow };
+  function applyUpdates() {
+    const d = ui.sheetDetail, plan = d?.pendingPlan;
+    if (!plan) return;
+    const decisions = {};
+    for (const change of plan.changes || []) {
+      const dec = ui.sheetDecisions[change.id] || {}, out = {};
+      if (dec.include === false) out.include = false;
+      if (change.type === 'new' || (change.type === 'same_row' && dec.same === false)) {
+        out.as = dec.as || change.suggested || 'skip';
+        if (out.as === 'link') out.link = dec.link || change.suggestedLink || change.candidates?.[0]?.ref;
+        if (dec.label && dec.label.trim() && dec.label.trim() !== change.title) out.label = dec.label.trim();
+      }
+      if (change.type === 'same_row') out.same = dec.same !== false;
+      if (change.type === 'gone') out.gone = dec.gone || 'keep';
+      decisions[change.id] = out;
+    }
+    void run('sheet-apply', { sheet: d.id, plan: plan.plan, decisions }, (result) => {
+      const applied = (result?.applied || []).length;
+      ui.notice = `${plural(applied, 'update applied', 'updates applied')}${result?.leftForLater ? `, ${result.leftForLater} left for the next read` : ''}.`;
+      ui.sheetDecisions = {};
+      return loadSheets();
+    });
+  }
+  function writeCells() {
+    const d = ui.sheetDetail, plan = d?.sendPlanDetail;
+    if (!plan) return;
+    const cells = sendWrites(plan).map((cell) => ({ id: cell.id, a1: cell.a1, label: cell.label, header: cell.header, from: cell.from, value: sendValue(cell) }));
+    if (cells.length) askSheet('write', d, { plan: plan.id, cells });
+  }
+  function settingsForm(d) {
+    const m = model(), draft = ui.sheetDraft;
+    const linkChoices = m.nodes.filter((node) => SHEET_LINK_KINDS.includes(kindOf(node))).map((node) => [refOf(node), `${(KIND_LABELS[kindOf(node)] || kindOf(node)).replace(/^./, (ch) => ch.toUpperCase())} · ${node.label}`]).sort((a, b) => a[1].localeCompare(b[1]));
+    const products = m.ofKind('product').map((node) => [refOf(node), node.label]);
+    const columns = draft.columns.map((column, at) => `<tr><td class="pm-sh-rn">${esc(columnLetterOf(column.index))}</td><td>${esc(column.header || '')}</td><td>${select(`data-pm-sheet-role="${at}" aria-label="Meaning of ${esc(column.header)}"`, SHEET_ROLES, column.role)}</td>
+      <td>${SHEET_WRITABLE.has(column.role) ? `<label class="pm-row"><input type="checkbox" data-vp-native data-pm-sheet-writable="${at}"${column.writable ? ' checked' : ''}><span class="pm-caption">You, on your rows</span></label>` : '<span class="pm-caption">Them</span>'}</td></tr>`).join('');
+    const steps = [];
+    for (const workflow of workflowList().filter((candidate) => !candidate.retired && (candidate.appliesTo || []).some((kind) => ['commitment', 'feature_request', 'dependency'].includes(kind)))) {
+      for (const node of (workflow.nodes || []).filter((candidate) => candidate.type === 'step')) steps.push([`step:${node.id}`, `${workflow.label} · ${node.label}`]);
+    }
+    const keys = [...new Map([...steps, ['closed:solved', 'Closed · solved'], ['closed:refused', 'Closed · refused or declined']].map((entry) => [entry[0], entry])).values()];
+    const words = keys.map(([key, text]) => `<tr><td>${esc(text)}</td><td>${input(`data-pm-sheet-word="${esc(key)}" maxlength="120" placeholder="Not written" aria-label="Word for ${esc(text)}"`, draft.statusWords[key] || '')}</td></tr>`).join('');
+    return `<form class="pm-card pm-form pm-sh-settings" data-pm-form="sheet-settings"><span class="pm-label">Settings of ${esc(d.label)}</span>
+      <div class="pm-fields"><label class="pm-field"><span>Name</span>${input('name="label" maxlength="200" required', draft.label)}</label>
+        <label class="pm-field"><span>It follows</span>${select('name="linkedTo"', linkChoices, draft.linkedTo, 'Nothing')}</label>
+        <label class="pm-field"><span>New items belong to</span>${select('name="product"', products, draft.product, 'No product')}</label>
+        <label class="pm-field"><span>Meeting (optional)</span>${input('name="meeting" maxlength="300" placeholder="No regular meeting"', draft.meeting)}</label></div>
+      <div class="pm-fields"><label class="pm-field"><span>Tab</span>${input('name="tab" maxlength="120"', draft.tab)}</label>
+        <label class="pm-field"><span>Row of the column titles</span>${input('name="headerRow" type="number" min="1" max="100"', String(draft.headerRow))}</label></div>
+      <p class="pm-group">What each column means</p>
+      <div class="pm-wide-wrap"><table class="pm-table pm-sh-cols"><thead><tr><th>Column</th><th>Header</th><th>Means</th><th>Who writes it</th></tr></thead><tbody>${columns}</tbody></table></div>
+      <div class="pm-fields"><label class="pm-field"><span>A row is yours when its owner says (comma-separated)</span>${input('name="mine" maxlength="1000" placeholder="e.g. OneFF, Valentin"', draft.mine)}</label>
+        <label class="pm-field"><span>You wait on rows whose owner says</span>${input('name="awaited" maxlength="1000" placeholder="e.g. DKT FF"', draft.awaited)}</label></div>
+      <div class="pm-fields"><label class="pm-field"><span>Their words for delivered</span>${input('name="doneWords" maxlength="1000" placeholder="e.g. Livré, Terminé"', draft.doneWords)}</label>
+        <label class="pm-field"><span>Their words for late</span>${input('name="lateWords" maxlength="1000" placeholder="e.g. En retard"', draft.lateWords)}</label></div>
+      <p class="pm-group">What OneAgent writes in the status column of your rows</p>
+      <div class="pm-wide-wrap"><table class="pm-table pm-sh-words"><thead><tr><th>Your step</th><th>Written as</th></tr></thead><tbody>${words}</tbody></table></div>
+      <div class="pm-row">${btn('Save', '', 'type="submit"')}${btn('Cancel', 'tertiary', 'data-pm-sheet-settings')}<span class="pm-push"></span>${ui.sheetDelete === d.id ? `${btn('Disconnect: confirm', 'secondary', 'data-pm-sheet-delete-confirm')}<span class="pm-caption">The work items stay; only the link to the sheet is removed.</span>` : btn('Disconnect this sheet', 'tertiary', 'data-pm-sheet-delete')}</div></form>`;
+  }
+  const columnLetterOf = (index) => { let n = Number(index) + 1, out = ''; while (n > 0) { const r = (n - 1) % 26; out = String.fromCharCode(65 + r) + out; n = Math.floor((n - 1) / 26); } return out; };
+  function openSettings(d) {
+    const s = d.settings || {};
+    ui.sheetDraft = {
+      label: d.label, linkedTo: d.linkedTo?.ref || '', product: d.product?.ref || '', meeting: d.meeting || '', tab: d.tab || '', headerRow: d.headerRow || 1,
+      columns: (s.columns || []).map((column) => ({ ...column })), mine: (s.mine || []).join(', '), awaited: (s.awaited || []).join(', '),
+      doneWords: (s.doneWords || []).join(', '), lateWords: (s.lateWords || []).join(', '), statusWords: { ...(s.statusWords || {}) }
+    };
+    ui.sheetSettings = d.id; ui.sheetDelete = undefined;
+  }
+
+  /** A work item's rows in the shared sheets: what the row says, what is not in it yet, a comment to send. */
+  function sheetSection(p) {
+    const links = p.row?.sheets || [];
+    if (!links.length) return '';
+    return links.map((link) => {
+      const cells = link.cells.map((cell) => {
+        const pending = (link.toSend || []).find((send) => send.header === cell.header);
+        return `<div class="pm-sh-cell${pending ? ' pm-sh-cell-send' : ''}"><div class="pm-sh-cell-h"><span>${esc(cell.header)}</span><span class="pm-sh-who${cell.yours ? ' pm-sh-you' : ''}">${cell.yours ? 'You write' : 'Theirs'}</span></div><span>${esc(cell.value || '—')}</span>${pending ? `<b class="pm-caption">→ ${esc(pending.to.slice(cell.value.length && pending.to.startsWith(cell.value) ? cell.value.length : 0).trim() || pending.to)}</b>` : ''}</div>`;
+      }).join('');
+      const toSend = link.toSend || [];
+      const noteOpen = ui.sheetNote === `${p.ref}|${link.sheet}`;
+      return `<section class="pm-sh-block" aria-label="In the shared sheet">
+        <div class="pm-sh-block-h"><span class="pm-sh-crumb">${icon('file')}<b>${esc(link.sheetLabel)}</b>${link.tab ? `<span class="pm-caption">› ${esc(link.tab)}</span>` : ''}<span class="pm-caption">› row ${link.row}</span></span>
+          <span class="pm-row"><span class="pm-caption">${link.readAt ? `Read ${esc(agoText(link.readAt))}` : ''}</span><button type="button" class="vp-link vp-link--small" data-pm-external="${esc(link.url)}">Open in the sheet ${icon('external-link')}</button></span></div>
+        ${link.missingSince ? `<div class="pm-sh-warn">Gone from the tab since ${esc(day(link.missingSince))}: kept open. Get the updates of the sheet to find it again.</div>` : ''}
+        <div class="pm-sh-cells">${cells}</div>
+        ${link.mine ? '' : `<span class="pm-caption">${icon('lock')} OneAgent only reads this row: it is theirs.</span>`}
+        ${toSend.length ? `<div class="pm-sh-pending"><b>${plural(toSend.length, 'change not in the sheet yet', 'changes not in the sheet yet')}</b>${toSend.map((send) => { const added = send.from && send.to.startsWith(send.from) ? send.to.slice(send.from.length).trim() : ''; return `<span>${esc(send.header)}: ${added ? `add “<b>${esc(added)}</b>”` : `${esc(send.from || '—')} → <b>${esc(send.to)}</b>`} <span class="pm-caption">(${esc(send.reason)})</span></span>`; }).join('')}
+          <div class="pm-row">${btn('Send to the sheet…', '', `data-pm-sheet-send-item="${esc(link.sheet)}"`)}<span class="pm-caption">The agent reads the sheet again and shows the cells; you check them in Shared sheets.</span></div></div>` : ''}
+        ${link.mine && link.commentWritable ? (noteOpen ? `<form class="pm-form" data-pm-form="sheet-note" data-pm-sheet="${esc(link.sheet)}"><label class="pm-field"><span>Comment for the sheet, written at the next send</span><textarea class="vp-textarea" name="note" rows="2" maxlength="2000">${esc(link.note?.text || '')}</textarea></label>
+            <div class="pm-row">${select('name="mode" aria-label="How to write it"', [['append', 'Add it below what is there'], ['replace', 'Replace what is there']], link.note?.mode || 'append')}${btn('Keep it', '', 'type="submit"')}${btn('Cancel', 'tertiary', 'data-pm-sheet-note-close')}</div></form>`
+          : `<div class="pm-row">${link.note ? `<span class="pm-caption">Comment to send: “${esc(link.note.text)}”</span>` : ''}<button type="button" class="vp-link vp-link--small" data-pm-sheet-note="${esc(link.sheet)}">${link.note ? 'Edit the comment' : '+ Comment for the sheet'}</button></div>`) : ''}
+        ${(link.events || []).length ? `<details class="pm-fold"><summary>From the sheet <span class="pm-caption">${link.events.length}</span></summary><div class="pm-fold-body">${[...link.events].reverse().map((event) => `<div class="pm-line"><span>${esc(event.text)}</span><span class="pm-caption">${esc(`${event.kind === 'sent' ? 'Written' : event.kind === 'linked' ? 'Linked' : 'Read'} · ${day(event.at)}`)}</span></div>`).join('')}</div></details>` : ''}
+      </section>`;
+    }).join('');
+  }
+  /** What this item waits on: the dependencies it depends on, with their date and status. */
+  function dependsSection(m, p) {
+    if (p.kind === 'dependency') return '';
+    const deps = unique(p.links.filter((link) => link.out && link.predicate === 'depends_on' && kindOf(link.node) === 'dependency').map((link) => link.node));
+    if (!deps.length) return '';
+    const mine = p.pm.due ? (pmDueDayOf(p.pm.due) || '') : '';
+    return `<section class="pm-wi-sec" aria-label="Waiting on them"><div class="pm-wi-sec-h"><h2>Waiting on them <span class="pm-caption">${deps.length}</span></h2></div>
+      ${deps.map((node) => { const row = rowOf(refOf(node)), pm = pmOf(node), theirs = pmDueDayOf(pm.due) || ''; const late = row?.sheets?.some((link) => link.late) || (mine && theirs && theirs > mine);
+        return `<div class="pm-sh-dep">${kindShape('dependency')}<button type="button" class="vp-link vp-link--small pm-left" data-pm-open="${esc(refOf(node))}">${esc(node.label)}</button>${late ? sticker('Late', 'negative') : pm.state === 'closed' ? sticker('Received', 'positive') : ''}
+          <span class="pm-caption">${esc([(row?.requesters || []).map((who) => who.label).join(', '), pm.due ? `their date ${dueText(pm.due)}` : '', mine && theirs && theirs > mine ? 'after your own deadline' : '', row?.sheets?.[0]?.theirStatus ? `“${row.sheets[0].theirStatus}”` : ''].filter(Boolean).join(' · '))}</span></div>`; }).join('')}</section>`;
+  }
+  const pmDueDayOf = (due) => /^\d{4}-\d{2}-\d{2}$/.test(due || '') ? due : /^\d{4}-Q[1-4]$/.test(due || '') ? `${due.slice(0, 4)}-${({ Q1: '03-31', Q2: '06-30', Q3: '09-30', Q4: '12-31' })[due.slice(5)]}` : '';
+
+
   function screen(m) {
     if (todayMode) return todayScreen(m);
     if (settingsMode || ui.workflowsOpen) return workflowsScreen();
     if (ui.current) return detailScreen(m);
+    if (ui.view === 'sheets') { if (!ui.sheets && !ui.sheetsLoading && !ui.sheetsError) void loadSheets(); return sheetsScreen(m); }
     return { list: listScreen, board: boardScreen, matrix: matrixScreen, roadmap: roadmapScreen, goals: goalsScreen }[ui.view]?.(m) ?? mineScreen(m);
   }
 
@@ -2516,7 +2849,31 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     }
     if (data.pmCollectCancel !== undefined) { void run('collect', { subject: ui.current, clear: true }); return; }
     if (data.pmExternal) { postMessage({ type: 'openExternal', url: data.pmExternal }); return; }
-    if (data.pmTab) { if (ui.editing !== undefined) leaveEditor(); ui.view = data.pmTab; ui.current = undefined; ui.workflowsOpen = false; ui.picker = undefined; ui.prompt = undefined; ui.pop = undefined; ui.error = ''; render(true); return; }
+    // Shared sheets.
+    if (data.pmSheet !== undefined && target.classList.contains('pm-sh-card')) { ui.sheetId = data.pmSheet; ui.sheetSettings = undefined; ui.sheetDraft = undefined; ui.sheetDetail = undefined; render(); void loadSheets(); return; }
+    if (data.pmSheetConnect !== undefined) { ui.connect = ui.connect ? undefined : { url: '', linkedTo: '', meeting: '' }; render(); return; }
+    if (data.pmSheetConnectDone !== undefined) { ui.connectSentAt = undefined; render(); return; }
+    if (data.pmSheetAsk && ui.sheetDetail) { askSheet(data.pmSheetAsk, ui.sheetDetail); return; }
+    if (data.pmSheetCancel !== undefined && ui.sheetId) { void run('sheet-request', { sheet: ui.sheetId, kind: null }, () => loadSheets()); return; }
+    if (data.pmSheetSettings !== undefined) { if (ui.sheetSettings) { ui.sheetSettings = undefined; ui.sheetDraft = undefined; } else if (ui.sheetDetail) openSettings(ui.sheetDetail); ui.dirty = false; render(true); return; }
+    if (data.pmSheetDelete !== undefined) { ui.sheetDelete = ui.sheetId; render(true); return; }
+    if (data.pmSheetDeleteConfirm !== undefined && ui.sheetId) { void run('sheet-delete', { id: ui.sheetId }, () => { ui.sheetSettings = undefined; ui.sheetDraft = undefined; ui.sheetDelete = undefined; ui.sheetId = undefined; ui.sheetDetail = undefined; return loadSheets(); }); return; }
+    if (data.pmSheetAs !== undefined && data.pmSheetAsval) { ui.sheetDecisions[data.pmSheetAs] = { ...(ui.sheetDecisions[data.pmSheetAs] || {}), as: data.pmSheetAsval }; render(); return; }
+    if (data.pmSheetSame !== undefined && data.pmSheetSameval) { ui.sheetDecisions[data.pmSheetSame] = { ...(ui.sheetDecisions[data.pmSheetSame] || {}), same: data.pmSheetSameval === 'yes' }; render(); return; }
+    if (data.pmSheetGone !== undefined && data.pmSheetGoneval) { ui.sheetDecisions[data.pmSheetGone] = { ...(ui.sheetDecisions[data.pmSheetGone] || {}), gone: data.pmSheetGoneval }; render(); return; }
+    if (data.pmSheetApply !== undefined) { applyUpdates(); return; }
+    if (data.pmSheetLater !== undefined && ui.sheetDetail?.pendingPlan) { void run('sheet-discard', { sheet: ui.sheetDetail.id, kind: 'read' }, () => { ui.notice = 'Left for later: the next read of the sheet shows these updates again.'; return loadSheets(); }); return; }
+    if (data.pmSendMode !== undefined && data.pmSendModeval) { const cell = (ui.sheetDetail?.sendPlanDetail?.cells || []).find((candidate) => candidate.id === data.pmSendMode); if (cell) Object.assign(sendChoice(cell), { mode: data.pmSendModeval, include: true }); render(); return; }
+    if (data.pmSendWrite !== undefined) { writeCells(); return; }
+    if (data.pmSendDiscard !== undefined && ui.sheetDetail) { void run('sheet-discard', { sheet: ui.sheetDetail.id, kind: 'send' }, () => loadSheets()); return; }
+    if (data.pmSheetSendItem) {
+      const p = currentItem(), link = (p?.row?.sheets || []).find((candidate) => candidate.sheet === data.pmSheetSendItem);
+      if (p && link) { ui.sheetId = link.sheet; askSheet('send', sheetOfLink(link), { item: p.ref, label: p.node.label }); }
+      return;
+    }
+    if (data.pmSheetNote) { ui.sheetNote = `${ui.current}|${data.pmSheetNote}`; render(); return; }
+    if (data.pmSheetNoteClose !== undefined) { ui.sheetNote = undefined; ui.dirty = false; render(true); return; }
+    if (data.pmTab) { if (ui.editing !== undefined) leaveEditor(); ui.view = data.pmTab; ui.current = undefined; ui.workflowsOpen = false; ui.picker = undefined; ui.prompt = undefined; ui.pop = undefined; ui.error = ''; render(true); if (data.pmTab === 'sheets' && ui.sheets) void loadSheets(); return; }
     if (data.pmFopen !== undefined) { ui.filterOpen = !ui.filterOpen; root.querySelector('[data-pm-fpop]')?.toggleAttribute('hidden', !ui.filterOpen); target.setAttribute('aria-expanded', String(ui.filterOpen)); return; }
     if (data.pmFclear !== undefined) { ui.filters = { type: [], product: [], level: [] }; render(); return; }
     if (data.pmFremove) { const at = data.pmFremove.indexOf('|'), group = data.pmFremove.slice(0, at), value = data.pmFremove.slice(at + 1); if (ui.filters[group]) ui.filters[group] = ui.filters[group].filter((chosen) => chosen !== value); render(); return; }
@@ -2645,6 +3002,19 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (!root.contains(control)) return;
     const data = control.dataset;
     if (editorInput(control, true)) return;
+    if (data.pmSheetInclude) { ui.sheetDecisions[data.pmSheetInclude] = { ...(ui.sheetDecisions[data.pmSheetInclude] || {}), include: control.checked }; render(); return; }
+    if (data.pmSheetLink) { ui.sheetDecisions[data.pmSheetLink] = { ...(ui.sheetDecisions[data.pmSheetLink] || {}), link: control.value }; return; }
+    if (data.pmSendInclude) { const cell = (ui.sheetDetail?.sendPlanDetail?.cells || []).find((candidate) => candidate.id === data.pmSendInclude); if (cell) sendChoice(cell).include = control.checked; render(); return; }
+    if ((data.pmSheetRole !== undefined || data.pmSheetWritable !== undefined) && ui.sheetDraft) {
+      // Keep what was typed in the form, then redraw it with the column's new meaning.
+      const form = control.closest('form');
+      if (form) for (const [key, value] of new win.FormData(form).entries()) if (key in ui.sheetDraft && typeof ui.sheetDraft[key] !== 'object') ui.sheetDraft[key] = value;
+      const column = ui.sheetDraft.columns[Number(data.pmSheetRole ?? data.pmSheetWritable)];
+      if (column && data.pmSheetRole !== undefined) { column.role = control.value; if (!SHEET_WRITABLE.has(column.role)) delete column.writable; }
+      if (column && data.pmSheetWritable !== undefined) { if (control.checked) column.writable = true; else delete column.writable; }
+      ui.dirty = false; render(true);
+      return;
+    }
     if (data.pmCollectDate !== undefined && ui.collect) { if (/^\d{4}-\d{2}-\d{2}$/.test(control.value)) { ui.collect.date = control.value; ui.collect.text = undefined; } render(); return; }
     if (data.pmCreateKind !== undefined) {
       // Changing the type redraws the form: keep what was already typed.
@@ -2699,6 +3069,32 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     event.preventDefault();
     const values = Object.fromEntries(new win.FormData(form).entries());
     const kind = form.dataset.pmForm;
+    if (kind === 'sheet-connect') {
+      const url = String(values.url || '').trim();
+      if (!/^https:\/\/docs\.google\.com\/spreadsheets\/d\//.test(url)) { ui.error = 'Paste the link of a Google Sheet (https://docs.google.com/spreadsheets/d/…).'; ui.dirty = false; render(true); return; }
+      const connect = { url, linkedTo: String(values.linkedTo || ''), meeting: String(values.meeting || '') };
+      void run('sheet-ask', { kind: 'connect', text: connectMessage(connect) }, (payload) => {
+        if (payload?.sent) { ui.connect = undefined; ui.connectSentAt = Date.now(); ui.notice = 'Sent to the chat: the agent reads the sheet and proposes what each column means.'; scheduleSheetsPoll(); }
+        else { ui.prompt = { input: { free: true }, place: 'sheets', text: String(payload?.prompt || connectMessage(connect)) }; ui.error = 'The chat could not be opened: copy the message and paste it in the chat.'; }
+      });
+      return;
+    }
+    if (kind === 'sheet-settings' && ui.sheetDraft && ui.sheetId) {
+      const draft = ui.sheetDraft, listOf = (text) => String(text || '').split(',').map((part) => part.trim()).filter(Boolean);
+      const words = Object.fromEntries(Object.entries(draft.statusWords || {}).map(([key, word]) => [key, String(word || '').trim()]).filter(([, word]) => word));
+      const definition = {
+        id: ui.sheetId, label: String(values.label || '').trim() || draft.label, tab: String(values.tab || '').trim(), headerRow: Number(values.headerRow) || 1,
+        linkedTo: values.linkedTo || null, product: values.product || null, meeting: String(values.meeting || '').trim(),
+        columns: draft.columns.map((column) => ({ index: column.index, header: column.header, role: column.role, ...(column.writable ? { writable: true } : {}) })),
+        mine: listOf(values.mine), awaited: listOf(values.awaited), doneWords: listOf(values.doneWords), lateWords: listOf(values.lateWords), statusWords: words
+      };
+      void run('sheet-save', { definition }, () => { ui.sheetSettings = undefined; ui.sheetDraft = undefined; ui.notice = 'Settings saved.'; return loadSheets(); });
+      return;
+    }
+    if (kind === 'sheet-note') {
+      void run('sheet-row', { item: ui.current, sheet: form.dataset.pmSheet, note: String(values.note || ''), noteMode: values.mode === 'replace' ? 'replace' : 'append' }, () => { ui.sheetNote = undefined; });
+      return;
+    }
     if (kind === 'capacity') {
       const points = String(values.points || '').trim();
       void run('capacity', { quarter: form.dataset.pmQuarter, points: points ? Number(points) : null }, () => { ui.rmCapEdit = undefined; });
@@ -2752,6 +3148,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       return;
     }
     if (control.matches('[data-pm-collect-text]') && ui.collect) { ui.collect.text = control.value; return; }
+    if (control.matches('[data-pm-sheet-word]') && ui.sheetDraft) { ui.sheetDraft.statusWords[control.dataset.pmSheetWord] = control.value; ui.dirty = true; return; }
+    if (control.matches('[data-pm-sheet-label]')) { ui.sheetDecisions[control.dataset.pmSheetLabel] = { ...(ui.sheetDecisions[control.dataset.pmSheetLabel] || {}), label: control.value }; return; }
+    if (control.matches('[data-pm-connect-field]') && ui.connect) { ui.connect[control.dataset.pmConnectField] = control.value; ui.dirty = true; return; }
     if (editorInput(control, false)) return;
     if (control.closest('form')) ui.dirty = true;
   }

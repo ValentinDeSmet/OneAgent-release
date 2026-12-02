@@ -1290,7 +1290,7 @@ async function useFixtureConfig(cli) {
 }
 
 // `initiative` remains readable for legacy workspaces, but new work is always a project.
-const ENTITY_KINDS = ["oneagent", "domain", "subdomain", "team", "product", "repository", "project", "discovery", "feature", "feature_request", "problem", "bug", "commitment", "practice", "mission", "insight", "person"];
+const ENTITY_KINDS = ["oneagent", "domain", "subdomain", "team", "product", "repository", "project", "discovery", "feature", "feature_request", "problem", "bug", "commitment", "dependency", "practice", "mission", "insight", "person"];
 const ORG_ENTITY_KINDS = new Set(["domain", "subdomain", "team"]);
 const OUTCOME_ENTITY_KINDS = new Set(["okr", "kpi"]);
 const ENTITY_STATUSES = ["active", "inactive", "candidate", "archived"];
@@ -2506,8 +2506,12 @@ async function handleCockpitMessage(cli, webview, message) {
           await webview.postMessage({ type: "productResult", requestId: message.requestId, payload: await sendCollectToAgent(cli, message.input || {}) });
           return;
         }
+        if (message.operation === "sheet-ask") {
+          await webview.postMessage({ type: "productResult", requestId: message.requestId, payload: await sendSheetRequestToAgent(cli, message.input || {}) });
+          return;
+        }
         const payload = await product.runProductOperation(cli, message.operation, message.input || {});
-        if (!["workflows", "work"].includes(message.operation)) await confirmEditorWrite();
+        if (!product.productOperationReadsOnly(message.operation)) await confirmEditorWrite();
         await webview.postMessage({ type: "productResult", requestId: message.requestId, payload });
         if (product.productOperationChangesGraph(message.operation)) {
           try { await postCockpitState(cli, webview, { page: "product" }); }
@@ -4847,10 +4851,37 @@ async function sendCollectToAgent(cli, input) {
   return { sent, prompt: sent ? undefined : text };
 }
 
+/**
+ * Shared sheets: ask the chat agent to read a sheet, prepare or write the cells,
+ * prepare a meeting or connect a new sheet. The sheet shows the request as under
+ * way until the agent answers; if the chat cannot be reached, the request is
+ * cleared and the message comes back to be copied.
+ */
+async function sendSheetRequestToAgent(cli, input) {
+  const kind = String(input.kind || "");
+  if (!["read", "send", "meeting", "connect"].includes(kind)) throw new Error("Unknown request for a shared sheet.");
+  const text = String(input.text || "").trim().slice(0, 12000);
+  if (!text) throw new Error("Write what the agent should do with the sheet.");
+  const sheet = input.sheet === undefined || input.sheet === null ? undefined : String(input.sheet);
+  if (sheet !== undefined && !/^[a-z0-9][a-z0-9-]{0,63}$/.test(sheet)) throw new Error("Invalid shared sheet.");
+  if (sheet) await cli.run(["sheets", "request", "--stdin", "--json"], { input: JSON.stringify({ sheet, kind }), logOutput: false });
+  let sent = false;
+  try {
+    if (typeof vscode.oneagentAskAgent === "function") { await vscode.oneagentAskAgent(text); sent = true; }
+    else { await vscode.commands.executeCommand("workbench.action.chat.open", { query: text }); sent = true; }
+  } catch { sent = false; }
+  if (!sent && sheet) await cli.run(["sheets", "request", "--stdin", "--json"], { input: JSON.stringify({ sheet, kind: null }), logOutput: false }).catch(() => {});
+  return { sent, prompt: sent ? undefined : text };
+}
+
 async function askAgentToPrepareStep(cli, input) {
   const REF = /^[a-z][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9._-]*$/;
   let prompt;
-  if (input.plan === true) {
+  if (input.free === true) {
+    // A message the page already wrote (for example for a shared sheet), sent as the user edited it.
+    prompt = String(input.text || "").trim().slice(0, 12000);
+    if (!prompt) throw new Error("Write the message to the agent.");
+  } else if (input.plan === true) {
     // Today: plan the day.
     prompt = "Plan my day in OneAgent. Read what waits on me (oneagent_list_work), the work items planned this quarter with their priority, my tasks due this week and what arrived since my last working day. " +
       "Give me the three things to do first, each with why now and the first action, then what can wait until tomorrow. Do not change anything.";

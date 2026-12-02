@@ -11,6 +11,7 @@ import {
   pmDueKind,
   pmQuarterFromHorizon,
   pmQuarterOf,
+  pmSourceUrl,
   pmFirstNode,
   pmWorkflowFits,
   pmWorkflowId,
@@ -29,7 +30,7 @@ import { listPriorities } from "../../tasks/src/priorities.ts";
  * Product workflows and work items. Workflow templates are stored in ui_state,
  * so they live in the memory database and follow its backups; built-ins are
  * code and editing one stores an override that "reset" removes. A work item is
- * a problem, a request, a bug or a commitment: it follows one workflow, sits at
+ * a problem, a request, a bug, a commitment or a dependency: it follows one workflow, sits at
  * one step and, once planned, has a quarter and a priority level (and an order
  * its order inside it).
  */
@@ -38,7 +39,7 @@ export const WORK_ITEM_PROPOSAL_TYPE = "work_item_proposal";
 const EVIDENCE_KINDS = new Set(["insight", "feature_request", "bug", "decision", "question", "risk", "concept"]);
 const SOLUTION_KINDS = new Set(["feature", "project", "initiative"]);
 const REQUESTER_RELATIONS = new Set(["requested_by", "reported_by"]);
-const KIND_LABELS: Record<PmWorkItemKind, string> = { problem: "Problem", feature_request: "Request", bug: "Bug", commitment: "Commitment" };
+const KIND_LABELS: Record<PmWorkItemKind, string> = { problem: "Problem", feature_request: "Request", bug: "Bug", commitment: "Commitment", dependency: "Dependency" };
 
 interface Store { version: 1; items: PmWorkflow[] }
 
@@ -187,7 +188,9 @@ export function pmWorkSnapshot(db: WorkMemoryDatabase, item: EntityRecord): PmPr
   const discoveries = new Map<string, { phase?: string; outcome?: string; hypotheses?: number }>();
   const problems = new Map<string, { state?: string }>();
   for (const link of neighbours(db, item)) {
-    if (REQUESTER_RELATIONS.has(link.relation) && (link.kind === "person" || link.kind === "team")) requesters.add(link.ref);
+    // Who asked, reported or, for a dependency, owes it (owned_by): the person or team on the other side.
+    const who = REQUESTER_RELATIONS.has(link.relation) || (item.kind === "dependency" && link.relation === "owned_by" && link.outgoing);
+    if (who && (link.kind === "person" || link.kind === "team")) requesters.add(link.ref);
     else if (link.kind === "discovery" && !discoveries.has(link.ref)) {
       const discovery = db.getEntity("discovery", link.id)?.metadata?.discovery as { phase?: string; outcome?: string; hypotheses?: unknown[] } | undefined;
       discoveries.set(link.ref, { phase: discovery?.phase ?? "framing", ...(discovery?.outcome ? { outcome: discovery.outcome } : {}), hypotheses: Array.isArray(discovery?.hypotheses) ? discovery.hypotheses.length : 0 });
@@ -315,16 +318,17 @@ function applyPmWorkflowRules(db: WorkMemoryDatabase, previous: Partial<PmMetada
 export function assertPmFieldsForKind(kind: string, change: Record<string, unknown>): void {
   const given = Object.keys(change).filter((key) => change[key] !== null && change[key] !== undefined && change[key] !== "");
   // Every work item carries its expected outcome: what it will change, and how it is measured.
-  const workOnly = ["state", "closure", "workflow", "step", "due", "rank", "value", "effort", "tracked", "quarter", "level", "start", "end", "ticks", "tick", "untick", "outcome", "stateSince"];
+  const workOnly = ["state", "closure", "workflow", "step", "due", "rank", "value", "effort", "tracked", "quarter", "level", "start", "end", "ticks", "tick", "untick", "outcome", "stateSince", "source"];
   const allowed: Record<string, string[]> = {
     problem: workOnly,
     feature_request: [...workOnly, "answer", "route"],
     bug: [...workOnly, "severity"],
-    commitment: workOnly
+    commitment: workOnly,
+    dependency: workOnly
   };
   const misplaced = given.filter((key) => !["why", "horizon"].includes(key) && !(allowed[kind] ?? []).includes(key));
   if (!misplaced.length) return;
-  if (!isPmWorkItemKind(kind)) throw new Error(`Only a work item (problem, request, bug or commitment) carries ${misplaced.join(", ")}; give other subjects a why or a horizon.`);
+  if (!isPmWorkItemKind(kind)) throw new Error(`Only a work item (problem, request, bug, commitment or dependency) carries ${misplaced.join(", ")}; give other subjects a why or a horizon.`);
   throw new Error(`A ${KIND_LABELS[kind]?.toLowerCase() ?? kind} does not carry ${misplaced.join(", ")}.`);
 }
 
@@ -410,7 +414,14 @@ const today = () => {
 };
 const days = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
 
-export interface WorkListOptions { waitingOnMe?: boolean; kind?: string; includeClosed?: boolean; today?: string }
+export interface WorkListOptions {
+  waitingOnMe?: boolean;
+  kind?: string;
+  includeClosed?: boolean;
+  today?: string;
+  /** More about an item from elsewhere (its shared sheet rows): fields to add and reasons it waits on the user. */
+  extras?: (item: EntityRecord) => { fields?: Record<string, unknown>; reasons?: string[] } | undefined;
+}
 
 /**
  * The read model of the Product space: every work item with its step, who acts
@@ -420,7 +431,7 @@ export interface WorkListOptions { waitingOnMe?: boolean; kind?: string; include
  */
 export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) {
   const day = options.today ?? today();
-  if (options.kind && !isPmWorkItemKind(options.kind)) throw new Error(`Unknown work item kind: ${options.kind}. Use problem, feature_request, bug or commitment.`);
+  if (options.kind && !isPmWorkItemKind(options.kind)) throw new Error(`Unknown work item kind: ${options.kind}. Use problem, feature_request, bug, commitment or dependency.`);
   const workflows = new Map(listPmWorkflows(db).map((workflow) => [workflow.id, workflow]));
   const entities = new Map(db.listEntities().map((entity) => [refOf(entity), entity]));
   const tasks = db.listTasks().filter((task) => task.assignee === "me" && task.status !== "done" && task.status !== "archived" && !task.archivedAt);
@@ -473,6 +484,8 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
         else if (dueSoon) reasons.push(daysLeft === 0 ? "Due today" : `Due in ${daysLeft} day(s)`);
       }
       const ownTasks = (tasksOf.get(refOf(item)) ?? []).map(taskView);
+      const extra = options.extras?.(item);
+      if (!closed && !triage) reasons.push(...(extra?.reasons ?? []));
       return {
         ref: refOf(item),
         kind: item.kind,
@@ -495,6 +508,8 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
         ...(pm.effort ? { effort: pm.effort } : {}),
         ...(pm.outcome?.label ? { goal: pm.outcome.label } : {}),
         ...(pm.outcome?.measureAt ? { measureAt: pm.outcome.measureAt } : {}),
+        ...(pm.source ? { source: pm.source } : {}),
+        ...(extra?.fields ?? {}),
         overdue,
         dueSoon,
         plannedAfterDue,
@@ -632,6 +647,8 @@ export interface WorkItemProposalInput {
   requester?: string;
   requesterText?: string;
   product?: string;
+  /** Where it comes from: an https link such as the row of a shared sheet. */
+  source?: string;
   /** Entities that inform the item: insights, requests, captures' entities. */
   evidence?: string[];
   /** Other links from the item: {type, target}. */
@@ -646,8 +663,8 @@ export interface WorkItemProposalInput {
   existing?: string;
 }
 
-const PROPOSAL_FIELDS = ["kind", "label", "description", "verbatim", "why", "workflow", "step", "horizon", "quarter", "level", "rank", "due", "severity", "requester", "requesterText", "product", "evidence", "relations", "reason", "captureId", "sourceTaskId", "taskIds", "existing"];
-const RELATION_TYPES = new Set(["informs", "addresses", "requested_by", "reported_by", "scoped_to", "related_to", "contributes_to", "impacts", "depends_on", "blocks", "supports"]);
+const PROPOSAL_FIELDS = ["kind", "label", "description", "verbatim", "why", "workflow", "step", "horizon", "quarter", "level", "rank", "due", "severity", "requester", "requesterText", "product", "source", "evidence", "relations", "reason", "captureId", "sourceTaskId", "taskIds", "existing"];
+const RELATION_TYPES = new Set(["informs", "addresses", "requested_by", "reported_by", "owned_by", "scoped_to", "related_to", "contributes_to", "impacts", "depends_on", "blocks", "supports"]);
 
 function checkRef(db: WorkMemoryDatabase, value: unknown, field: string, kinds?: string[]): string {
   const text = String(value ?? "").trim();
@@ -671,7 +688,7 @@ export function normalizeWorkItemProposal(db: WorkMemoryDatabase, raw: unknown):
     if (input.kind !== undefined && input.kind !== existingKind) throw new Error(`The existing item is a ${existingKind}: change its type first.`);
   }
   const kind = String(existingEntity?.kind ?? input.kind ?? "");
-  if (!isPmWorkItemKind(kind)) throw new Error("kind must be problem, feature_request, bug or commitment.");
+  if (!isPmWorkItemKind(kind)) throw new Error("kind must be problem, feature_request, bug, commitment or dependency.");
   const label = String(input.label ?? existingEntity?.label ?? "").trim();
   if (!label || label.length > 300) throw new Error("A work item needs a title of at most 300 characters.");
   const text = (value: unknown, field: string, max = 4000) => {
@@ -720,6 +737,7 @@ export function normalizeWorkItemProposal(db: WorkMemoryDatabase, raw: unknown):
     ...(input.requester ? { requester: checkRef(db, input.requester, "requester", ["person", "team"]) } : {}),
     ...(text(input.requesterText, "requesterText", 300) ? { requesterText: text(input.requesterText, "requesterText", 300) } : {}),
     ...(input.product ? { product: checkRef(db, input.product, "product") } : {}),
+    ...(pmSourceUrl(input.source) ? { source: pmSourceUrl(input.source) } : {}),
     evidence: list(input.evidence, "evidence").map((ref) => checkRef(db, ref, "evidence")),
     relations,
     ...(text(input.reason, "reason", 2000) ? { reason: text(input.reason, "reason", 2000) } : {}),
@@ -789,7 +807,7 @@ export function createWorkItem(db: WorkMemoryDatabase, raw: unknown) {
     const id = uniqueEntityId(db, proposal.kind, proposal.label);
     const description = [proposal.description, proposal.verbatim && !proposal.description?.includes(proposal.verbatim) ? `As said: “${proposal.verbatim}”` : "", proposal.requesterText && !proposal.requester ? `Asked by: ${proposal.requesterText}` : ""].filter(Boolean).join("\n\n");
     const fields = applyPmWorkflowChange(db, {}, { workflow: proposal.workflow, ...(proposal.step ? { step: proposal.step } : {}) }, proposal.kind);
-    for (const key of ["why", "quarter", "level", "rank", "due", "severity"] as const) if (proposal[key] !== undefined) fields[key] = proposal[key];
+    for (const key of ["why", "quarter", "level", "rank", "due", "severity", "source"] as const) if (proposal[key] !== undefined) fields[key] = proposal[key];
     const entity = db.upsertEntity({
       id, kind: proposal.kind, label: proposal.label, status: "active",
       ...(description ? { description: description.slice(0, 4000) } : {}),
@@ -801,7 +819,7 @@ export function createWorkItem(db: WorkMemoryDatabase, raw: unknown) {
       if (sourceRef === targetRef) return;
       db.upsertEntityRelation({ sourceKind, sourceId: source.join(":"), targetKind, targetId: target.join(":"), relationType: type });
     };
-    if (proposal.requester) link(ref, proposal.requester, proposal.kind === "bug" ? "reported_by" : "requested_by");
+    if (proposal.requester) link(ref, proposal.requester, proposal.kind === "bug" ? "reported_by" : proposal.kind === "dependency" ? "owned_by" : "requested_by");
     if (proposal.product) link(ref, proposal.product, "scoped_to");
     for (const evidence of proposal.evidence ?? []) link(evidence, ref, "informs");
     for (const relation of proposal.relations ?? []) link(ref, relation.target, relation.type);
@@ -820,7 +838,7 @@ export function createWorkItem(db: WorkMemoryDatabase, raw: unknown) {
 /** Attaches one of the user's tasks to a work item, keeping the task's other links. */
 export function attachTaskToWorkItem(db: WorkMemoryDatabase, taskId: string, ref: string) {
   const [kind, ...rest] = String(ref || "").split(":"), id = rest.join(":");
-  if (!isPmWorkItemKind(kind) || !id) throw new Error("Give a work item: problem, feature_request, bug or commitment, as kind:id.");
+  if (!isPmWorkItemKind(kind) || !id) throw new Error("Give a work item: problem, feature_request, bug, commitment or dependency, as kind:id.");
   if (!db.getEntity(kind, id)) throw new Error(`Entity does not exist: ${ref}`);
   const task = db.getTask(String(taskId || ""));
   if (!task) throw new Error(`Task not found: ${taskId}`);
@@ -850,10 +868,10 @@ function takeOnWorkItem(db: WorkMemoryDatabase, proposal: WorkItemProposalInput)
     if (pm.tracked === false) change.tracked = null;
     if (!pm.quarter && !pm.horizon && proposal.quarter) Object.assign(change, { quarter: proposal.quarter, ...(proposal.rank !== undefined ? { rank: proposal.rank } : {}) });
     if (!pm.level && proposal.level) change.level = proposal.level;
-    for (const key of ["due", "why", "severity"] as const) if (!pm[key] && proposal[key]) change[key] = proposal[key];
+    for (const key of ["due", "why", "severity", "source"] as const) if (!pm[key] && proposal[key]) change[key] = proposal[key];
     const updated = Object.keys(change).length ? updateWorkItemFields(db, entity, change) : entity;
     const ref = refOf(updated);
-    if (proposal.requester && !snapshot.requesterRefs.length) linkRefs(db, ref, proposal.requester, kind === "bug" ? "reported_by" : "requested_by");
+    if (proposal.requester && !snapshot.requesterRefs.length) linkRefs(db, ref, proposal.requester, kind === "bug" ? "reported_by" : kind === "dependency" ? "owned_by" : "requested_by");
     if (proposal.product && !snapshot.productRefs.length) linkRefs(db, ref, proposal.product, "scoped_to");
     for (const evidence of proposal.evidence ?? []) linkRefs(db, evidence, ref, "informs");
     for (const relation of proposal.relations ?? []) linkRefs(db, ref, relation.target, relation.type);
@@ -891,6 +909,27 @@ export function acceptWorkItemProposal(db: WorkMemoryDatabase, item: InboxItem, 
   db.updateInboxPayload(item.id, { ...item.payload, accepted: { item: created.item, at: new Date().toISOString(), ...(Object.keys(overrides).length ? { overrides } : {}) } });
   db.updateInboxStatus(item.id, "accepted");
   return { itemId: item.id, status: "accepted", created: created.item };
+}
+
+/**
+ * Work items moved from Priorities before they had a source field kept the
+ * origin as a "Source: https://…" paragraph of their description. Move it into
+ * the structured field (once: an item that has a source is left alone).
+ */
+export function recoverWorkItemSources(db: WorkMemoryDatabase): { recovered: string[] } {
+  const recovered: string[] = [];
+  for (const item of workItems(db)) {
+    if (pmOf(item).source || !item.description) continue;
+    const paragraphs = item.description.split(/\n{2,}/);
+    const index = paragraphs.findIndex((paragraph) => /^Source: https:\/\/\S+$/.test(paragraph.trim()));
+    if (index < 0) continue;
+    let source: string | undefined;
+    try { source = pmSourceUrl(paragraphs[index].trim().slice("Source: ".length)); } catch { continue; }
+    const description = paragraphs.filter((_, at) => at !== index).join("\n\n").trim();
+    db.upsertEntity({ id: item.id, kind: item.kind, description, metadata: mergePmMetadata(item.metadata, { source }) ?? null });
+    recovered.push(refOf(item));
+  }
+  return { recovered };
 }
 
 const PRIORITY_TO_LEVEL: Record<string, string> = { critical: "p1", high: "p2", medium: "p3", low: "p4" };
@@ -934,7 +973,9 @@ export function migratePriorities(db: WorkMemoryDatabase, options: { dryRun?: bo
     };
     const due = row.deadlineKind === "exact" && row.deadline ? String(row.deadline).slice(0, 10)
       : row.deadlineKind === "approximate" && row.deadlineQuarter && row.deadlineYear ? `${row.deadlineYear}-${row.deadlineQuarter}` : undefined;
-    const description = [row.body, row.url ? `Link: ${row.url}` : "", row.sourceUrl ? `Source: ${row.sourceUrl}` : "", row.nextAction ? `Next action: ${row.nextAction}` : ""].filter(Boolean).join("\n\n");
+    const description = [row.body, row.url ? `Link: ${row.url}` : "", row.nextAction ? `Next action: ${row.nextAction}` : ""].filter(Boolean).join("\n\n");
+    let source: string | undefined;
+    try { source = pmSourceUrl(row.sourceUrl); } catch { source = undefined; }
     const relations = [
       ...(targetEntity && !existing && targetKind !== "product" ? [{ type: kind === "commitment" && ["project", "initiative"].includes(targetKind) ? "contributes_to" : "related_to", target }] : []),
       ...related.filter((ref) => ref !== target && db.getEntity(ref.split(":")[0], ref.split(":").slice(1).join(":"))).map((ref) => ({ type: "related_to", target: ref }))
@@ -944,6 +985,7 @@ export function migratePriorities(db: WorkMemoryDatabase, options: { dryRun?: bo
       label: existing ? existing.label : String(row.title).slice(0, 300),
       ...(existing ? { existing: refOf(existing) } : {}),
       ...(description && !existing ? { description: description.slice(0, 4000) } : {}),
+      ...(source && !(existing && pmOf(existing).source) ? { source } : {}),
       workflow,
       ...(stepFor[row.workType] && !(existing && pmOf(existing).workflow) ? { step: stepFor[row.workType] } : {}),
       level,

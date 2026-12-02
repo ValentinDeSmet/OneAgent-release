@@ -10,7 +10,7 @@
  */
 function createGraphContainment() {
   const ORG = new Set(["domain", "subdomain", "team"]);
-  const SUBJECTS = ["problem", "feature_request", "bug", "commitment"];
+  const SUBJECTS = ["problem", "feature_request", "bug", "commitment", "dependency"];
   // Kinds that stay at the top level when nothing holds them; the others wait in "To sort".
   const TOP_KINDS = new Set(["domain", "subdomain", "team", "product", "project", "initiative", "mission", "okr", "kpi", "practice", "oneagent", "repository", "group"]);
   const TO_SORT = "containment:to-sort";
@@ -19,7 +19,7 @@ function createGraphContainment() {
   const PARENT_KINDS = {
     subdomain: ["domain"], team: ["domain", "subdomain"], product: ["domain", "subdomain", "team"], person: ["team"],
     feature: ["product"], repository: ["product"], project: ["domain", "subdomain", "team", "product"], initiative: ["domain", "subdomain", "product"],
-    problem: ["product"], feature_request: ["product"], bug: ["product"], commitment: ["product", "project"],
+    problem: ["product"], feature_request: ["product"], bug: ["product"], commitment: ["product", "project"], dependency: ["product", "project"],
     discovery: SUBJECTS, insight: SUBJECTS.concat(["discovery", "product", "feature"]), okr: ["mission"], kpi: ["okr"]
   };
 
@@ -30,7 +30,7 @@ function createGraphContainment() {
   const RANK = {
     domain: 1, subdomain: 2, team: 3, person: 3.5, oneagent: 3.5, group: 0,
     mission: 4, product: 4, repository: 5, project: 4, initiative: 4, practice: 4.5, okr: 5, kpi: 5.5,
-    feature: 6, problem: 7, feature_request: 7, bug: 7, commitment: 7, discovery: 8, insight: 9
+    feature: 6, problem: 7, feature_request: 7, bug: 7, commitment: 7, dependency: 7, discovery: 8, insight: 9
   };
   const rank = (type) => (type in RANK ? RANK[type] : 10);
 

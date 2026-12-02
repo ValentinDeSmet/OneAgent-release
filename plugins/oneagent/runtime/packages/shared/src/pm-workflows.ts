@@ -158,7 +158,8 @@ export const PM_DEFAULT_WORKFLOWS: Record<PmWorkItemKind, string> = {
   problem: "full",
   feature_request: "request",
   bug: "bug",
-  commitment: "commitment"
+  commitment: "commitment",
+  dependency: "dependency"
 };
 
 const check = (id: PmCheck): PmCriterion => ({ label: PM_CHECK_LABELS[id], check: id });
@@ -332,6 +333,27 @@ export const BUILT_IN_PM_WORKFLOWS: readonly PmWorkflow[] = [
     ],
     edges: edges([["start", "next", "understand"], ["understand", "next", "assess"], ["assess", "next", "agree"], ["agree", "yes", "commit"], ["agree", "renegotiate", "negotiate"], ["agree", "decline", "declined"],
       ["negotiate", "next", "assess"], ["commit", "next", "deliver"], ["deliver", "next", "handover"], ["handover", "next", "done"]])
+  },
+  {
+    id: "dependency",
+    label: "Dependency",
+    description: "What another team or person owes you: agree on what and when, follow it while you wait, check what you received.",
+    whenToUse: "You wait on another team or person: your work depends on what they deliver.",
+    appliesTo: ["dependency"],
+    nodes: [
+      start(0, 120, "You need something from another team"),
+      step("agree", 260, 100, "Agree what and when", "you", "qualifying", [{ label: "Who owes it is linked", check: "requester_linked" }, check("due_set"), judged("What you need is written")],
+        "Write what you need, who delivers it and the date they gave.",
+        "Gather what was agreed, the date and the people; link who owes it (owned_by) and what of yours depends on it (depends_on)."),
+      step("waiting", 530, 100, "Waiting on them", "wait", "delivery", [judged("They delivered")],
+        "They act. Follow their date and status; raise it when it slips or blocks your own work.",
+        "Report their status and date from the shared sheet or the last meetings. When it is late or blocks one of your deadlines, say so and propose to raise it at the next meeting or to draft a message the user sends."),
+      step("check", 800, 100, "Check what you received", "you", "measuring", [judged("What you received works for you")],
+        "Check that what they delivered works for you."),
+      decision("works", 1070, 80, "Does it work for you?", "measuring", [["yes", "Yes"], ["no", "No: back to them"]], "Close it, or send it back to them."),
+      end("received", 1350, 90, "Received", "solved")
+    ],
+    edges: edges([["start", "next", "agree"], ["agree", "next", "waiting"], ["waiting", "next", "check"], ["check", "next", "works"], ["works", "yes", "received"], ["works", "no", "waiting"]])
   }
 ];
 
@@ -477,7 +499,7 @@ export function normalizePmWorkflow(raw: unknown): PmWorkflow {
   const whenToUse = text(input.whenToUse, "when to use");
   // Workflows stored before work item kinds existed applied to problems only.
   const rawKinds = input.appliesTo === undefined || input.appliesTo === null ? ["problem"] : input.appliesTo;
-  if (!Array.isArray(rawKinds) || !rawKinds.length) throw new Error("A workflow applies to at least one kind: problem, feature_request, bug or commitment.");
+  if (!Array.isArray(rawKinds) || !rawKinds.length) throw new Error("A workflow applies to at least one kind: problem, feature_request, bug, commitment or dependency.");
   const appliesTo = [...new Set(rawKinds.map((kind) => choice(kind, "kind", PM_WORK_ITEM_KINDS)))];
   if (input.retired !== undefined && typeof input.retired !== "boolean") throw new Error("Workflow retired must be true or false.");
   return { id, label, ...(description ? { description } : {}), ...(whenToUse ? { whenToUse } : {}), appliesTo, ...(input.retired ? { retired: true } : {}), nodes, edges: edgeList };

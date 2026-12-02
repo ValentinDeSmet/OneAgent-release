@@ -104,6 +104,7 @@ const GRAPH_NODE_TOKENS = {
   problem: "--vp-semantic-color-extended-purple",
   bug: "--vp-semantic-color-extended-red",
   commitment: "--vp-semantic-color-extended-green",
+  dependency: "--vp-semantic-color-extended-turquoise",
   practice: "--vp-semantic-color-extended-purple",
   mission: "--vp-semantic-color-extended-purple",
   okr: "--vp-semantic-color-extended-green",

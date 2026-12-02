@@ -2283,7 +2283,7 @@ async function resolveWikiEvidenceObservationIds(cli, input) {
   );
 }
 
-const SUPPORTED_ENTITY_KINDS = ["oneagent", "domain", "subdomain", "team", "product", "repository", "project", "discovery", "feature", "feature_request", "problem", "bug", "commitment", "practice", "mission", "okr", "kpi", "insight", "person"];
+const SUPPORTED_ENTITY_KINDS = ["oneagent", "domain", "subdomain", "team", "product", "repository", "project", "discovery", "feature", "feature_request", "problem", "bug", "commitment", "dependency", "practice", "mission", "okr", "kpi", "insight", "person"];
 const ORG_ENTITY_KINDS = new Set(["domain", "subdomain", "team"]);
 
 async function manageOrganization(cli, input) {

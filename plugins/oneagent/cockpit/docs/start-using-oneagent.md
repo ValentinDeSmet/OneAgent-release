@@ -32,8 +32,8 @@ The response includes a button that opens the most relevant guide directly insid
   Product filter (a line separates them from the others), and **Me** with **Products only** in
   the graph's Filters shows only them. A work item belongs to the product that holds it: the one
   it is scoped to, directly or through its feature; a product it only impacts “also concerns” it.
-- **Product** (◆) is your work hub: problems, requests, bugs and commitments, each following
-  its workflow. **Waiting on me** shows what waits on your decision, in the order to take
+- **Product** (◆) is your work hub: problems, requests, bugs, commitments and dependencies
+  (what another team owes you, “waiting on them”), each following its workflow. **Waiting on me** shows what waits on your decision, in the order to take
   it, with why now and the action for each, and lets you triage in place the work items already
   in your memory; **All work items** lists every work item with its step, quarter, priority, impact, demand,
   effort and deadline (sort or filter any column, group by product, type or quarter);
@@ -48,9 +48,19 @@ The response includes a button that opens the most relevant guide directly insid
   **Quarters**, a board you drag cards across, with the effort of each quarter against
   the capacity you set, and **Timeline**, where you move a bar or stretch its edges to set
   its start and end dates (the quarter follows the end date); **Goals** shows how you will
-  know each problem is solved. The **Filter** menu (type, product, priority) and the search
+  know each problem is solved; **Shared sheets** follows the Google Sheets you share with another
+  team (a sync sheet) or on a project (a follow-up sheet): the agent reads a sheet with your Google
+  tools, OneAgent shows the new rows for you, what changed and what it changes (their date becomes
+  the deadline, a row late or delivered), rows that may have been renamed (a sheet has no row ids:
+  you confirm “same row?”) and rows gone from the tab; you decide, then **Send my updates** prepares
+  the cells to write on your rows only (your step as their status word, a comment you wrote for the
+  sheet), shows the conflicts when someone changed a cell meanwhile, and the agent writes exactly
+  the cells you agreed to. **Prepare the meeting** gives the agenda from the sheet and your items.
+  A sheet follows a team, a project or a product; its meeting is optional, and a work item does
+  not need a sheet. The **Filter** menu (type, product, priority) and the search
   stay the same from one view to the next. A work item's page shows what was said, who asked,
-  where it comes from and why, then its **expected outcome** (what it will change once delivered
+  where it comes from and why (its **Source** link, and its row of a shared sheet with what is not
+  in the sheet yet), then its **expected outcome** (what it will change once delivered
   and how you will measure it), then what to do now: a work item not started yet asks what it is
   (problem, request, bug or commitment) and which workflow it follows, then **Start**; once
   started, the step lists what is left. **How it got here** lists its evidence, newest first;
