@@ -26,7 +26,7 @@ import {
   type PmWorkItemKind
 } from "../../shared/src/index.ts";
 import type { TaskRecord, WorkMemoryDatabase } from "../../storage/src/index.ts";
-import { listPriorities } from "../../tasks/src/priorities.ts";
+import { isPriorityTask, listPriorities, priorityType } from "../../tasks/src/priorities.ts";
 
 /**
  * Product workflows and work items. Workflow templates are stored in ui_state,
@@ -663,8 +663,9 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
       withoutWorkflow: items.filter((item) => item.triage).length,
       unprioritized: items.filter((item) => item.state !== "closed" && !item.triage && !item.quarter && !(item.kind === "feature_request" && item.route !== "small_change")).length,
       plannedAfterDue: items.filter((item) => item.plannedAfterDue).length,
-      // Rows still in the old Priorities list, not yet moved into work items.
-      priorities: tasks.filter((task) => !task.tracking?.migratedTo && (task.tracking?.inPriorities === true || (task.tracking?.inPriorities === undefined && task.tracking?.itemType === "subject"))).length
+      // Subjects still in the old Priorities list, as the move takes them: those waiting for the
+      // user's check in the Inbox, and those whose proposal was refused, are counted apart.
+      ...priorityCounts(db, tasks, links)
     }
   };
 }
@@ -1026,6 +1027,21 @@ export function acceptWorkItemProposal(db: WorkMemoryDatabase, item: InboxItem, 
   db.updateInboxStatus(item.id, "accepted");
   return { itemId: item.id, status: "accepted", created: created.item };
 }
+
+/** The open Priorities subjects the move takes, and where their proposal stands in the Inbox. */
+function priorityCounts(db: WorkMemoryDatabase, tasks: TaskRecord[], links: ReturnType<WorkMemoryDatabase["listTaskLinks"]>) {
+  const linksOf = new Map<string, typeof links>();
+  for (const link of links) { if (!linksOf.has(link.taskId)) linksOf.set(link.taskId, []); linksOf.get(link.taskId)!.push(link); }
+  const subjects = tasks.filter((task) => !task.tracking?.migratedTo && isPriorityTask(task, linksOf.get(task.id) ?? []) && priorityType(task, linksOf.get(task.id) ?? []) === "subject");
+  const proposal = (task: TaskRecord) => db.getInboxItem(priorityProposalId(task.id))?.status;
+  return {
+    priorities: subjects.length,
+    prioritiesInInbox: subjects.filter((task) => proposal(task) === "pending").length,
+    prioritiesRefused: subjects.filter((task) => proposal(task) === "rejected").length
+  };
+}
+/** The Inbox id of the proposal that moves a Priorities row (see proposeWorkItem). */
+const priorityProposalId = (taskId: string) => `inbox_work_${normalizeEntityId(`task:${taskId}`).slice(0, 80)}`;
 
 /**
  * Work items moved from Priorities before they had a source field kept the

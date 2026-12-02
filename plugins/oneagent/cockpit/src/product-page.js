@@ -435,7 +435,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     ];
     if (!TILES.some(([id]) => id === ui.wmFilter)) ui.wmFilter = '';
     const tiles = ui.work ? `<div class="pm-wm-tiles">${TILES.map(([id, title, n, small, accent]) => `<button type="button" class="pm-wm-tile pm-wm-${accent}${ui.wmFilter === id ? ' pm-wm-on' : ''}${n ? '' : ' pm-wm-zero'}" data-pm-wm-tile="${id}" aria-pressed="${ui.wmFilter === id}"><b>${n}</b><span>${esc(title)}</span><small>${esc(small)}</small></button>`).join('')}</div>` : '';
-    const notice = counts.priorities && !ui.wmHidePriorities ? `<div class="pm-wm-notice"><span><b>${esc(plural(counts.priorities, 'row is', 'rows are'))} still in the old Priorities page.</b> Move them here: each is proposed in the Inbox as a work item, with its order, deadline and requester.</span>${btn('Move them here', 'secondary', 'data-pm-action="migrate"')}<button type="button" class="vp-link vp-link--small" data-pm-wm-later>Later</button></div>` : '';
+    // The move of Priorities: what is left to move, and what already waits for the user's check in the Inbox.
+    const inInbox = counts.prioritiesInInbox || 0, refused = counts.prioritiesRefused || 0, toMove = Math.max(0, (counts.priorities || 0) - inInbox - refused);
+    const notice = (toMove || inInbox) && !ui.wmHidePriorities ? `<div class="pm-wm-notice"><span>${toMove ? `<b>${esc(plural(toMove, 'row is', 'rows are'))} still in the old Priorities page.</b> Move them here: each is proposed in the Inbox as a work item, with its order, deadline and requester.` : ''}${inInbox ? `${toMove ? ' ' : ''}<b>${esc(plural(inInbox, 'Priorities row waits', 'Priorities rows wait'))} for your check in the Inbox</b>: confirm the type of each, then accept it; it then leaves Priorities and becomes a work item here.` : ''}${refused ? ` ${esc(plural(refused, 'row you refused stays', 'rows you refused stay'))} in Priorities.` : ''}</span>${toMove ? btn('Move them here', 'secondary', 'data-pm-action="migrate"') : ''}${inInbox ? btn('Open the Inbox', toMove ? 'tertiary' : 'secondary', 'data-pm-open-inbox') : ''}<button type="button" class="vp-link vp-link--small" data-pm-wm-later>Later</button></div>` : '';
     // Your move, or the work items a counter selects.
     const filterTile = TILES.find(([id]) => id === ui.wmFilter && !['mine', 'triage'].includes(id));
     let main;
@@ -3242,6 +3244,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (data.pmWmFold) { ui.wmOpen[data.pmWmFold] = ui.wmOpen[data.pmWmFold] === false; render(); return; }
     if (data.pmWmAll) { if (data.pmWmAll === 'triage') ui.wmTriageAll = true; else ui.wmTasksAll = true; render(); return; }
     if (data.pmWmLater !== undefined) { ui.wmHidePriorities = true; render(); return; }
+    if (data.pmOpenInbox !== undefined) { openView?.('inbox'); return; }
     if (data.pmPop) { ui.pop = ui.pop === data.pmPop ? undefined : data.pmPop; render(); return; }
     if (data.pmChooseKind) { ui.choose = { ref: ui.current, kind: data.pmChooseKind }; ui.pop = undefined; render(); return; }
     if (data.pmChooseWorkflow) { ui.choose = { ...(ui.choose?.ref === ui.current ? ui.choose : {}), ref: ui.current, workflow: data.pmChooseWorkflow }; render(); return; }
@@ -3377,8 +3380,10 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     else if (action === 'close-workflows') { ui.workflowsOpen = false; leaveEditor(); render(true); }
     else if (action === 'migrate') {
       void run('migrate-priorities', {}, (result) => {
-        ui.notice = result?.proposed || result?.alreadyProposed
-          ? `${plural(result.proposed + result.alreadyProposed, 'Priorities row is', 'Priorities rows are')} proposed in the Inbox as work items. Check each type there, then validate: the row then leaves Priorities and stays a task attached to the item.`
+        const sent = (result?.proposed || 0) + (result?.alreadyProposed || 0);
+        ui.notice = result?.failed
+          ? `${plural(result.failed, 'row could not be proposed', 'rows could not be proposed')}: ${(result.proposals || []).filter((entry) => entry.error).map((entry) => `“${entry.title}”: ${entry.error}`).slice(0, 3).join(' · ')}`
+          : sent ? `${plural(sent, 'Priorities row is', 'Priorities rows are')} in the Inbox as work items. Open the Inbox, confirm the type of each, then accept: the row then leaves Priorities and stays a task attached to the item.`
           : 'No open Priorities subject to move.';
       });
     }

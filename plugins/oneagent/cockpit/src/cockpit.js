@@ -1861,7 +1861,7 @@ ${VITAMIN_PLAY_TOKENS}
         ["chat", "Chat", "message", "direct messages and mentions", "Chat (direct messages and mentions)", "Chat"],
         ["drive", "Drive", "file", "", "Drive", "Drive"]
       ];
-      const IBX_WORK_KINDS = ["problem", "feature_request", "bug", "commitment", "dependency"];
+      const IBX_WORK_KINDS = ["problem", "feature", "feature_request", "bug", "commitment", "dependency"];
       const IBX_COLLECT_STALE_MS = 6 * 3600e3;
 
       let selectedObservationReviewIds = new Set();
@@ -2616,6 +2616,7 @@ ${VITAMIN_PLAY_TOKENS}
         openNode: id => { const node = (state.graph?.nodes || []).find(candidate => candidate.id === id); if (node) selectNode(node, { restore: true }); },
         openTask: id => { setActiveView("tasks"); if (activeCockpitView === "tasks") openTaskDetail(id); },
         openWorkflows: id => { settingsTab = "workflows"; setActiveView("settings"); workflowsPage.mount(); workflowsPage.openWorkflow(id); },
+        openView: view => setActiveView(view),
         icons: ${JSON.stringify(PRODUCT_PAGE_ICONS).replace(/</g, "\\u003c")} });
       // Today: the same page, as the PM's day; a work item opens in Product.
       const todayPage = (${createProductPage.toString()})({ document, rootSelector: "#today", mode: "today",
@@ -2623,7 +2624,7 @@ ${VITAMIN_PLAY_TOKENS}
         openNode: id => { const node = (state.graph?.nodes || []).find(candidate => candidate.id === id); if (node) selectNode(node, { restore: true }); },
         openTask: id => { setActiveView("tasks"); if (activeCockpitView === "tasks") openTaskDetail(id); },
         openProduct: ref => { setActiveView("product"); productPage.open(ref); },
-        openView: view => { if (["mine", "list", "board", "matrix", "roadmap", "goals"].includes(view)) { setActiveView("product"); productPage.showView(view); } else setActiveView(view); },
+        openView: view => { if (["mine", "list", "board", "matrix", "roadmap", "goals", "sheets"].includes(view)) { setActiveView("product"); productPage.showView(view); } else setActiveView(view); },
         extraHtml: folds => todayExtraHtml(folds), afterRender: root => bindTodayExtra(root), scopeLabel: () => todayScopeLabel(),
         icons: ${JSON.stringify(PRODUCT_PAGE_ICONS).replace(/</g, "\\u003c")} });
       // Settings → Product workflows: the same page, reduced to the workflow templates.
@@ -10793,7 +10794,7 @@ ${VITAMIN_PLAY_TOKENS}
         return html;
       }
 
-      const WORK_ITEM_TYPES = [["problem", "Problem / opportunity"], ["feature_request", "Request"], ["bug", "Bug"], ["commitment", "Commitment"], ["dependency", "Dependency"]];
+      const WORK_ITEM_TYPES = [["problem", "Problem / opportunity"], ["feature", "Solution"], ["feature_request", "Request"], ["bug", "Bug"], ["commitment", "Commitment"], ["dependency", "Dependency"]];
       function inboxProposalKind(item, detail) {
         const payload = item?.payload || {};
         const proposalKind = String(payload.proposalKind || "");

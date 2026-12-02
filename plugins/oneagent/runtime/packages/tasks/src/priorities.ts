@@ -153,7 +153,7 @@ function relatedRefs(value: unknown): string[] {
   if (!Array.isArray(value) || value.length > 40) throw new Error("Choose at most 40 partner products or teams.");
   return [...new Set(value.map(ref => text(ref, "relatedEntityRefs", 512)))].sort();
 }
-function priorityType(task: TaskRecord, links: TaskLinkRecord[]): "subject" | "task" {
+export function priorityType(task: TaskRecord, links: TaskLinkRecord[]): "subject" | "task" {
   if (task.tracking?.itemType === "subject" || task.tracking?.itemType === "task") return task.tracking.itemType;
   // Existing rows created in Priorities are subjects; ordinary native tasks stay
   // tasks. Classification never depends on a title, label or guessed intent.

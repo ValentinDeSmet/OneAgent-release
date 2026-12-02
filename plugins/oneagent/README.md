@@ -2,6 +2,7 @@
 
 ## Recent versions
 
+- **0.6.55**: moving your Priorities shows what happened: the banner says how many rows wait for your check in the Inbox and opens it; personal actions kept in Priorities no longer keep the banner on screen. Solution proposals show their type in the Inbox, and the agent can read where a solution stands.
 - **0.6.54**: Problems and solutions: a new Solution type, a decision per solution, problems that wait for their solutions, studies from templates (discovery, functional design, feasibility…) with Present, Copy for a doc and Send to BMAD, an expected outcome with several indicators, and the Journey of each work item. Fixed: the form buttons of the work item page (Send to the chat, Save) did nothing.
 - **0.6.53**: Shared sheets: follow the Google Sheets you share with another team or on a project. The agent reads them, OneAgent shows what changed for you and prepares the cells to write on your rows only, and the agent writes exactly what you agreed to. New work item type Dependency (“waiting on them”), and work items keep their source link.
 - **0.6.52**: much faster in the Copilot app: the cockpit, the Priorities tab and the agent’s tools keep one memory engine open instead of starting one per command, and your own actions reload the page once instead of twice.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.178
+
+- Copilot 0.6.55 and VS Code 0.1.178: **moving your Priorities now shows what happened.** After **Move them here**, the banner of Waiting on me says how many rows wait for your check in the Inbox, with **Open the Inbox**: confirm the type of each there and accept it, the row then leaves Priorities and becomes a work item. It also tells the rows still to move apart from those you refused, and a row that could not be proposed is named with its reason. The banner now counts only the subjects the move takes: personal actions kept in Priorities no longer keep it on screen for good.
+- In the Inbox, a proposal for a **Solution** shows its type and Solution can be chosen when you review a work item; the agent can read where a solution stands in its workflow.
+
 ## 0.1.177
 
 - Copilot 0.6.54 and VS Code 0.1.177: **problems and solutions.** A new work item type, **Solution**: what is done to solve a problem, planned (quarter, priority), specified in BMAD and delivered. The problem is the umbrella: Qualify → Study → **Decide** → **Being solved** → Follow up. At **Decide**, a table lists its solutions: go (with quarter and priority), study first, later or drop, with why (reused in the answers). The problem then waits for its solutions and shows how many are delivered; it comes back to you to measure the outcome. Problems on the older steps keep their place.

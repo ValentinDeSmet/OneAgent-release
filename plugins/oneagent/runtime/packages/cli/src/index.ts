@@ -156,7 +156,9 @@ import {
   parseRelatedEntityRef,
   sanitizeEntityForResolvedContext,
   sanitizeRelationForResolvedContext,
-  sha256
+  sha256,
+  isPmWorkItemKind,
+  PM_WORK_ITEM_KINDS
 } from "../../shared/src/index.ts";
 import type {
   AgentContextScope,
@@ -924,7 +926,7 @@ async function workflowCommand(argv: string[]): Promise<void> {
     } else if (subcommand === "status") {
       if (!value) throw new Error("Usage: pnpm wm workflow status <kind:id> --json.");
       const ref = parseEntityRef(value);
-      if (!["problem", "feature_request", "bug", "commitment", "dependency"].includes(ref.kind)) throw new Error("Workflow status applies to a work item: problem, feature_request, bug, commitment or dependency.");
+      if (!isPmWorkItemKind(ref.kind)) throw new Error(`Workflow status applies to a work item: ${PM_WORK_ITEM_KINDS.join(", ")}.`);
       const item = runtime.db.getEntity(ref.kind, ref.id);
       if (!item) throw new Error(`Entity does not exist: ${ref.kind}:${ref.id}`);
       assertEntityInStrictScope(activeResolvedContextScope(runtime, argv), ref);
