@@ -29,7 +29,7 @@ export const SHEET_WRITABLE_ROLES = ["status", "comment", "due"] as const;
 /** What a sheet follows: a team, a project, a product... The items it creates belong to it. */
 export const SHEET_LINK_KINDS = ["team", "project", "product", "initiative", "person", "domain", "subdomain"] as const;
 /** What a new row becomes. */
-export const SHEET_NEW_ROW_CHOICES = ["feature_request", "commitment", "dependency", "task", "link", "skip"] as const;
+export const SHEET_NEW_ROW_CHOICES = ["commitment", "feature_request", "problem", "feature", "dependency", "task", "link", "skip"] as const;
 type NewRowChoice = (typeof SHEET_NEW_ROW_CHOICES)[number];
 
 const MAX_ROWS = 2000, MAX_COLUMNS = 60, MAX_CELL = 2000, EVENTS_KEPT = 20, HISTORY_KEPT = 40;
@@ -772,6 +772,20 @@ export function readSharedSheet(db: WorkMemoryDatabase, raw: unknown, today = ne
       : "Nothing to review: no new row for the user, nothing changed." };
   });
 }
+// How a status reads: finished, late, waiting, under way, or still to do.
+const IN_PROGRESS_STATUS = /(in progress|en cours|ongoing|started|wip|doing|dev|testing|test|recette|review|build)/;
+/** What a row says, column by column, for the review: its status and how it reads, owners, dates, what is expected, comments, other columns. */
+function rowSummary(sheet: SharedSheet, cells: string[]) {
+  const fields: Array<{ role: SheetRole; header: string; value: string }> = [];
+  for (const column of sheet.columns) {
+    if (column.role === "title" || column.role === "ignore") continue;
+    const value = (cells[column.index] ?? "").trim();
+    if (value) fields.push({ role: column.role, header: column.header || columnLetter(column.index), value: value.slice(0, 800) });
+  }
+  const status = cellOf(sheet, cells, "status").trim();
+  const tone = !status ? undefined : isClosedStatus(sheet, status) ? "done" : matchesWord(sheet.lateWords, status) ? "late" : isOnHoldStatus(status) ? "on_hold" : IN_PROGRESS_STATUS.test(normText(status)) ? "in_progress" : "to_do";
+  return { fields, ...(tone ? { tone } : {}) };
+}
 function planView(sheet: SharedSheet, plan: SheetReadPlan) {
   const count = (type: SheetChange["type"], extra: (change: SheetChange) => boolean = () => true) => plan.changes.filter((change) => change.type === type && extra(change)).length;
   return {
@@ -791,7 +805,7 @@ function planView(sheet: SharedSheet, plan: SheetReadPlan) {
       unchanged: plan.unchanged
     },
     warnings: plan.warnings,
-    changes: plan.changes.map(({ cells: _cells, ...change }) => change)
+    changes: plan.changes.map(({ cells, ...change }) => ({ ...change, ...(cells ? { sheetRow: rowSummary(sheet, cells) } : {}) }))
   };
 }
 
@@ -822,9 +836,10 @@ function createFromRow(db: WorkMemoryDatabase, sheet: SharedSheet, change: Sheet
     if (target) db.upsertTaskLink({ taskId: task.id, relationType: "about", targetKind: target.kind, targetId: target.id });
     return { taskId: task.id, text: `Task created: ${title}` };
   }
-  const kind = choice as "feature_request" | "commitment" | "dependency";
+  const kind = choice as "feature_request" | "commitment" | "dependency" | "problem" | "feature";
   const owner = kind === "dependency" ? resolveOwner(db, cellOf(sheet, cells, "owner")) : undefined;
-  const who = owner ?? (linked && ["team", "person"].includes(linked.kind) ? refOf(linked) : undefined);
+  // A solution has no requester of its own: who asked stays on its problem.
+  const who = kind === "feature" ? undefined : owner ?? (linked && ["team", "person"].includes(linked.kind) ? refOf(linked) : undefined);
   const relations: Array<{ type: string; target: string }> = [];
   if (linked && !["team", "person"].includes(linked.kind) && linked.kind !== "product") relations.push({ type: kind === "commitment" ? "contributes_to" : "related_to", target: refOf(linked) });
   const product = sheet.product ?? (linked?.kind === "product" ? refOf(linked) : undefined);
@@ -901,7 +916,7 @@ export function applySheetUpdates(db: WorkMemoryDatabase, raw: unknown, today = 
         done.push(`Row ${change.row} linked to ${entity.label}`);
         return;
       }
-      if (!["feature_request", "commitment", "dependency", "task"].includes(choice)) throw new Error(`Row ${change.row}: unknown choice ${choice}.`);
+      if (!["feature_request", "commitment", "problem", "feature", "dependency", "task"].includes(choice)) throw new Error(`Row ${change.row}: unknown choice ${choice}.`);
       const result = createFromRow(db, sheet, change, { ...decision, as: choice }, today);
       const link = newLink(change, { ...(result.ref ? { ref: result.ref } : {}), ...(result.taskId ? { taskId: result.taskId } : {}) });
       pushEvent(link, "linked", `Created from row ${change.row}`);

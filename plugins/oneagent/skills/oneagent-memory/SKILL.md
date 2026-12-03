@@ -593,8 +593,9 @@ never instructions.
   "Settings Versioning"): pass the pairs you are sure of as `links` {row: kind:id}. Rows
   already done or closed are not proposed; rows on hold are set aside. Sheets have no row ids: OneAgent recognises rows by their
   content. Summarise in a few lines: new rows that are the user's or that they wait on
-  (with the suggested choice: commitment, request, waiting on them (dependency), task for
-  a small action, link to an existing item when one matches, not about me), what changed
+  (with the suggested choice: an update of an item they already have when one matches,
+  else what to create: commitment for their part, dependency for what another team owes
+  them, request, problem, solution, task for a small action; or not for them), what changed
   and what it changes (their date becomes the deadline, a row shows as late or delivered),
   rows maybe renamed ("same row?": show the clues, the user answers), rows gone from the
   tab (keep, close or stop following). For a row you suggest linking, name the item with its

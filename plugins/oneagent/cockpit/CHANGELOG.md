@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.185
+
+- Copilot 0.6.62 and VS Code 0.1.185: **each row of a shared sheet says what it holds.** In the review, a row shows what accepting does with it (**↻ Updates Request · Settings Versioning**, **＋ New commitment**, **Not created**, **Left for later**) and a summary of the row as the sheet writes it: its status, coloured by how it reads (done, late, on hold, in progress, to do), its owners, their date, its priority and other columns (links as chips), its comment and what is expected.
+- **Each row asks one question: is it something you already have?** **Yes, it updates** an item you find by typing a few letters of its name or type (the items found for the row are shown first, each result with its type and step; **Open it** to check, **Change** to pick another); **No, create** it as a commitment (your part in their subject), a dependency (what they owe you, before shown as “Waiting on them”), a request, a problem, a solution or just a task, each with what it means; or **Not for me**. **Why this choice** says why OneAgent proposes it (the row is yours, they owe it to you, the agent recognised the item…).
+- **The page keeps its place.** Ticking a row, changing its type or its item no longer sends you back to the top of the page.
+
 ## 0.1.184
 
 - Copilot 0.6.61 and VS Code 0.1.184: **a shared sheet proposes only what is live.** Rows already done or closed in the sheet (their status says Done, Closed, Livré…, or one of the sheet's own words for delivered) are no longer proposed as new work: they are only counted. Rows on hold (Standby, On hold, En pause…) are set aside in a folded **On hold** group, unchecked (**Not now**), and come back at the next read until they move.

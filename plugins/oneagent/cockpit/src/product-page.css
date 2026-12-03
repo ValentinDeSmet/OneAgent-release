@@ -1194,3 +1194,30 @@ details.pm-card[open] > summary { margin-bottom: var(--vp-semantic-spacing-2xs);
 .pm-wr-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding-right: 14px; }
 @container (max-width: 760px) { .pm-wr { grid-template-columns: 26px minmax(0, 1fr); } .pm-wr-acts { grid-column: 2; justify-content: flex-start; } }
 .pm-sh-upd { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: var(--vp-semantic-border-radius-full); background: var(--vp-semantic-color-status-info-quiet); color: var(--vp-semantic-color-status-info); font-size: 12px; font-weight: 600; white-space: nowrap; }
+
+/* A row of a shared sheet in its review: what it says in the sheet, and what accepting does with it. */
+.pm-sh-row .pm-sh-change-t { flex-wrap: wrap; }
+.pm-sh-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: var(--vp-semantic-border-radius-full); background: var(--vp-semantic-color-background-alternative); color: var(--vp-semantic-color-content-quiet); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.pm-sh-tag-upd { background: var(--vp-semantic-color-status-info-quiet); color: var(--vp-semantic-color-status-info); }
+.pm-sh-tag-new { background: var(--vp-semantic-color-status-positive-quiet); color: var(--vp-semantic-color-status-positive); }
+.pm-sh-facts { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; padding: 8px 12px; border-radius: 10px; background: var(--vp-semantic-color-background-alternative); }
+.pm-sh-fact { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: baseline; min-width: 0; overflow-wrap: anywhere; }
+.pm-sh-said { margin: 0; padding-left: 10px; border-left: 3px solid var(--vp-semantic-color-border-quiet); overflow-wrap: anywhere; }
+.pm-sh-said .pm-caption { margin-right: 4px; }
+.pm-sh-link { gap: 10px; }
+.pm-sh-link select { max-width: min(520px, 100%); }
+
+/* Is it something you already have? Yes (it updates it), no (create it as…), or not for me. */
+.pm-sh-decide { display: grid; gap: 4px; margin: 2px 0 0; padding: 0; border: 0; min-width: 0; }
+.pm-sh-decide legend { padding: 0 0 4px; }
+.pm-sh-opt { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; min-height: 30px; padding: 4px 10px; border-radius: 10px; }
+.pm-sh-opt label { display: inline-flex; gap: 6px; align-items: center; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.pm-sh-opt-on { background: var(--vp-semantic-color-background-alternative); }
+.pm-sh-opt select { max-width: min(460px, 100%); }
+.pm-sh-chosen { display: inline-flex; gap: 6px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
+.pm-sh-picker { flex: 1 1 100%; display: grid; gap: 4px; padding-left: 24px; }
+.pm-sh-picker > * { max-width: 560px; }
+.pm-sh-hits { display: grid; gap: 2px; }
+.pm-sh-hit { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; padding: 6px 10px; border: 1px solid transparent; border-radius: 8px; background: var(--vp-semantic-color-background-main); color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.pm-sh-hit:hover, .pm-sh-hit:focus-visible { border-color: var(--vp-semantic-color-border-brand); outline: none; }
+.pm-sh-hit-l { overflow-wrap: anywhere; }
