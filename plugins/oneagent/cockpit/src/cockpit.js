@@ -9727,7 +9727,8 @@ ${VITAMIN_PLAY_TOKENS}
           if (found.changed.count) rows += row("update", '<b>' + plural(found.changed.count, 'row changed', 'rows changed') + '</b> · ' + list(found.changed.titles, found.changed.count - found.changed.titles.length), "dates, status");
           if (found.sameRow) rows += row("update", '<b>' + plural(found.sameRow, 'row maybe renamed', 'rows maybe renamed') + '</b>', "same row?");
           if (found.gone) rows += row("", '<b>' + plural(found.gone, 'row gone from the tab', 'rows gone from the tab') + '</b>', "keep or close");
-          const quiet = [found.notAboutYou ? plural(found.notAboutYou, 'row not about you', 'rows not about you') : "", found.unchanged ? found.unchanged + ' unchanged' : ""].filter(Boolean);
+          if (found.onHold) rows += row("", '<b>' + plural(found.onHold, 'row on hold', 'rows on hold') + '</b> in the sheet: set aside, unchecked', "not now");
+          const quiet = [found.done ? plural(found.done, 'row already done', 'rows already done') + ' (not proposed)' : "", found.notAboutYou ? plural(found.notAboutYou, 'row not about you', 'rows not about you') : "", found.unchanged ? found.unchanged + ' unchanged' : ""].filter(Boolean);
           if (quiet.length) rows += row("", '<span class="ibx-quiet">' + escapeHtml(quiet.join(", ")) + ': kept as context</span>', "");
         } else {
           rows = [["New rows for you", summary.newForYou], ["Changed", summary.changed], ["Maybe renamed", summary.sameRow], ["Gone from the tab", summary.gone], ["Unchanged", summary.unchanged]].filter(([, n]) => Number(n) > 0).map(([name, n]) => row("", '<b>' + escapeHtml(String(n)) + '</b> · ' + escapeHtml(name.toLowerCase()), "")).join("");

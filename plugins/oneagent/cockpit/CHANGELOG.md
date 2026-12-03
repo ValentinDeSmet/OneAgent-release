@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.184
+
+- Copilot 0.6.61 and VS Code 0.1.184: **a shared sheet proposes only what is live.** Rows already done or closed in the sheet (their status says Done, Closed, Livré…, or one of the sheet's own words for delivered) are no longer proposed as new work: they are only counted. Rows on hold (Standby, On hold, En pause…) are set aside in a folded **On hold** group, unchecked (**Not now**), and come back at the next read until they move.
+- **The rows the agent recognises are updates.** When it reads a sheet, the agent pairs your rows with the items you already have by meaning (“Versionning settings study” is the request “Settings Versioning”) and passes them along: they show first, in **Items you already have**, marked “matched by the agent”.
+- **The review says where to decide.** Rows are grouped in the order to check them: items you already have, your new rows, the rows you wait on; each shows its status in the sheet. **Apply** stays at the bottom of the screen while you scroll through the rows. The Inbox entry counts the rows on hold and the rows already done.
+
 ## 0.1.183
 
 - Copilot 0.6.60 and VS Code 0.1.183: **a proposed work item reads at a glance in the Inbox.** No more one block of text under a type list: its title is written in place (with how it was written in Priorities), its type is chosen with chips that say where it starts, **Where it goes** shows its product, project, who asked, quarter, priority and deadline, its **Context** is folded with numbered deliverables as a list, its links as chips (“Confluence · …”) and its **Next action** apart, and **When you create it** says what accepting does. The button says it: **Create the commitment**. An update shows the item (**Open it**), why the agent thinks it is the same, what changes line by line, and **Not the same after all?** creates it as a new item instead, titled as the row was written. An entry from a shared sheet lists what the read found: the rows that are items you already have (with their type and title), your new rows, what you wait on.

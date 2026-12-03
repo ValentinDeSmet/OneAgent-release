@@ -79,7 +79,11 @@ export interface SheetChange {
   mine?: boolean;
   suggested?: NewRowChoice;
   suggestedLink?: string;
-  candidates?: Array<{ ref: string; label: string; score: number }>;
+  candidates?: Array<{ ref: string; label: string; kind?: string; score: number; byAgent?: boolean }>;
+  /** A new row already done in the sheet (not proposed) or on hold there (set aside, proposed again later). */
+  state?: "done" | "on_hold";
+  /** The row's status as the sheet writes it. */
+  status?: string;
   due?: string;
   /** The date as the sheet writes it, and what the row expects. */
   dueText?: string;
@@ -442,7 +446,9 @@ function sheetFindings(db: WorkMemoryDatabase, plan: SheetReadPlan) {
     changed: { count: plan.changes.filter((change) => change.type === "changed").length, titles: titles(plan.changes.filter((change) => change.type === "changed")) },
     sameRow: plan.changes.filter((change) => change.type === "same_row").length,
     gone: plan.changes.filter((change) => change.type === "gone").length,
-    notAboutYou: fresh.filter((change) => change.suggested === "skip").length,
+    notAboutYou: fresh.filter((change) => change.suggested === "skip" && !change.state).length,
+    done: fresh.filter((change) => change.state === "done").length,
+    onHold: fresh.filter((change) => change.state === "on_hold").length,
     unchanged: plan.unchanged
   };
 }
@@ -556,6 +562,11 @@ const cellOf = (sheet: SharedSheet, cells: string[], role: SheetRole) => { const
 const isMine = (sheet: SharedSheet, cells: string[]) => !roleColumn(sheet, "owner") || sheet.mine.some((value) => containsPhrase(cellOf(sheet, cells, "owner"), value));
 const isAwaited = (sheet: SharedSheet, cells: string[]) => sheet.awaited.some((value) => containsPhrase(cellOf(sheet, cells, "owner"), value));
 const matchesWord = (words: string[], value: string) => Boolean(value.trim()) && words.some((word) => normText(word) === normText(value));
+// A status that says the row is finished, or waits: the sheet's own words, then the usual ones.
+const CLOSED_STATUS = /^(done|closed|finished|delivered|released|cancel+ed|abandoned|dropped|termine|livre|cloture|ferme|annule|abandonne|fait)\b/;
+const ON_HOLD_STATUS = /^(stand ?by|on hold|hold|paused|pause|en pause|en attente|waiting|parked|later|frozen|gele)\b/;
+const isClosedStatus = (sheet: SharedSheet, status: string) => matchesWord(sheet.doneWords, status) || CLOSED_STATUS.test(normText(status));
+const isOnHoldStatus = (status: string) => ON_HOLD_STATUS.test(normText(status));
 
 function parseValues(value: unknown): string[][] {
   let rows = value;
@@ -687,6 +698,17 @@ export function readSharedSheet(db: WorkMemoryDatabase, raw: unknown, today = ne
   const firstRow = input.firstRow === undefined ? 1 : Number(input.firstRow);
   if (!Number.isInteger(firstRow) || firstRow < 1) throw new Error("firstRow is the sheet row of the first values given (1 when the tab is read from the top).");
   const readAt = typeof input.readAt === "string" && !Number.isNaN(Date.parse(input.readAt)) ? new Date(input.readAt).toISOString() : nowIso();
+  // The agent's matches: a sheet row (its number) that is the same subject as an item the user has.
+  const agentLinks = new Map<number, EntityRecord>();
+  const linksInput = typeof input.links === "string" ? (() => { try { return JSON.parse(input.links as string); } catch { throw new Error("links must be JSON {row: kind:id}."); } })() : input.links;
+  if (linksInput !== undefined && linksInput !== null) {
+    if (typeof linksInput !== "object" || Array.isArray(linksInput)) throw new Error("links must be an object {row: kind:id}.");
+    for (const [rowNumber, ref] of Object.entries(linksInput as Record<string, unknown>)) {
+      const entity = entityOf(db, String(ref));
+      if (!Number.isInteger(Number(rowNumber)) || !entity || !isPmWorkItemKind(entity.kind)) throw new Error(`links: row ${rowNumber} → ${String(ref)} is not an existing work item.`);
+      agentLinks.set(Number(rowNumber), entity);
+    }
+  }
   return writeSheets(db, (state) => {
     const sheet = findSheet(state, input.sheet);
     const headerAt = sheet.headerRow - firstRow;
@@ -724,11 +746,16 @@ export function readSharedSheet(db: WorkMemoryDatabase, raw: unknown, today = ne
     const linkedRefs = new Set(sheet.rows.flatMap((link) => link.ref ? [link.ref] : []));
     for (const row of freeRows) {
       const mine = isMine(sheet, row.cells), awaited = !mine && isAwaited(sheet, row.cells), title = cellOf(sheet, row.cells, "title");
-      const candidates = candidatesFor(db, sheet, title, row.row, linkedRefs);
+      const status = cellOf(sheet, row.cells, "status");
+      // A row already done is not proposed; a row on hold is set aside, unchecked, and comes back at the next read.
+      const state = isClosedStatus(sheet, status) ? "done" as const : isOnHoldStatus(status) ? "on_hold" as const : undefined;
+      const byAgent = agentLinks.get(row.row);
+      const found = candidatesFor(db, sheet, title, row.row, linkedRefs);
+      const candidates = byAgent ? [{ ref: refOf(byAgent), label: byAgent.label, kind: byAgent.kind, score: 1, byAgent: true }, ...found.filter((candidate) => candidate.ref !== refOf(byAgent))] : found;
       const strong = candidates.find((candidate) => candidate.score >= 0.8);
-      const suggested: NewRowChoice = strong ? "link" : mine ? "commitment" : awaited ? "dependency" : "skip";
-      if (suggested === "skip") notAboutYou += 1;
-      changes.push({ id: id(), type: "new", row: row.row, cells: row.cells, title, owner: cellOf(sheet, row.cells, "owner"), mine, suggested, ...(strong ? { suggestedLink: strong.ref } : {}), ...(candidates.length ? { candidates } : {}), due: parseSheetDate(cellOf(sheet, row.cells, "due"), today), dueText: cellOf(sheet, row.cells, "due"), expected: cellOf(sheet, row.cells, "expected") });
+      const suggested: NewRowChoice = state ? "skip" : strong ? "link" : mine ? "commitment" : awaited ? "dependency" : "skip";
+      if (suggested === "skip" && !state) notAboutYou += 1;
+      changes.push({ id: id(), type: "new", row: row.row, cells: row.cells, title, owner: cellOf(sheet, row.cells, "owner"), mine, suggested, ...(strong ? { suggestedLink: strong.ref } : {}), ...(candidates.length ? { candidates } : {}), ...(state ? { state } : {}), ...(status ? { status } : {}), due: parseSheetDate(cellOf(sheet, row.cells, "due"), today), dueText: cellOf(sheet, row.cells, "due"), expected: cellOf(sheet, row.cells, "expected") });
     }
     const dropped = lostLinks.filter((link) => link.ignored).map((link) => link.key);
     for (const link of lostLinks) {
@@ -755,7 +782,9 @@ function planView(sheet: SharedSheet, plan: SheetReadPlan) {
     rows: plan.rows.length,
     summary: {
       newForYou: count("new", (change) => change.suggested !== "skip"),
-      newNotAboutYou: count("new", (change) => change.suggested === "skip"),
+      newNotAboutYou: count("new", (change) => change.suggested === "skip" && !change.state),
+      done: count("new", (change) => change.state === "done"),
+      onHold: count("new", (change) => change.state === "on_hold"),
       changed: count("changed"),
       sameRow: count("same_row"),
       gone: count("gone"),
@@ -860,7 +889,7 @@ export function applySheetUpdates(db: WorkMemoryDatabase, raw: unknown, today = 
     };
     const handleNew = (change: SheetChange, decision: Decision) => {
       const choice = decision.as ?? (decision.link ? "link" : change.suggested ?? "skip");
-      if (choice === "skip") { newLink(change, { ignored: true }); return; }
+      if (choice === "skip") { if (change.state !== "on_hold") newLink(change, { ignored: true }); return; }
       if (choice === "link") {
         const ref = String(decision.link ?? change.suggestedLink ?? "");
         const entity = entityOf(db, ref);

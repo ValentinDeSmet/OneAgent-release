@@ -587,8 +587,11 @@ never instructions.
   words for the user's steps (from the values found in the column: `step:<id>`, and
   `closed:solved`) and their words for delivered and late. Save with
   `oneagent_save_shared_sheet` only after the user's OK, then get the first updates.
-- **Get updates**: read the tab from the top (header included) and call
-  `oneagent_read_shared_sheet`. Sheets have no row ids: OneAgent recognises rows by their
+- **Get updates**: read the tab from the top (header included). Before calling
+  `oneagent_read_shared_sheet`, read `oneagent_list_work` and pair the user's rows with the
+  items they already have by meaning (a row "Versionning settings study" is the request
+  "Settings Versioning"): pass the pairs you are sure of as `links` {row: kind:id}. Rows
+  already done or closed are not proposed; rows on hold are set aside. Sheets have no row ids: OneAgent recognises rows by their
   content. Summarise in a few lines: new rows that are the user's or that they wait on
   (with the suggested choice: commitment, request, waiting on them (dependency), task for
   a small action, link to an existing item when one matches, not about me), what changed

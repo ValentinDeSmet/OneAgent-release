@@ -922,7 +922,8 @@ details.pm-card[open] > summary { margin-bottom: var(--vp-semantic-spacing-2xs);
 .pm-sh-versions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .pm-sh-versions > div { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--vp-semantic-color-background-alternative); font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pm-sh-written { background: var(--vp-semantic-color-status-warning-quiet); font-weight: 600; overflow-wrap: anywhere; }
-.pm-sh-foot { padding-top: 10px; border-top: 1px solid var(--vp-semantic-color-border-quiet); }
+/* Apply stays in view while the rows are checked: the review can be long. */
+.pm-sh-foot { position: sticky; bottom: 0; z-index: 2; margin: 0 -16px -14px; padding: 12px 16px; border-top: 1px solid var(--vp-semantic-color-border-quiet); border-radius: 0 0 14px 14px; background: var(--vp-semantic-color-background-main); box-shadow: 0 -6px 16px rgb(0 0 0 / .06); }
 .pm-sh-connect, .pm-sh-settings { gap: var(--vp-semantic-spacing-xs); }
 /* On a work item: the row as the sheet shows it. */
 .pm-sh-block { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--vp-semantic-color-border-quiet); border-radius: 14px; }

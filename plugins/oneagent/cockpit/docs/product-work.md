@@ -51,7 +51,7 @@ When a problem's linked “requests” came out of a study and nobody asked for 
 
 A work item that comes from a shared Google Sheet shows **Tracked in** with the sheet and its row: the cells of the row, what waits to be sent, and the sheet's history. Selecting the sheet's name opens it in **Shared sheets**; **Open in the sheet** opens the Google Sheet.
 
-When the agent reads a sheet, its updates wait in the Inbox (**From your shared sheets**), which opens their review in **Shared sheets**. A row that matches an item you already have shows **↻ Updates** with the item’s type and title (**Request · Settings Versioning**), and **Open it** to check it is the right one; choose another item or another way when it is not.
+When the agent reads a sheet, its updates wait in the Inbox (**From your shared sheets**), which opens their review in **Shared sheets**. Only live rows are proposed: rows already done or closed in the sheet are only counted, rows on hold wait unchecked in **On hold**. The review lists the rows that are items you already have first (the agent matches them by meaning), then your new rows and the rows you wait on; **Apply** stays at the bottom of the screen. A row that matches an item you already have shows **↻ Updates** with the item’s type and title (**Request · Settings Versioning**), and **Open it** to check it is the right one; choose another item or another way when it is not.
 
 ## Messages to the agent
 

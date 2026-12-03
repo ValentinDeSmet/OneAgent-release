@@ -2933,26 +2933,39 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const card = (change, title, body) => `<div class="pm-sh-change${on(change) ? '' : ' pm-sh-off'}">${box(change)}<div class="pm-sh-change-b"><div class="pm-sh-change-t"><b>${title}</b><span class="pm-caption">${esc(change.type === 'gone' ? `was row ${change.lastRow}` : `row ${change.row}`)}${change.owner ? ` · ${esc(change.owner)}` : ''}</span></div>${body}</div></div>`;
     const asChoice = (change) => {
       const choice = dec(change.id).as || change.suggested || 'skip';
-      const options = (change.candidates || []).map((candidate) => [candidate.ref, `${KIND_LABELS[candidate.kind || String(candidate.ref).split(':')[0]] || 'Item'} · ${candidate.label}`]);
+      const options = (change.candidates || []).map((candidate) => [candidate.ref, `${KIND_LABELS[candidate.kind || String(candidate.ref).split(':')[0]] || 'Item'} · ${candidate.label}${candidate.byAgent ? ' (matched by the agent)' : ''}`]);
       const picked = dec(change.id).link || change.suggestedLink || options[0]?.[0];
       const linkPick = choice === 'link' ? (options.length ? `<span class="pm-sh-upd">↻ Updates</span>${select(`data-pm-sheet-link="${esc(change.id)}" aria-label="Existing item"`, options, picked)}<button type="button" class="vp-link vp-link--small" data-pm-open="${esc(picked)}">Open it ${icon('external-link')}</button>` : '<span class="pm-caption">No similar item found: choose another way.</span>') : '';
       const label = ['feature_request', 'commitment', 'dependency', 'task'].includes(choice) ? `<label class="pm-sh-title"><span class="pm-caption">Title</span>${input(`data-pm-sheet-label="${esc(change.id)}" maxlength="300"`, dec(change.id).label ?? change.title ?? '')}</label>` : '';
-      return `<div class="pm-row">${seg('What it becomes', NEW_ROW_AS.filter(([id]) => id !== 'link' || options.length), choice, `data-pm-sheet-as="${esc(change.id)}" data-pm-sheet-asval`)}${linkPick}</div>${label}`;
+      // A row on hold is left for later unless you choose otherwise.
+      const choices = NEW_ROW_AS.filter(([id]) => id !== 'link' || options.length).map(([id, text]) => [id, id === 'skip' && change.state === 'on_hold' ? 'Not now' : text]);
+      return `<div class="pm-row">${seg('What it becomes', choices, choice, `data-pm-sheet-as="${esc(change.id)}" data-pm-sheet-asval`)}${linkPick}</div>${label}`;
     };
-    const fresh = changes.filter((change) => change.type === 'new' && change.suggested !== 'skip');
-    const notMine = changes.filter((change) => change.type === 'new' && change.suggested === 'skip');
+    // What waits for a decision, in the order to check it: rows that are items you have, your new rows, what you wait on.
+    const isNew = (change) => change.type === 'new' && !change.state;
+    const known = changes.filter((change) => isNew(change) && change.suggested === 'link');
+    const fresh = changes.filter((change) => isNew(change) && !['link', 'dependency', 'skip'].includes(change.suggested));
+    const awaited = changes.filter((change) => isNew(change) && change.suggested === 'dependency');
+    const onHold = changes.filter((change) => change.type === 'new' && change.state === 'on_hold');
+    const doneRows = changes.filter((change) => change.type === 'new' && change.state === 'done').length;
+    const notMine = changes.filter((change) => isNew(change) && change.suggested === 'skip');
     const changed = changes.filter((change) => change.type === 'changed'), same = changes.filter((change) => change.type === 'same_row'), gone = changes.filter((change) => change.type === 'gone');
     const section = (title, list, html) => list.length ? `<div class="pm-sh-sec"><p class="pm-group">${esc(title)} · ${list.length}</p>${html}</div>` : '';
     const included = changes.filter((change) => on(change) && !(change.type === 'new' && (dec(change.id).as || change.suggested) === 'skip')).length;
+    const newCard = (change) => card(change, esc(change.title), `${change.expected ? `<p class="pm-said">${esc(change.expected)}</p>` : ''}${change.due || change.status ? `<span class="pm-caption">${[change.status ? `Status “${esc(change.status)}”` : '', change.due ? `Their date ${esc(dueText(change.due))}${change.dueText && change.dueText !== change.due ? ` (from “${esc(change.dueText)}”)` : ''}` : ''].filter(Boolean).join(' · ')}</span>` : ''}${asChoice(change)}`);
     const s = plan.summary;
     return `<div class="pm-sh-review" aria-label="Updates to review">
-      ${agent(`Read ${plan.rows} rows ${esc(agoText(plan.readAt))} at ${esc(hhmm(plan.readAt))}: ${[s.newForYou ? plural(s.newForYou, 'new row for you', 'new rows for you') : '', s.changed ? `${s.changed} changed` : '', s.sameRow ? plural(s.sameRow, 'row maybe renamed', 'rows maybe renamed') : '', s.gone ? `${s.gone} gone from the tab` : '', `${s.unchanged} unchanged`].filter(Boolean).join(', ')}.${(plan.warnings || []).length ? ` ${esc(plan.warnings.join(' '))}` : ''}`)}
-      ${section('New rows for you', fresh, fresh.map((change) => card(change, esc(change.title), `${change.expected ? `<p class="pm-said">${esc(change.expected)}</p>` : ''}${change.due ? `<span class="pm-caption">Their date ${esc(dueText(change.due))}${change.dueText && change.dueText !== change.due ? ` (from “${esc(change.dueText)}”)` : ''}</span>` : ''}${asChoice(change)}`)).join(''))}
+      ${agent(`Read ${plan.rows} rows ${esc(agoText(plan.readAt))} at ${esc(hhmm(plan.readAt))}: ${[s.newForYou ? plural(s.newForYou, 'new row for you', 'new rows for you') : '', s.changed ? `${s.changed} changed` : '', s.sameRow ? plural(s.sameRow, 'row maybe renamed', 'rows maybe renamed') : '', s.gone ? `${s.gone} gone from the tab` : '', s.onHold ? `${s.onHold} on hold` : '', s.done ? `${s.done} already done (not proposed)` : '', `${s.unchanged} unchanged`].filter(Boolean).join(', ')}. Check each row below, then <b>Apply</b> at the bottom.${(plan.warnings || []).length ? ` ${esc(plan.warnings.join(' '))}` : ''}`)}
+      ${section('Items you already have', known, known.map(newCard).join(''))}
+      ${section('New rows for you', fresh, fresh.map(newCard).join(''))}
+      ${section('Rows you wait on', awaited, awaited.map(newCard).join(''))}
       ${section('Changed', changed, changed.map((change) => card(change, item(change) || esc(change.title), `${diff(change.fields)}${effects(change)}`)).join(''))}
       ${section('Same row?', same, same.map((change) => { const yes = dec(change.id).same !== false; return card(change, item(change) || esc(change.title), `${diff(change.fields)}<div class="pm-sh-clues"><span class="pm-caption">Probably the same row, renamed:</span>${(change.clues || []).map((clue) => `<span class="pm-sh-clue${clue.same ? '' : ' pm-sh-clue-no'}">${esc(clue.same ? `same ${clue.header}` : `${clue.header} changed`)}</span>`).join('')}</div><div class="pm-row">${seg('Same row?', [['yes', 'Same subject'], ['no', 'A different subject']], yes ? 'yes' : 'no', `data-pm-sheet-same="${esc(change.id)}" data-pm-sheet-sameval`)}</div>${yes ? '' : asChoice(change)}`); }).join(''))}
       ${section('Gone from the tab', gone, gone.map((change) => card(change, item(change) || esc(change.title), `<span class="pm-caption">“${esc(change.title)}” is no longer in the tab. It may have been archived in another tab: check the sheet.</span><div class="pm-row">${seg('What to do', [['keep', 'Keep it open'], ['close', 'Close it'], ['unlink', 'Stop following the row']], dec(change.id).gone || 'keep', `data-pm-sheet-gone="${esc(change.id)}" data-pm-sheet-goneval`)}</div>`)).join(''))}
+      ${onHold.length ? `<details class="pm-fold"><summary>On hold <span class="pm-caption">${plural(onHold.length, 'row', 'rows')} in standby in the sheet: not created unless you choose; they come back at the next read</span></summary><div class="pm-fold-body">${onHold.map(newCard).join('')}</div></details>` : ''}
       ${notMine.length ? `<details class="pm-fold"><summary>Not about you <span class="pm-caption">${notMine.length} new rows, kept as context</span></summary><div class="pm-fold-body">${notMine.map((change) => card(change, esc(change.title), asChoice(change))).join('')}</div></details>` : ''}
-      <div class="pm-row pm-sh-foot">${btn(included ? `Apply ${plural(included, 'update', 'updates')}` : 'Apply', '', 'data-pm-sheet-apply')}${btn('Later', 'tertiary', 'data-pm-sheet-later')}<span class="pm-caption pm-push">Nothing is written to the sheet here. A step, a quarter or a priority never changes from a sheet. What you untick comes back at the next read.</span></div>
+      ${doneRows ? `<p class="pm-caption">${plural(doneRows, 'row is', 'rows are')} already done or closed in the sheet: not proposed.</p>` : ''}
+      <div class="pm-row pm-sh-foot">${btn(included ? `Apply ${plural(included, 'update', 'updates')}` : 'Apply', '', 'data-pm-sheet-apply')}${btn('Later', 'tertiary', 'data-pm-sheet-later')}<span class="pm-caption pm-push">Untick what you do not want, then apply. Nothing is written to the sheet here; a step, a quarter or a priority never changes from a sheet. What you untick comes back at the next read.</span></div>
     </div>`;
   }
 
