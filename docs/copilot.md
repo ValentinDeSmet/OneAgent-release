@@ -2,6 +2,7 @@
 
 ## Recent versions
 
+- **0.6.57**: workflows read as cards in Settings, with switches for optional steps and per-step settings kept on top of the built-ins; Settings → Study templates chooses the parts of each template; Request, Commitment and Dependency follow workflow v2.
 - **0.6.56**: a solution shows what it answers (the problem or commitment above it, read from there) and its own part; when it answers nothing yet, the agent proposes it in the chat or you write it yourself. A solution's study is written in its page, a problem carries its impact, a discovery reads each problem it covers, and every block of a work item page folds. Inbox: keeps its scroll, groups the rows moved from Priorities, and changes a work item's type in place, keeping the original message.
 - **0.6.55**: moving your Priorities shows what happened: the banner says how many rows wait for your check in the Inbox and opens it; personal actions kept in Priorities no longer keep the banner on screen. Solution proposals show their type in the Inbox, and the agent can read where a solution stands.
 - **0.6.54**: Problems and solutions: a new Solution type, a decision per solution, problems that wait for their solutions, studies from templates (discovery, functional design, feasibility…) with Present, Copy for a doc and Send to BMAD, an expected outcome with several indicators, and the Journey of each work item. Fixed: the form buttons of the work item page (Send to the chat, Save) did nothing.
