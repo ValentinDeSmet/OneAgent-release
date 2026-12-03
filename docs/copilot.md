@@ -2,6 +2,7 @@
 
 ## Recent versions
 
+- **0.6.60**: a proposed work item reads at a glance in the Inbox (title in place, type chips, where it goes, folded context with links and next action, what creating does; an update shows the item, why it is the same and what changes); a Priorities row about a project can be accepted as a commitment (it contributes to the project); updates already read from a shared sheet show in the Inbox, whose first group they are.
 - **0.6.59**: in the Inbox an update no longer looks like a creation (↻ update, ＋ new, ⇄ link; an update shows the item and what changes field by field); the agent matches Priorities rows with the items you already have (the row's values win, the step stays); updates read from a shared sheet wait in the Inbox and open their review.
 - **0.6.58**: sort requests in Waiting on me: a Requests block lists what to sort (who asked, their words, how long they wait) and the answers due. Sort it says what a request is: a problem (it stays one of its requests), a solution that implements it, a bug or a commitment (it becomes that item), or refuse or transfer it; the agent can suggest a sort for each.
 - **0.6.57**: workflows read as cards in Settings, with switches for optional steps and per-step settings kept on top of the built-ins; Settings → Study templates chooses the parts of each template; Request, Commitment and Dependency follow workflow v2.
