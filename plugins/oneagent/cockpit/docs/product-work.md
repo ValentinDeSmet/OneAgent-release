@@ -15,11 +15,21 @@ From top to bottom, in the order the work happens:
 
 1. **What to do now**: the current step. At **Decide**, a table lists the solutions: for each one choose **Go** (with its quarter and priority), **Study first**, **Later** or **Drop**, add why if you want (it is reused in the answers), then **Record the decision**. The problem then shows **Being solved** with how many of its chosen solutions are delivered.
 2. **Requests**: who asked, in their words, and whether they got an answer. **Draft the answers** asks the agent for a draft you send yourself.
-3. **Studies**: each study starts from a template: **Discovery** (the problem, its impact, the evidence, the expected outcome, hypotheses and options), **Simple**, **Experiment**, **Functional design** (exploratory: tracks, chosen direction, draft journeys and rules, before BMAD) or **Feasibility**. Every study ends with a decision. **Open** shows its parts: write each one, or **let the agent draft it** (it answers in the chat and saves the part once you agree). The evidence, the expected outcome and the options of a discovery come from the problem itself.
+3. **Studies**: each study starts from a template: **Discovery** (the problem, its impact, the evidence, the expected outcome, hypotheses and options), **Simple**, **Experiment**, **Functional design** (exploratory: tracks, chosen direction, draft journeys and rules, before BMAD) or **Feasibility**. Every study ends with a decision. **Open** shows its parts: write each one, or **let the agent draft it** (it answers in the chat and saves the part once you agree). A discovery reads the problem's statement, **impact**, evidence, expected outcome and solutions from each problem it covers: you write them on the problem (the impact sits under the why, at the top), and a discovery that covers several problems shows each one. Text written in a study before is kept, with **Move it to the problem** when it covers one problem.
 4. **Solutions**: where each one stands, its quarter and priority. **+ Add a solution** adds one by hand.
 5. **Expected outcome**: what will change, in free text, the indicators (today, target, when, then what was measured) and what must not get worse. **Let the agent propose it** shows the message first; the agent answers in the chat with its sources and saves the outcome once you agree.
 6. **Journey**: how the need moved, from the first signal to today, then the next steps.
 7. **Evidence**: the documents and insights, newest first, with **Collect evidence**.
+
+## A solution's page
+
+1. **What to do now**: its step, as on a problem.
+2. **What it answers**: the problem it solves (or the commitment, someone else's project, that asks for it), read from there: its statement, its impact and its expected outcome, with **Open the problem** to change them. The one thing written here is **this solution's part** of the outcome. When the same problem is linked twice (for example “addresses” and “part of”), **Keep “addresses” only** cleans it up.
+   When it answers nothing yet: **Let the agent propose it** (the agent looks for an existing problem or project first, proposes one in English in the chat, and creates nothing before your OK), **Write it myself** (a problem or a commitment, created and linked at once, you stay on the solution) or **Link an existing one**.
+3. **Its study**: **+ Start a functional design** (or a feasibility study, an experiment, a simple study) writes it right in the page, part by part. A study shared with other items, or the study of its problem, shows as **Also studied in**, with its own page.
+4. **Journey** and **Evidence**, as on a problem.
+
+Every block folds with the arrow before its title: folded, it keeps one line, and stays folded on the other items until you unfold it.
 
 When a problem's linked “requests” came out of a study and nobody asked for them, the page offers to **turn them into solutions**: their priority, value, effort, links and history are kept.
 

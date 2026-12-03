@@ -290,6 +290,8 @@ export interface PmMetadata {
   choiceAt?: string;
   /** Problem only: the decision on its solutions. */
   decision?: PmDecision;
+  /** Problem only: what it costs, for whom, with figures. Its studies and solutions read it here. */
+  impact?: string;
 }
 
 export interface CustomEntityKindConfig {
@@ -858,7 +860,8 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
     stateSince: pmDay(input.stateSince, "stateSince"),
     choice: pmChoice(input.choice, "choice", PM_SOLUTION_CHOICES),
     choiceAt: pmDay(input.choiceAt, "choiceAt"),
-    decision: pmDecision(input.decision)
+    decision: pmDecision(input.decision),
+    impact: pmText(input.impact, "impact", 4000)
   };
   if (input.tracked !== undefined && input.tracked !== null && input.tracked !== "" && ![true, false, "true", "false"].includes(input.tracked as never)) throw new Error("Product field tracked must be true or false.");
   if (fields.step && !fields.workflow) throw new Error("A workflow step needs its workflow.");

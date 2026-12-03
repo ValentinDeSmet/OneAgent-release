@@ -46,6 +46,7 @@ A collected document shows where it comes from in the Inbox (meeting, mail threa
 
 The Inbox is split in two: the list on the left, the picked item on the right. The list is grouped by where things come from:
 
+- **Moved from Priorities**: the rows of the old Priorities page, each proposed as a work item with its priority and deadline. **Open the Inbox**, on the banner of **Waiting on me**, opens this group. Accepted, a row leaves Priorities and stays a task attached to its work item.
 - **Learned from your documents**: one row per document, with what was found in it (“2 decisions · 3 insights · 1 link”) and how much is decided.
 - **Changes proposed by the agent**: page edits, graph changes, new work items, entities and links proposed outside a document.
 - **Needs your help**: a reading the agent could not finish, explained in plain words.
@@ -71,7 +72,7 @@ A document opens on its cards, one per thing learned. Each card shows its type, 
 
 ## Review change proposals
 
-A change opens beside the list in plain words: a page edit shows only its changed lines (“2 lines changed · nothing else on the page moves”), a graph change lists its links, a new work item shows how it was said and who asked. **✓ Apply** or **✓ Accept** decides it; **✕ Refuse** on a graph change opens the full review, where a reason is required. To change a work item's type or title before accepting it, use **Review in full ↗**.
+A change opens beside the list in plain words: a page edit shows only its changed lines (“2 lines changed · nothing else on the page moves”), a graph change lists its links, a new work item shows how it was said and who asked. **✓ Apply** or **✓ Accept** decides it; **✕ Refuse** on a graph change opens the full review, where a reason is required. A new work item's type (**It is a**) and title change right there, before **✓ Accept as …**. Accepted as a problem, a request keeps the message and the person who said it as the problem's first request, in their words: they get an answer when the problem is decided. A question or a complaint without a specific solution asked for is usually a problem, not a request.
 
 A wiki page is optional. OneAgent should suggest one only when a durable synthesis is useful and accepted evidence supports it.
 

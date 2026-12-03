@@ -20,6 +20,8 @@ const CURATION_KNOWLEDGE = [
   "  Status 'candidate'; relate it requested_by the person who asked and scoped_to (or impacts) the product/project",
   "  it concerns. Several people asking the same thing share ONE feature_request (add requested_by relations).",
   "  When an accepted request becomes a feature, relate the feature implements the feature_request.",
+  "  A question or a complaint about something that does not work, with no specific solution asked for, is not a",
+  "  feature_request: it is the symptom of a problem (attach it to the existing problem, or propose the problem stated as such).",
   "- problem: a problem in the user's own perimeter that needs a choice — evidence to gather, an outcome",
   "  to set, several possible solutions (problem:store-pickup-orders-lost-when-zone-saturates; the label is a statement).",
   "  Create one only when several signals point to the same problem, or the user asks; otherwise attach evidence to an",

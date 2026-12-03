@@ -172,12 +172,19 @@ async function runProductOperation(cli, operation, input = {}) {
   }
   if (operation === "create-item" || operation === "create-problem") {
     const definition = itemDefinition(operation === "create-problem" ? { ...input, kind: "problem" } : input);
-    // Older callers link through "@new"; turn those into the definition's own links.
+    // Callers link through "@new": evidence informs the new item, a solution addresses it, and
+    // the new item's own links go into its definition.
+    const towards = [];
     for (const entry of Array.isArray(input.links) ? input.links : []) {
-      if (entry.target === "@new") (definition.evidence ||= []).push(ref(entry.source, "source"));
-      else if (entry.source === "@new") (definition.relations ||= []).push({ type: String(entry.type || ""), target: ref(entry.target, "target") });
+      const type = String(entry.type || "informs");
+      if (entry.target === "@new" && type === "informs") (definition.evidence ||= []).push(ref(entry.source, "source"));
+      else if (entry.target === "@new") {
+        if (!LINK_TYPES.has(type)) throw new Error(`Link type not supported here: ${type}.`);
+        towards.push({ source: ref(entry.source, "source"), type });
+      } else if (entry.source === "@new") (definition.relations ||= []).push({ type, target: ref(entry.target, "target") });
     }
     const created = JSON.parse(await cli.run(["work", "create", "--stdin", "--json"], { input: JSON.stringify(definition), logOutput: false }));
+    for (const entry of towards) await link(cli, entry.source, created.item, entry.type);
     return { item: created.item, ...(definition.kind === "problem" ? { problem: created.item } : {}) };
   }
   if (operation === "create-discovery") {

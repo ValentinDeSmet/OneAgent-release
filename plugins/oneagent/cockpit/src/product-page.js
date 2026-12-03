@@ -186,7 +186,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (!WORK_KINDS.has(kind)) return false;
     if (kind !== 'feature') return true;
     const pm = pmOf(node);
-    return Boolean(pm.workflow || pm.choice || pm.quarter || pm.horizon || pm.level) || m.around(node).some((link) => link.out && link.predicate === 'addresses' && kindOf(link.node) === 'problem');
+    return Boolean(pm.workflow || pm.choice || pm.quarter || pm.horizon || pm.level) || m.around(node).some((link) => link.out && link.predicate === 'addresses' && ['problem', 'commitment'].includes(kindOf(link.node)));
   }
   function requestersOf(m, node) {
     // Who asked or reported it, or, for a dependency, who owes it.
@@ -1214,13 +1214,13 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   function picker(kind, p) {
     const m = model();
     // Captures attach through their own entities (curation), not graph relations.
-    const kinds = kind === 'evidence' ? ['insight', 'feature_request', 'bug', 'decision', 'question', 'risk'] : kind === 'solution' ? ['feature', 'project', 'initiative'] : kind === 'problem' ? ['problem']
+    const kinds = kind === 'evidence' ? ['insight', 'feature_request', 'bug', 'decision', 'question', 'risk'] : kind === 'solution' ? ['feature', 'project', 'initiative'] : kind === 'problem' ? ['problem'] : kind === 'answers' ? ['problem', 'commitment']
       : kind === 'goal' ? ['okr', 'kpi'] : kind === 'requester' ? ['person', 'team'] : kind === 'context' ? (p.kind === 'problem' ? ['product', 'project', 'initiative'] : ['product', 'project', 'initiative', 'problem']) : ['discovery'];
     const linked = new Set(m.around(p.node).map((link) => link.node.id));
     const options = m.nodes.filter((node) => kinds.includes(kindOf(node)) && !linked.has(node.id) && node.id !== p.node.id && pmOf(node).state !== 'closed')
       .sort((a, b) => String(b.meta?.createdAt || '').localeCompare(String(a.meta?.createdAt || '')))
       .map((node) => [node.id, `${KIND_LABELS[kindOf(node)] || kindOf(node)} · ${node.label}`]);
-    if (!options.length) return `<p class="pm-caption">Nothing to link: no free ${kind === 'evidence' ? 'insight or request' : kind === 'solution' ? 'solution or project' : kind === 'goal' ? 'OKR or KPI' : kind === 'requester' ? 'person or team' : kind === 'context' ? 'product, project or problem' : kind}.</p>`;
+    if (!options.length) return `<p class="pm-caption">Nothing to link: no free ${kind === 'answers' ? 'problem or commitment' : kind === 'evidence' ? 'insight or request' : kind === 'solution' ? 'solution or project' : kind === 'goal' ? 'OKR or KPI' : kind === 'requester' ? 'person or team' : kind === 'context' ? 'product, project or problem' : kind}.</p>`;
     return `<form class="pm-row" data-pm-form="link" data-pm-kind="${kind}">${select('name="node" class="pm-grow" aria-label="Item to link"', options, undefined)}${btn('Link', '', 'type="submit"')}${btn('Cancel', 'tertiary', 'data-pm-action="close-picker"')}</form>`;
   }
 
@@ -1353,6 +1353,24 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
 
   const fold = (id, title, count, body) => `<details class="pm-fold" data-pm-fold="${id}"${ui.folds.has(id) ? ' open' : ''}><summary>${esc(title)}${count !== undefined && count !== '' ? ` <span class="pm-caption">${esc(String(count))}</span>` : ''}</summary><div class="pm-fold-body">${body}</div></details>`;
 
+  // The blocks of a work item page fold to their title and a one-line summary. The page remembers
+  // which blocks are folded, for every item, until they are unfolded.
+  const FOLDS_KEY = 'oneagent.product.folded';
+  if (!ui.secFolded) { try { ui.secFolded = new Set(JSON.parse(win?.localStorage?.getItem(FOLDS_KEY) || '[]')); } catch { ui.secFolded = new Set(); } }
+  function toggleSection(id) {
+    if (ui.secFolded.has(id)) ui.secFolded.delete(id); else ui.secFolded.add(id);
+    try { win?.localStorage?.setItem(FOLDS_KEY, JSON.stringify([...ui.secFolded])); } catch { /* remembered for this session only */ }
+  }
+  /** A block that folds: a chevron before its title; folded, only the title and its summary stay. */
+  function foldable(id, html, summary = '') {
+    if (!html) return html;
+    const folded = ui.secFolded.has(id);
+    const toggle = `<button type="button" class="pm-sec-fold" data-pm-sec-fold="${id}" aria-expanded="${!folded}" aria-label="${folded ? 'Unfold' : 'Fold'}" title="${folded ? 'Unfold' : 'Fold'}">${folded ? '▸' : '▾'}</button>`;
+    return html.replace(/^(\s*)<section class="([^"]*)"/, (all, space, classes) => `${space}<section class="${classes}${folded ? ' pm-sec-folded' : ''}" data-pm-sec="${id}"`)
+      .replace('<div class="pm-wi-sec-h">', () => `<div class="pm-wi-sec-h">${toggle}`)
+      .replace('</h2>', () => `</h2>${folded && summary ? `<span class="pm-caption pm-sec-sum">${esc(summary)}</span>` : ''}`);
+  }
+
   // The work item page: what it is about and its outcome, the step to do now, how it got here; its properties on the side.
   const TYPE_SHORT = { problem: 'Problem', feature: 'Solution', feature_request: 'Request', bug: 'Bug', commitment: 'Commitment', dependency: 'Dependency' };
   const kindShape = (kind) => `<i class="pm-wi-shape pm-wi-shape-${esc(kind)}" aria-hidden="true"></i>`;
@@ -1419,16 +1437,22 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       asked ? `<span class="pm-wi-fact"><span class="pm-caption">${p.kind === 'bug' ? 'Reported by' : p.kind === 'dependency' ? 'Owed by' : 'Asked by'}</span>${asked}</span>` : '',
       first ? `<span class="pm-wi-fact"><span class="pm-caption">From</span><button type="button" class="vp-link vp-link--small pm-left" ${openAttr(first)}>${esc(first.label)}</button>${first.meta?.createdAt ? `<span class="pm-caption">${esc(day(first.meta.createdAt))}</span>` : ''}</span>` : '',
       mentions.length ? `<span class="pm-wi-fact"><span class="pm-caption">Mentions</span>${esc(mentions.join(' · '))}</span>` : '',
-      concerns.length ? `<span class="pm-wi-fact"><span class="pm-caption">Also concerns</span>${esc(concerns.join(', '))}</span>` : '',
-      p.kind === 'feature' && p.problems.length ? `<span class="pm-wi-fact"><span class="pm-caption">Solves</span>${p.problems.map((problem) => `<button type="button" class="vp-link vp-link--small pm-left" data-pm-open="${esc(refOf(problem))}">${esc(problem.label)}</button>`).join(', ')}</span>` : ''].filter(Boolean).join('');
+      concerns.length ? `<span class="pm-wi-fact"><span class="pm-caption">Also concerns</span>${esc(concerns.join(', '))}</span>` : ''].filter(Boolean).join('');
     const title = p.kind === 'problem' ? 'Context' : p.kind === 'commitment' ? 'What is expected' : p.kind === 'dependency' ? 'What you need' : 'As it was said';
     return `<section class="pm-wi-about" aria-label="${esc(title)}">
       ${text ? `<p class="pm-said${long && !open ? ' pm-wi-clamp' : ''}">${esc(text)}</p>` : `<p class="pm-quiet">${esc(title)}: nothing written yet.</p>`}
       <div class="pm-row">${long ? `<button type="button" class="vp-link vp-link--small" data-pm-said="${esc(p.ref)}">${open ? 'Show less' : 'Show all'}</button><span class="pm-caption" aria-hidden="true">·</span>` : ''}${ui.picker === 'describe' ? '' : `<button type="button" class="vp-link vp-link--small" data-pm-picker="describe">${text ? 'Edit' : 'Write it'}</button>`}</div>
       ${ui.picker === 'describe' ? describeForm(p) : ''}
       ${facts ? `<div class="pm-wi-facts">${facts}</div>` : ''}
-      <div class="pm-wi-why"><b>Why</b> ${p.pm.why ? `<span>${esc(p.pm.why)}</span> <button type="button" class="vp-link vp-link--small" data-pm-why="${esc(p.ref)}">Edit</button>` : `<span class="pm-caption">not written yet.</span> <button type="button" class="vp-link vp-link--small" data-pm-why="${esc(p.ref)}">Write the why</button>${askLink('let the agent propose it', 'about', 'why')}`}</div>
-      ${ui.picker === 'why:' + p.ref ? whyForm(p.ref, p.pm.why) : ''}${promptBox('about')}</section>`;
+      ${p.kind === 'feature' ? '' : `<div class="pm-wi-why"><b>Why</b> ${p.pm.why ? `<span>${esc(p.pm.why)}</span> <button type="button" class="vp-link vp-link--small" data-pm-why="${esc(p.ref)}">Edit</button>` : `<span class="pm-caption">not written yet.</span> <button type="button" class="vp-link vp-link--small" data-pm-why="${esc(p.ref)}">Write the why</button>${askLink('let the agent propose it', 'about', 'why')}`}</div>
+      ${ui.picker === 'why:' + p.ref ? whyForm(p.ref, p.pm.why) : ''}`}
+      ${p.kind === 'problem' ? `<div class="pm-wi-why"><b>Impact</b> ${p.pm.impact ? `<span>${esc(p.pm.impact)}</span> <button type="button" class="vp-link vp-link--small" data-pm-picker="impact">Edit</button>` : `<span class="pm-caption">not written yet.</span> <button type="button" class="vp-link vp-link--small" data-pm-picker="impact">Write the impact</button>${askLink('let the agent propose it', 'about', 'impact')}`}</div>
+      ${ui.picker === 'impact' ? impactForm(p) : ''}` : ''}${promptBox('about')}</section>`;
+  }
+
+  /** A problem's impact: what it costs, for whom, with figures. Its studies and solutions read it here. */
+  function impactForm(p) {
+    return `<form class="pm-form" data-pm-form="impact"><label class="pm-field"><span>Impact (what it costs, for whom, with figures)</span><textarea class="vp-textarea" name="impact" rows="3" maxlength="4000">${esc(p.pm.impact || '')}</textarea></label><div class="pm-row">${btn('Save', '', 'type="submit"')}${btn('Cancel', 'tertiary', 'data-pm-action="close-picker"')}</div></form>`;
   }
 
   /**
@@ -1437,7 +1461,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
    * outcome and its own part; other items show an outcome only when they already have one.
    */
   function outcomeSection(m, p) {
-    if (p.kind === 'feature') return solutionOutcome(m, p);
+    if (p.kind === 'feature') return '';
     if (p.kind !== 'problem' && !p.pm.outcome) return '';
     const o = p.pm.outcome || {}, list = indicatorsOf(o), editing = ui.picker === 'outcome';
     const body = editing ? outcomeForm(m, o)
@@ -1450,13 +1474,88 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const table = list.length ? `<div class="pm-dec-wrap"><table class="pm-dec-t pm-oc-t"><thead><tr><th>Indicator</th><th>Today</th><th>Target</th><th>When</th>${measured ? '<th>Measured</th>' : ''}</tr></thead><tbody>${list.map((indicator) => `<tr><td><b>${esc(indicator.label)}</b>${indicator.kpi ? `<span class="pm-caption"> · KPI ${esc(m.byRef.get(indicator.kpi)?.label || indicator.kpi)}</span>` : ''}</td><td>${esc(indicator.baseline || '—')}</td><td>${esc(indicator.target || '—')}</td><td>${esc(indicator.measureAt || '—')}</td>${measured ? `<td>${esc(indicator.measured || '—')}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : '';
     return `${o.summary ? `<p class="pm-oc-s">${esc(o.summary)}</p>` : ''}${table}${o.guardrails?.length ? `<span class="pm-caption"><b>Must not get worse:</b> ${esc(o.guardrails.join(' · '))}</span>` : ''}`;
   }
-  function solutionOutcome(m, p) {
-    const problem = p.problems[0], o = problem ? pmOf(problem).outcome : undefined;
-    const part = p.pm.why ? `<span>${esc(p.pm.why)}</span> <button type="button" class="vp-link vp-link--small" data-pm-why="${esc(p.ref)}">Edit</button>` : `<span class="pm-caption">not written yet.</span> <button type="button" class="vp-link vp-link--small" data-pm-why="${esc(p.ref)}">Write it</button>${askLink('let the agent propose it', 'outcome', 'why')}`;
-    return `<section class="pm-wi-outcome" aria-label="Expected outcome"><div class="pm-wi-sec-h"><h2>Expected outcome</h2><span class="pm-caption">${problem ? 'the problem’s, and this solution’s part' : 'attach it to the problem it solves'}</span></div>
-      <div class="pm-wi-why"><b>Its part</b> ${part}</div>${ui.picker === 'why:' + p.ref ? whyForm(p.ref, p.pm.why) : ''}
-      ${o && (o.summary || indicatorsOf(o).length) ? `<div class="pm-oc">${outcomeView(m, o, false)}</div>` : problem ? '<p class="pm-quiet">The problem has no expected outcome yet.</p>' : ''}${promptBox('outcome')}</section>`;
+  /** The problems and commitments a solution answers, with every link that ties them (one or several). */
+  function answeredBy(p) {
+    const byNode = new Map();
+    for (const link of p.links) {
+      if (!['problem', 'commitment'].includes(kindOf(link.node))) continue;
+      if (!byNode.has(link.node.id)) byNode.set(link.node.id, { node: link.node, links: [] });
+      byNode.get(link.node.id).links.push(link);
+    }
+    return [...byNode.values()];
   }
+  const answersSummary = (p) => {
+    const parents = answeredBy(p);
+    return parents.length ? [...parents.map(({ node }) => `${kindOf(node) === 'problem' ? 'Problem' : 'Commitment'}: ${node.label}`), p.pm.why ? '' : 'its part not written yet'].filter(Boolean).join(' · ') : 'nothing yet';
+  };
+
+  /**
+   * What a solution answers: a summary of the problem or the commitment above it, read from there
+   * (edited there), and the one thing written here, this solution's part of the expected outcome.
+   * Without one, the ways to get it: the agent proposes it in the chat, the user writes it, or links one.
+   */
+  function answersSection(m, p) {
+    if (p.kind !== 'feature') return '';
+    const parents = answeredBy(p);
+    const part = `<div class="pm-wi-why"><b>This solution’s part</b> ${p.pm.why ? `<span>${esc(p.pm.why)}</span> <button type="button" class="vp-link vp-link--small" data-pm-why="${esc(p.ref)}">Edit</button>` : `<span class="pm-caption">not written yet.</span> <button type="button" class="vp-link vp-link--small" data-pm-why="${esc(p.ref)}">Write it</button>${askLink('let the agent propose it', 'answers', 'part')}`}</div>${ui.picker === 'why:' + p.ref ? whyForm(p.ref, p.pm.why, 'part') : ''}`;
+    const linking = ui.picker === 'answers' ? picker('answers', p) : '';
+    const projects = p.others.filter((other) => ['project', 'initiative'].includes(kindOf(other)));
+    if (!parents.length) {
+      return `<section class="pm-wi-sec" aria-label="What it answers"><div class="pm-wi-sec-h"><h2>What it answers</h2></div>
+        <div class="pm-ans-empty"><p><b>Nothing yet.</b> A solution answers a <b>problem</b> (what is wrong, for whom) or a <b>commitment</b> (someone else’s project that asks for it). Without one, it cannot be decided or measured.</p>
+          <div class="pm-row"><button type="button" class="vp-button vp-button--small" data-pm-action="ask-agent" data-pm-place="answers" data-pm-purpose="parent">${icon('sparkles')} Let the agent propose it</button>${ui.picker === 'answer-new' ? '' : btn('Write it myself', 'secondary', 'data-pm-picker="answer-new"')}${ui.picker === 'answers' ? '' : '<button type="button" class="vp-link vp-link--small" data-pm-picker="answers">Link an existing one</button>'}</div>
+          ${ui.picker === 'answer-new' ? answerForm(m, p) : ''}${linking}${p.pm.why ? part : ''}</div>${promptBox('answers')}</section>`;
+    }
+    const card = ({ node, links }) => {
+      const kind = kindOf(node), ref = refOf(node), info = itemInfo(m, node), pm = info.pm, noun = kind === 'problem' ? 'problem' : 'commitment';
+      const where = info.state === 'closed' ? 'Closed' : info.step?.label || label(PHASES, info.state) || 'Not started';
+      const counts = kind === 'problem' ? [info.requests.length ? plural(info.requests.length, 'request', 'requests') : '', info.discoveries.length ? plural(info.discoveries.length, 'study', 'studies') : ''].filter(Boolean).join(' · ') : '';
+      const missing = `<span class="pm-caption">Not written yet.</span> <button type="button" class="vp-link vp-link--small" data-pm-open="${esc(ref)}">Write it on the ${noun}</button>`;
+      const text = (value) => value ? `<p class="pm-ans-v pm-wi-clamp">${esc(value)}</p>` : missing;
+      const rows = kind === 'problem' ? [
+        ['The problem', text(node.meta?.description)],
+        ['Impact', text(pm.impact)],
+        ['Expected outcome', pm.outcome && (pm.outcome.summary || indicatorsOf(pm.outcome).length) ? `<div>${outcomeView(m, pm.outcome, false)}</div>` : missing]
+      ] : [
+        ['What is expected', text(node.meta?.description)],
+        ['Whose project', info.requesters.length ? `<span>${esc(info.requesters.map((person) => person.label).join(', '))}</span>` : missing],
+        ['Their deadline', pm.due ? `<span>${esc(dueText(pm.due))}</span>` : `<span class="pm-caption">None</span>`]
+      ];
+      const others = info.solutions.filter((solution) => solution.id !== p.node.id);
+      const also = [kind === 'problem' ? `<span class="pm-caption">Other solutions to it:</span>${others.length ? others.map((other) => `<button type="button" class="vp-link vp-link--small pm-left" data-pm-open="${esc(refOf(other))}">${esc(other.label)}</button>`).join(', ') : '<span class="pm-caption">none yet</span>'}` : ''].filter(Boolean).join('');
+      // A solution addresses what it answers: other links to the same item are offered to be cleaned up.
+      const types = [...new Set(links.map((link) => link.predicate))];
+      const toPair = (link) => ({ source: link.out ? p.ref : ref, target: link.out ? ref : p.ref, type: link.predicate });
+      const extra = links.filter((link) => link.predicate !== 'addresses').map(toPair);
+      const named = types.map((type) => `“${String(type).replace(/_/g, ' ')}”`).join(' and ');
+      const fix = !types.includes('addresses') ? `<div class="pm-ans-fix" role="note">Linked as ${esc(named)}: a solution addresses what it answers. <button type="button" class="vp-link vp-link--small" data-pm-ans-fix="${esc(JSON.stringify({ add: { source: p.ref, target: ref, type: 'addresses' }, remove: extra }))}">Make it “addresses”</button></div>`
+        : extra.length ? `<div class="pm-ans-fix" role="note">This ${noun} is linked twice to this solution (${esc(named)}). <button type="button" class="vp-link vp-link--small" data-pm-ans-fix="${esc(JSON.stringify({ remove: extra }))}">Keep “addresses” only</button></div>` : '';
+      return `<article class="pm-ans"><div class="pm-ans-h">${kindShape(kind)}<span class="pm-ans-k">${kind === 'problem' ? 'Problem' : 'Commitment'} · ${esc(where)}</span>${counts ? `<span class="pm-caption">· ${esc(counts)}</span>` : ''}<span class="pm-push">${btn(`Open the ${noun} →`, 'tertiary', `data-pm-open="${esc(ref)}"`)}</span></div>
+        <div class="pm-ans-t">${esc(node.label)}</div>
+        <div class="pm-ans-rows">${rows.map(([name, value]) => `<div class="pm-ans-r"><span class="pm-caption">${esc(name)}</span><div>${value}</div></div>`).join('')}</div>
+        ${also ? `<div class="pm-ans-also">${also}</div>` : ''}</article>${fix}`;
+    };
+    return `<section class="pm-wi-sec" aria-label="What it answers"><div class="pm-wi-sec-h"><h2>What it answers</h2><span class="pm-caption">read from the ${parents.length > 1 ? 'items above it' : kindOf(parents[0].node) === 'problem' ? 'problem' : 'commitment'}: you edit ${parents.length > 1 ? 'them' : 'it'} there</span><span class="pm-push">${ui.picker === 'answers' ? '' : '<button type="button" class="vp-link vp-link--small" data-pm-picker="answers">+ Link another</button>'}</span></div>
+      ${linking}${parents.map(card).join('')}${projects.length ? `<div class="pm-ans-also"><span class="pm-caption">Part of the project</span>${projects.map((project) => `<span class="pm-ans-chip">${kindShape(kindOf(project))}${esc(project.label)}</span>`).join('')}</div>` : ''}<div class="pm-ans-mine">${part}</div>${promptBox('answers')}</section>`;
+  }
+
+  /** Writing what a solution answers by hand: a problem or a commitment, created and linked at once. */
+  function answerForm(m, p) {
+    const kind = ui.answerKind === 'commitment' ? 'commitment' : 'problem';
+    const owners = [...m.ofKind('person'), ...m.ofKind('team')].map((node) => [refOf(node), `${kindOf(node) === 'team' ? 'Team: ' : ''}${node.label}`]).sort((a, b) => a[1].localeCompare(b[1]));
+    const seg = `<div class="pm-wi-seg" role="radiogroup" aria-label="It answers a">${[['problem', 'Problem'], ['commitment', 'Commitment']].map(([id, text]) => `<button type="button" class="pm-wi-seg-b" role="radio" aria-checked="${kind === id}" data-pm-answer-kind="${id}">${text}</button>`).join('')}</div>`;
+    const fields = kind === 'problem'
+      ? `<label class="pm-field"><span>The problem, in one sentence</span>${input('name="label" required maxlength="300" placeholder="Who has it, and what goes wrong"')}</label>
+        <label class="pm-field"><span>Who has it, what happens <span class="pm-caption">· optional</span></span><textarea class="vp-textarea" name="description" rows="3" maxlength="4000"></textarea></label>
+        <label class="pm-field"><span>Expected outcome <span class="pm-caption">· optional, you can write it later on the problem</span></span><textarea class="vp-textarea" name="outcome" rows="2" maxlength="8000" placeholder="What will change once it is solved, and how you will know."></textarea></label>`
+      : `<label class="pm-field"><span>The project</span>${input('name="label" required maxlength="300" placeholder="Their project, as they call it"')}</label>
+        <div class="pm-fields"><label class="pm-field"><span>Whose project</span>${select('name="requester"', owners, undefined, 'Choose…')}</label><label class="pm-field"><span>Their deadline <span class="pm-caption">· optional</span></span>${input('type="date" name="due"')}</label></div>
+        <label class="pm-field"><span>What they expect from you</span><textarea class="vp-textarea" name="description" rows="2" maxlength="4000"></textarea></label>`;
+    return `<form class="pm-form pm-ans-form" data-pm-form="answer-new" data-pm-kind="${kind}"><div class="pm-row"><span class="pm-caption">It answers a</span>${seg}</div>${fields}
+      <div class="pm-row">${btn('Create and link it', '', 'type="submit"')}${btn('Cancel', 'tertiary', 'data-pm-action="close-picker"')}<span class="pm-caption pm-push">You stay on this solution.</span></div></form>`;
+  }
+
+
   function outcomeForm(m, o) {
     const list = indicatorsOf(o), kpis = m.ofKind('kpi').map((kpi) => [refOf(kpi), kpi.label]);
     const lines = list.map((indicator) => [indicator.label, indicator.baseline || '', indicator.target || '', indicator.measureAt || ''].join(' | ').replace(/( \| )+$/, '')).join('\n');
@@ -1659,7 +1758,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       <div class="pm-wi-group">Links</div>
       <div class="pm-wi-span">${linked.map(linkLine).join('') || '<p class="pm-caption">No product, project or problem linked yet.</p>'}
         ${ui.picker === 'context' ? picker('context', p) : `<button type="button" class="vp-link vp-link--small pm-left" data-pm-picker="context">${p.kind === 'problem' ? '+ Link a product, project or goal' : '+ Link a product, project or problem'}</button>`}
-        ${p.kind !== 'problem' && !p.problems.length && p.kind !== 'feature_request' ? `<button type="button" class="vp-link vp-link--small pm-left" data-pm-promote="${esc(p.ref)}">Start a problem from it</button>` : ''}</div>
+        ${p.kind !== 'problem' && !p.problems.length && p.kind !== 'feature_request' && p.kind !== 'feature' ? `<button type="button" class="vp-link vp-link--small pm-left" data-pm-promote="${esc(p.ref)}">Start a problem from it</button>` : ''}</div>
     </div></aside>`;
   }
 
@@ -1741,9 +1840,37 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       ${start}${ui.picker === 'discovery' ? picker('discovery', p) : ''}${empty}${[...p.discoveries.map((d) => row(d, false)), ...fromProblem.map((d) => row(d, true))].join('')}</section>`;
   }
 
+  /**
+   * A solution's study, in its page: the study that belongs to it alone (a functional design, a
+   * feasibility study, an experiment) shows its parts as sections; a study shared with other items,
+   * or the study of the problem it solves, stays its own and is linked ("Also studied in").
+   */
+  function solutionStudySection(m, p) {
+    const fromProblem = unique(p.problems.flatMap((problem) => m.around(problem).filter((link) => kindOf(link.node) === 'discovery').map((link) => link.node))).filter((d) => !p.discoveries.some((own) => own.id === d.id));
+    const own = p.discoveries.filter((d) => !m.around(d).some((link) => WORK_KINDS.has(kindOf(link.node)) && link.node.id !== p.node.id));
+    const shared = [...p.discoveries.filter((d) => !own.includes(d)).map((d) => [d, false]), ...fromProblem.map((d) => [d, true])];
+    const STARTS = [['functional_design', 'a functional design'], ['feasibility', 'a feasibility study'], ['experiment', 'an experiment'], ['simple', 'a simple study']];
+    const startLink = ([id, text]) => `<button type="button" class="vp-link vp-link--small" data-pm-start-study="${id}">${esc(text)}</button>`;
+    const ownHtml = own.map((d) => {
+      const meta = d.meta?.discovery || { phase: 'framing' }, concluded = meta.phase === 'concluded';
+      return `<div class="pm-st pm-st-own"><div class="pm-st-h"><span class="pm-st-t">${esc(label(TEMPLATES, templateOf(d)) || 'Study')}</span><b class="pm-st-n">${esc(d.label)}</b>${sticker(concluded ? (meta.outcome ? `Concluded · ${label(OUTCOMES, meta.outcome)}` : 'Concluded') : label(DISCOVERY_PHASES, meta.phase) || 'Framing', concluded ? 'positive' : 'info')}</div>${studyCard(m, p, d)}</div>`;
+    }).join('');
+    const start = own.length
+      ? `<div class="pm-row"><span class="pm-caption">Add</span>${STARTS.map(startLink).join('<span class="pm-caption">·</span>')}</div>`
+      : `<div class="pm-ans-empty"><p>Work out how it will work, right in this page.</p><div class="pm-row">${btn('+ Start a functional design', '', 'data-pm-start-study="functional_design"')}<span class="pm-caption">or</span>${STARTS.slice(1).map(startLink).join('<span class="pm-caption">·</span>')}</div>
+        <span class="pm-caption">Its parts (tracks explored, chosen direction, journeys, rules…) become sections of this page, written by you or by the agent. Send to BMAD hands the functional design over.</span></div>`;
+    const sharedHtml = shared.map(([d, inherited]) => {
+      const meta = d.meta?.discovery || { phase: 'framing' }, ref = refOf(d), open = ui.studyOpen === ref, concluded = meta.phase === 'concluded';
+      return `<div class="pm-st pm-st-shared"><div class="pm-st-h"><span class="pm-caption">Also studied in</span><b class="pm-st-n">${esc(d.label)}</b>${sticker(`${label(TEMPLATES, templateOf(d)) || 'Study'} · ${concluded ? 'Concluded' : label(DISCOVERY_PHASES, meta.phase) || 'Framing'}`, concluded ? 'positive' : 'info')}<span class="pm-caption">${inherited ? 'the study of the problem it solves' : 'shared with other items'}</span>${inherited ? '' : `<button type="button" class="vp-link vp-link--small pm-push" data-pm-study-open="${esc(ref)}">${open ? 'Close' : 'Open'}</button>`}</div>${open && !inherited ? studyCard(m, p, d) : ''}</div>`;
+    }).join('');
+    return `<section class="pm-wi-sec" aria-label="Its study"><div class="pm-wi-sec-h"><h2>${own.length > 1 ? 'Its studies' : 'Its study'}</h2><span class="pm-caption">how it will work, when it needs to be worked out</span></div>
+      ${ownHtml}${start}${sharedHtml}<div class="pm-row">${ui.picker === 'discovery' ? picker('discovery', p) : '<button type="button" class="vp-link vp-link--small" data-pm-picker="discovery">+ Link an existing study</button>'}</div></section>`;
+  }
+  const studySummary = (p) => p.discoveries.length ? p.discoveries.map((d) => `${label(TEMPLATES, templateOf(d)) || 'Study'}: ${d.label}`).join(' · ') : 'none yet';
+
   // Each study template's parts, in reading order (STUDY_TEMPLATE_PARTS in taxonomy.ts).
   const STUDY_PARTS = {
-    discovery: [['problem', 'The problem', 'text', 'Who has it, what happens, how often.'], ['impact', 'Impact', 'text', 'What it costs, for whom, with figures.'], ['evidence', 'Evidence', 'evidence', 'The facts it rests on.'], ['outcome', 'Expected outcome', 'outcome', 'What will change, and how you will know.'], ['hypotheses', 'Hypotheses', 'hypotheses', 'What you believe, and what checked it.'], ['options', 'Options', 'solutions', 'What could solve it.'], ['decision', 'Decision', 'text', 'Whether, when and what.']],
+    discovery: [['problem', 'The problem', 'problem', 'Who has it, what happens, how often: read from each problem it studies.'], ['impact', 'Impact', 'impact', 'What it costs, for whom, with figures: read from each problem.'], ['evidence', 'Evidence', 'evidence', 'The facts it rests on.'], ['outcome', 'Expected outcome', 'outcome', 'What will change, and how you will know.'], ['hypotheses', 'Hypotheses', 'hypotheses', 'What you believe, and what checked it.'], ['options', 'Options', 'solutions', 'What could solve it.'], ['decision', 'Decision', 'text', 'Whether, when and what.']],
     simple: [['context', 'Context', 'text', 'Why this comes up now.'], ['known', 'What we know', 'text', 'The facts, with their source.'], ['proposal', 'Proposal', 'text', 'What you propose.'], ['decision', 'Decision', 'text', 'What was decided, and why.']],
     experiment: [['hypothesis', 'Hypothesis', 'text', 'The risky belief to test.'], ['test', 'Test', 'text', 'Method, scope, duration.'], ['success', 'Success criterion', 'text', 'What result would prove it.'], ['result', 'Result', 'text', 'What happened.'], ['decision', 'Decision', 'text', 'What it means for the solution.']],
     functional_design: [['tracks', 'Tracks explored', 'text', 'The ways it could work, and what each one gives.'], ['direction', 'Chosen direction', 'text', 'The track kept, and why.'], ['journeys', 'User journeys', 'text', 'Draft: what the user sees and does.'], ['rules', 'Rules', 'text', 'Draft: the business rules.'], ['out_of_scope', 'Out of scope', 'text', 'What it does not do.'], ['questions', 'Open questions', 'text', 'What is left to settle.'], ['decision', 'Decision', 'text', 'Build it, adapt it, or drop it.']],
@@ -1756,14 +1883,23 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const problem = p.problems[0];
     return problem ? itemInfo(m, problem) : undefined;
   }
-  const studyEvidence = (m, p) => { const subject = studySubject(m, p) || p; return subject.evidence.filter((item) => kindOf(item) !== 'feature_request'); };
+  /** The problems a study speaks about: each problem it is linked to (a discovery can cover several), else the page's problem. */
+  function studyProblems(m, p, d) {
+    const nodes = unique(m.around(d).filter((link) => kindOf(link.node) === 'problem').map((link) => link.node));
+    if (!nodes.length) { const subject = studySubject(m, p); return subject?.kind === 'problem' ? [subject] : []; }
+    return nodes.map((node) => node.id === p.node.id ? p : itemInfo(m, node));
+  }
+  const studyEvidence = (m, p, d) => { const list = d ? studyProblems(m, p, d) : [studySubject(m, p) || p]; return unique(list.flatMap((subject) => subject.evidence)).filter((item) => kindOf(item) !== 'feature_request'); };
+  const problemField = (subject, kind) => kind === 'problem' ? subject.node.meta?.description : subject.pm.impact;
+  const hasOutcome = (o) => Boolean(o?.summary || indicatorsOf(o).length);
   function partFilled(m, p, d, [id, , kind]) {
-    const meta = d.meta?.discovery || {}, subject = studySubject(m, p), o = subject?.pm.outcome;
+    const meta = d.meta?.discovery || {}, list = studyProblems(m, p, d);
     if (kind === 'text') return Boolean(meta.parts?.[id]);
+    if (kind === 'problem' || kind === 'impact') return Boolean(meta.parts?.[id]) || list.some((subject) => problemField(subject, kind));
     if (kind === 'hypotheses') return Boolean((meta.hypotheses || []).length);
-    if (kind === 'evidence') return studyEvidence(m, p).length > 0;
-    if (kind === 'outcome') return Boolean(o?.summary || indicatorsOf(o).length);
-    return Boolean(subject?.solutions.length);
+    if (kind === 'evidence') return studyEvidence(m, p, d).length > 0;
+    if (kind === 'outcome') return list.some((subject) => hasOutcome(subject.pm.outcome));
+    return list.some((subject) => subject.solutions.length);
   }
   /** A study's text, written in plain Markdown: paragraphs, lists and bold. */
   function mdHtml(text) {
@@ -1782,20 +1918,34 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       const actions = frozen ? '' : `<div class="pm-row"><button type="button" class="vp-link vp-link--small" data-pm-picker="part:${esc(ref)}:${esc(id)}">${text ? 'Edit' : 'Write it'}</button><button type="button" class="vp-link vp-link--small pm-wi-ask" data-pm-study-ask="${esc(`${ref}|${id}`)}">${icon('sparkles')} let the agent draft it</button></div>`;
       return `${text ? `<div class="pm-md">${mdHtml(text)}</div>` : '<p class="pm-quiet">Not written yet.</p>'}${actions}`;
     }
+    if (kind === 'problem' || kind === 'impact') {
+      const list = studyProblems(m, p, d), legacy = meta.parts?.[id], field = kind === 'problem' ? 'describe' : 'impact';
+      const rows = list.map((subject) => {
+        const value = problemField(subject, kind), here = subject.ref === p.ref;
+        const edit = frozen ? '' : here ? (ui.picker === `study-${field}` ? (kind === 'problem' ? describeForm(p) : impactForm(p)) : `<div class="pm-row"><button type="button" class="vp-link vp-link--small" data-pm-picker="study-${field}">${value ? 'Edit' : 'Write it'}</button>${kind === 'impact' && !value ? askLink('let the agent propose it', `study:${ref}`, 'impact') : ''}</div>`)
+          : value ? '' : `<div class="pm-row"><button type="button" class="vp-link vp-link--small" data-pm-open="${esc(subject.ref)}">Write it on the problem</button></div>`;
+        return `<div class="pm-st-pb">${list.length > 1 || !here ? `<button type="button" class="vp-link vp-link--small pm-left pm-st-pbt" data-pm-open="${esc(subject.ref)}">${kindShape('problem')}${esc(subject.node.label)}</button>` : ''}${value ? `<div class="pm-md">${mdHtml(value)}</div>` : '<p class="pm-quiet">Not written yet.</p>'}${edit}</div>`;
+      }).join('');
+      const movable = legacy && list.length === 1 && !problemField(list[0], kind) && legacy.length <= 4000;
+      const old = legacy ? `<div class="pm-st-legacy"><span class="pm-caption">Written in the study before it was read from the problem:</span><div class="pm-md">${mdHtml(legacy)}</div>${frozen || !movable ? '' : `<div class="pm-row"><button type="button" class="vp-link vp-link--small" data-pm-move-part="${esc(JSON.stringify({ study: ref, part: id, problem: list[0].ref }))}">Move it to the problem</button></div>`}</div>` : '';
+      return (rows || '<p class="pm-quiet">Link it to the problem it studies.</p>') + old;
+    }
     if (kind === 'evidence') {
-      const list = studyEvidence(m, p);
+      const list = studyEvidence(m, p, d);
       return `${list.length ? `<ul class="pm-st-list">${list.map((item) => `<li><button type="button" class="vp-link vp-link--small pm-left" ${WORK_KINDS.has(kindOf(item)) ? `data-pm-open="${esc(refOf(item))}"` : `data-pm-node="${esc(item.id)}"`}>${esc(item.label)}</button> <span class="pm-caption">${esc([KIND_LABELS[kindOf(item)] || kindOf(item), day(item.meta?.origin?.date || item.meta?.createdAt)].filter(Boolean).join(' · '))}</span></li>`).join('')}</ul>` : '<p class="pm-quiet">No evidence linked yet.</p>'}${frozen || p.kind !== 'problem' ? '' : '<div class="pm-row"><button type="button" class="vp-link vp-link--small" data-pm-picker="evidence">+ Link evidence</button></div>'}`;
     }
     if (kind === 'outcome') {
-      const o = subject?.pm.outcome;
-      return o && (o.summary || indicatorsOf(o).length) ? outcomeView(m, o, false) : `<p class="pm-quiet">${subject ? 'Not written yet: it is the problem’s expected outcome.' : 'Attach it to the problem it studies.'}</p>${subject === p && !frozen ? '<div class="pm-row"><button type="button" class="vp-link vp-link--small" data-pm-picker="outcome">Write the expected outcome</button></div>' : ''}`;
+      const list = studyProblems(m, p, d);
+      if (list.length > 1) return list.map((item) => `<div class="pm-st-pb"><button type="button" class="vp-link vp-link--small pm-left pm-st-pbt" data-pm-open="${esc(item.ref)}">${kindShape('problem')}${esc(item.node.label)}</button>${hasOutcome(item.pm.outcome) ? outcomeView(m, item.pm.outcome, false) : '<p class="pm-quiet">Not written yet.</p>'}</div>`).join('');
+      const one = list[0], o = one?.pm.outcome;
+      return hasOutcome(o) ? outcomeView(m, o, false) : `<p class="pm-quiet">${one ? 'Not written yet: it is the problem’s expected outcome.' : 'Link it to the problem it studies.'}</p>${one === p && !frozen ? '<div class="pm-row"><button type="button" class="vp-link vp-link--small" data-pm-picker="outcome">Write the expected outcome</button></div>' : ''}`;
     }
     if (kind === 'hypotheses') {
       const hypotheses = Array.isArray(meta.hypotheses) ? meta.hypotheses : [];
       return `${hypotheses.length ? hypotheses.map((h, index) => `<div class="pm-row"><span class="pm-grow">${esc(h.statement)}</span>${frozen ? sticker(label(HYPOTHESIS_STATUSES, h.status) || h.status, h.status === 'supported' ? 'positive' : h.status === 'refuted' ? 'negative' : 'neutral') : `${select(`data-pm-hypothesis="${esc(ref)}:${index}" aria-label="Status"`, HYPOTHESIS_STATUSES, h.status)}${btn('Remove', 'tertiary', `data-pm-hypothesis-remove="${esc(ref)}:${index}"`)}`}</div>`).join('') : '<p class="pm-quiet">None yet. What you believe about the problem (who, how often, what it costs), never about a solution.</p>'}
         ${frozen ? '' : `<form class="pm-row" data-pm-form="hypothesis" data-pm-ref="${esc(ref)}"><div class="vp-input-container pm-grow"><input class="vp-input vp-input--small" name="statement" maxlength="500" placeholder="e.g. Store pickers lose 10 minutes per order at peak"></div>${btn('Add', 'secondary', 'type="submit"')}</form>`}`;
     }
-    const sols = subject?.solutions || [];
+    const sols = unique(studyProblems(m, p, d).flatMap((item) => item.solutions));
     return `${sols.length ? `<ul class="pm-st-list">${sols.map((node) => { const [text, tone] = solutionPhase(node); return `<li>${kindShape(kindOf(node))} <button type="button" class="vp-link vp-link--small pm-left" ${WORK_KINDS.has(kindOf(node)) ? `data-pm-open="${esc(refOf(node))}"` : `data-pm-node="${esc(node.id)}"`}>${esc(node.label)}</button> ${sticker(text, tone)}</li>`; }).join('')}</ul>` : '<p class="pm-quiet">No solution yet: add the ways to solve it as solutions.</p>'}${frozen || p.kind !== 'problem' ? '' : '<div class="pm-row"><button type="button" class="vp-link vp-link--small" data-pm-picker="add-solution">+ Add a solution</button></div>'}`;
   }
   /** A study opened in place: its controls, its parts with what is written, and its tools. */
@@ -1816,15 +1966,21 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     partsOf(d).forEach(([id, name, kind], index) => {
       lines.push(`## ${index + 1}. ${name}`, '');
       if (kind === 'text') lines.push(meta.parts?.[id] || '_Not written yet._');
-      else if (kind === 'evidence') { const list = studyEvidence(m, p); lines.push(...(list.length ? list.map((item) => `- ${item.label} (${[KIND_LABELS[kindOf(item)] || kindOf(item), day(item.meta?.origin?.date || item.meta?.createdAt)].filter(Boolean).join(', ')})`) : ['_None yet._'])); }
+      else if (kind === 'problem' || kind === 'impact') {
+        const list = studyProblems(m, p, d);
+        for (const item of list) lines.push(...(list.length > 1 ? [`**${item.node.label}**`, ''] : []), problemField(item, kind) || '_Not written yet._', '');
+        if (meta.parts?.[id]) lines.push(meta.parts[id]);
+        if (!list.length && !meta.parts?.[id]) lines.push('_Not written yet._');
+      }
+      else if (kind === 'evidence') { const list = studyEvidence(m, p, d); lines.push(...(list.length ? list.map((item) => `- ${item.label} (${[KIND_LABELS[kindOf(item)] || kindOf(item), day(item.meta?.origin?.date || item.meta?.createdAt)].filter(Boolean).join(', ')})`) : ['_None yet._'])); }
       else if (kind === 'outcome') {
-        const o = subject?.pm.outcome, list = indicatorsOf(o);
+        const o = studyProblems(m, p, d)[0]?.pm.outcome ?? subject?.pm.outcome, list = indicatorsOf(o);
         if (o?.summary) lines.push(o.summary, '');
         if (list.length) lines.push('| Indicator | Today | Target | When |', '| --- | --- | --- | --- |', ...list.map((i) => `| ${i.label} | ${i.baseline || '—'} | ${i.target || '—'} | ${i.measureAt || '—'} |`), '');
         if (o?.guardrails?.length) lines.push(`Must not get worse: ${o.guardrails.join(' · ')}`);
         if (!o?.summary && !list.length) lines.push('_Not written yet._');
       } else if (kind === 'hypotheses') { const list = meta.hypotheses || []; lines.push(...(list.length ? list.map((h) => `- ${h.statement} — ${label(HYPOTHESIS_STATUSES, h.status) || h.status}`) : ['_None yet._'])); }
-      else { const sols = subject?.solutions || []; lines.push(...(sols.length ? sols.map((node) => `- ${node.label} — ${solutionPhase(node)[0]}`) : ['_None yet._'])); }
+      else { const sols = unique(studyProblems(m, p, d).flatMap((item) => item.solutions)); lines.push(...(sols.length ? sols.map((node) => `- ${node.label} — ${solutionPhase(node)[0]}`) : ['_None yet._'])); }
       lines.push('');
     });
     if (meta.handoff) lines.push(`_Continued in BMAD since ${day(meta.handoff.at)}${meta.handoff.to ? `: ${meta.handoff.to}` : ''}._`);
@@ -1983,13 +2139,14 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
         ${sheetSection(p)}${promptBox('sheet-item')}
         ${retypeBanner(m, p)}
         ${nowCard(m, p)}
-        ${dependsSection(m, p)}
-        ${requestsSection(m, p)}
-        ${studiesSection(m, p)}
-        ${solutionsSection(m, p)}
-        ${outcomeSection(m, p)}
-        ${journeySection(m, p)}
-        ${historySection(p)}
+        ${foldable('answers', answersSection(m, p), answersSummary(p))}
+        ${foldable('depends', dependsSection(m, p))}
+        ${foldable('requests', requestsSection(m, p), plural(p.requests.length, 'request', 'requests'))}
+        ${foldable('studies', p.kind === 'feature' ? solutionStudySection(m, p) : studiesSection(m, p), studySummary(p))}
+        ${foldable('solutions', solutionsSection(m, p), plural(p.solutions.length, 'solution', 'solutions'))}
+        ${foldable('outcome', outcomeSection(m, p), p.pm.outcome?.summary ? p.pm.outcome.summary.slice(0, 140) : 'not written yet')}
+        ${foldable('journey', journeySection(m, p), `${p.step?.label ? `today: ${p.step.label}` : ''}${first ? ` · first signal ${day(first.meta?.createdAt)}` : ''}`)}
+        ${foldable('evidence', historySection(p), plural(p.evidence.length, 'piece', 'pieces'))}
         <div class="pm-folds">
           ${fold('tasks', 'Tasks', tasks.length || 'none', taskList)}
           ${p.workflow ? fold('workflow', 'Whole workflow', p.workflow.label, `${canvasHtml(p.workflow, { key: `item:${p.ref}`, current: p.state === 'closed' ? undefined : p.step.id, trail: trailOf(p), height: 460 })}<div class="pm-row">${btn('Edit this workflow', 'tertiary', `data-pm-edit-workflow="${esc(p.workflow.id)}"`)}</div>`) : ''}
@@ -1997,8 +2154,8 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
         ${propsAside(m, p)}</div>`;
   }
 
-  function whyForm(ref, why) {
-    return `<form class="pm-form" data-pm-form="why" data-pm-ref="${esc(ref)}"><label class="pm-field"><span>Why (one sentence: the problem or need it answers)</span><textarea class="vp-textarea" name="why" rows="2" maxlength="2000">${esc(why || '')}</textarea></label><div class="pm-row">${btn('Save', '', 'type="submit"')}${btn('Cancel', 'tertiary', 'data-pm-action="close-picker"')}</div></form>`;
+  function whyForm(ref, why, as = 'why') {
+    return `<form class="pm-form" data-pm-form="why" data-pm-ref="${esc(ref)}"><label class="pm-field"><span>${as === 'part' ? 'This solution’s part (what it changes in the expected outcome)' : 'Why (one sentence: the problem or need it answers)'}</span><textarea class="vp-textarea" name="why" rows="2" maxlength="2000">${esc(why || '')}</textarea></label><div class="pm-row">${btn('Save', '', 'type="submit"')}${btn('Cancel', 'tertiary', 'data-pm-action="close-picker"')}</div></form>`;
   }
 
   // Canvas: a workflow drawn as a graph. Geometry is computed (not measured), so wires
@@ -2807,12 +2964,12 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   const setFields = (ref, change, after) => run('set-fields', { ref, change }, after);
   const openItem = (ref) => { ui.mxPinned = undefined; ui.current = ref; ui.folds = new Set(); ui.picker = undefined; ui.pop = undefined; ui.choose = undefined; ui.prompt = undefined; ui.sent = undefined; ui.present = undefined; ui.copied = undefined; ui.studyOpen = undefined; ui.error = ''; ui.notice = ''; ui.workflowsOpen = false; };
 
-  /** Start a problem from a request, a bug or a commitment: the item becomes its evidence or a link. */
+  /** Start a problem from a request, a bug, a commitment or a solution: the item becomes its evidence, a link, or its solution. */
   function promote(ref) {
     const m = model(), node = m.byRef.get(ref);
     if (!node) return;
     const pm = pmOf(node), kind = kindOf(node);
-    const links = kind === 'commitment' ? [{ source: '@new', target: ref, type: 'related_to' }] : [{ source: ref, target: '@new', type: 'informs' }];
+    const links = kind === 'commitment' ? [{ source: '@new', target: ref, type: 'related_to' }] : [{ source: ref, target: '@new', type: kind === 'feature' ? 'addresses' : 'informs' }];
     void run('create-item', { kind: 'problem', label: pm.why || node.label, description: `Raised by the ${typeLabel(kind).toLowerCase()} “${node.label}”.`, links }, async (payload) => {
       if (kind === 'feature_request') await api('set-fields', { ref, change: { route: 'problem' } }).catch(() => undefined);
       if (payload?.item) openItem(payload.item);
@@ -3244,7 +3401,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (data.pmWmFold) { ui.wmOpen[data.pmWmFold] = ui.wmOpen[data.pmWmFold] === false; render(); return; }
     if (data.pmWmAll) { if (data.pmWmAll === 'triage') ui.wmTriageAll = true; else ui.wmTasksAll = true; render(); return; }
     if (data.pmWmLater !== undefined) { ui.wmHidePriorities = true; render(); return; }
-    if (data.pmOpenInbox !== undefined) { openView?.('inbox'); return; }
+    if (data.pmOpenInbox !== undefined) { openView?.('inbox:priorities'); return; }
     if (data.pmPop) { ui.pop = ui.pop === data.pmPop ? undefined : data.pmPop; render(); return; }
     if (data.pmChooseKind) { ui.choose = { ref: ui.current, kind: data.pmChooseKind }; ui.pop = undefined; render(); return; }
     if (data.pmChooseWorkflow) { ui.choose = { ...(ui.choose?.ref === ui.current ? ui.choose : {}), ref: ui.current, workflow: data.pmChooseWorkflow }; render(); return; }
@@ -3337,6 +3494,32 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (data.pmDismiss) { setFields(data.pmDismiss, { tracked: false }); return; }
     if (data.pmRetake) { setFields(data.pmRetake, { tracked: null }); return; }
     if (data.pmUnlink) { let link; try { link = JSON.parse(data.pmUnlink); } catch { return; } void run('unlink', link); return; }
+    if (data.pmSecFold) { toggleSection(data.pmSecFold); render(); return; }
+    if (data.pmAnswerKind) { ui.answerKind = data.pmAnswerKind; render(); return; }
+    if (data.pmAnsFix) {
+      let fix; try { fix = JSON.parse(data.pmAnsFix); } catch { return; }
+      const remove = Array.isArray(fix.remove) ? fix.remove : [];
+      const unlinkAll = async () => { for (const link of remove) await api('unlink', link).catch(() => undefined); };
+      if (fix.add) void run('link', fix.add, unlinkAll);
+      else if (remove.length) void run('unlink', remove[0], async () => { for (const link of remove.slice(1)) await api('unlink', link).catch(() => undefined); });
+      return;
+    }
+    if (data.pmStartStudy) {
+      const p = currentItem();
+      if (!p) return;
+      const name = `${label(TEMPLATES, data.pmStartStudy) || 'Study'} · ${p.node.label}`.slice(0, 300);
+      void run('create-discovery', { label: name, problem: p.ref, template: data.pmStartStudy }, (result) => { if (result?.discovery) ui.studyOpen = result.discovery; });
+      return;
+    }
+    if (data.pmMovePart) {
+      let move; try { move = JSON.parse(data.pmMovePart); } catch { return; }
+      const study = model().byRef.get(move.study), text = String(study?.meta?.discovery?.parts?.[move.part] || '').trim();
+      if (!text) return;
+      const clear = () => api('set-discovery', { ref: move.study, change: { parts: { [move.part]: null } } }).catch(() => undefined);
+      if (move.part === 'problem') void run('describe', { ref: move.problem, description: text }, clear);
+      else void run('set-fields', { ref: move.problem, change: { impact: text } }, clear);
+      return;
+    }
     if (data.pmUseWorkflow) { const p = currentItem(); if (p) switchWorkflow(p, data.pmUseWorkflow); return; }
     if (data.pmStep) { setFields(ui.current, { step: data.pmStep }); return; }
     if (data.pmClose) { setFields(ui.current, { state: 'closed', closure: data.pmClose }); return; }
@@ -3367,7 +3550,10 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     else if (action === 'reload-workflows') { ui.workflows = undefined; render(); void loadWorkflows(); }
     else if (action === 'ask-agent') {
       const purpose = data.pmPurpose || 'prepare';
-      const notices = { why: 'Sent to the chat: the agent proposes it with its source; nothing is saved until you agree.', outcome: 'Sent to the chat: the agent proposes the expected outcome with its sources, and saves it here once you agree in the chat.', summary: 'Sent to the chat: the agent sums up this work item.', decide: 'Sent to the chat: the agent prepares the decision; you decide, in the chat or here.', answers: 'Sent to the chat: the agent drafts the answers; you send them, then record each one on its request.' };
+      const notices = { why: 'Sent to the chat: the agent proposes it with its source; nothing is saved until you agree.', outcome: 'Sent to the chat: the agent proposes the expected outcome with its sources, and saves it here once you agree in the chat.', summary: 'Sent to the chat: the agent sums up this work item.', decide: 'Sent to the chat: the agent prepares the decision; you decide, in the chat or here.', answers: 'Sent to the chat: the agent drafts the answers; you send them, then record each one on its request.',
+        parent: 'Sent to the chat: the agent looks for an existing problem or project first, then proposes one. Nothing is created before your OK in the chat.',
+        part: 'Sent to the chat: the agent proposes this solution’s part of the expected outcome; nothing is saved until you agree.',
+        impact: 'Sent to the chat: the agent proposes the impact with its sources; nothing is saved until you agree.' };
       askAgent({ ref: ui.current, purpose }, data.pmPlace || 'now', notices[purpose] || 'Sent to the chat: the agent prepares this step, fills what it can and tells you what is left to decide.');
     }
     else if (action === 'cancel-prompt') { ui.prompt = undefined; ui.dirty = false; render(); }
@@ -3535,6 +3721,19 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       void run('describe', { ref: ui.current, description: String(values.description || '') }, () => { ui.picker = undefined; });
     } else if (kind === 'why') {
       setFields(form.dataset.pmRef, { why: String(values.why || '').trim() || null }, () => { ui.picker = undefined; });
+    } else if (kind === 'impact') {
+      setFields(ui.current, { impact: String(values.impact || '').trim() || null }, () => { ui.picker = undefined; });
+    } else if (kind === 'answer-new') {
+      const p = currentItem(), what = form.dataset.pmKind === 'commitment' ? 'commitment' : 'problem', name = String(values.label || '').trim();
+      if (!p || !name) return;
+      const outcome = String(values.outcome || '').trim();
+      const definition = { kind: what, label: name, description: String(values.description || '').trim(), links: [{ source: p.ref, target: '@new', type: 'addresses' }],
+        ...(what === 'commitment' && values.requester ? { requester: values.requester } : {}), ...(what === 'commitment' && values.due ? { due: values.due } : {}) };
+      void run('create-item', definition, async (payload) => {
+        if (what === 'problem' && outcome && payload?.item) await api('set-fields', { ref: payload.item, change: { outcome: { summary: outcome } } }).catch(() => undefined);
+        ui.picker = undefined; ui.answerKind = undefined;
+        ui.notice = `${what === 'problem' ? 'Problem' : 'Commitment'} “${name}” created: this solution addresses it.`;
+      });
     } else if (kind === 'hypothesis') {
       const statement = String(values.statement || '').trim();
       if (statement) updateHypotheses(form.dataset.pmRef, (list) => list.push({ statement, status: 'open' }));
@@ -3567,7 +3766,8 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       const item = currentItem(), pickedKind = kindOf(node);
       const link = picked === 'evidence' ? { source, target: ui.current, type: 'informs' }
         : picked === 'requester' ? { source: ui.current, target: source, type: item?.kind === 'bug' ? 'reported_by' : 'requested_by' }
-        : picked === 'context' ? { source: ui.current, target: source, type: pickedKind === 'product' ? 'scoped_to' : pickedKind === 'problem' ? 'informs' : item?.kind === 'commitment' ? 'contributes_to' : 'related_to' }
+        : picked === 'context' ? { source: ui.current, target: source, type: pickedKind === 'product' ? 'scoped_to' : pickedKind === 'problem' ? (item?.kind === 'feature' ? 'addresses' : 'informs') : item?.kind === 'commitment' ? 'contributes_to' : 'related_to' }
+        : picked === 'answers' ? { source: ui.current, target: source, type: 'addresses' }
         : picked === 'goal' ? { source: ui.current, target: source, type: 'supports' }
         : picked === 'problem' ? { source: ui.current, target: source, type: 'informs' }
         : { source, target: ui.current, type: 'addresses' };

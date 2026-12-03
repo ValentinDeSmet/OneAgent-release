@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.179
+
+- Copilot 0.6.56 and VS Code 0.1.179: **a solution shows what it answers.** Under its step card, **What it answers** sums up the problem it solves (or the commitment, someone else's project, that asks for it), read from there: its statement, its impact and its expected outcome, with **Open the problem**. The one thing written on the solution is **its part** of the outcome; the separate Why line and the Solves chip are gone. A problem linked twice to the same solution (for example “addresses” and “part of”) is cleaned up with **Keep “addresses” only**.
+- A solution that answers nothing yet offers **Let the agent propose it** (the agent looks for an existing problem or project first, proposes one in English in the chat, and creates nothing before your OK), **Write it myself** (a problem or a commitment, created and linked at once) or **Link an existing one**. The small “Start a problem from it” link, which copied the solution's title or its why, is gone from solutions; starting a problem from an item now always links it the right way (a solution addresses it).
+- **A solution's study is written in its page**: **+ Start a functional design** (or a feasibility study, an experiment, a simple study) shows its parts as sections of the page. A study shared with other items, or the study of its problem, shows as **Also studied in**.
+- **A problem carries its impact**, under its why. A discovery reads the statement, the impact, the evidence, the expected outcome and the solutions from each problem it covers, several problems included; text written in a study before is kept, with **Move it to the problem**.
+- **Every block of a work item page folds** with the arrow before its title, to one line, and stays folded on the other items until you unfold it.
+- **Inbox**: the page keeps its scroll position when it refreshes, and the arrow keys only move between cards while the card you review is on screen. The rows moved from Priorities wait together in **Moved from Priorities**, at the top, and **Open the Inbox** on the banner opens that group. A new work item's type and title change right in the Inbox; accepted as a problem, a request keeps the message and its author as the problem's first request.
+- The agent proposes a question or a complaint without a specific solution asked for as a problem, not a request, writes everything it saves in English (rewriting a field still in another language when it updates it), and links a solution to its problem with “addresses”.
+
 ## 0.1.178
 
 - Copilot 0.6.55 and VS Code 0.1.178: **moving your Priorities now shows what happened.** After **Move them here**, the banner of Waiting on me says how many rows wait for your check in the Inbox, with **Open the Inbox**: confirm the type of each there and accept it, the row then leaves Priorities and becomes a work item. It also tells the rows still to move apart from those you refused, and a row that could not be proposed is named with its reason. The banner now counts only the subjects the move takes: personal actions kept in Priorities no longer keep it on screen for good.

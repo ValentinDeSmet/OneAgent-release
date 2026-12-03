@@ -63,13 +63,13 @@ export function workItems(db: WorkMemoryDatabase): EntityRecord[] {
 
 /**
  * A feature is a work item (a solution) once it is worked on: it follows a workflow, a
- * problem's decision chose it, it is planned, or it addresses a problem. Other features
+ * problem's decision chose it, it is planned, or it addresses a problem or a commitment. Other features
  * stay plain memory (a capability described in BMAD, for example).
  */
 export function isSolutionWork(db: WorkMemoryDatabase, feature: EntityRecord): boolean {
   const pm = pmOf(feature);
   if (pm.workflow || pm.choice || pm.quarter || pm.horizon || pm.level) return true;
-  return db.listEntityRelations({ kind: feature.kind, id: feature.id }).some((relation) => relation.relationType === "addresses" && relation.sourceKind === "feature" && relation.sourceId === feature.id && relation.targetKind === "problem");
+  return db.listEntityRelations({ kind: feature.kind, id: feature.id }).some((relation) => relation.relationType === "addresses" && relation.sourceKind === "feature" && relation.sourceId === feature.id && ["problem", "commitment"].includes(relation.targetKind));
 }
 
 export const pmOf = (entity: EntityRecord): Partial<PmMetadata> =>
@@ -352,7 +352,7 @@ export function assertPmFieldsForKind(kind: string, change: Record<string, unkno
   // Every work item carries its expected outcome: what it will change, and how it is measured.
   const workOnly = ["state", "closure", "workflow", "step", "due", "rank", "value", "effort", "tracked", "quarter", "level", "start", "end", "ticks", "tick", "untick", "outcome", "stateSince", "source"];
   const allowed: Record<string, string[]> = {
-    problem: [...workOnly, "decision"],
+    problem: [...workOnly, "decision", "impact"],
     feature_request: [...workOnly, "answer", "route"],
     bug: [...workOnly, "severity"],
     commitment: workOnly,
@@ -917,12 +917,15 @@ function uniqueEntityId(db: WorkMemoryDatabase, kind: string, label: string): st
  * workflow (or the given step), its links and attached tasks. Used by an
  * accepted proposal and by a direct creation the user asked for.
  */
-export function createWorkItem(db: WorkMemoryDatabase, raw: unknown) {
+export function createWorkItem(db: WorkMemoryDatabase, raw: unknown, options: { askLabel?: string } = {}) {
   const proposal = normalizeWorkItemProposal(db, raw);
   if (proposal.existing) return takeOnWorkItem(db, proposal);
+  // A problem born from someone's words keeps them as its first request: the person, the words
+  // as said, and an answer owed when the problem decides (it is shown in the problem's Requests).
+  const ask = proposal.kind === "problem" && proposal.verbatim && (proposal.requester || proposal.requesterText) ? proposal.verbatim : undefined;
   return db.runInImmediateTransaction(() => {
     const id = uniqueEntityId(db, proposal.kind, proposal.label);
-    const description = [proposal.description, proposal.verbatim && !proposal.description?.includes(proposal.verbatim) ? `As said: “${proposal.verbatim}”` : "", proposal.requesterText && !proposal.requester ? `Asked by: ${proposal.requesterText}` : ""].filter(Boolean).join("\n\n");
+    const description = [proposal.description, proposal.verbatim && !ask && !proposal.description?.includes(proposal.verbatim) ? `As said: “${proposal.verbatim}”` : "", proposal.requesterText && !proposal.requester && !ask ? `Asked by: ${proposal.requesterText}` : ""].filter(Boolean).join("\n\n");
     const fields = applyPmWorkflowChange(db, {}, { workflow: proposal.workflow, ...(proposal.step ? { step: proposal.step } : {}) }, proposal.kind);
     for (const key of ["why", "quarter", "level", "rank", "due", "severity", "source"] as const) if (proposal[key] !== undefined) fields[key] = proposal[key];
     const entity = db.upsertEntity({
@@ -940,6 +943,20 @@ export function createWorkItem(db: WorkMemoryDatabase, raw: unknown) {
     if (proposal.product) link(ref, proposal.product, "scoped_to");
     for (const evidence of proposal.evidence ?? []) link(evidence, ref, "informs");
     for (const relation of proposal.relations ?? []) link(ref, relation.target, relation.type);
+    let request: string | undefined;
+    if (ask) {
+      const label = (options.askLabel?.trim() || proposal.label).slice(0, 300);
+      const requestFields = { ...applyPmWorkflowChange(db, {}, { workflow: "request", step: "wait_problem" }, "feature_request"), route: "problem" };
+      const asked = db.upsertEntity({
+        id: uniqueEntityId(db, "feature_request", label), kind: "feature_request", label, status: "active",
+        description: [`As said: “${ask}”`, proposal.requesterText && !proposal.requester ? `Asked by: ${proposal.requesterText}` : ""].filter(Boolean).join("\n\n").slice(0, 4000),
+        metadata: mergePmMetadata(undefined, requestFields) ?? null
+      });
+      request = refOf(asked);
+      link(request, ref, "informs");
+      if (proposal.requester) link(request, proposal.requester, "requested_by");
+      if (proposal.product) link(request, proposal.product, "scoped_to");
+    }
     for (const taskId of [...new Set([...(proposal.taskIds ?? []), ...(proposal.sourceTaskId ? [proposal.sourceTaskId] : [])])]) {
       db.upsertTaskLink({ taskId, relationType: "about", targetKind: entity.kind, targetId: entity.id, metadata: { workItem: true } });
     }
@@ -948,7 +965,7 @@ export function createWorkItem(db: WorkMemoryDatabase, raw: unknown) {
       const task = db.getTask(proposal.sourceTaskId)!;
       db.updateTask({ taskId: task.id, tracking: { ...task.tracking, inPriorities: false, priorityRemoved: false, migratedTo: ref } as TaskRecord["tracking"] });
     }
-    return { item: ref, entity };
+    return { item: ref, entity, ...(request ? { request } : {}) };
   });
 }
 
@@ -1022,10 +1039,12 @@ export function acceptWorkItemProposal(db: WorkMemoryDatabase, item: InboxItem, 
   if (!proposal.existing && overrides.kind && overrides.kind !== proposal.kind && !overrides.workflow) { delete merged.workflow; delete merged.step; }
   if (overrides.kind && overrides.kind !== "bug") delete merged.severity;
   if (overrides.workflow && overrides.workflow !== proposal.workflow && !overrides.step) delete merged.step;
-  const created = createWorkItem(db, merged);
-  db.updateInboxPayload(item.id, { ...item.payload, accepted: { item: created.item, at: new Date().toISOString(), ...(Object.keys(overrides).length ? { overrides } : {}) } });
+  // Retyped from a request, the ask keeps the title it was proposed with; the problem takes the new one.
+  const created = createWorkItem(db, merged, { askLabel: String(proposal.label ?? "") });
+  const request = "request" in created ? created.request : undefined;
+  db.updateInboxPayload(item.id, { ...item.payload, accepted: { item: created.item, at: new Date().toISOString(), ...(request ? { request } : {}), ...(Object.keys(overrides).length ? { overrides } : {}) } });
   db.updateInboxStatus(item.id, "accepted");
-  return { itemId: item.id, status: "accepted", created: created.item };
+  return { itemId: item.id, status: "accepted", created: created.item, ...(request ? { request } : {}) };
 }
 
 /** The open Priorities subjects the move takes, and where their proposal stands in the Inbox. */

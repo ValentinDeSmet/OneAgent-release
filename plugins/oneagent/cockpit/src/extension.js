@@ -4901,13 +4901,28 @@ async function askAgentToPrepareStep(cli, input) {
     if (!REF.test(ref)) throw new Error("Invalid item reference.");
     const status = await cli.json(["workflow", "status", ref, "--json"]);
     const step = status?.position?.step?.label;
-    const named = `the ${String(status?.kind || "item").replace("feature_request", "request")} “${status?.label || ref}” (${ref}) in OneAgent`;
-    if (input.purpose === "why") {
+    const named = `the ${String(status?.kind || "item").replace("feature_request", "request").replace(/^feature$/, "solution")} “${status?.label || ref}” (${ref}) in OneAgent`;
+    // Everything the agent saves in OneAgent is in English; what people said stays as they said it.
+    const english = " Write what you save in English, even when the sources are in another language; keep quotes as they were said. If a field you update is still in another language, rewrite it in English and tell me.";
+    if (input.purpose === "parent") {
+      prompt = `Find what ${named} answers: the problem it solves, or the commitment (someone else's project) that asks for it.\n` +
+        "1. Read the solution, its links, its documents and its Jira ticket (oneagent_get_work_workflow, oneagent_get_entity_context).\n" +
+        "2. Look for an existing problem or commitment it answers (oneagent_list_work, oneagent_search_memory). If one fits, propose to link it and say why.\n" +
+        "3. Otherwise propose ONE new item: a problem (a title that states the problem, who has it and what happens, its impact, the evidence you found, the expected outcome), " +
+        "or a commitment if it is someone else's project (whose project, what they expect, their deadline).\n" +
+        `Show me your proposal and wait for my OK before creating or linking anything. Once I agree, create it with oneagent_create_work_item (the problem's impact and outcome with oneagent_update_product_fields) and link ${ref} to it with oneagent_upsert_relation (source ${ref}, relation addresses).` + english;
+    } else if (input.purpose === "part") {
+      prompt = `Propose the part of ${named} in the expected outcome of the problem it answers: what this solution changes, in one or two sentences, and which indicator of the problem it moves. ` +
+        "Read oneagent_get_work_workflow, the problem's expected outcome and the solution's documents; never invent a figure. Do not save it: show it to me with its source first; once I agree, save it as the solution's why with oneagent_update_product_fields." + english;
+    } else if (input.purpose === "impact") {
+      prompt = `Propose the impact of ${named}: what it costs, for whom, with figures, from its context, its evidence, its requests and its studies (oneagent_get_work_workflow); never invent a figure. ` +
+        "Do not save it: show it to me with its sources first; once I agree, save it with oneagent_update_product_fields (impact)." + english;
+    } else if (input.purpose === "why") {
       prompt = `Propose the “why” of ${named} in one sentence: the problem or need it answers, from its description, its evidence and its source documents (oneagent_get_work_workflow). ` +
-        "Do not save it: show it to me with its source first.";
+        "Do not save it: show it to me with its source first." + english;
     } else if (input.purpose === "outcome") {
       prompt = `Propose the expected outcome of ${named}: what will change once it is solved (a few sentences), the indicators that will show it, each with today's value, the target and when to measure it (as many as needed), and what must not get worse. ` +
-        "Read oneagent_get_work_workflow, its studies, its evidence and the KPIs it could feed; never invent a figure. Show it to me with your sources first; once I agree, save it with oneagent_update_product_fields (outcomeSummary, outcomeIndicators one per line “indicator | today | target | when”, guardrails).";
+        "Read oneagent_get_work_workflow, its studies, its evidence and the KPIs it could feed; never invent a figure. Show it to me with your sources first; once I agree, save it with oneagent_update_product_fields (outcomeSummary, outcomeIndicators one per line “indicator | today | target | when”, guardrails)." + english;
     } else if (input.purpose === "decide") {
       prompt = `Prepare the decision on ${named}: for each of its solutions, its value, effort, dependencies and what the studies say, what is already planned in each quarter, and your proposal (go with a quarter and a priority, study it first, later or drop) with its reason. ` +
         "Read oneagent_get_work_workflow, the solutions, the studies and oneagent_list_work. Do not record it: I decide, in the chat or on the page. Once I agree in the chat, record it with oneagent_decide_problem.";
@@ -4916,7 +4931,7 @@ async function askAgentToPrepareStep(cli, input) {
       if (!/^discovery:[A-Za-z0-9][A-Za-z0-9._-]*$/.test(study) || !/^[a-z][a-z0-9_]{0,40}$/.test(part)) throw new Error("Invalid study part.");
       const text = (value, max) => String(value || "").replace(/\s+/g, " ").trim().slice(0, max);
       prompt = `Draft the part “${text(input.partLabel, 80) || part}” of the study “${text(input.studyLabel, 200) || study}” (${study}) about ${named}: ${text(input.hint, 200)} ` +
-        `Read the study (oneagent_get_entity_context ${study}), oneagent_get_work_workflow and its evidence; never invent a figure. Show it to me with its sources; once I agree, save it with oneagent_update_study (entity ${study}, part ${part}).`;
+        `Read the study (oneagent_get_entity_context ${study}), oneagent_get_work_workflow and its evidence; never invent a figure. Show it to me with its sources; once I agree, save it with oneagent_update_study (entity ${study}, part ${part}).` + english;
     } else if (input.purpose === "bmad") {
       const study = String(input.study || "");
       if (!/^discovery:[A-Za-z0-9][A-Za-z0-9._-]*$/.test(study)) throw new Error("Invalid study.");
@@ -4935,7 +4950,7 @@ async function askAgentToPrepareStep(cli, input) {
       prompt = (step ? `Prepare the step “${step}” of ` : "Help me triage ") + named + ". " +
         (step ? "" : "Tell me which type and which workflow fit, and why. ") +
         "Read oneagent_get_work_workflow and follow the step's agent instructions. Fill what is missing and well supported yourself (who asked, product or project, deadline, why, what is expected, value, effort, evidence), " +
-        "without moving the step, changing the type, the quarter or the priority level, and without ticking a criterion I judge. Then tell me what you filled, with its source, and what I still have to decide.";
+        "without moving the step, changing the type, the quarter or the priority level, and without ticking a criterion I judge. Then tell me what you filled, with its source, and what I still have to decide." + english;
     }
   }
   // The page shows the message first: the user edits it, then sends their own text.
