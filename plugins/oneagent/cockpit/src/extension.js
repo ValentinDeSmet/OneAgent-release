@@ -4889,6 +4889,15 @@ async function askAgentToPrepareStep(cli, input) {
     // Waiting on me: what to take first.
     prompt = "What should I work on next in OneAgent? Read oneagent_list_work (what waits on me) and keep its order: deadlines first, then blocking bugs, then the roadmap by quarter and priority level. " +
       "Tell me the first three topics to take, each with why now and the action to do (decide, prepare the step, move on, answer the requester). Do not change anything.";
+  } else if (Array.isArray(input.sort)) {
+    // Waiting on me: the requests to sort, each with the agent's suggestion.
+    const requests = input.sort.slice(0, 30).map((item) => ({ ref: String(item?.ref || "").trim(), label: String(item?.label || "").replace(/\s+/g, " ").trim().slice(0, 140) })).filter((item) => REF.test(item.ref));
+    if (!requests.length) throw new Error("No request to sort.");
+    prompt = `Propose how to sort these requests in OneAgent: ${requests.map((item) => `“${item.label || item.ref}” (${item.ref})`).join(", ")}. ` +
+      "For each, read its words, who asked and its source (oneagent_get_work_workflow, oneagent_get_entity_context), look for an existing problem or solution it belongs to (oneagent_list_work), and decide what it is: " +
+      "a problem (a need with no solution decided: an existing one to attach it to, or a new one), a solution (a precise thing to build), a bug (something that does not work), a commitment (someone else's project where I have a part), or refuse or transfer it. " +
+      "Record each suggestion with oneagent_update_product_fields (sortAs, sortWhy: one line in English, sortTarget: the existing problem or solution when there is one). " +
+      "This only records suggestions: do not sort, retype or link anything yourself; I sort them in Waiting on me. Then tell me in a few lines what you suggested and why.";
   } else if (Array.isArray(input.assess)) {
     // The matrix: topics without impact or effort.
     const topics = input.assess.slice(0, 12).map((topic) => ({ ref: String(topic?.ref || "").trim(), label: String(topic?.label || "").replace(/\s+/g, " ").trim().slice(0, 140) })).filter((topic) => REF.test(topic.ref));

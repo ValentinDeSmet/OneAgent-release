@@ -294,8 +294,8 @@ const BASE_PM_WORKFLOWS: readonly PmWorkflow[] = [
     appliesTo: ["feature_request"],
     nodes: [
       start(0, 160, "Someone asks"),
-      decision("route", 260, 110, "Route", "qualifying", [["problem", "To a problem: existing or new", "route_problem"], ["small_change", "Small change: a solution", "route_small_change"], ["refused", "Refuse", "route_refused"], ["transferred", "Transfer", "route_transferred"]],
-        "When it arrives (in the Inbox): attach it to an existing problem, start a problem from it, make a small change a solution, or refuse or transfer it. The ask keeps its words and the person who asked.",
+      decision("route", 260, 110, "Sort it", "qualifying", [["problem", "To a problem: existing or new", "route_problem"], ["small_change", "A solution", "route_small_change"], ["refused", "Refuse", "route_refused"], ["transferred", "Transfer", "route_transferred"]],
+        "What is it? A problem (existing or new: it stays one of its requests), a solution that implements it, a bug or a commitment (it becomes that item), or refuse or transfer it. The ask keeps its words and the person who asked.",
         "Quote the verbatim and its source, link who asked, and propose the route with its reason: the existing problem it belongs to, a new problem when it is a real need in the user's perimeter, a small change (a solution that implements the request, planned, its why the request) when it is cheap and certain, or refuse or transfer. The user decides."),
       step("wait_problem", 560, 30, "To answer", "wait", "delivery", [check("routed_to_problem"), check("problem_decided")],
         "Shown on its problem with the person who asked; it waits for the problem's decision.",

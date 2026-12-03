@@ -398,10 +398,16 @@ allowed. Each workflow applies to some kinds. Built-ins:
   Study again, drop) → Planned (quarter, priority) → Specify (BMAD brief or PRD, starting
   from its studies) → Delivery (Jira keys) → Delivered (the problem counts it).
 - **Request** (`request`): feedback, kept for its words and the person who asked, and owed
-  an answer. Decision **Route** first, when it arrives (to a problem, existing or started
-  from it → To answer, shown on the problem, until the problem decides; small change → a
-  solution that implements it, planned, its why the request → To answer until it is
-  delivered; refuse or transfer) → Answer (when the problem decides, then when it is
+  an answer. The user accepts an ask as a request when they do not know yet what it is.
+  Decision **Sort it** first (step id `route`): to a problem, existing or started from it →
+  To answer, shown on the problem, until the problem decides; a solution (route
+  `small_change`: a solution that `implements` the request) → To answer until it is
+  delivered; a bug or a commitment → the request **becomes** that item
+  (`oneagent_change_work_item_type`; who asked becomes who reported the bug); refuse or
+  transfer. When the user asks you to propose a sort, record a suggestion on each with
+  `oneagent_update_product_fields` (`sortAs` problem|solution|bug|commitment|refused|transferred,
+  `sortWhy` one line in English, `sortTarget` the existing problem or solution) and sort
+  nothing yourself: the user sorts in Waiting on me → Answer (when the problem decides, then when it is
   delivered; you draft, the user sends) → Answered. Requests on the older steps are read at
   Route (Understand the need) or To answer (Deliver the small change).
 - **Bug** (`bug`): Triage → "Recurring or structural?" (no → Fix → Verify → "Fixed?" →

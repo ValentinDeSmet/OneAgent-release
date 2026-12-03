@@ -418,7 +418,7 @@ export function assertPmFieldsForKind(kind: string, change: Record<string, unkno
   const workOnly = ["state", "closure", "workflow", "step", "due", "rank", "value", "effort", "tracked", "quarter", "level", "start", "end", "ticks", "tick", "untick", "outcome", "stateSince", "source"];
   const allowed: Record<string, string[]> = {
     problem: [...workOnly, "decision", "impact"],
-    feature_request: [...workOnly, "answer", "route"],
+    feature_request: [...workOnly, "answer", "route", "sortHint"],
     bug: [...workOnly, "severity"],
     commitment: workOnly,
     dependency: workOnly,
@@ -846,7 +846,7 @@ export interface WorkItemProposalInput {
 }
 
 const PROPOSAL_FIELDS = ["kind", "label", "description", "verbatim", "why", "workflow", "step", "horizon", "quarter", "level", "rank", "due", "severity", "requester", "requesterText", "product", "source", "evidence", "relations", "reason", "captureId", "sourceTaskId", "taskIds", "existing"];
-const RELATION_TYPES = new Set(["informs", "addresses", "requested_by", "reported_by", "owned_by", "scoped_to", "related_to", "contributes_to", "impacts", "depends_on", "blocks", "supports"]);
+const RELATION_TYPES = new Set(["informs", "addresses", "implements", "requested_by", "reported_by", "owned_by", "scoped_to", "related_to", "contributes_to", "impacts", "depends_on", "blocks", "supports"]);
 
 function checkRef(db: WorkMemoryDatabase, value: unknown, field: string, kinds?: string[]): string {
   const text = String(value ?? "").trim();

@@ -9508,8 +9508,11 @@ ${VITAMIN_PLAY_TOKENS}
           const chosen = edit.kind || proposal.kind, label = edit.label ?? proposal.label ?? item.title ?? "";
           const asker = proposal.requester ? ibxEntityName(proposal.requester) : proposal.requesterText || "";
           const facts = [["Asked by", asker], ["Product", proposal.product ? ibxEntityName(proposal.product) : ""], ["Planned", proposal.quarter], ["Deadline", proposal.due], ["From", proposal.sourceTaskId ? "the old Priorities page" : ""]].filter(([, value]) => value);
-          const keeps = chosen === "problem" && proposal.kind !== "problem" && (proposal.verbatim || asker)
-            ? 'As a problem, the message stays attached to it as its first request' + (asker ? ' from ' + escapeHtml(asker) : '') + ', in their words, and gets an answer when the problem is decided. Write the title as the problem, not the question.'
+          // Same rule as the CLI (createWorkItem): words said and who said them make the problem's first request.
+          const keeps = chosen === "problem" && proposal.kind !== "problem" && proposal.verbatim && asker
+            ? 'As a problem, the message stays attached to it as its first request from ' + escapeHtml(asker) + ', in their words, and gets an answer when the problem is decided. Write the title as the problem, not the question.'
+            : chosen === "problem" && proposal.kind !== "problem" && (asker || proposal.description)
+            ? 'As a problem, its text becomes the problem’s context' + (asker ? ' and ' + escapeHtml(asker) + ' stays on it as who asked' : '') + '. Write the title as the problem (who has it, what goes wrong), not as what to build.'
             : chosen !== proposal.kind ? 'It starts at the first step of the ' + escapeHtml(((WORK_ITEM_TYPES.find(([value]) => value === chosen) || [])[1] || "new").toLowerCase()) + ' workflow.' : '';
           return '<div class="ibx-obs"><div class="ibx-edit-grid">' +
             '<label for="ibxWiKind-' + id + '">It is a</label><select id="ibxWiKind-' + id + '" data-vp-native class="ibx-select" data-ibx-wkind="' + id + '"' + (pending ? '' : ' disabled') + '>' + WORK_ITEM_TYPES.map(([value, text]) => '<option value="' + escapeAttr(value) + '"' + (value === chosen ? ' selected' : '') + '>' + escapeHtml(text) + '</option>').join("") + '</select>' +

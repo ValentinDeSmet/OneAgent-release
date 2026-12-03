@@ -1190,6 +1190,14 @@ function retypeWorkItem(runtime: ReturnType<typeof createCliRuntime>, from: Enti
       if (otherKind === "problem") runtime.db.upsertEntityRelation({ sourceKind: "feature", sourceId: into.id, targetKind: "problem", targetId: otherId, relationType: "addresses" });
     }
   }
+  // A request that turns out to be a bug: who asked it is who reported it.
+  if (into.kind === "bug") {
+    for (const relation of runtime.db.listEntityRelations({ kind: into.kind, id: into.id })) {
+      if (relation.relationType !== "requested_by" || relation.sourceKind !== "bug" || relation.sourceId !== into.id) continue;
+      runtime.db.upsertEntityRelation({ sourceKind: "bug", sourceId: into.id, targetKind: relation.targetKind, targetId: relation.targetId, relationType: "reported_by" });
+      runtime.db.deleteEntityRelation(relation.id);
+    }
+  }
   // The old page is the item's page: put it back in place of the one generated for the new kind.
   const newPage = entityPagePath(runtime.config, runtime.db, into);
   const parsed = path.parse(newPage);

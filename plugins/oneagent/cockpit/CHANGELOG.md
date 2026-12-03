@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.181
+
+- Copilot 0.6.58 and VS Code 0.1.181: **sort requests in Waiting on me.** Accept an ask as a **Request** in the Inbox when you do not know yet what it is. **Waiting on me** now has a **Requests** block (and counter): **To sort**, oldest first, with who asked, their words and how long they wait, and **Answers due**, when their problem decided or their solution was delivered (**Draft the answer**, then **Answered** with how). **Your move** no longer lists requests one by one.
+- **Sort it** (the first step of a request, before called Route) asks what it is: **a problem** (existing, or started from it: it stays one of its requests), **a solution** (a new or existing solution implements it; the request waits for its delivery), **a bug** or **a commitment** (it becomes that item, with its words and who asked: who asked becomes who reported the bug), or **refuse** or **transfer** it. The same choice opens in place in Waiting on me and on the request's page.
+- **Let the agent propose a sort** asks the agent for a suggestion on each request to sort, shown on its row with its reason; nothing changes until you **Use it**.
+- Inbox: a row moved from Priorities and accepted as a problem no longer promises a separate first request (it has no quote): its text becomes the problem's context and who asked stays on it.
+
 ## 0.1.180
 
 - Copilot 0.6.57 and VS Code 0.1.180: **workflows read as cards, and you choose their steps.** Settings → Product workflows shows each workflow in reading order, a card per step, decisions with their answers. An optional step has a switch: turn off the study of a commitment or of a solution, Measure on a problem, Specify, Verify or Tell them, and items go straight to the next step (an item already on it moves on, and comes back if you turn the step on again). Click a card to rename the step, reword it, change who acts, turn a criterion off or choose the suggested study template. These are your settings, kept on top of the workflow: a built-in workflow keeps getting OneAgent's improvements. **Edit as a graph** opens the canvas to change the steps and answers themselves; a built-in workflow you changed there is your own copy, and **Back to the built-in** brings the improvements back. The same cards show on a work item under Whole workflow, with where it stands and what is done.

@@ -1160,3 +1160,35 @@ details.pm-card[open] > summary { margin-bottom: var(--vp-semantic-spacing-2xs);
   .pm-wfc { width: 100%; } .pm-wfc-end { width: 100%; } .pm-wfc-arrow { display: none; }
   .pm-wfc-panel { position: static; }
 }
+
+/* Sorting a request: what it is, the same choice on its page and in Waiting on me. */
+.pm-sorting { display: grid; gap: 10px; }
+.pm-sorting-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; align-items: baseline; }
+.pm-sorting-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pm-sorting-opt { display: grid; gap: 4px; align-content: start; text-align: left; padding: 10px 12px; border: 1px solid var(--vp-semantic-color-border-quiet); border-radius: 10px; background: var(--vp-semantic-color-background-main); color: var(--vp-semantic-color-content-neutral); cursor: pointer; font: inherit; }
+.pm-sorting-opt:hover { border-color: var(--vp-semantic-color-border-neutral); }
+.pm-sorting-opt b { display: inline-flex; gap: 7px; align-items: center; font-size: 13.5px; }
+.pm-sorting-opt span { font-size: 12px; line-height: 1.4; color: var(--vp-semantic-color-content-quiet); }
+.pm-sorting-on { border-color: var(--vp-semantic-color-border-brand); background: var(--vp-semantic-color-background-alternative); }
+.pm-sorting-agent { box-shadow: 0 0 0 2px var(--vp-semantic-color-status-info) inset; }
+.pm-sorting-hint { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 6px 10px; border-radius: 8px; background: var(--vp-semantic-color-status-info-quiet); font-size: var(--vp-typography-body-s-font-size); }
+.pm-sorting-then { padding: 10px 12px; border-radius: 10px; background: var(--vp-semantic-color-background-alternative); }
+.pm-sorting-then select { max-width: 100%; }
+@container (max-width: 760px) { .pm-sorting-opts { grid-template-columns: minmax(0, 1fr); } }
+
+/* The Requests block of Waiting on me: who asked, their words, how long it waits. */
+.pm-wr { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 6px 12px; align-items: start; padding: 12px 14px; border-top: 1px solid var(--vp-semantic-color-border-quiet); }
+.pm-wr-open { background: var(--vp-semantic-color-background-alternative); }
+.pm-wr-av { width: 26px; height: 26px; font-size: 10.5px; }
+.pm-wr-main { display: grid; gap: 2px; min-width: 0; }
+.pm-wr-who { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 12.5px; }
+.pm-wr-t { font-weight: 600; font-size: 14px; }
+.pm-wr-q { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--vp-typography-body-s-font-size); font-style: italic; line-height: 1.5; quotes: "“" "”"; }
+.pm-wr-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+.pm-wr-age { font-size: 11.5px; color: var(--vp-semantic-color-content-quiet); white-space: nowrap; }
+.pm-wr-old { color: var(--vp-semantic-color-status-negative); font-weight: 600; }
+.pm-wr-hint, .pm-wr-answer { grid-column: 2 / -1; }
+.pm-wr-sort { grid-column: 1 / -1; padding: 12px 14px; border: 1.5px solid var(--vp-semantic-color-border-brand); border-radius: 12px; background: var(--vp-semantic-color-background-main); }
+.pm-wr-answer { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pm-wr-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding-right: 14px; }
+@container (max-width: 760px) { .pm-wr { grid-template-columns: 26px minmax(0, 1fr); } .pm-wr-acts { grid-column: 2; justify-content: flex-start; } }

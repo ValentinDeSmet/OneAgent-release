@@ -415,6 +415,28 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       <div class="pm-wm-meta">${stepPill}${priorityIcon(p.pm.level)}${quarterCell}${row.due ? dueCell : ''}</div></div>`;
   }
 
+  function requestRow(m, p, due) {
+    const people = p.requesters.map((person) => person.label), created = p.node.meta?.createdAt;
+    const first = [...p.evidence].sort((a, b) => String(a.meta?.createdAt || '').localeCompare(String(b.meta?.createdAt || '')))[0];
+    const origin = [first ? first.label : '', created ? day(created) : ''].filter(Boolean).join(', ');
+    const words = String(p.node.meta?.description || '').replace(/^As said: “([\s\S]*)”$/, '$1').trim();
+    const waited = created ? Math.max(0, Math.floor((Date.now() - Date.parse(created)) / 864e5)) : undefined;
+    const open = !due && ui.sortOpen === p.ref, answering = due && ui.answerOpen === p.ref, hint = p.pm.sortHint;
+    const end = p.workflow?.nodes.find((node) => node.type === 'end' && node.closure !== 'merged');
+    const acts = due
+      ? `${btn('✦ Draft the answer', 'secondary', `data-pm-ask="${esc(p.ref)}" data-pm-purpose="answer"`)}${btn(answering ? 'Answered ▴' : 'Answered ▾', 'tertiary', `data-pm-answer-open="${esc(p.ref)}"`)}`
+      : `${waited !== undefined ? `<span class="pm-wr-age${waited > 30 ? ' pm-wr-old' : ''}">${waited ? plural(waited, 'day', 'days') : 'today'}</span>` : ''}${btn(open ? 'Sort it ▴' : 'Sort it ▾', open ? '' : 'secondary', `data-pm-sort-open="${esc(p.ref)}"`)}`;
+    const answerChips = answering ? `<div class="pm-wr-answer"><span class="pm-caption">They got an answer:</span>${ANSWERS.filter(([id]) => ANSWERED.has(id)).map(([id, text]) => btn(text.replace('Answered · ', ''), 'secondary', setAttr({ answer: id, ...(end ? { step: end.id } : {}) }, p.ref))).join('')}</div>` : '';
+    return `<div class="pm-wr${open ? ' pm-wr-open' : ''}">
+      <span class="pm-wi-avatar pm-wr-av" style="background:${personColour(people[0] || p.node.label)}">${esc(initials(people[0] || '?'))}</span>
+      <div class="pm-wr-main"><div class="pm-wr-who"><b>${esc(people.join(', ') || 'Nobody linked yet')}</b>${origin ? `<span class="pm-caption">· ${esc(origin)}</span>` : ''}${p.products.map((product) => `<span class="pm-ans-chip">${esc(product.label)}</span>`).join('')}</div>
+        <button type="button" class="vp-link vp-link--small pm-left pm-wr-t" data-pm-open="${esc(p.ref)}">${esc(p.node.label)}</button>
+        ${words && !due ? `<q class="pm-wr-q">${esc(words)}</q>` : ''}${due ? `<span class="pm-caption">${esc(whyOf(p).main)}</span>` : ''}</div>
+      <div class="pm-wr-acts">${acts}</div>
+      ${!due && hint && !open ? `<div class="pm-sorting-hint pm-wr-hint">${icon('sparkles')}<span>The agent suggests <b>${esc(sortName(hint.as).replace(/^A /, '').toLowerCase())}</b>${hint.target && m.byRef.get(hint.target) ? `: ${esc(m.byRef.get(hint.target).label)}` : ''}${hint.why ? ` · ${esc(hint.why)}` : ''}</span><button type="button" class="vp-link vp-link--small" data-pm-sort-use="${esc(p.ref)}">Use it</button></div>` : ''}
+      ${open ? `<div class="pm-wr-sort">${sortPanel(m, p)}</div>` : ''}${answerChips}</div>`;
+  }
+
   function wmBlock(id, title, count, hint, body) {
     const open = ui.wmOpen[id] !== false;
     return `<section class="pm-wm-block${open ? '' : ' pm-wm-closed'}" data-wm-block="${id}"><button type="button" class="pm-wm-head" data-pm-wm-fold="${id}" aria-expanded="${open}"><span class="pm-wm-chev" aria-hidden="true">▾</span><b>${esc(title)}</b><span class="pm-wm-count">${count}</span><span class="pm-wm-hint">${esc(hint)}</span></button>${open ? `<div class="pm-wm-rows">${body}</div>` : ''}</section>`;
@@ -423,7 +445,15 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   function mineScreen(m) {
     const all = items(m, { closed: false, requests: 'waiting' });
     const tracked = all.filter((p) => p.row && !p.row.triage);
-    const waiting = byOrder(tracked.filter((p) => p.row.waitingOnMe));
+    const allWaiting = byOrder(tracked.filter((p) => p.row.waitingOnMe));
+    // What people asked: sorted and answered in their own block, not one by one in Your move.
+    const requests = allWaiting.filter((p) => p.kind === 'feature_request');
+    const age = (p) => String(p.node.meta?.createdAt || '');
+    // To sort: at its first decision, or not routed yet (older requests start on another step); the others wait for an answer.
+    const unsorted = (p) => p.step?.type === 'decision' || !(p.pm.route || p.problems.length || ANSWERED.has(p.pm.answer));
+    const toSort = requests.filter(unsorted).sort((a, b) => age(a).localeCompare(age(b)));
+    const answersDue = requests.filter((p) => !unsorted(p));
+    const waiting = allWaiting.filter((p) => p.kind !== 'feature_request');
     const others = byOrder(tracked.filter((p) => !p.row.waitingOnMe));
     const triage = all.filter((p) => p.row?.triage).sort((a, b) => String(b.node.meta?.createdAt || b.last || '').localeCompare(String(a.node.meta?.createdAt || a.last || '')));
     const tasks = Array.isArray(ui.work?.tasks) ? ui.work.tasks : [];
@@ -431,6 +461,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const loading = ui.work === undefined ? `<p class="pm-quiet">${ui.workError ? esc(ui.workError) : 'Loading your work…'}</p>${ui.workError ? btn('Retry', 'secondary', 'data-pm-action="reload-work"') : ''}` : '';
     const TILES = [
       ['mine', 'Your move', waiting.length, 'decisions and steps', 'brand', () => true],
+      ['requests', 'Requests', requests.length, `${toSort.length} to sort · ${answersDue.length} to answer`, 'brand'],
       ['overdue', 'Overdue', tracked.filter((p) => p.row.overdue).length, 'past their deadline', 'red', (p) => p.row.overdue],
       ['soon', 'Due this week', tracked.filter((p) => p.row.dueSoon).length, 'within 7 days', 'orange', (p) => p.row.dueSoon],
       ['triage', 'To triage', triage.length, 'from your memory', 'grey'],
@@ -443,7 +474,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const inInbox = counts.prioritiesInInbox || 0, refused = counts.prioritiesRefused || 0, toMove = Math.max(0, (counts.priorities || 0) - inInbox - refused);
     const notice = (toMove || inInbox) && !ui.wmHidePriorities ? `<div class="pm-wm-notice"><span>${toMove ? `<b>${esc(plural(toMove, 'row is', 'rows are'))} still in the old Priorities page.</b> Move them here: each is proposed in the Inbox as a work item, with its order, deadline and requester.` : ''}${inInbox ? `${toMove ? ' ' : ''}<b>${esc(plural(inInbox, 'Priorities row waits', 'Priorities rows wait'))} for your check in the Inbox</b>: confirm the type of each, then accept it; it then leaves Priorities and becomes a work item here.` : ''}${refused ? ` ${esc(plural(refused, 'row you refused stays', 'rows you refused stay'))} in Priorities.` : ''}</span>${toMove ? btn('Move them here', 'secondary', 'data-pm-action="migrate"') : ''}${inInbox ? btn('Open the Inbox', toMove ? 'tertiary' : 'secondary', 'data-pm-open-inbox') : ''}<button type="button" class="vp-link vp-link--small" data-pm-wm-later>Later</button></div>` : '';
     // Your move, or the work items a counter selects.
-    const filterTile = TILES.find(([id]) => id === ui.wmFilter && !['mine', 'triage'].includes(id));
+    const filterTile = TILES.find(([id]) => id === ui.wmFilter && !['mine', 'triage', 'requests'].includes(id));
     let main;
     if (filterTile) {
       const list = byOrder(tracked.filter(filterTile[5]));
@@ -456,6 +487,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       }).join('');
       main = ui.work ? wmBlock('mine', 'Your move', waiting.length, 'In the order to take them: deadlines first, then blocking bugs, then the roadmap', groups || '<p class="pm-quiet pm-wm-empty">Nothing waits on you right now.</p>') : '';
     }
+    const requestsBlock = requests.length ? wmBlock('requests', 'Requests', requests.length, 'What people asked you: sort them, then answer them',
+      `${toSort.length ? `<div class="pm-wr-tools"><p class="pm-wm-sub">To sort · ${toSort.length} · oldest first</p>${btn('✦ Let the agent propose a sort', 'secondary', 'data-pm-sort-agent')}</div>${toSort.map((p) => requestRow(m, p, false)).join('')}` : ''}
+      ${answersDue.length ? `<p class="pm-wm-sub">Answers due · ${answersDue.length}</p>${answersDue.map((p) => requestRow(m, p, true)).join('')}` : ''}`) : '';
     const typeOptions = (kind) => TYPES.map(([id, text]) => `<option value="${id}"${id === kind ? ' selected' : ''}>${esc(text)}</option>`).join('');
     const shownTriage = ui.wmTriageAll ? triage : triage.slice(0, 5);
     const triageRow = (p) => {
@@ -470,7 +504,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const taskRow = (task) => `<div class="pm-wm-task"><span class="pm-wm-ring" aria-hidden="true"></span><button type="button" class="vp-link vp-link--small pm-left" data-pm-task="${esc(task.id)}">${esc(task.title)}</button>${task.deadline ? `<span class="pm-due${task.deadline < today ? ' pm-due-late' : ''}">${task.deadline < today ? 'Overdue · ' : ''}${esc(day(task.deadline))}</span>` : '<span></span>'}${topicOptions ? `<select data-pm-wm-attach="${esc(task.id)}" aria-label="Attach ${esc(task.title)} to a work item"><option value="">Attach to a work item…</option>${topicOptions}</select>` : '<span></span>'}</div>`;
     const shownTasks = ui.wmTasksAll ? tasks : tasks.slice(0, 5);
     return head('Waiting on me', 'What waits on your decision or your action, in the order to take it: deadlines first, then blocking bugs, then the roadmap.', `<div class="pm-row pm-wm-askrow">${btn('✦ What should I work on next?', 'secondary', 'data-pm-wm-next')}</div>${filters()}`) +
-      `<div class="pm-body">${ui.creating ? createForm(m) : ''}${loading}${emptyNote(m.nodes.filter((node) => isWorkNode(m, node)).length)}${tiles}${notice}${main}
+      `<div class="pm-body">${ui.creating ? createForm(m) : ''}${loading}${emptyNote(m.nodes.filter((node) => isWorkNode(m, node)).length)}${tiles}${notice}${main}${ui.work ? requestsBlock : ''}
       ${triage.length ? wmBlock('triage', 'To triage', triage.length, 'Already in your memory, never started: choose the type and start it, or set it aside', shownTriage.map(triageRow).join('') + (triage.length > shownTriage.length ? `<div class="pm-wm-more"><button type="button" class="vp-link vp-link--small" data-pm-wm-all="triage">Show the ${triage.length - shownTriage.length} others</button></div>` : '')) : ''}
       ${others.length ? wmBlock('others', 'Waiting on others', others.length, 'Nothing to do until they move', others.map((p) => wmRow(p, '·', false)).join('')) : ''}
       ${tasks.length ? wmBlock('tasks', 'Your other tasks', tasks.length, 'Tasks not attached to a work item', shownTasks.map(taskRow).join('') + (tasks.length > shownTasks.length ? `<div class="pm-wm-more"><button type="button" class="vp-link vp-link--small" data-pm-wm-all="tasks">Show the ${tasks.length - shownTasks.length} others</button></div>` : '')) : ''}</div>`;
@@ -1287,6 +1321,44 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     return `<div class="pm-row">${ROUTES.map(([id, text]) => chip(text, p.pm.route === id, setAttr({ route: id }))).join('')}</div>
       ${(p.pm.route === 'problem' || !p.pm.route) && problemsList.length ? `<div class="pm-row"><label class="pm-inline-field">Attach to ${select(`data-pm-attach="${esc(p.ref)}"`, problemsList, undefined, 'Choose a problem…')}</label>${p.problems.length ? '' : btn('Start a new problem from it', 'tertiary', `data-pm-promote="${esc(p.ref)}"`)}</div>` : ''}`;
   }
+  // Sorting a request: what it is. Its words and who asked stay, whatever the choice. A problem keeps it as one
+  // of its requests; a solution implements it and it waits for the delivery; a bug or a commitment is what it becomes.
+  const SORTS = [
+    ['problem', 'A problem', 'problem', 'A need behind it, no solution decided. It stays attached to the problem as one of its requests, answered when the problem decides.'],
+    ['solution', 'A solution', 'feature', 'A precise thing to build. A solution implements it; the request waits and the person is told when it is delivered.'],
+    ['bug', 'A bug', 'bug', 'Something that does not work. It becomes a bug: who asked becomes who reported it.'],
+    ['commitment', 'A commitment', 'commitment', 'Their project, where you have a part. It becomes a commitment: whose project, their deadline.'],
+    ['refused', 'Refuse', '', 'Not done. The agent can draft the answer with the reason; you send it.'],
+    ['transferred', 'Transfer', '', 'Another team’s scope. The agent can draft the answer saying to whom.']
+  ];
+  const sortName = (id) => (SORTS.find(([value]) => value === id) || [])[1] || id;
+  /** The step a route leads to from the request's current decision (it may have moved on already). */
+  const routeStep = (p, route) => p.workflow && p.step?.type === 'decision' ? movesOf(p).find((move) => move.when === `route_${route}`)?.to.id : undefined;
+  function sortPanel(m, p) {
+    const hint = p.pm.sortHint, chosen = ui.sortAs[p.ref] || hint?.as;
+    const card = ([id, text, shape, help]) => `<button type="button" class="pm-sorting-opt${chosen === id ? ' pm-sorting-on' : ''}${hint?.as === id ? ' pm-sorting-agent' : ''}" data-pm-sort-as="${esc(`${p.ref}|${id}`)}" aria-pressed="${chosen === id}"><b>${shape ? kindShape(shape) : id === 'refused' ? '✕ ' : '↗ '}${esc(text)}</b><span>${esc(help)}</span></button>`;
+    const suggestion = hint ? `<div class="pm-sorting-hint">${icon('sparkles')}<span>The agent suggests <b>${esc(sortName(hint.as).replace(/^A /, '').toLowerCase())}</b>${hint.target && m.byRef.get(hint.target) ? `: ${esc(m.byRef.get(hint.target).label)}` : ''}${hint.why ? ` · ${esc(hint.why)}` : ''}</span></div>` : '';
+    return `<div class="pm-sorting" data-pm-sort="${esc(p.ref)}"><div class="pm-sorting-h"><b>What is it?</b><span class="pm-caption">its words and who asked are kept, whatever you choose</span></div>
+      <div class="pm-sorting-opts">${SORTS.map(card).join('')}</div>${suggestion}${chosen ? sortForm(m, p, chosen) : ''}</div>`;
+  }
+  function sortForm(m, p, as) {
+    const hint = p.pm.sortHint?.as === as ? p.pm.sortHint : undefined;
+    const open = (kind) => m.ofKind(kind).filter((node) => pmOf(node).state !== 'closed' && node.id !== p.node.id).map((node) => [refOf(node), node.label]).sort((a, b) => a[1].localeCompare(b[1]));
+    const problems = open('problem'), solutions = open('feature');
+    let body;
+    if (as === 'problem') {
+      body = `${problems.length ? `<label class="pm-inline-field">Attach to ${select('name="target" aria-label="Problem"', problems, hint?.target, 'Choose a problem…')}</label>${btn('Attach it', '', 'type="submit"')}<span class="pm-caption">or</span>` : ''}${btn('Start a new problem from it', problems.length ? 'tertiary' : '', `data-pm-promote="${esc(p.ref)}"`)}`;
+    } else if (as === 'solution') {
+      body = `<label class="pm-inline-field">Solution ${select('name="solution" aria-label="Solution"', [['@new', `Create “${p.node.label.slice(0, 80)}”`], ...solutions], hint?.target?.startsWith('feature:') ? hint.target : '@new')}</label>
+        <label class="pm-inline-field">It answers ${select('name="answers" aria-label="What the solution answers"', problems, hint?.target?.startsWith('problem:') ? hint.target : undefined, 'Nothing yet: decide on its page')}</label>${btn('Sort it as a solution', '', 'type="submit"')}`;
+    } else if (as === 'bug' || as === 'commitment') {
+      body = `<span class="pm-caption">${as === 'bug' ? 'It follows the Bug workflow; who asked is told at Inform the reporters.' : 'It follows the Commitment workflow; who asked is told at Tell them.'}</span>${btn(`Make it a ${as}`, '', 'type="submit"')}`;
+    } else {
+      body = `<span class="pm-caption">It goes to Answer: ${as === 'refused' ? 'say why' : 'say to whom'}, the agent can draft it.</span>${btn(as === 'refused' ? 'Refuse it' : 'Transfer it', '', 'type="submit"')}`;
+    }
+    return `<form class="pm-sorting-then" data-pm-form="sort" data-pm-ref="${esc(p.ref)}" data-pm-as="${esc(as)}"><div class="pm-row">${body}${btn('Cancel', 'tertiary', `data-pm-sort-as="${esc(`${p.ref}|`)}"`)}</div></form>`;
+  }
+
   function requestAnswer(p) {
     const answer = p.pm.answer;
     return `<div class="pm-row">${ANSWERS.filter(([id]) => ANSWERED.has(id)).map(([id, text]) => chip(text.replace('Answered · ', ''), answer === id, setAttr({ answer: id }))).join('')}</div>`;
@@ -1322,7 +1394,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       if (d && d.meta.phase === 'concluded' && DISCOVERY_NEXT[d.meta.outcome]) discoveryNote = agent(`${esc(d.node.label)}: ${esc(label(OUTCOMES, d.meta.outcome) || d.meta.outcome)}. ${esc(DISCOVERY_NEXT[d.meta.outcome][0])}`);
     }
     let answers = '', move = '';
-    if (node.type === 'decision') {
+    if (node.type === 'decision' && p.kind === 'feature_request' && routeAnswers) {
+      answers = sortPanel(m, p);
+    } else if (node.type === 'decision') {
       answers = `<div class="pm-todo-title">${routeAnswers || moves.some((candidate) => candidate.yourCall) ? 'Your answer' : 'The answer the data gives'}</div><div class="pm-answers">${moves.map((candidate) => {
         const then = `then ${esc(candidate.to.label)}${candidate.to.type === 'end' ? ' (closes it)' : ''}`;
         if (candidate.when && !candidate.when.startsWith('route_')) {
@@ -1360,6 +1434,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   // The blocks of a work item page fold to their title and a one-line summary. The page remembers
   // which blocks are folded, for every item, until they are unfolded.
   const FOLDS_KEY = 'oneagent.product.folded';
+  if (!ui.sortAs) ui.sortAs = {};
   if (!ui.secFolded) { try { ui.secFolded = new Set(JSON.parse(win?.localStorage?.getItem(FOLDS_KEY) || '[]')); } catch { ui.secFolded = new Set(); } }
   function toggleSection(id) {
     if (ui.secFolded.has(id)) ui.secFolded.delete(id); else ui.secFolded.add(id);
@@ -3582,7 +3657,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (data.pmSortReset !== undefined) { ui.listSort = undefined; render(); return; }
     if (data.pmGroup) { ui.listGroup = data.pmGroup; render(); return; }
     if (data.pmFilterClear) { if (data.pmFilterClear === '*') ui.listFilters = {}; else delete ui.listFilters[data.pmFilterClear]; ui.openFilter = undefined; render(); return; }
-    if (data.pmWmTile) { if (data.pmWmTile === 'triage') { ui.wmFilter = ''; ui.wmOpen.triage = true; render(); root.querySelector('[data-wm-block="triage"]')?.scrollIntoView?.({ block: 'start' }); } else { ui.wmFilter = ui.wmFilter === data.pmWmTile || data.pmWmTile === 'mine' ? '' : data.pmWmTile; ui.wmOpen.mine = true; render(); } return; }
+    if (data.pmWmTile) { if (data.pmWmTile === 'triage' || data.pmWmTile === 'requests') { ui.wmFilter = ''; ui.wmOpen[data.pmWmTile] = true; render(); root.querySelector(`[data-wm-block="${data.pmWmTile}"]`)?.scrollIntoView?.({ block: 'start' }); } else { ui.wmFilter = ui.wmFilter === data.pmWmTile || data.pmWmTile === 'mine' ? '' : data.pmWmTile; ui.wmOpen.mine = true; render(); } return; }
     if (data.pmWmFold) { ui.wmOpen[data.pmWmFold] = ui.wmOpen[data.pmWmFold] === false; render(); return; }
     if (data.pmWmAll) { if (data.pmWmAll === 'triage') ui.wmTriageAll = true; else ui.wmTasksAll = true; render(); return; }
     if (data.pmWmLater !== undefined) { ui.wmHidePriorities = true; render(); return; }
@@ -3680,6 +3755,15 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (data.pmRetake) { setFields(data.pmRetake, { tracked: null }); return; }
     if (data.pmUnlink) { let link; try { link = JSON.parse(data.pmUnlink); } catch { return; } void run('unlink', link); return; }
     if (data.pmSecFold) { toggleSection(data.pmSecFold); render(); return; }
+    if (data.pmSortOpen) { ui.sortOpen = ui.sortOpen === data.pmSortOpen ? undefined : data.pmSortOpen; render(); return; }
+    if (data.pmSortAs !== undefined) { const [ref, as] = data.pmSortAs.split('|'); ui.sortAs[ref] = as || undefined; render(); return; }
+    if (data.pmSortUse) { const node = model().byRef.get(data.pmSortUse); ui.sortAs[data.pmSortUse] = pmOf(node || {}).sortHint?.as; ui.sortOpen = data.pmSortUse; render(); return; }
+    if (data.pmAnswerOpen) { ui.answerOpen = ui.answerOpen === data.pmAnswerOpen ? undefined : data.pmAnswerOpen; render(); return; }
+    if (data.pmSortAgent !== undefined) {
+      const m = model(), list = items(m, { closed: false, requests: 'waiting' }).filter((p) => p.kind === 'feature_request' && p.row?.waitingOnMe && (p.step?.type === 'decision' || !(p.pm.route || p.problems.length)));
+      askAgent({ sort: list.map((p) => ({ ref: p.ref, label: p.node.label })) }, 'page', 'Sent to the chat: the agent suggests what each request is, with why. Nothing changes before you use a suggestion.');
+      return;
+    }
     if (data.pmAnswerKind) { ui.answerKind = data.pmAnswerKind; render(); return; }
     if (data.pmAnsFix) {
       let fix; try { fix = JSON.parse(data.pmAnsFix); } catch { return; }
@@ -3931,6 +4015,29 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       void run('describe', { ref: ui.current, description: String(values.description || '') }, () => { ui.picker = undefined; });
     } else if (kind === 'why') {
       setFields(form.dataset.pmRef, { why: String(values.why || '').trim() || null }, () => { ui.picker = undefined; });
+    } else if (kind === 'sort') {
+      const ref = form.dataset.pmRef, as = form.dataset.pmAs, m = model(), node = m.byRef.get(ref);
+      if (!node) return;
+      const p = itemInfo(m, node);
+      const routed = (route) => { const step = routeStep(p, route); return { route, ...(step ? { step } : {}), sortHint: null }; };
+      const done = (text) => { delete ui.sortAs[ref]; ui.sortOpen = undefined; ui.notice = text; };
+      if (as === 'problem') {
+        if (!values.target) return;
+        void run('link', { source: ref, target: values.target, type: 'informs' }, async () => { await api('set-fields', { ref, change: routed('problem') }); done(`“${node.label}” is now one of the requests of “${m.byRef.get(values.target)?.label || 'the problem'}”: it is answered when the problem decides.`); });
+      } else if (as === 'solution') {
+        const answers = String(values.answers || ''), existing = values.solution && values.solution !== '@new' ? String(values.solution) : '';
+        const after = async () => {
+          if (existing && answers) await api('link', { source: existing, target: answers, type: 'addresses' }).catch(() => undefined);
+          await api('set-fields', { ref, change: routed('small_change') });
+          done(`A solution implements “${node.label}”; the request waits for it and comes back in Answers due once it is delivered.`);
+        };
+        if (existing) void run('link', { source: existing, target: ref, type: 'implements' }, after);
+        else void run('create-item', { kind: 'feature', label: node.label, description: String(node.meta?.description || ''), workflow: 'solution', relations: [{ type: 'implements', target: ref }, ...(answers ? [{ type: 'addresses', target: answers }] : [])] }, after);
+      } else if (as === 'bug' || as === 'commitment') {
+        void run('retype', { ref, kind: as }, (payload) => { if (ui.current === ref && payload?.item) openItem(payload.item); done(`“${node.label}” is now a ${as}, with its words and who asked; it follows the ${as === 'bug' ? 'Bug' : 'Commitment'} workflow.`); });
+      } else if (as === 'refused' || as === 'transferred') {
+        void run('set-fields', { ref, change: routed(as) }, () => done(`“${node.label}” is ${as === 'refused' ? 'refused' : 'transferred'}: it is in Answers due, the agent can draft the answer.`));
+      }
     } else if (kind === 'impact') {
       setFields(ui.current, { impact: String(values.impact || '').trim() || null }, () => { ui.picker = undefined; });
     } else if (kind === 'answer-new') {

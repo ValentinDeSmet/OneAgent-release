@@ -172,6 +172,16 @@ export const PM_SEVERITIES = ["blocking", "major", "minor"] as const;
 export type PmSeverity = (typeof PM_SEVERITIES)[number];
 /** Where a request goes once its need is understood. */
 export const PM_ROUTES = ["problem", "small_change", "refused", "transferred"] as const;
+/** What a request can be sorted as: a route of its own workflow, or another kind it becomes. */
+export const PM_SORTS = ["problem", "solution", "bug", "commitment", "refused", "transferred"] as const;
+export type PmSort = (typeof PM_SORTS)[number];
+/** The agent's suggestion for sorting a request: nothing changes before the user uses it. */
+export interface PmSortHint {
+  as: PmSort;
+  why?: string;
+  /** An existing problem (or solution) the request belongs to, as kind:id. */
+  target?: string;
+}
 /** Priority level inside a planned quarter: P1 critical … P4 low. */
 export const PM_PRIORITY_LEVELS = ["p1", "p2", "p3", "p4"] as const;
 export type PmPriorityLevel = (typeof PM_PRIORITY_LEVELS)[number];
@@ -292,6 +302,8 @@ export interface PmMetadata {
   decision?: PmDecision;
   /** Problem only: what it costs, for whom, with figures. Its studies and solutions read it here. */
   impact?: string;
+  /** Request only: the agent's suggestion for sorting it. */
+  sortHint?: PmSortHint;
 }
 
 export interface CustomEntityKindConfig {
@@ -769,6 +781,18 @@ export function pmSourceUrl(value: unknown): string | undefined {
   return url.href;
 }
 
+function pmSortHint(value: unknown): PmSortHint | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "object" || Array.isArray(value)) throw new Error("Product field sortHint must be an object: as, why, target.");
+  const raw = value as Record<string, unknown>;
+  const as = pmChoice(raw.as, "sortHint.as", PM_SORTS);
+  if (!as) throw new Error("A sort suggestion needs what the request is (sortHint.as).");
+  const why = pmText(raw.why, "sortHint.why", 300);
+  const target = pmText(raw.target, "sortHint.target", 300);
+  if (target && !/^[a-z][a-z0-9_]*:[A-Za-z0-9][A-Za-z0-9._-]*$/.test(target)) throw new Error("sortHint.target must be kind:id.");
+  return { as, ...(why ? { why } : {}), ...(target ? { target } : {}) };
+}
+
 function pmDecision(value: unknown): PmDecision | undefined {
   if (value === undefined || value === null || value === "") return undefined;
   if (typeof value !== "object" || Array.isArray(value)) throw new Error("Product field decision must be an object with its day.");
@@ -861,7 +885,8 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
     choice: pmChoice(input.choice, "choice", PM_SOLUTION_CHOICES),
     choiceAt: pmDay(input.choiceAt, "choiceAt"),
     decision: pmDecision(input.decision),
-    impact: pmText(input.impact, "impact", 4000)
+    impact: pmText(input.impact, "impact", 4000),
+    sortHint: pmSortHint(input.sortHint)
   };
   if (input.tracked !== undefined && input.tracked !== null && input.tracked !== "" && ![true, false, "true", "false"].includes(input.tracked as never)) throw new Error("Product field tracked must be true or false.");
   if (fields.step && !fields.workflow) throw new Error("A workflow step needs its workflow.");
