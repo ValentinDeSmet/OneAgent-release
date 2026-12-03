@@ -1192,3 +1192,4 @@ details.pm-card[open] > summary { margin-bottom: var(--vp-semantic-spacing-2xs);
 .pm-wr-answer { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .pm-wr-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding-right: 14px; }
 @container (max-width: 760px) { .pm-wr { grid-template-columns: 26px minmax(0, 1fr); } .pm-wr-acts { grid-column: 2; justify-content: flex-start; } }
+.pm-sh-upd { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: var(--vp-semantic-border-radius-full); background: var(--vp-semantic-color-status-info-quiet); color: var(--vp-semantic-color-status-info); font-size: 12px; font-weight: 600; white-space: nowrap; }

@@ -44,9 +44,10 @@ A collected document shows where it comes from in the Inbox (meeting, mail threa
 
 ## Find what needs review
 
-The Inbox is split in two: the list on the left, the picked item on the right. The list is grouped by where things come from:
+The Inbox is split in two: the list on the left, the picked item on the right. Each proposal shows what it does to your memory, with its sign and colour: **↻ an update** of something that already exists (blue), **＋ something new** (green), **⇄ a link** (neutral). An update is never shown like a creation. The list is grouped by where things come from:
 
-- **Moved from Priorities**: the rows of the old Priorities page, each proposed as a work item with its priority and deadline. **Open the Inbox**, on the banner of **Waiting on me**, opens this group. Accepted, a row leaves Priorities and stays a task attached to its work item.
+- **Moved from Priorities**: the rows of the old Priorities page, each proposed as a work item with its priority and deadline. A row that is the same subject as an item you already have (the agent matches them, even with another title or language) is an update of that item; the others are new items. **Open the Inbox**, on the banner of **Waiting on me**, opens this group. Accepted, a row leaves Priorities and stays a task attached to its work item.
+- **From your shared sheets**: the updates the agent read from a shared sheet (“Updates from DKT FF sync”). **Review the updates ↗** opens their review in **Product → Shared sheets**, where you choose and apply them.
 - **Learned from your documents**: one row per document, with what was found in it (“2 decisions · 3 insights · 1 link”) and how much is decided.
 - **Changes proposed by the agent**: page edits, graph changes, new work items, entities and links proposed outside a document.
 - **Needs your help**: a reading the agent could not finish, explained in plain words.
@@ -72,7 +73,7 @@ A document opens on its cards, one per thing learned. Each card shows its type, 
 
 ## Review change proposals
 
-A change opens beside the list in plain words: a page edit shows only its changed lines (“2 lines changed · nothing else on the page moves”), a graph change lists its links, a new work item shows how it was said and who asked. **✓ Apply** or **✓ Accept** decides it; **✕ Refuse** on a graph change opens the full review, where a reason is required. A new work item's type (**It is a**) and title change right there, before **✓ Accept as …**. Accepted as a problem, a request keeps the message and the person who said it as the problem's first request, in their words: they get an answer when the problem is decided. A question or a complaint without a specific solution asked for is usually a problem, not a request.
+A change opens beside the list in plain words: a page edit shows only its changed lines (“2 lines changed · nothing else on the page moves”), a graph change lists its links, a new work item shows how it was said and who asked. An update of a work item names the item (**Open it ↗**) and shows, field by field, what it has **now** and what it has **after**: added, replaced, or kept when yours stays. A row from the old Priorities page replaces the item's priority, quarter and deadline (it was your real follow-up); an update found in a document only fills what the item does not have yet. The item's step never moves. **✓ Apply** or **✓ Accept** decides it; **✕ Refuse** on a graph change opens the full review, where a reason is required. A new work item's type (**It is a**) and title change right there, before **✓ Accept as …**. Accepted as a problem, a request keeps the message and the person who said it as the problem's first request, in their words: they get an answer when the problem is decided. A question or a complaint without a specific solution asked for is usually a problem, not a request.
 
 A wiki page is optional. OneAgent should suggest one only when a durable synthesis is useful and accepted evidence supports it.
 

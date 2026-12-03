@@ -2933,8 +2933,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const card = (change, title, body) => `<div class="pm-sh-change${on(change) ? '' : ' pm-sh-off'}">${box(change)}<div class="pm-sh-change-b"><div class="pm-sh-change-t"><b>${title}</b><span class="pm-caption">${esc(change.type === 'gone' ? `was row ${change.lastRow}` : `row ${change.row}`)}${change.owner ? ` · ${esc(change.owner)}` : ''}</span></div>${body}</div></div>`;
     const asChoice = (change) => {
       const choice = dec(change.id).as || change.suggested || 'skip';
-      const options = (change.candidates || []).map((candidate) => [candidate.ref, candidate.label]);
-      const linkPick = choice === 'link' ? (options.length ? select(`data-pm-sheet-link="${esc(change.id)}" aria-label="Existing item"`, options, dec(change.id).link || change.suggestedLink || options[0][0]) : '<span class="pm-caption">No similar item found: choose another way.</span>') : '';
+      const options = (change.candidates || []).map((candidate) => [candidate.ref, `${KIND_LABELS[candidate.kind || String(candidate.ref).split(':')[0]] || 'Item'} · ${candidate.label}`]);
+      const picked = dec(change.id).link || change.suggestedLink || options[0]?.[0];
+      const linkPick = choice === 'link' ? (options.length ? `<span class="pm-sh-upd">↻ Updates</span>${select(`data-pm-sheet-link="${esc(change.id)}" aria-label="Existing item"`, options, picked)}<button type="button" class="vp-link vp-link--small" data-pm-open="${esc(picked)}">Open it ${icon('external-link')}</button>` : '<span class="pm-caption">No similar item found: choose another way.</span>') : '';
       const label = ['feature_request', 'commitment', 'dependency', 'task'].includes(choice) ? `<label class="pm-sh-title"><span class="pm-caption">Title</span>${input(`data-pm-sheet-label="${esc(change.id)}" maxlength="300"`, dec(change.id).label ?? change.title ?? '')}</label>` : '';
       return `<div class="pm-row">${seg('What it becomes', NEW_ROW_AS.filter(([id]) => id !== 'link' || options.length), choice, `data-pm-sheet-as="${esc(change.id)}" data-pm-sheet-asval`)}${linkPick}</div>${label}`;
     };
@@ -3866,7 +3867,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       return;
     }
     if (data.pmSheetInclude) { ui.sheetDecisions[data.pmSheetInclude] = { ...(ui.sheetDecisions[data.pmSheetInclude] || {}), include: control.checked }; render(); return; }
-    if (data.pmSheetLink) { ui.sheetDecisions[data.pmSheetLink] = { ...(ui.sheetDecisions[data.pmSheetLink] || {}), link: control.value }; return; }
+    if (data.pmSheetLink) { ui.sheetDecisions[data.pmSheetLink] = { ...(ui.sheetDecisions[data.pmSheetLink] || {}), link: control.value }; render(); return; }
     if (data.pmSendInclude) { const cell = (ui.sheetDetail?.sendPlanDetail?.cells || []).find((candidate) => candidate.id === data.pmSendInclude); if (cell) sendChoice(cell).include = control.checked; render(); return; }
     if ((data.pmSheetRole !== undefined || data.pmSheetWritable !== undefined) && ui.sheetDraft) {
       // Keep what was typed in the form, then redraw it with the column's new meaning.
@@ -4148,6 +4149,8 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     showSection(section) { const next = section === 'studies' ? 'studies' : 'workflows'; if (next !== ui.section) { ui.notice = ''; ui.error = ''; } ui.section = next; if (mounted) render(true); },
     /** Open a work item's page (from Today). */
     open(ref) { openItem(ref); render(true); root.querySelector('.pm-page')?.scrollTo?.(0, 0); },
+    /** Open a shared sheet with its updates to review (from the Inbox). */
+    openSheet(id) { ui.view = 'sheets'; ui.sheetId = id; ui.current = undefined; ui.picker = undefined; ui.prompt = undefined; ui.sheetSettings = undefined; ui.sheetDetail = undefined; render(true); root.querySelector('.pm-page')?.scrollTo?.(0, 0); void loadSheets(); },
     /** Show one of the views (from Today). */
     showView(view) { if (VIEWS.some(([id]) => id === view)) { ui.view = view; ui.current = undefined; ui.prompt = undefined; render(true); } },
     /** True when the page has an unsaved form the user is typing in. */

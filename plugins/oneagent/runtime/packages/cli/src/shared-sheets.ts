@@ -368,8 +368,41 @@ function writeSheets<T>(db: WorkMemoryDatabase, update: (state: SheetsState) => 
     const state = readSharedSheets(db);
     const result = update(state);
     db.setUiState(SHARED_SHEETS_UI_KEY, state);
+    syncSheetReviews(db, state);
     return result;
   });
+}
+
+/** The Inbox entry of the updates read from a sheet (Inbox item type). */
+export const SHEET_REVIEW_TYPE = "sheet_review" as const;
+const sheetReviewId = (sheet: SharedSheet, plan: SheetReadPlan) => `inbox_sheet_${sheet.id}_${plan.id}`.slice(0, 120);
+const toReview = (plan: SheetReadPlan) => plan.changes.filter((change) => !(change.type === "new" && change.suggested === "skip")).length;
+/**
+ * The Inbox is the one place where what waits for the user shows: updates read
+ * from a sheet get an entry there, which opens their review (Product → Shared
+ * sheets). One entry per read; it leaves the Inbox when the updates are applied
+ * (accepted), left for later, read again or the sheet is removed (superseded).
+ */
+function syncSheetReviews(db: WorkMemoryDatabase, state: SheetsState) {
+  const wanted = new Map<string, { sheet: SharedSheet; plan: SheetReadPlan }>();
+  for (const sheet of state.sheets) if (sheet.pending && toReview(sheet.pending)) wanted.set(sheetReviewId(sheet, sheet.pending), { sheet, plan: sheet.pending });
+  for (const item of db.listInboxFiltered({ status: "pending", types: [SHEET_REVIEW_TYPE], limit: 500 })) {
+    if (wanted.has(item.id)) continue;
+    const sheet = state.sheets.find((candidate) => candidate.id === item.payload?.sheet);
+    db.updateInboxStatus(item.id, sheet && sheet.lastReadAt && sheet.lastReadAt === item.payload?.readAt ? "accepted" : "superseded");
+  }
+  for (const [id, { sheet, plan }] of wanted) {
+    if (db.getInboxItem(id)) continue;
+    const view = planView(sheet, plan), s = view.summary;
+    const parts = [s.newForYou ? `${s.newForYou} new row${s.newForYou === 1 ? "" : "s"} for you` : "", s.changed ? `${s.changed} changed` : "", s.sameRow ? `${s.sameRow} maybe renamed` : "", s.gone ? `${s.gone} gone from the tab` : ""].filter(Boolean);
+    db.insertInboxItem({
+      id, type: SHEET_REVIEW_TYPE, status: "pending",
+      title: `Updates from ${sheet.label}`,
+      body: `Read ${plan.rows.length} rows: ${parts.join(", ")}. Review them in Product → Shared sheets; nothing changes before you apply them.`,
+      ...(sheet.product?.startsWith("product:") ? { productId: sheet.product.slice("product:".length) } : {}),
+      payload: { proposalKind: "sheet_review", schemaVersion: 1, sheet: sheet.id, label: sheet.label, plan: plan.id, readAt: plan.readAt, rows: plan.rows.length, summary: s, toReview: toReview(plan) }
+    });
+  }
 }
 function findSheet(state: SheetsState, id: unknown): SharedSheet {
   const sheet = state.sheets.find((candidate) => candidate.id === String(id ?? ""));
@@ -587,7 +620,7 @@ function effectsOf(db: WorkMemoryDatabase, sheet: SharedSheet, link: SheetRowLin
   return [...new Set(effects)];
 }
 function candidatesFor(db: WorkMemoryDatabase, sheet: SharedSheet, title: string, rowNumber: number, linked: Set<string>) {
-  const out: Array<{ ref: string; label: string; score: number }> = [];
+  const out: Array<{ ref: string; label: string; kind: string; score: number }> = [];
   for (const item of workItems(db)) {
     const ref = refOf(item), pm = pmOf(item);
     if (linked.has(ref) || pm.state === "closed" || item.status === "archived") continue;
@@ -596,7 +629,7 @@ function candidatesFor(db: WorkMemoryDatabase, sheet: SharedSheet, title: string
       score += 0.2;
       if (new RegExp(`range=[A-Z]+${rowNumber}(?:\\D|$)`).test(pm.source)) score += 0.3;
     }
-    if (score >= 0.6) out.push({ ref, label: item.label, score: Math.round(Math.min(1, score) * 100) / 100 });
+    if (score >= 0.6) out.push({ ref, label: item.label, kind: item.kind, score: Math.round(Math.min(1, score) * 100) / 100 });
   }
   return out.sort((a, b) => b.score - a.score).slice(0, 3);
 }
@@ -664,7 +697,10 @@ export function readSharedSheet(db: WorkMemoryDatabase, raw: unknown, today = ne
     sheet.pending = plan;
     if (sheet.request?.kind === "read" || sheet.request?.kind === "connect") delete sheet.request;
     sheet.updatedAt = nowIso();
-    return planView(sheet, plan);
+    const reviewed = toReview(plan);
+    return { ...planView(sheet, plan), whereToReview: reviewed
+      ? `In the OneAgent cockpit: the Inbox shows “Updates from ${sheet.label}”, which opens the review in Product → Shared sheets → ${sheet.label}. The user can also answer you in the chat.`
+      : "Nothing to review: no new row for the user, nothing changed." };
   });
 }
 function planView(sheet: SharedSheet, plan: SheetReadPlan) {

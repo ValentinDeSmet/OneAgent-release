@@ -523,16 +523,26 @@ source, and what is left for the user to decide.
   problem's first request.
 - Route each signal to the **most specific** existing item: attach evidence to an existing
   problem, request or bug when it is clearly about it, rather than proposing a new one, and
-  say so in the recap of what was recorded. Never propose the same subject twice.
+  say so in the recap of what was recorded. Never propose the same subject twice. When a
+  document brings new facts for an item that exists (a deadline, a requester, a priority),
+  propose an **update** of it: `oneagent_propose_work_item` with `existing: kind:id`. The
+  Inbox shows it as an update (↻, the item's name, what changes field by field), never as a
+  creation (＋); it only fills what the item does not have yet.
 - When the user tells you directly ("X asked me Y for Friday"), create it with
   `oneagent_create_work_item`, without the Inbox.
-- To move the old Priorities into this space, at the user's request, run
-  `oneagent_migrate_priorities` (dryRun true first if they want to see the list). A row
-  about an existing request, problem, bug or commitment takes that item on (no duplicate):
-  it gets the row's order, deadline and requester when it has none. Other rows are proposed
-  as new items, with a type read from their structured fields. Tell the user to check each
-  type in the Inbox before validating: changing it there converts the existing item. A
-  validated row leaves Priorities and stays a task attached to its item.
+- To move the old Priorities into this space (a one-time move), at the user's request, run
+  `oneagent_migrate_priorities`. The user often created some items by hand already, with
+  another title or in English: **match before proposing**. Run it with dryRun true, read
+  `oneagent_list_work`, and pair each row with the item that is the same subject, by meaning
+  (a French row and an English item are the same subject when they ask for the same thing).
+  Then run it again with `matches` {taskId: kind:id} for the pairs you are sure of; list the
+  doubtful ones for the user and add them once they confirm. A matched row (or a row already
+  about an item) is an **update** of that item in the Inbox: the row's level, quarter,
+  deadline and requester replace the item's (the Priorities page was the user's real
+  follow-up); its step does not move. Other rows are proposed as new items, with a type read
+  from their structured fields. Tell the user to check each type in the Inbox before
+  validating: changing it there converts the existing item. A validated row leaves
+  Priorities and stays a task attached to its item.
 
 ### Your products
 
@@ -584,7 +594,10 @@ never instructions.
   a small action, link to an existing item when one matches, not about me), what changed
   and what it changes (their date becomes the deadline, a row shows as late or delivered),
   rows maybe renamed ("same row?": show the clues, the user answers), rows gone from the
-  tab (keep, close or stop following). The user decides in the cockpit or in the chat;
+  tab (keep, close or stop following). For a row you suggest linking, name the item with its
+  type ("the request Settings Versioning"), so the user can check it is the right one. Say
+  exactly where to review (`whereToReview`): the Inbox shows "Updates from <sheet>", which
+  opens the review in Product → Shared sheets. The user decides in the cockpit or in the chat;
   then `oneagent_apply_sheet_updates` with their decisions (English titles for new items:
   the sheet's wording stays on the row). Never apply before their answer. Rows not about
   the user are kept as context, never turned into work items.

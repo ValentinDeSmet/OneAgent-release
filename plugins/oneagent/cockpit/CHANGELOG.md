@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.182
+
+- Copilot 0.6.59 and VS Code 0.1.182: **in the Inbox, an update no longer looks like a creation.** Each proposal shows what it does with its sign and colour: **↻ an update** of something you already have (blue), **＋ something new** (green), **⇄ a link**. This holds for work items, what the agent learned from a document (“↻ Adds to OneFF” next to “＋ New product”), entities, links and graph changes. An update of a work item is titled with the item's name, opens it (**Open it ↗**) and shows field by field what it has **now** and **after**: added, replaced, or kept.
+- **Priorities rows matched with the items you already have.** Moving Priorities can now update the items you created by hand, even with another title or in English: ask the agent, it compares each row with your work items by meaning and turns the matching proposals into updates. As agreed for this one-time move, the row's priority, quarter and deadline replace the item's (it was your real follow-up); the item's step does not move. An update found in a document only fills what the item does not have yet.
+- **Updates read from a shared sheet wait in the Inbox**, in **From your shared sheets** (“Updates from DKT FF sync”): **Review the updates ↗** opens their review in Product → Shared sheets. The entry leaves the Inbox when they are applied, left for later or read again. The agent now tells you exactly where to review them.
+- In a sheet's review, a row that matches an item you already have shows **↻ Updates** with the item's type and title (“Request · Settings Versioning”) and **Open it**, so you can check it is the right one before applying.
+
 ## 0.1.181
 
 - Copilot 0.6.58 and VS Code 0.1.181: **sort requests in Waiting on me.** Accept an ask as a **Request** in the Inbox when you do not know yet what it is. **Waiting on me** now has a **Requests** block (and counter): **To sort**, oldest first, with who asked, their words and how long they wait, and **Answers due**, when their problem decided or their solution was delivered (**Draft the answer**, then **Answered** with how). **Your move** no longer lists requests one by one.

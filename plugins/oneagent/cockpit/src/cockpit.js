@@ -739,6 +739,21 @@ ${VITAMIN_PLAY_TOKENS}
       #inbox .ibx-it:hover { background: var(--hover); }
       #inbox .ibx-row.current .ibx-it { border-color: var(--blue); background: var(--accent-soft-bg); }
       #inbox .ibx-ic { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--hover); color: var(--muted); font-size: 12px; }
+      /* What a proposal does: created (positive), updated (info), linked (neutral). An update never looks like a creation. */
+      #inbox .ibx-ic.ibx-fam-create, #inbox .ibx-fam-tag.ibx-fam-create { background: var(--vp-semantic-color-status-positive-quiet); color: var(--vp-semantic-color-status-positive); }
+      #inbox .ibx-ic.ibx-fam-update, #inbox .ibx-fam-tag.ibx-fam-update { background: var(--vp-semantic-color-status-info-quiet); color: var(--vp-semantic-color-status-info); }
+      #inbox .ibx-ic.ibx-fam-link, #inbox .ibx-fam-tag.ibx-fam-link { background: var(--hover); color: var(--vp-semantic-color-content-neutral); }
+      #inbox .ibx-ic.ibx-fam-create, #inbox .ibx-ic.ibx-fam-update, #inbox .ibx-ic.ibx-fam-link { font-weight: 700; font-size: 13px; }
+      #inbox .ibx-fam-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: var(--vp-semantic-border-radius-full); font-size: 12px; font-weight: 600; white-space: nowrap; }
+      #inbox .ibx-takeon { display: grid; gap: 10px; }
+      #inbox .ibx-tk-item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12.5px; }
+      #inbox .ibx-tk-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+      #inbox .ibx-tk-table th, #inbox .ibx-tk-table td { padding: 6px 8px; border-bottom: 1px solid var(--vp-semantic-color-border-quiet); text-align: left; vertical-align: top; overflow-wrap: break-word; }
+      #inbox .ibx-tk-table thead th { color: var(--muted); font-weight: 500; font-size: 11.5px; }
+      #inbox .ibx-tk-table tbody th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+      #inbox .ibx-tk-act { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+      #inbox .ibx-tk-replace .ibx-tk-act, #inbox .ibx-tk-fill .ibx-tk-act, #inbox .ibx-tk-add .ibx-tk-act { color: var(--vp-semantic-color-status-info); font-weight: 600; }
+      #inbox .ibx-tk-keep td { color: var(--muted); }
       #inbox .ibx-warn { color: var(--vp-semantic-color-status-negative, #c92a2a); }
       #inbox .ibx-t { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
       #inbox .ibx-m { grid-column: 2; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
@@ -9058,10 +9073,10 @@ ${VITAMIN_PLAY_TOKENS}
         return { learned, changes: changes.sort(newest), help: help.sort(newest), auto: auto.sort(newest) };
       }
 
-      function ibxListItem(key, icon, title, meta, extra, openAttr) {
+      function ibxListItem(key, icon, title, meta, extra, openAttr, family) {
         const current = key === inboxPick;
         return '<div class="ibx-row' + (current ? ' current' : '') + '"><button type="button" class="ibx-it" data-ibx-pick="' + escapeAttr(key) + '" aria-current="' + current + '">' +
-          '<span class="ibx-ic">' + icon + '</span><span class="ibx-t">' + escapeHtml(title || "") + '</span>' + (meta ? '<span class="ibx-m">' + escapeHtml(meta) + '</span>' : '') + (extra || '') + '</button>' +
+          '<span class="ibx-ic' + (family ? ' ibx-fam-' + family : '') + '"' + (family ? ' title="' + IBX_FAMILY[family][1] + '"' : '') + '>' + icon + '</span><span class="ibx-t">' + escapeHtml(title || "") + '</span>' + (meta ? '<span class="ibx-m">' + escapeHtml(meta) + '</span>' : '') + (extra || '') + '</button>' +
           (openAttr ? '<button type="button" class="ibx-open" ' + openAttr + ' title="Open the full review" aria-label="Open the full review">↗</button>' : '') + '</div>';
       }
       function ibxPackageItem(detail) {
@@ -9078,11 +9093,32 @@ ${VITAMIN_PLAY_TOKENS}
         const icon = from ? '<span class="pm-col-src ibx-src pm-col-' + escapeAttr(origin.kind) + '">' + (IBX_ICONS[from[1]] || "") + '</span>' : "▤";
         return ibxListItem("package:" + record.id, icon, capture.title || record.title || source.title || record.id, meta, extra, 'data-open-curation-package="' + escapeAttr(record.id) + '"');
       }
+      // What a proposal does to the memory: creates something new, updates something that exists, or links two things.
+      // An update must never look like a creation: each family has its sign and its colour everywhere in the Inbox.
+      const IBX_FAMILY = { create: ["＋", "New"], update: ["↻", "Update"], link: ["⇄", "Link"] };
+      function ibxFamily(item) {
+        const payload = item?.payload || {}, kind = String(payload.proposalKind || ""), action = String(item?.previewAction || "");
+        if (item?.type === "sheet_review") return "update";
+        if (kind === "work_item") return payload.proposal?.existing ? "update" : "create";
+        if (kind === "entity_created") return "create";
+        if (kind === "relation_created" || kind === "organization_link_created") return "link";
+        if (kind === "graph_change") {
+          const ops = (Array.isArray(payload.changes) ? payload.changes : []).map((change) => change && change.op);
+          if (ops.includes("update_entity")) return "update";
+          if (ops.length && ops.every((op) => op === "upsert_relation")) return "link";
+          return ops.includes("create_entity") ? "create" : "update";
+        }
+        if (action === "create") return "create";
+        if (action === "replace" || action === "append") return "update";
+        if (["wiki_lint", "wiki_write_review", "markdown_document_review", "external_wiki_change"].includes(kind)) return "update";
+        return "";
+      }
+      // A sign and its word, coloured by family: "↻ Update", "＋ New request", "⇄ Link".
+      const ibxFamTag = (family, text) => '<span class="ibx-fam-tag ibx-fam-' + family + '">' + IBX_FAMILY[family][0] + ' ' + escapeHtml(text || IBX_FAMILY[family][1]) + '</span>';
       function ibxChangeIcon(item) {
-        const kind = String(item.payload?.proposalKind || "");
-        if (["graph_change", "relation_created", "organization_link_created"].includes(kind)) return "⇄";
-        if (kind === "work_item") return "◆";
-        if (kind === "entity_created") return "＋";
+        const kind = String(item.payload?.proposalKind || ""), family = ibxFamily(item);
+        if (item.type === "sheet_review") return "▦";
+        if (family) return IBX_FAMILY[family][0];
         if (kind === "curation_review") return "✓";
         return "✎";
       }
@@ -9092,13 +9128,19 @@ ${VITAMIN_PLAY_TOKENS}
         if (ibxFromPriorities(item)) {
           const proposal = payload.proposal || {}, edit = inboxWorkEdits[item.id] || {};
           const kind = (WORK_ITEM_TYPES.find(([id]) => id === (edit.kind || proposal.kind)) || [])[1] || "Work item";
-          const meta = [kind, proposal.level ? String(proposal.level).toUpperCase() : "", proposal.due ? "due " + proposal.due : "", proposal.existing ? "takes on an existing item" : ""].filter(Boolean).join(" · ");
-          return ibxListItem("item:" + item.id, ibxChangeIcon(item), edit.label || proposal.label || item.title, meta, "", 'data-inspect="' + escapeAttr(item.id) + '"');
+          const takeOn = item.takeOn, changed = (takeOn?.changes || []).filter((change) => change.action !== "keep").length;
+          const meta = [proposal.existing ? "Updates this " + kind.toLowerCase() + (changed ? " · " + changed + " " + ibxPlural("change", changed) : "") : "New " + kind.toLowerCase(), proposal.level ? String(proposal.level).toUpperCase() : "", proposal.due ? "due " + proposal.due : ""].filter(Boolean).join(" · ");
+          return ibxListItem("item:" + item.id, ibxChangeIcon(item), proposal.existing ? (takeOn?.item?.label || proposal.label || item.title) : edit.label || proposal.label || item.title, meta, "", 'data-inspect="' + escapeAttr(item.id) + '"', ibxFamily(item));
+        }
+        if (item.type === "sheet_review") {
+          const n = Number(payload.toReview || 0);
+          return ibxListItem("item:" + item.id, ibxChangeIcon(item), item.title, ["Shared sheet", n ? n + " to review" : "", ibxDate(item.createdAt)].filter(Boolean).join(" · "), "", "", "update");
         }
         const where = payload.targetPath || (typeof payload.primaryEntity === "string" && payload.primaryEntity ? ibxEntityName(payload.primaryEntity) : "") || inboxCaptureLabel(item);
         const triage = ibxWorkSet(item), retyped = ibxWorkRetyped(item);
         const title = triage ? "New " + (retyped || ((WORK_ITEM_TYPES.find(([value]) => value === payload.proposal?.kind) || [])[1] || "work item").toLowerCase()) + ": " + (triage.label || payload.proposal?.label || "") : item.title;
-        return ibxListItem("item:" + item.id, ibxChangeIcon(item), title, [retyped ? "New " + retyped : inboxProposalKind(item).label, where, ibxDate(item.createdAt)].filter(Boolean).join(" · "), "", 'data-inspect="' + escapeAttr(item.id) + '"');
+        const target = payload.proposal?.existing ? (item.takeOn?.item?.label || ibxEntityName(payload.proposal.existing)) : "";
+        return ibxListItem("item:" + item.id, ibxChangeIcon(item), target || title, [retyped ? (target ? "Update · becomes a " + retyped : "New " + retyped) : inboxProposalKind(item).label, target ? "" : where, ibxDate(item.createdAt)].filter(Boolean).join(" · "), "", 'data-inspect="' + escapeAttr(item.id) + '"', ibxFamily(item));
       }
       // Opens the Inbox on a group: the Product page's banner sends to the rows moved from Priorities.
       function openInboxAt(group) {
@@ -9151,9 +9193,12 @@ ${VITAMIN_PLAY_TOKENS}
         const nestedIds = new Set(groups.learned.flatMap((detail) => nestedOf(detail).map((item) => item.id)));
         // The rows moved from the old Priorities page wait together, first: the Product page sends here.
         const moved = groups.changes.filter((item) => !nestedIds.has(item.id) && ibxFromPriorities(item));
-        const looseChanges = groups.changes.filter((item) => !nestedIds.has(item.id) && !ibxFromPriorities(item));
+        // Updates read from a shared sheet wait together: each opens its review in Product → Shared sheets.
+        const sheetReviews = groups.changes.filter((item) => item.type === "sheet_review");
+        const looseChanges = groups.changes.filter((item) => !nestedIds.has(item.id) && !ibxFromPriorities(item) && item.type !== "sheet_review");
         const order = [
           ...(show.changes ? moved.map((item) => "item:" + item.id) : []),
+          ...(show.changes ? sheetReviews.map((item) => "item:" + item.id) : []),
           ...(show.learned ? groups.learned.flatMap((detail) => ["package:" + detail.package.id, ...nestedOf(detail).map((item) => "item:" + item.id)]) : []),
           ...(show.changes ? looseChanges.map((item) => "item:" + item.id) : []),
           ...(show.help ? groups.help.map((item) => "item:" + item.id) : []),
@@ -9168,7 +9213,8 @@ ${VITAMIN_PLAY_TOKENS}
         ibxRequestDetail(groups);
         const group = (title, n, html, id) => '<div class="ibx-g"' + (id ? ' data-ibx-group="' + id + '"' : '') + '><span>' + escapeHtml(title) + '</span><span>' + n + '</span></div>' + html;
         let list = "";
-        if (show.changes && moved.length) list += group("Moved from Priorities", moved.length, '<p class="ibx-g-note">Check the type of each, then accept: it becomes a work item and leaves Priorities.</p>' + moved.map(ibxChangeItem).join(""), "priorities");
+        if (show.changes && moved.length) list += group("Moved from Priorities", moved.length, '<p class="ibx-g-note">Check the type of each, then accept: it becomes a work item and leaves Priorities. ' + IBX_FAMILY.update[0] + ' updates an item that already exists, ' + IBX_FAMILY.create[0] + ' creates one.</p>' + moved.map(ibxChangeItem).join(""), "priorities");
+        if (show.changes && sheetReviews.length) list += group("From your shared sheets", sheetReviews.length, sheetReviews.map(ibxChangeItem).join(""), "sheets");
         if (show.learned && groups.learned.length) list += group("Learned from your documents", groups.learned.length, groups.learned.map((detail) => ibxPackageItem(detail) + nestedOf(detail).map(ibxSubjectItem).join("")).join(""));
         if (show.changes && looseChanges.length) list += group("Changes proposed by the agent", looseChanges.length, looseChanges.map(ibxChangeItem).join(""));
         if (show.help && groups.help.length) list += group("Needs your help", groups.help.length, groups.help.map(ibxHelpItem).join(""));
@@ -9313,16 +9359,16 @@ ${VITAMIN_PLAY_TOKENS}
         const captureId = detail.capture?.id || detail.package?.captureId;
         let where, hint;
         if (link) {
-          where = '<span class="ibx-quiet">Creates a link</span>' + ibxPill(link.source) + relationTypeSelectHtml(link.type, 'data-ibx-linktype="' + id + '" aria-label="Link type"' + (readOnly ? ' disabled' : '')) + ibxPill(link.target) +
+          where = ibxFamTag("link") + ibxPill(link.source) + relationTypeSelectHtml(link.type, 'data-ibx-linktype="' + id + '" aria-label="Link type"' + (readOnly ? ' disabled' : '')) + ibxPill(link.target) +
             (readOnly ? '' : '<button type="button" class="ibx-linkish" data-ibx-swap="' + id + '">⇄ Swap</button>');
           hint = "Change the type or swap the direction, then accept: the link is created with this quote as its source.";
         } else if (meta.newEntity && meta.newEntity.kind) {
           const newKind = String(meta.newEntity.kind);
-          where = '<span class="ibx-quiet">Creates the ' + escapeHtml(newKind.replace(/_/g, " ")) + '</span><span class="ibx-pill">' + graphTypeIcon(graphViewTypeForType(newKind)) + escapeHtml(String(meta.newEntity.label || observation.title || "")) + '</span>' +
+          where = ibxFamTag("create", "New " + newKind.replace(/_/g, " ")) + '<span class="ibx-pill">' + graphTypeIcon(graphViewTypeForType(newKind)) + escapeHtml(String(meta.newEntity.label || observation.title || "")) + '</span>' +
             (subject ? '<span class="ibx-quiet">linked to</span>' + ibxPill(subject) : '');
           hint = "Accepted, the " + newKind.replace(/_/g, " ") + " is created in your memory.";
         } else if (subject) {
-          where = '<span class="ibx-quiet">Adds to</span>' + ibxPill(subject);
+          where = ibxFamTag("update", "Adds to") + ibxPill(subject);
           hint = "Accepted, it enriches " + ibxEntityName(subject) + ", with this quote as its source.";
         } else {
           where = '<span class="ibx-quiet">Stays with the document: no entity picked.</span>';
@@ -9480,8 +9526,13 @@ ${VITAMIN_PLAY_TOKENS}
         const page = Boolean(payload.targetPath) || ["markdown_document_review", "wiki_write_review"].includes(String(payload.proposalKind || ""));
         const date = ibxDate(item.createdAt, true);
         const primary = typeof payload.primaryEntity === "string" && payload.primaryEntity ? payload.primaryEntity : "";
-        const retyped = ibxWorkRetyped(item);
-        const meta = '<div class="ibx-meta"><span class="ibx-pill ibx-doc">' + escapeHtml(retyped ? "New " + retyped : kind.label) + '</span>' + (date ? '<span>' + escapeHtml(date) + '</span>' : '') + (primary ? ibxPill(primary) : '') + '</div>';
+        const retyped = ibxWorkRetyped(item), family = ibxFamily(item);
+        const meta = '<div class="ibx-meta">' + (family ? ibxFamTag(family, retyped ? (family === "update" ? "Update · becomes a " + retyped : "New " + retyped) : kind.label) : '<span class="ibx-pill ibx-doc">' + escapeHtml(kind.label) + '</span>') + (date ? '<span>' + escapeHtml(date) + '</span>' : '') + (primary ? ibxPill(primary) : '') + '</div>';
+        if (item.type === "sheet_review") {
+          // Read from a shared sheet: decided in its review (Product → Shared sheets), not here.
+          return '<div class="ibx-d-head"><div>' + meta + '<h2>' + escapeHtml(item.title || "") + '</h2></div><div class="ibx-d-actions"><button type="button" class="vp-button vp-button--small" data-ibx-sheet="' + escapeAttr(String(payload.sheet || "")) + '">Review the updates ↗</button></div></div>' +
+            (item.body ? '<p class="ibx-why">' + escapeHtml(item.body) + '</p>' : '') + ibxChangeContent(item);
+        }
         const actions = '<div class="ibx-d-actions">' + (busy ? '<span class="ibx-busy" role="status">' + escapeHtml(busy) + '</span>' :
           (quick.accept ? '<button type="button" class="vp-button vp-button--small" data-quick-accept="' + id + '">' + (page || payload.proposalKind === "graph_change" ? "✓ Apply" : automatic ? "✓ Mark as seen" : ibxWorkRetyped(item) ? "✓ Accept as " + ibxWorkRetyped(item) : "✓ Accept") + '</button>' : '') +
           (quick.reject && !automatic ? '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-quick-reject="' + id + '"' + (quick.rejectNeedsReason ? ' title="A reason is required: the full review opens"' : '') + '>✕ Refuse</button>' : '') +
@@ -9489,10 +9540,28 @@ ${VITAMIN_PLAY_TOKENS}
           '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-inspect="' + id + '">Review in full ↗</button></div>';
         const body = payload.proposalKind === "work_item" ? String(payload.proposal?.reason || "") : inboxDisplayBody(item);
         const triage = ibxWorkSet(item);
-        const heading = triage ? "New " + (retyped || ((WORK_ITEM_TYPES.find(([value]) => value === payload.proposal?.kind) || [])[1] || "work item").toLowerCase()) + ": " + (triage.label || payload.proposal?.label || "") : item.title || "";
+        const existing = payload.proposalKind === "work_item" && payload.proposal?.existing ? (item.takeOn?.item?.label || ibxEntityName(payload.proposal.existing)) : "";
+        const heading = existing ? "Update: " + existing : triage ? "New " + (retyped || ((WORK_ITEM_TYPES.find(([value]) => value === payload.proposal?.kind) || [])[1] || "work item").toLowerCase()) + ": " + (triage.label || payload.proposal?.label || "") : item.title || "";
         return '<div class="ibx-d-head"><div>' + meta + '<h2>' + escapeHtml(heading) + '</h2></div>' + actions + '</div>' +
           (automatic ? '<p class="ibx-summary">The agent checked this document on its own: nothing new needs your decision.</p>' : '') +
           (body ? '<p class="ibx-why">' + escapeHtml(body) + '</p>' : '') + ibxChangeContent(item);
+      }
+
+      // An update of an existing work item: which item, and field by field what accepting changes on it.
+      const IBX_TAKEON_ACTION = { fill: "added", replace: "replaces", add: "added", keep: "yours stays" };
+      function ibxTakeOnContent(item) {
+        const payload = item.payload || {}, proposal = payload.proposal || {}, takeOn = item.takeOn, target = takeOn.item || {}, id = escapeAttr(item.id), pending = item.status === "pending";
+        const edit = inboxWorkEdits[item.id] || {}, chosen = edit.kind || proposal.kind;
+        const typeName = (value) => (WORK_ITEM_TYPES.find(([key]) => key === value) || [])[1] || "Work item";
+        const rows = (takeOn.changes || []).map((change) => '<tr class="ibx-tk-' + escapeAttr(change.action) + '"><th scope="row">' + escapeHtml(change.label) + '</th><td>' + (change.from ? escapeHtml(change.from) : '<span class="ibx-quiet">—</span>') + '</td><td>' + (change.action === "keep" ? '<s>' + escapeHtml(change.to) + '</s>' : '<b>' + escapeHtml(change.to) + '</b>') + '</td><td><span class="ibx-tk-act">' + escapeHtml(IBX_TAKEON_ACTION[change.action] || change.action) + '</span></td></tr>').join("");
+        return '<div class="ibx-obs ibx-takeon">' +
+          '<div class="ibx-tk-item"><span class="ibx-quiet">Updates</span><span class="ibx-pill">' + graphTypeIcon(graphViewTypeForType(String(target.kind || proposal.kind || ""))) + escapeHtml(target.label || "") + '</span><span class="ibx-quiet">' + escapeHtml([typeName(target.kind || proposal.kind), target.step ? "at " + target.step : ""].filter(Boolean).join(" · ")) + '</span>' +
+            '<button type="button" class="ibx-linkish" data-ibx-open-item="' + escapeAttr(target.ref || proposal.existing || "") + '">Open it ↗</button></div>' +
+          (rows ? '<table class="ibx-tk-table"><thead><tr><th scope="col"></th><th scope="col">Now</th><th scope="col">After</th><th scope="col"></th></tr></thead><tbody>' + rows + '</tbody></table>'
+            : '<p class="ibx-hint">Nothing changes on it: it already has all of this. Accepting only records the proposal as handled.</p>') +
+          (takeOn.replaces ? '<p class="ibx-hint">From the old Priorities page, your real follow-up: its values replace the item’s. The item’s step does not move.</p>' : (takeOn.changes || []).some((change) => change.action === "keep") ? '<p class="ibx-hint">What the item already has stays: only empty fields are filled.</p>' : '') +
+          '<div class="ibx-edit-grid"><label for="ibxWiKind-' + id + '">It is a</label><select id="ibxWiKind-' + id + '" data-vp-native class="ibx-select" data-ibx-wkind="' + id + '"' + (pending ? '' : ' disabled') + '>' + WORK_ITEM_TYPES.map(([value, text]) => '<option value="' + escapeAttr(value) + '"' + (value === chosen ? ' selected' : '') + '>' + escapeHtml(text) + '</option>').join("") + '</select></div>' +
+          (chosen !== proposal.kind ? '<p class="ibx-hint" data-ibx-wnote="' + id + '">Accepted, the item becomes a ' + escapeHtml(typeName(chosen).toLowerCase()) + ' and starts at the first step of its workflow.</p>' : '') + '</div>';
       }
 
       function ibxChangeContent(item) {
@@ -9502,6 +9571,13 @@ ${VITAMIN_PLAY_TOKENS}
           return (payload.reason ? '<p class="ibx-why"><span class="ibx-quiet">Why:</span> ' + escapeHtml(payload.reason) + '</p>' : '') +
             (changes.length ? '<div class="ibx-obs"><ul class="ibx-changes">' + changes.map((change) => '<li>' + ibxGraphChangeHtml(change) + '</li>').join("") + '</ul></div>' : '');
         }
+        if (item.type === "sheet_review") {
+          const summary = payload.summary || {};
+          const lines = [["New rows for you", summary.newForYou], ["Changed", summary.changed], ["Maybe renamed", summary.sameRow], ["Gone from the tab", summary.gone], ["Unchanged", summary.unchanged]].filter(([, n]) => Number(n) > 0);
+          return '<div class="ibx-obs"><div class="ibx-where">' + lines.map(([name, n]) => '<span class="ibx-quiet">' + escapeHtml(name) + '</span><span class="ibx-pill">' + escapeHtml(String(n)) + '</span>').join("") + '</div>' +
+            '<p class="ibx-hint">Each row says what it would become: a new item, an update of an item you already have, or nothing. You choose there, then apply; the sheet itself is never written from the review.</p></div>';
+        }
+        if (kind === "work_item" && payload.proposal?.existing && item.takeOn) return ibxTakeOnContent(item);
         if (kind === "work_item") {
           // Triaged here: its type and title can change before it is accepted; the words said stay attached.
           const proposal = payload.proposal || {}, edit = inboxWorkEdits[item.id] || {}, id = escapeAttr(item.id), pending = item.status === "pending";
@@ -9525,17 +9601,17 @@ ${VITAMIN_PLAY_TOKENS}
         }
         if (kind === "entity_created" && payload.entity && typeof payload.entity === "object") {
           const entity = payload.entity;
-          return '<div class="ibx-obs"><div class="ibx-where"><span class="ibx-quiet">Creates the ' + escapeHtml(String(entity.kind || "entity").replace(/_/g, " ")) + '</span><span class="ibx-pill">' + (entity.kind ? graphTypeIcon(graphViewTypeForType(String(entity.kind))) : '') + escapeHtml(String(entity.label || entity.id || "")) + '</span></div>' +
+          return '<div class="ibx-obs"><div class="ibx-where">' + ibxFamTag("create", "New " + String(entity.kind || "entity").replace(/_/g, " ")) + '<span class="ibx-pill">' + (entity.kind ? graphTypeIcon(graphViewTypeForType(String(entity.kind))) : '') + escapeHtml(String(entity.label || entity.id || "")) + '</span></div>' +
             (entity.description ? '<p class="ibx-body">' + escapeHtml(entity.description) + '</p>' : '') + '</div>';
         }
         if (kind === "relation_created" && payload.relation && typeof payload.relation === "object") {
           const relation = payload.relation;
-          return '<div class="ibx-obs"><div class="ibx-where"><span class="ibx-quiet">Creates a link</span>' + ibxPill(relation.source) + '<span class="ibx-quiet">' + escapeHtml(String(relation.type || "related_to").replace(/_/g, " ")) + '</span>' + ibxPill(relation.target) + '</div>' +
+          return '<div class="ibx-obs"><div class="ibx-where">' + ibxFamTag("link") + ibxPill(relation.source) + '<span class="ibx-quiet">' + escapeHtml(String(relation.type || "related_to").replace(/_/g, " ")) + '</span>' + ibxPill(relation.target) + '</div>' +
             (relation.description ? '<p class="ibx-body">' + escapeHtml(relation.description) + '</p>' : '') + '</div>';
         }
         if (kind === "organization_link_created" && payload.link && typeof payload.link === "object") {
           const link = payload.link;
-          return '<div class="ibx-obs"><div class="ibx-where"><span class="ibx-quiet">Creates a link</span><span class="ibx-pill">' + escapeHtml(String(link.sourceId || "")) + '</span><span class="ibx-quiet">' + escapeHtml(String(link.type || "").replace(/_/g, " ")) + '</span><span class="ibx-pill">' + escapeHtml(String(link.targetId || "")) + '</span></div>' +
+          return '<div class="ibx-obs"><div class="ibx-where">' + ibxFamTag("link") + '<span class="ibx-pill">' + escapeHtml(String(link.sourceId || "")) + '</span><span class="ibx-quiet">' + escapeHtml(String(link.type || "").replace(/_/g, " ")) + '</span><span class="ibx-pill">' + escapeHtml(String(link.targetId || "")) + '</span></div>' +
             (link.description ? '<p class="ibx-body">' + escapeHtml(link.description) + '</p>' : '') + '</div>';
         }
         if (payload.targetPath || ["markdown_document_review", "wiki_write_review"].includes(kind)) {
@@ -9553,8 +9629,8 @@ ${VITAMIN_PLAY_TOKENS}
       function ibxGraphChangeHtml(change) {
         if (!change || typeof change !== "object") return "A change the Inbox cannot read";
         if (change.op === "upsert_relation") return ibxPill(metadataEntityRef(change.source)) + ' <span class="ibx-quiet">' + escapeHtml(String(change.relationType || "related_to").replace(/_/g, " ")) + '</span> ' + ibxPill(metadataEntityRef(change.target));
-        if (change.op === "create_entity") return '<span class="ibx-quiet">Create</span> ' + escapeHtml(metadataEntityRef(change.entity));
-        if (change.op === "update_entity") return '<span class="ibx-quiet">Update</span> ' + ibxPill(metadataEntityRef(change.entity));
+        if (change.op === "create_entity") return ibxFamTag("create") + ' ' + escapeHtml(metadataEntityRef(change.entity));
+        if (change.op === "update_entity") return ibxFamTag("update") + ' ' + ibxPill(metadataEntityRef(change.entity));
         return escapeHtml(graphChangeLabel(change));
       }
 
@@ -9889,6 +9965,8 @@ ${VITAMIN_PLAY_TOKENS}
             return;
           }
           if (data.ibxBack !== undefined) { inboxPickExplicit = false; renderInbox(); return; }
+          if (data.ibxSheet !== undefined) { setActiveView("product"); productPage.openSheet(data.ibxSheet); return; }
+          if (data.ibxOpenItem) { setActiveView("product"); productPage.open(data.ibxOpenItem); return; }
           if (data.ibxAuto !== undefined) { inboxAutoOpen = !inboxAutoOpen; renderInbox(); return; }
           if (data.ibxAutoClear !== undefined) { ibxGroups().auto.forEach((item) => quickInboxDecision("acceptInbox", item.id)); return; }
           if (data.ibxNotes) { inboxNotesFor = data.ibxNotes; renderInbox(); if (data.ibxAt) root.querySelector('[data-ibx-mark="' + data.ibxAt + '"]')?.scrollIntoView?.({ block: "center" }); return; }
@@ -10877,7 +10955,10 @@ ${VITAMIN_PLAY_TOKENS}
         const proposalKind = String(payload.proposalKind || "");
         const previewAction = String(detail?.preview?.action || item?.previewAction || "");
         if (proposalKind === "graph_change") return { label: "Graph change", className: "link" };
-        if (proposalKind === "work_item") return { label: (payload.proposal?.existing ? "Take on " : "New ") + (WORK_ITEM_TYPES.find(([id]) => id === payload.proposal?.kind)?.[1] || "work item").toLowerCase(), className: "create" };
+        if (proposalKind === "work_item") return payload.proposal?.existing
+          ? { label: "Update of a " + (WORK_ITEM_TYPES.find(([id]) => id === payload.proposal?.kind)?.[1] || "work item").toLowerCase(), className: "update" }
+          : { label: "New " + (WORK_ITEM_TYPES.find(([id]) => id === payload.proposal?.kind)?.[1] || "work item").toLowerCase(), className: "create" };
+        if (item?.type === "sheet_review") return { label: "Updates from a shared sheet", className: "update" };
         if (proposalKind === "entity_created") return { label: "Entity creation", className: "create" };
         if (proposalKind === "relation_created") return { label: "Link creation", className: "link" };
         if (proposalKind === "organization_link_created") return { label: "Organization link", className: "link" };

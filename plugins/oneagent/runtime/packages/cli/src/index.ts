@@ -82,8 +82,8 @@ import { listPriorityTasks, attachPriorityTask, detachPriorityTask, savePriority
 import { listPriorityViews, savePriorityView, deletePriorityView } from "../../tasks/src/priority-views.ts";
 import { clearCollectPending, collectStatus, normalizeCollectImport, previousImports, readCollections, recordCollection, saveCollectRequest } from "./collect.ts";
 import { listStudyTemplates, savePmWorkflowSettings, saveStudyTemplateSettings } from "./pm-workflows.ts";
-import { WORK_ITEM_PROPOSAL_TYPE, retypedPm, acceptWorkItemProposal, attachTaskToWorkItem, createWorkItem, decideProblem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, proposeWorkItem, recoverWorkItemSources, removePmWorkflow, reorderRoadmap, roadmapCapacity, savePmWorkflow, setRoadmapCapacity, updateWorkItemFields } from "./pm-workflows.ts";
-import { applySheetUpdates, deleteSharedSheet, discardSheetPlan, listSharedSheets, planSheetSend, readSharedSheet, recordSheetSend, saveSharedSheet, setSheetRequest, sharedSheetDetail, sheetLinksByItem, sheetReasons, updateSheetRow } from "./shared-sheets.ts";
+import { WORK_ITEM_PROPOSAL_TYPE, retypedPm, acceptWorkItemProposal, attachTaskToWorkItem, createWorkItem, decideProblem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, proposeWorkItem, recoverWorkItemSources, removePmWorkflow, reorderRoadmap, roadmapCapacity, savePmWorkflow, setRoadmapCapacity, takeOnPreview, updateWorkItemFields } from "./pm-workflows.ts";
+import { applySheetUpdates, deleteSharedSheet, discardSheetPlan, listSharedSheets, planSheetSend, readSharedSheet, recordSheetSend, saveSharedSheet, setSheetRequest, SHEET_REVIEW_TYPE, sharedSheetDetail, sheetLinksByItem, sheetReasons, updateSheetRow } from "./shared-sheets.ts";
 import type { TaskDraft, TaskReadModelItem } from "../../tasks/src/index.ts";
 import {
   appendWikiLog,
@@ -1072,7 +1072,7 @@ async function importCollectedDocument(runtime: ReturnType<typeof createCliRunti
  */
 async function workCommand(argv: string[]): Promise<void> {
   const [subcommand = "list"] = positionalValues(argv);
-  const input = subcommand === "propose" || subcommand === "create" || subcommand === "decide" ? await readJsonStdin<Record<string, unknown>>() : undefined;
+  const input = subcommand === "propose" || subcommand === "create" || subcommand === "decide" || (subcommand === "migrate-priorities" && hasFlag(argv, "--stdin")) ? await readJsonStdin<Record<string, unknown>>() : undefined;
   const runtime = createCliRuntime(argv);
   try {
     let result: unknown;
@@ -1107,13 +1107,16 @@ async function workCommand(argv: string[]): Promise<void> {
     } else if (subcommand === "check") {
       result = normalizeWorkItemProposal(runtime.db, await readJsonStdin<Record<string, unknown>>());
     } else if (subcommand === "migrate-priorities") {
-      result = migratePriorities(runtime.db, { dryRun: hasFlag(argv, "--dry-run") });
+      // --stdin {matches: {taskId: kind:id}}: rows the agent matched with existing items.
+      const body = input ?? {};
+      const matches = body.matches && typeof body.matches === "object" && !Array.isArray(body.matches) ? Object.fromEntries(Object.entries(body.matches as Record<string, unknown>).map(([key, value]) => [key, String(value)])) : undefined;
+      result = migratePriorities(runtime.db, { dryRun: hasFlag(argv, "--dry-run"), ...(matches ? { matches } : {}) });
     } else if (subcommand === "attach-task") {
       result = attachTaskToWorkItem(runtime.db, optionValue(argv, "--task") ?? "", optionValue(argv, "--to") ?? "");
     } else if (subcommand === "capacity") {
       const quarter = optionValue(argv, "--quarter");
       result = quarter ? setRoadmapCapacity(runtime.db, quarter, optionValue(argv, "--points")) : { capacity: roadmapCapacity(runtime.db) };
-    } else throw new Error("Use: pnpm wm work list [--waiting-on me] [--kind k] [--all]|reorder --quarter 2027-Q1 --order a,b|propose --stdin|create --stdin|decide <problem:id> --stdin|migrate-priorities [--dry-run]|attach-task --task <id> --to <kind:id>|capacity [--quarter 2027-Q1 --points 10|none] [--json].");
+    } else throw new Error("Use: pnpm wm work list [--waiting-on me] [--kind k] [--all]|reorder --quarter 2027-Q1 --order a,b|propose --stdin|create --stdin|decide <problem:id> --stdin|migrate-priorities [--dry-run] [--stdin {matches}]|attach-task --task <id> --to <kind:id>|capacity [--quarter 2027-Q1 --points 10|none] [--json].");
     console.log(JSON.stringify(result, null, hasFlag(argv, "--json") ? 2 : 0));
   } finally {
     runtime.close();
@@ -6145,7 +6148,15 @@ function inboxListCommand(argv: string[]): void {
             entityRefs: entityRefs.length > 0 ? entityRefs : undefined,
             ids: contextScope?.scope.mode === "strict" ? contextScope.inboxItemIds : undefined,
             limit
-          }).map((item) => sanitizeInboxItemForOutput({ ...withDocumentRevision(item), ...(isDocumentReview(item) ? { documentEditable: access === "full" } : {}) }, access));
+          }).map((item) => sanitizeInboxItemForOutput({ ...withDocumentRevision(item), ...(isDocumentReview(item) ? { documentEditable: access === "full" } : {}) }, access))
+            // A proposal that takes on an existing item shows that item and what accepting changes on it.
+            .map((item) => {
+              if (item.type !== WORK_ITEM_PROPOSAL_TYPE || item.status !== "pending") return item;
+              try {
+                const takeOn = takeOnPreview(runtime.db, item.payload?.proposal as Record<string, unknown> | undefined);
+                return takeOn ? { ...item, takeOn } : item;
+              } catch { return item; }
+            });
       if (hasFlag(argv, "--json")) {
         console.log(JSON.stringify(items, null, 2));
         return;
@@ -6301,6 +6312,7 @@ async function inboxAcceptCommand(argv: string[]): Promise<void> {
     // Human acceptance must never publish or mutate from a proposal whose
     // substantive content is hidden by the active source policy.
     assertStrictSourceAccess(contextScope, "snippets", "Accepting an Inbox proposal");
+    if (item.type === SHEET_REVIEW_TYPE) throw new Error("These are updates read from a shared sheet: review and apply them in Product → Shared sheets (or with apply_sheet_updates).");
     if (item.type === WORK_ITEM_PROPOSAL_TYPE) {
       const raw = optionValue(argv, "--set");
       const overrides = raw === undefined ? {} : parseJsonOption(raw);

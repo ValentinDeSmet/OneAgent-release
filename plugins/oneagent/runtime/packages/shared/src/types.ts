@@ -31,7 +31,7 @@ export type SourceType =
   | "markdown"
   | "plain_text";
 
-export type InboxItemType = "wiki_proposal" | "graph_change_proposal" | "work_item_proposal" | "decision_candidate" | "open_question" | "task" | "risk";
+export type InboxItemType = "wiki_proposal" | "graph_change_proposal" | "work_item_proposal" | "sheet_review" | "decision_candidate" | "open_question" | "task" | "risk";
 
 export type InboxStatus = "pending" | "accepted" | "rejected" | "superseded";
 

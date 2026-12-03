@@ -51,6 +51,8 @@ When a problem's linked “requests” came out of a study and nobody asked for 
 
 A work item that comes from a shared Google Sheet shows **Tracked in** with the sheet and its row: the cells of the row, what waits to be sent, and the sheet's history. Selecting the sheet's name opens it in **Shared sheets**; **Open in the sheet** opens the Google Sheet.
 
+When the agent reads a sheet, its updates wait in the Inbox (**From your shared sheets**), which opens their review in **Shared sheets**. A row that matches an item you already have shows **↻ Updates** with the item’s type and title (**Request · Settings Versioning**), and **Open it** to check it is the right one; choose another item or another way when it is not.
+
 ## Messages to the agent
 
 Every agent button shows its message first: edit it, then **Send to the chat**. The box says **Sending…**, then **Sent**, or why the chat did not take it; **Copy** stays there to paste it yourself.

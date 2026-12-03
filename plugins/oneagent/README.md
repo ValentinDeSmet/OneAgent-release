@@ -2,6 +2,7 @@
 
 ## Recent versions
 
+- **0.6.59**: in the Inbox an update no longer looks like a creation (↻ update, ＋ new, ⇄ link; an update shows the item and what changes field by field); the agent matches Priorities rows with the items you already have (the row's values win, the step stays); updates read from a shared sheet wait in the Inbox and open their review.
 - **0.6.58**: sort requests in Waiting on me: a Requests block lists what to sort (who asked, their words, how long they wait) and the answers due. Sort it says what a request is: a problem (it stays one of its requests), a solution that implements it, a bug or a commitment (it becomes that item), or refuse or transfer it; the agent can suggest a sort for each.
 - **0.6.57**: workflows read as cards in Settings, with switches for optional steps and per-step settings kept on top of the built-ins; Settings → Study templates chooses the parts of each template; Request, Commitment and Dependency follow workflow v2.
 - **0.6.56**: a solution shows what it answers (the problem or commitment above it, read from there) and its own part; when it answers nothing yet, the agent proposes it in the chat or you write it yourself. A solution's study is written in its page, a problem carries its impact, a discovery reads each problem it covers, and every block of a work item page folds. Inbox: keeps its scroll, groups the rows moved from Priorities, and changes a work item's type in place, keeping the original message.
