@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.180
+
+- Copilot 0.6.57 and VS Code 0.1.180: **workflows read as cards, and you choose their steps.** Settings → Product workflows shows each workflow in reading order, a card per step, decisions with their answers. An optional step has a switch: turn off the study of a commitment or of a solution, Measure on a problem, Specify, Verify or Tell them, and items go straight to the next step (an item already on it moves on, and comes back if you turn the step on again). Click a card to rename the step, reword it, change who acts, turn a criterion off or choose the suggested study template. These are your settings, kept on top of the workflow: a built-in workflow keeps getting OneAgent's improvements. **Edit as a graph** opens the canvas to change the steps and answers themselves; a built-in workflow you changed there is your own copy, and **Back to the built-in** brings the improvements back. The same cards show on a work item under Whole workflow, with where it stands and what is done.
+- **Settings → Study templates**: choose the parts of each study template, for every study made from it. Untick a part you do not use (Impact in a discovery, for example), move the parts, add your own; the decision always ends a study. What was written in a part you turn off is kept and shows again if you turn it back on.
+- **Request, Commitment and Dependency follow workflow v2.** A request is routed first (to a problem, as a small change that becomes a solution, refused or transferred), then waits to be answered. A commitment: agree what and when, study it if needed, plan it, deliver it, tell them. A dependency: agree what and when, wait, received. A problem's last step is called Measure. Items on a step that no longer exists read at the step that replaced it.
+
 ## 0.1.179
 
 - Copilot 0.6.56 and VS Code 0.1.179: **a solution shows what it answers.** Under its step card, **What it answers** sums up the problem it solves (or the commitment, someone else's project, that asks for it), read from there: its statement, its impact and its expected outcome, with **Open the problem**. The one thing written on the solution is **its part** of the outcome; the separate Why line and the Solves chip are gone. A problem linked twice to the same solution (for example “addresses” and “part of”) is cleaned up with **Keep “addresses” only**.

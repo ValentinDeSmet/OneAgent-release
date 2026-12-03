@@ -7,7 +7,10 @@ The **Product** space follows how product work moves: you start from a **problem
 - **Problem**: the need in your perimeter, written as a statement. It is never built itself: it is studied, decided, then it waits for its solutions and is measured.
 - **Solution**: one way to solve a problem. It is planned (quarter and priority), specified in BMAD and delivered. Solutions are what the Board and the Roadmap show.
 - **Request**: an ask as someone said it. It is evidence for a problem, and the person gets an answer as soon as the problem decides. Once attached to a problem, it shows on that problem, not in the lists; it comes back in **Waiting on me** when its answer is due.
-- **Bug**, **Commitment** (your part in another team's project) and **Dependency** (what others owe you) keep their own workflows.
+  It is routed first, when it arrives: to a problem (existing, or started from it), as a **small change** (a solution that implements it, planned, whose why is the request), or refused or transferred.
+- **Commitment**: your part in another team's project: agree what and when, study it if you are not sure you can (a feasibility), plan it before their deadline, deliver it, tell them.
+- **Dependency**: what others owe you: agree what and when, then wait and follow their date until you received it.
+- **Bug** keeps its workflow: triage, fix, verify, inform the reporters (a recurring bug starts a problem).
 
 ## A problem's page
 
@@ -50,3 +53,9 @@ A work item that comes from a shared Google Sheet shows **Tracked in** with the 
 ## Messages to the agent
 
 Every agent button shows its message first: edit it, then **Send to the chat**. The box says **Sending…**, then **Sent**, or why the chat did not take it; **Copy** stays there to paste it yourself.
+
+## Your workflows and study templates
+
+In **Settings → Product workflows**, each workflow reads as cards. Turn an optional step off with its switch (a solution without its study, a commitment without Tell them…): items go straight to the next step, and an item already on it moves on. Click a card to rename the step, reword it, change who acts, turn a criterion off or choose the suggested study template. These settings stay on top of the workflow: a built-in workflow keeps getting OneAgent's improvements. **Edit as a graph** changes the steps and answers themselves on a canvas, and makes a built-in workflow your own copy.
+
+In **Settings → Study templates**, choose the parts of each template: untick a part you do not use (Impact in a discovery, for example), move them, add your own. Your choice applies to every study made from the template; what was written in a part you turn off is kept and shows again if you turn it back on.

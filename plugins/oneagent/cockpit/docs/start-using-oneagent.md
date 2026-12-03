@@ -71,15 +71,21 @@ The response includes a button that opens the most relevant guide directly insid
   Every ✦ button (triage, prepare the step, propose the why or the outcome) first shows its
   message to the agent: edit it, then **Send to the chat**, or **Copy** it. New items
   proposed by the agent arrive in the Inbox, where you check their type before validating;
-  older items of the memory wait in **To triage**. The workflows are graphs (steps, decisions,
-  waits, ends) edited on a canvas in **Settings → Product workflows**, with the
-  instructions the agent follows at each node.
+  older items of the memory wait in **To triage**. **Settings → Product workflows** shows each
+  workflow as cards, in reading order: turn an optional step off with its switch (items then go
+  straight to the next step), or click a card to rename it, reword it, change who acts, turn a
+  criterion off or choose the suggested study template. These are your settings, kept on top of
+  the workflow, so a built-in one keeps OneAgent's improvements. **Edit as a graph** opens the
+  canvas to change the steps and answers themselves; for a built-in workflow that makes your own
+  copy. **Settings → Study templates** chooses the parts of each study template: untick a part
+  you do not use, move them, add your own; the decision always ends a study. The same cards show
+  on a work item, under **Whole workflow**, with where it stands and what is done.
 - **Tasks** is your linked work list.
 - **Notes** keeps manual thoughts and open questions.
 - **Inbox** holds information and changes that need your review.
 - **Sources** shows saved captures and indexed documents.
-- **Settings** has one tab per area: General, Product workflows, Memory types, Agent context
-  and System.
+- **Settings** has one tab per area: General, Product workflows, Study templates, Memory types,
+  Agent context and System.
 
 ## Save something useful
 

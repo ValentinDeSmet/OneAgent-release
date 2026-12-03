@@ -81,6 +81,7 @@ import { listPriorities, savePriority, reorderPriority, deletePriority, promoteP
 import { listPriorityTasks, attachPriorityTask, detachPriorityTask, savePriorityTask } from "../../tasks/src/priority-tasks.ts";
 import { listPriorityViews, savePriorityView, deletePriorityView } from "../../tasks/src/priority-views.ts";
 import { clearCollectPending, collectStatus, normalizeCollectImport, previousImports, readCollections, recordCollection, saveCollectRequest } from "./collect.ts";
+import { listStudyTemplates, savePmWorkflowSettings, saveStudyTemplateSettings } from "./pm-workflows.ts";
 import { WORK_ITEM_PROPOSAL_TYPE, retypedPm, acceptWorkItemProposal, attachTaskToWorkItem, createWorkItem, decideProblem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, proposeWorkItem, recoverWorkItemSources, removePmWorkflow, reorderRoadmap, roadmapCapacity, savePmWorkflow, setRoadmapCapacity, updateWorkItemFields } from "./pm-workflows.ts";
 import { applySheetUpdates, deleteSharedSheet, discardSheetPlan, listSharedSheets, planSheetSend, readSharedSheet, recordSheetSend, saveSharedSheet, setSheetRequest, sharedSheetDetail, sheetLinksByItem, sheetReasons, updateSheetRow } from "./shared-sheets.ts";
 import type { TaskDraft, TaskReadModelItem } from "../../tasks/src/index.ts";
@@ -914,7 +915,16 @@ async function workflowCommand(argv: string[]): Promise<void> {
   const runtime = createCliRuntime(argv);
   try {
     let result: unknown;
+    const settingsChange = () => hasFlag(argv, "--reset") ? null : (() => { const raw = optionValue(argv, "--set"); if (raw === undefined) throw new Error("Give --set '{…}' or --reset."); return parseJsonOption(raw); })();
     if (subcommand === "list") result = listPmWorkflows(runtime.db);
+    else if (subcommand === "settings") {
+      if (!value) throw new Error("Usage: pnpm wm workflow settings <id> --set '{\"skip\":[\"study\"]}'|--reset.");
+      result = savePmWorkflowSettings(runtime.db, value, settingsChange());
+    } else if (subcommand === "templates") result = listStudyTemplates(runtime.db);
+    else if (subcommand === "template") {
+      if (!value) throw new Error("Usage: pnpm wm workflow template <study template> --set '{\"off\":[\"impact\"]}'|--reset.");
+      result = saveStudyTemplateSettings(runtime.db, value, settingsChange());
+    }
     else if (subcommand === "get") {
       if (!value) throw new Error("Usage: pnpm wm workflow get <id> --json.");
       result = getPmWorkflow(runtime.db, value);
@@ -931,7 +941,7 @@ async function workflowCommand(argv: string[]): Promise<void> {
       if (!item) throw new Error(`Entity does not exist: ${ref.kind}:${ref.id}`);
       assertEntityInStrictScope(activeResolvedContextScope(runtime, argv), ref);
       result = pmWorkItemStatus(runtime.db, item);
-    } else throw new Error("Use: pnpm wm workflow list|get <id>|save --stdin|delete <id>|reset <id>|status <kind:id> [--json].");
+    } else throw new Error("Use: pnpm wm workflow list|get <id>|save --stdin|delete <id>|reset <id>|status <kind:id>|settings <id> --set|--reset|templates|template <id> --set|--reset [--json].");
     console.log(JSON.stringify(result, null, hasFlag(argv, "--json") ? 2 : 0));
   } finally {
     runtime.close();

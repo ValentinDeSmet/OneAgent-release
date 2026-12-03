@@ -1,4 +1,4 @@
-import { PM_CLOSURES, PM_PROBLEM_STATES, PM_ROUTES, PM_SOLUTION_CHOICES, pmIndicatorsOf, PM_WORK_ITEM_KINDS, type PmClosure, type PmMetadata, type PmProblemState, type PmWorkItemKind } from "./taxonomy.ts";
+import { PM_CLOSURES, PM_PROBLEM_STATES, PM_ROUTES, PM_SOLUTION_CHOICES, pmIndicatorsOf, PM_WORK_ITEM_KINDS, STUDY_TEMPLATES, STUDY_TEMPLATE_PARTS, type PmClosure, type PmMetadata, type PmProblemState, type PmWorkItemKind } from "./taxonomy.ts";
 
 /**
  * Product workflows: the path a work item follows (a problem, a request, a bug
@@ -136,6 +136,32 @@ export interface PmWorkflowNode {
   closure?: PmClosure;
   /** Older workflows: the step is skipped when this check is not met. */
   onlyIf?: PmCheck;
+  /** A step the user may turn off in their settings: items then go straight to the next node. */
+  optional?: boolean;
+  /** A decision that only exists with this optional step: turned off with it, it follows skipTo. */
+  onlyWith?: string;
+  skipTo?: string;
+  /** A study step: the study template suggested when a study starts here. */
+  template?: string;
+}
+
+/**
+ * The user's settings on top of a workflow (built-in or their own): the optional steps they
+ * turned off, and per step its name, description, agent instructions, who acts, the criteria
+ * they turned off and the suggested study template. A built-in workflow keeps improving under
+ * them; only a graph edited on the canvas becomes the user's own copy.
+ */
+export interface PmWorkflowStepSettings {
+  label?: string;
+  description?: string;
+  agentInstructions?: string;
+  actor?: PmStepActor;
+  criteriaOff?: string[];
+  template?: string;
+}
+export interface PmWorkflowSettings {
+  skip?: string[];
+  steps?: Record<string, PmWorkflowStepSettings>;
 }
 
 export interface PmWorkflowEdge {
@@ -159,6 +185,10 @@ export interface PmWorkflow {
   /** Set on read: a built-in template, and whether the user changed it. */
   builtIn?: boolean;
   modified?: boolean;
+  /** Set on read: the user's settings, the steps they turned off and where items on them go. */
+  settings?: PmWorkflowSettings;
+  skipped?: Array<PmWorkflowNode & { goesTo?: string }>;
+  redirects?: Record<string, string>;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -185,7 +215,7 @@ const decision = (id: string, x: number, y: number, label: string, state: PmStep
 const end = (id: string, x: number, y: number, label: string, closure: PmClosure): PmWorkflowNode => ({ id, type: "end", label, x, y, closure });
 const edges = (list: Array<[string, string, string]>): PmWorkflowEdge[] => list.map(([from, output, to]) => ({ from, output, to }));
 
-export const BUILT_IN_PM_WORKFLOWS: readonly PmWorkflow[] = [
+const BASE_PM_WORKFLOWS: readonly PmWorkflow[] = [
   {
     id: "full",
     label: "Problem · with studies",
@@ -209,7 +239,7 @@ export const BUILT_IN_PM_WORKFLOWS: readonly PmWorkflow[] = [
       step("being_solved", 1380, 140, "Being solved", "wait", "delivery", [check("solutions_delivered")],
         "The problem waits for its chosen solutions: they are studied if needed, planned, specified in BMAD and delivered. Nothing to do on the problem itself.",
         "Report where each chosen solution stands. When they are all delivered, propose to measure the outcome. If a solution is dropped on the way, propose to change the decision."),
-      step("measure", 1660, 140, "Follow up", "you", "measuring", [judged("Indicators measured")],
+      step("measure", 1660, 140, "Measure", "you", "measuring", [judged("Indicators measured")],
         "At the planned dates, measure the indicators and what must not get worse, and compare them with the target.",
         "On the measurement dates, remind the user and help record the measured values in the expected outcome."),
       decision("reached", 1940, 120, "Outcome reached?", "measuring", [["yes", "Yes"], ["iterate", "Not yet: decide again"]],
@@ -236,7 +266,7 @@ export const BUILT_IN_PM_WORKFLOWS: readonly PmWorkflow[] = [
       step("decide", 530, 100, "Decide", "you", "defined", [check("decision_recorded")],
         "For each solution: go (with its quarter and priority), later, or drop.", "Prepare the decision; never record it yourself."),
       step("being_solved", 800, 100, "Being solved", "wait", "delivery", [check("solutions_delivered")], "Waits for its chosen solutions.", "Report where each chosen solution stands."),
-      step("measure", 1070, 100, "Follow up", "you", "measuring", [judged("Indicators measured")], "Measure the indicators and what must not get worse.", "Help record the measured values."),
+      step("measure", 1070, 100, "Measure", "you", "measuring", [judged("Indicators measured")], "Measure the indicators and what must not get worse.", "Help record the measured values."),
       end("solved", 1340, 110, "Solved · inform the requesters", "solved")
     ],
     edges: edges([["start", "next", "qualify"], ["qualify", "next", "decide"], ["decide", "next", "being_solved"], ["being_solved", "next", "measure"], ["measure", "next", "solved"]])
@@ -259,29 +289,27 @@ export const BUILT_IN_PM_WORKFLOWS: readonly PmWorkflow[] = [
   {
     id: "request",
     label: "Request",
-    description: "Understand the need behind the ask, route it, and always answer the person who asked.",
+    description: "Someone asks for something: kept for its words and the person who asked, routed, and always answered.",
     whenToUse: "Someone (a user, another team, a stakeholder) asks for something.",
     appliesTo: ["feature_request"],
     nodes: [
       start(0, 160, "Someone asks"),
-      step("understand", 260, 140, "Understand the need", "agent", "qualifying", [check("requester_linked"), judged("The need behind the ask is written (why)")],
-        "Keep the ask as it was said, who asked and by when, then restate the need behind it.",
-        "Quote the verbatim and its source, link the requester, and restate the need behind the ask in one sentence (the why). Look for existing problems or requests that already cover it."),
-      decision("route", 540, 90, "Route", "defined", [["problem", "Attach to a problem", "route_problem"], ["small_change", "Small change", "route_small_change"], ["refused", "Refuse", "route_refused"], ["transferred", "Transfer", "route_transferred"]],
-        "Attach it to an existing problem, start a new problem from it, handle it as a small change, or refuse or transfer it.",
-        "Propose the route with its reason: the existing problem it belongs to, a new problem when several signals point to the same need, a small change when it is cheap and certain, or refuse or transfer. The user decides."),
-      step("wait_problem", 840, -30, "Wait for the decision", "wait", "delivery", [check("routed_to_problem"), check("problem_decided")],
-        "The request is evidence for the problem it is attached to; it is answered as soon as that problem decides which solutions are done and when.",
+      decision("route", 260, 110, "Route", "qualifying", [["problem", "To a problem: existing or new", "route_problem"], ["small_change", "Small change: a solution", "route_small_change"], ["refused", "Refuse", "route_refused"], ["transferred", "Transfer", "route_transferred"]],
+        "When it arrives (in the Inbox): attach it to an existing problem, start a problem from it, make a small change a solution, or refuse or transfer it. The ask keeps its words and the person who asked.",
+        "Quote the verbatim and its source, link who asked, and propose the route with its reason: the existing problem it belongs to, a new problem when it is a real need in the user's perimeter, a small change (a solution that implements the request, planned, its why the request) when it is cheap and certain, or refuse or transfer. The user decides."),
+      step("wait_problem", 560, 30, "To answer", "wait", "delivery", [check("routed_to_problem"), check("problem_decided")],
+        "Shown on its problem with the person who asked; it waits for the problem's decision.",
         "When the problem has decided, propose moving to the answer with a draft that says what will be done, when and why."),
-      step("small_change", 840, 130, "Deliver the small change", "external", "delivery", [judged("Change delivered")],
-        "One BMAD story or Jira ticket delivers it.", "Prepare the story input (need, verbatim, acceptance) for BMAD; keep only the link and the status."),
-      step("answer", 1120, 140, "Answer the requester", "you", "measuring", [check("requester_answered")],
-        "As asked, differently, refused or transferred: the person who asked always gets an answer.",
-        "Draft the answer in the requester's language with what was decided and why; the user sends it."),
-      end("answered", 1400, 150, "Closed · answered", "solved")
+      step("wait_solution", 560, 250, "To answer", "wait", "delivery", [check("solution_linked"), judged("Its solution is delivered")],
+        "A small change: the solution that implements it is planned and delivered; the person who asked is told then.",
+        "Create the solution that implements it (a solution at Planned whose why is the request) when the user agrees, and follow its delivery."),
+      step("answer", 860, 130, "Answer", "you", "measuring", [check("requester_answered")],
+        "When the problem decides (“we do X in Q1”), then when it is delivered: the person who asked always gets an answer.",
+        "Draft the answer in the requester's language with what was decided, when and why; the user sends it."),
+      end("answered", 1140, 140, "Answered", "solved")
     ],
-    edges: edges([["start", "next", "understand"], ["understand", "next", "route"], ["route", "problem", "wait_problem"], ["route", "small_change", "small_change"], ["route", "refused", "answer"], ["route", "transferred", "answer"],
-      ["wait_problem", "next", "answer"], ["small_change", "next", "answer"], ["answer", "next", "answered"]])
+    edges: edges([["start", "next", "route"], ["route", "problem", "wait_problem"], ["route", "small_change", "wait_solution"], ["route", "refused", "answer"], ["route", "transferred", "answer"],
+      ["wait_problem", "next", "answer"], ["wait_solution", "next", "answer"], ["answer", "next", "answered"]])
   },
   {
     id: "solution",
@@ -341,34 +369,35 @@ export const BUILT_IN_PM_WORKFLOWS: readonly PmWorkflow[] = [
   {
     id: "commitment",
     label: "Commitment",
-    description: "Your part in another team's project: understand, assess, commit or negotiate, deliver, hand over.",
+    description: "Your part in another team's project: agree what and when, study it if needed, plan it, deliver it, tell them.",
     whenToUse: "Another team counts on you: you are on the critical path of their project or initiative.",
     appliesTo: ["commitment"],
     nodes: [
       start(0, 130, "Another team counts on you"),
-      step("understand", 260, 110, "Understand the ask", "you", "qualifying", [check("requester_linked"), check("due_set"), judged("Expected deliverable and dependency written")],
-        "What is expected from you, their deadline, the dependency on your product.",
-        "Gather what the other team said, their deadline and the project it serves; link the project and the people."),
-      step("assess", 530, 110, "Assess", "agent", "qualifying", [judged("Impact and capacity assessed")],
-        "Impact on your product, your capacity, the risks.",
-        "Show what is already planned in that quarter and what this would push back, and the risks for your product. If it raises a real question for your product, propose starting a problem."),
-      decision("agree", 800, 80, "Can you commit?", "defined", [["yes", "Yes"], ["renegotiate", "Renegotiate"], ["decline", "Decline"]],
-        "Commit as asked, renegotiate scope or date, or decline.", "Propose the answer from the assessment; the user decides."),
-      step("negotiate", 800, 320, "Negotiate scope or date", "you", "defined", [judged("New scope or date proposed")], "Agree with the other team on what you can do, and when."),
-      step("commit", 1090, 0, "Commit and plan", "you", "defined", [judged("Scope and date agreed"), check("horizon"), check("level_set")],
-        "Plan the quarter and set the priority level.", "Never set the quarter or the level without the user's decision."),
-      step("deliver", 1360, 0, "Deliver my part", "external", "delivery", [judged("My part delivered")], "A BMAD story or epic delivers your part.", "Keep the links and the status; never write specifications in OneAgent."),
-      step("handover", 1630, 0, "Confirm the handover", "you", "measuring", [judged("The other team confirmed")], "The other team confirms."),
-      end("done", 1900, 10, "Done", "solved"),
-      end("declined", 1090, 220, "Declined · tell them why", "refused")
+      step("agree", 260, 110, "Agree what and when", "you", "qualifying", [check("requester_linked"), check("due_set"), judged("What they expect is written")],
+        "What is expected from you, by when, for which of their projects. Link it to one of your problems only if it touches it.",
+        "Gather what the other team said, their deadline and the project it serves; link the project and the people. Propose a link to one of the user's problems only when it really touches it."),
+      decision("study_it", 540, 90, "Study it?", "qualifying", [["study", "Yes: check it first"], ["plan", "No: plan it"], ["decline", "Decline"]],
+        "Study it when you are not sure you can (feasibility: systems, teams, effort, risks); otherwise plan it, or decline.",
+        "Propose the answer with its reason: what is uncertain, what it would push back. The user decides."),
+      step("study", 820, -10, "Study", "you", "discovery", [check("discovery_linked"), check("discovery_concluded")],
+        "A study, usually a feasibility: can you, with whom, at what cost.",
+        "Help fill the study from the evidence: what to check, systems and teams touched, options and effort, risks."),
+      step("planned", 1100, 110, "Planned", "you", "planned", [check("horizon"), check("level_set")],
+        "Its quarter and priority are set, before their deadline.", "Show what is already planned in that quarter. Never set the quarter or the level without the user's decision."),
+      step("deliver", 1380, 110, "Deliver", "external", "delivery", [judged("Your part delivered")], "A BMAD story or epic delivers your part.", "Keep the links and the status; never write specifications in OneAgent."),
+      step("tell", 1660, 110, "Tell them", "you", "measuring", [judged("They confirmed it works for them")], "Tell the other team it is delivered, and check it works for them.",
+        "Draft a short message to the other team with what was delivered; the user sends it."),
+      end("done", 1940, 120, "Done", "solved"),
+      end("declined", 820, 280, "Declined · tell them why", "refused")
     ],
-    edges: edges([["start", "next", "understand"], ["understand", "next", "assess"], ["assess", "next", "agree"], ["agree", "yes", "commit"], ["agree", "renegotiate", "negotiate"], ["agree", "decline", "declined"],
-      ["negotiate", "next", "assess"], ["commit", "next", "deliver"], ["deliver", "next", "handover"], ["handover", "next", "done"]])
+    edges: edges([["start", "next", "agree"], ["agree", "next", "study_it"], ["study_it", "study", "study"], ["study_it", "plan", "planned"], ["study_it", "decline", "declined"],
+      ["study", "next", "planned"], ["planned", "next", "deliver"], ["deliver", "next", "tell"], ["tell", "next", "done"]])
   },
   {
     id: "dependency",
     label: "Dependency",
-    description: "What another team or person owes you: agree on what and when, follow it while you wait, check what you received.",
+    description: "What another team or person owes you: agree on what and when, then follow it until you received it.",
     whenToUse: "You wait on another team or person: your work depends on what they deliver.",
     appliesTo: ["dependency"],
     nodes: [
@@ -376,17 +405,153 @@ export const BUILT_IN_PM_WORKFLOWS: readonly PmWorkflow[] = [
       step("agree", 260, 100, "Agree what and when", "you", "qualifying", [{ label: "Who owes it is linked", check: "requester_linked" }, check("due_set"), judged("What you need is written")],
         "Write what you need, who delivers it and the date they gave.",
         "Gather what was agreed, the date and the people; link who owes it (owned_by) and what of yours depends on it (depends_on)."),
-      step("waiting", 530, 100, "Waiting on them", "wait", "delivery", [judged("They delivered")],
-        "They act. Follow their date and status; raise it when it slips or blocks your own work.",
+      step("waiting", 540, 100, "Wait", "wait", "delivery", [judged("They delivered, and it works for you")],
+        "They act. Follow their date and status; raise it when it slips or blocks your own work, and check what you receive.",
         "Report their status and date from the shared sheet or the last meetings. When it is late or blocks one of your deadlines, say so and propose to raise it at the next meeting or to draft a message the user sends."),
-      step("check", 800, 100, "Check what you received", "you", "measuring", [judged("What you received works for you")],
-        "Check that what they delivered works for you."),
-      decision("works", 1070, 80, "Does it work for you?", "measuring", [["yes", "Yes"], ["no", "No: back to them"]], "Close it, or send it back to them."),
-      end("received", 1350, 90, "Received", "solved")
+      end("received", 820, 110, "Received", "solved")
     ],
-    edges: edges([["start", "next", "agree"], ["agree", "next", "waiting"], ["waiting", "next", "check"], ["check", "next", "works"], ["works", "yes", "received"], ["works", "no", "waiting"]])
+    edges: edges([["start", "next", "agree"], ["agree", "next", "waiting"], ["waiting", "next", "received"]])
   }
 ];
+
+/** The steps of the built-in workflows the user may turn off, and the decisions that go with them. */
+const BUILT_IN_OPTIONS: Record<string, Record<string, Partial<PmWorkflowNode>>> = {
+  full: { discovery: { optional: true, template: "discovery" }, worth: { onlyWith: "discovery", skipTo: "proven" }, measure: { optional: true }, reached: { onlyWith: "measure", skipTo: "yes" } },
+  direct_delivery: { measure: { optional: true } },
+  solution: { study: { optional: true, template: "functional_design" }, go: { onlyWith: "study", skipTo: "build" }, specify: { optional: true } },
+  bug: { verify: { optional: true }, fixed: { onlyWith: "verify", skipTo: "yes" }, inform: { optional: true } },
+  commitment: { study: { optional: true, template: "feasibility" }, study_it: { onlyWith: "study", skipTo: "plan" }, tell: { optional: true } }
+};
+export const BUILT_IN_PM_WORKFLOWS: readonly PmWorkflow[] = BASE_PM_WORKFLOWS.map((workflow) => BUILT_IN_OPTIONS[workflow.id]
+  ? { ...workflow, nodes: workflow.nodes.map((node) => ({ ...node, ...(BUILT_IN_OPTIONS[workflow.id][node.id] ?? {}) })) }
+  : workflow);
+
+/**
+ * A workflow with the user's settings applied: the optional steps they turned off are taken out
+ * (what led to one goes to the node after it; a decision answer that led to one disappears), so
+ * are the decisions that only exist with them (they follow skipTo); steps take their own name,
+ * text, actor, criteria and template. Items on a node taken out are read at the node it leads to.
+ */
+export function applyPmWorkflowSettings(workflow: PmWorkflow, settings: PmWorkflowSettings | undefined): PmWorkflow {
+  if (!settings || (!settings.skip?.length && !Object.keys(settings.steps ?? {}).length)) return workflow;
+  const byId = new Map(workflow.nodes.map((node) => [node.id, node]));
+  const skip = new Set((settings.skip ?? []).filter((id) => byId.get(id)?.optional));
+  const removed = new Set(skip);
+  for (const node of workflow.nodes) if (node.type === "decision" && node.onlyWith && skip.has(node.onlyWith)) removed.add(node.id);
+  const nextOf = (id: string): string | undefined => {
+    const node = byId.get(id)!;
+    const output = node.type === "decision" ? node.skipTo ?? node.outputs?.[0]?.id : "next";
+    return workflow.edges.find((edge) => edge.from === id && edge.output === output)?.to;
+  };
+  const resolve = (id: string): string => {
+    let current = id;
+    for (let guard = 0; removed.has(current) && guard < 60; guard += 1) { const next = nextOf(current); if (!next) break; current = next; }
+    return current;
+  };
+  const redirects: Record<string, string> = {};
+  for (const id of removed) { const to = resolve(id); if (!removed.has(to)) redirects[id] = to; }
+  const steps = settings.steps ?? {};
+  const nodes = workflow.nodes.filter((node) => !removed.has(node.id)).map((node) => {
+    const own = steps[node.id];
+    if (!own) return node;
+    const off = new Set(own.criteriaOff ?? []);
+    return {
+      ...node,
+      ...(own.label ? { label: own.label } : {}),
+      ...(own.description ? { description: own.description } : {}),
+      ...(own.agentInstructions ? { agentInstructions: own.agentInstructions } : {}),
+      ...(own.actor && node.type === "step" ? { actor: own.actor } : {}),
+      ...(own.template ? { template: own.template } : {}),
+      ...(node.criteria && off.size ? { criteria: node.criteria.filter((criterion) => !off.has(criterion.label)) } : {})
+    };
+  });
+  // A decision answer that led to a step turned off disappears with it.
+  const dropped = new Set(workflow.edges.filter((edge) => byId.get(edge.from)?.type === "decision" && !removed.has(edge.from) && skip.has(edge.to)).map((edge) => `${edge.from}:${edge.output}`));
+  const edges = workflow.edges.filter((edge) => !removed.has(edge.from) && !dropped.has(`${edge.from}:${edge.output}`)).map((edge) => ({ ...edge, to: resolve(edge.to) }));
+  const kept = nodes.map((node) => node.type === "decision" && node.outputs ? { ...node, outputs: node.outputs.filter((output) => !dropped.has(`${node.id}:${output.id}`)) } : node);
+  const skipped = workflow.nodes.filter((node) => skip.has(node.id)).map((node) => ({ ...node, ...(redirects[node.id] ? { goesTo: redirects[node.id] } : {}) }));
+  return { ...workflow, nodes: kept, edges, settings, skipped, redirects };
+}
+
+/** Check a change of the user's settings on a workflow (its graph before any setting). */
+export function normalizePmWorkflowSettings(workflow: PmWorkflow, raw: unknown): PmWorkflowSettings {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Workflow settings must be a JSON object.");
+  const input = raw as Record<string, unknown>;
+  for (const key of Object.keys(input)) if (!["skip", "steps"].includes(key)) throw new Error(`Unknown workflow setting: ${key}.`);
+  const byId = new Map(workflow.nodes.map((node) => [node.id, node]));
+  const skip = input.skip === undefined || input.skip === null ? [] : input.skip;
+  if (!Array.isArray(skip)) throw new Error("skip lists the optional steps turned off.");
+  for (const id of skip) if (!byId.get(String(id))?.optional) throw new Error(`${String(id)} is not an optional step of ${workflow.label}: only ${workflow.nodes.filter((node) => node.optional).map((node) => node.id).join(", ") || "no step"} can be turned off.`);
+  const steps: Record<string, PmWorkflowStepSettings> = {};
+  const rawSteps = input.steps === undefined || input.steps === null ? {} : input.steps;
+  if (typeof rawSteps !== "object" || Array.isArray(rawSteps)) throw new Error("steps maps a node id to its settings.");
+  for (const [id, value] of Object.entries(rawSteps as Record<string, unknown>)) {
+    const node = byId.get(id);
+    if (!node || node.type === "start" || node.type === "end") throw new Error(`${workflow.label} has no step or decision ${id}.`);
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`Settings of ${id} must be an object.`);
+    const own = value as Record<string, unknown>;
+    for (const key of Object.keys(own)) if (!["label", "description", "agentInstructions", "actor", "criteriaOff", "template"].includes(key)) throw new Error(`Unknown setting of ${id}: ${key}.`);
+    const out: PmWorkflowStepSettings = {};
+    const label = text(own.label, `${id} name`, false, 120), description = text(own.description, `${id} description`), agentInstructions = text(own.agentInstructions, `${id} agent instructions`);
+    if (label && label !== node.label) out.label = label;
+    if (description && description !== node.description) out.description = description;
+    if (agentInstructions && agentInstructions !== node.agentInstructions) out.agentInstructions = agentInstructions;
+    if (own.actor !== undefined && own.actor !== null && own.actor !== "") {
+      if (node.type !== "step") throw new Error(`Only a step has someone who acts (${id}).`);
+      const actor = choice(own.actor, `${id} actor`, PM_STEP_ACTORS);
+      if (actor !== node.actor) out.actor = actor;
+    }
+    if (own.criteriaOff !== undefined && own.criteriaOff !== null) {
+      if (!Array.isArray(own.criteriaOff)) throw new Error(`criteriaOff of ${id} lists criteria labels.`);
+      const labels = new Set((node.criteria ?? []).map((criterion) => criterion.label));
+      for (const labelOff of own.criteriaOff) if (!labels.has(String(labelOff))) throw new Error(`${node.label} has no criterion “${String(labelOff)}”.`);
+      if (own.criteriaOff.length) out.criteriaOff = [...new Set(own.criteriaOff.map(String))];
+    }
+    if (own.template !== undefined && own.template !== null && own.template !== "") {
+      if (!node.template) throw new Error(`${node.label} is not a study step.`);
+      const template = choice(own.template, `${id} template`, STUDY_TEMPLATES);
+      if (template !== node.template) out.template = template;
+    }
+    if (Object.keys(out).length) steps[id] = out;
+  }
+  return { ...(skip.length ? { skip: [...new Set(skip.map(String))] } : {}), ...(Object.keys(steps).length ? { steps } : {}) };
+}
+
+/**
+ * The user's choice of parts for a study template: the parts they turned off, their order, and
+ * parts of their own (written text). The decision always ends a study. It applies to every
+ * study made from the template; text already written in a part turned off is kept.
+ */
+export interface StudyTemplateSettings { off?: string[]; order?: string[]; extra?: Array<{ id: string; label: string; hint?: string }> }
+export function normalizeStudyTemplateSettings(template: string, raw: unknown): StudyTemplateSettings {
+  const base = STUDY_TEMPLATE_PARTS[template as keyof typeof STUDY_TEMPLATE_PARTS];
+  if (!base) throw new Error(`Unknown study template: ${template}. Allowed: ${STUDY_TEMPLATES.join(", ")}.`);
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Study template settings must be a JSON object.");
+  const input = raw as Record<string, unknown>;
+  for (const key of Object.keys(input)) if (!["off", "order", "extra"].includes(key)) throw new Error(`Unknown study template setting: ${key}.`);
+  const extra = (input.extra === undefined || input.extra === null ? [] : input.extra) as unknown[];
+  if (!Array.isArray(extra) || extra.length > 10) throw new Error("extra lists at most 10 parts of your own.");
+  const own = extra.map((value, index) => {
+    const part = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+    const label = text(part.label, `part ${index + 1} name`, true, 80)!;
+    const id = part.id === undefined || part.id === "" ? `own_${pmWorkflowId(label).replace(/-/g, "_")}` : String(part.id);
+    if (!/^[a-z][a-z0-9_]{0,40}$/.test(id) || base.some((candidate) => candidate.id === id)) throw new Error(`Invalid part id: ${id}.`);
+    const hint = text(part.hint, `part ${label} hint`, false, 200);
+    return { id, label, ...(hint ? { hint } : {}) };
+  });
+  const ids = new Set([...base.map((part) => part.id), ...own.map((part) => part.id)]);
+  if (own.length !== new Set(own.map((part) => part.id)).size) throw new Error("Two parts of your own share an id.");
+  const list = (value: unknown, field: string) => {
+    if (value === undefined || value === null) return [];
+    if (!Array.isArray(value)) throw new Error(`${field} lists part ids.`);
+    for (const id of value) if (!ids.has(String(id))) throw new Error(`The ${template} template has no part ${String(id)}.`);
+    return [...new Set(value.map(String))];
+  };
+  const off = list(input.off, "off");
+  if (off.includes("decision")) throw new Error("Every study ends with its decision: it cannot be turned off.");
+  const order = list(input.order, "order").filter((id) => id !== "decision");
+  return { ...(off.length ? { off } : {}), ...(order.length ? { order } : {}), ...(own.length ? { extra: own } : {}) };
+}
 
 const ID = /^[a-z][a-z0-9_-]{0,63}$/;
 const TEXT_LIMIT = 2000;
@@ -447,14 +612,14 @@ function stepsToGraph(steps: unknown[]): { nodes: unknown[]; edges: PmWorkflowEd
   };
 }
 
-const NODE_FIELDS = ["id", "type", "label", "x", "y", "state", "actor", "description", "agentInstructions", "criteria", "outputs", "until", "closure", "onlyIf"];
+const NODE_FIELDS = ["id", "type", "label", "x", "y", "state", "actor", "description", "agentInstructions", "criteria", "outputs", "until", "closure", "onlyIf", "optional", "onlyWith", "skipTo", "template", "goesTo"];
 
 /** Validate a workflow definition. Unknown keys are refused so a typo never silently drops data. */
 export function normalizePmWorkflow(raw: unknown): PmWorkflow {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("A workflow must be a JSON object.");
   const input = raw as Record<string, unknown>;
   for (const key of Object.keys(input)) {
-    if (!["id", "label", "description", "whenToUse", "appliesTo", "retired", "steps", "nodes", "edges", "builtIn", "modified", "usedBy", "createdAt", "updatedAt"].includes(key)) throw new Error(`Unknown workflow field: ${key}.`);
+    if (!["id", "label", "description", "whenToUse", "appliesTo", "retired", "steps", "nodes", "edges", "builtIn", "modified", "usedBy", "createdAt", "updatedAt", "settings", "skipped", "redirects", "outdated"].includes(key)) throw new Error(`Unknown workflow field: ${key}.`);
   }
   const label = text(input.label, "label", true, 120)!;
   const id = input.id === undefined || input.id === "" ? pmWorkflowId(label) : String(input.id);
@@ -505,6 +670,9 @@ export function normalizePmWorkflow(raw: unknown): PmWorkflow {
     }
     if (type === "wait" && node.until !== undefined && node.until !== null && node.until !== "") base.until = choice(node.until, `node ${nodeLabel} condition`, PM_CONDITIONS) as PmCondition;
     if (type === "end") base.closure = choice(node.closure ?? "solved", `node ${nodeLabel} closure`, PM_CLOSURES);
+    if (type === "step" && (node.optional === true || node.optional === "true")) base.optional = true;
+    if (type === "step" && node.template !== undefined && node.template !== null && node.template !== "") base.template = choice(node.template, `node ${nodeLabel} template`, STUDY_TEMPLATES);
+    if (type === "decision" && typeof node.onlyWith === "string" && node.onlyWith) { base.onlyWith = node.onlyWith; if (typeof node.skipTo === "string" && node.skipTo) base.skipTo = node.skipTo; }
     return base;
   });
   const starts = nodes.filter((node) => node.type === "start");
@@ -643,7 +811,10 @@ export interface PmMove {
  */
 export const PM_STEP_ALIASES: Record<string, Record<string, string>> = {
   full: { outcome: "decide", define: "decide", prioritize: "decide", solution_design: "being_solved", delivery: "being_solved" },
-  direct_delivery: { define: "decide", prioritize: "decide", solution_design: "being_solved", delivery: "being_solved" }
+  direct_delivery: { define: "decide", prioritize: "decide", solution_design: "being_solved", delivery: "being_solved" },
+  request: { understand: "route", small_change: "wait_solution" },
+  commitment: { understand: "agree", assess: "study_it", negotiate: "agree", commit: "planned", handover: "tell" },
+  dependency: { check: "waiting", works: "waiting" }
 };
 
 /** The node a stored step id points to, following the aliases of older built-in steps. */
@@ -652,7 +823,11 @@ export function pmResolveStep(workflow: PmWorkflow, stepId: string | undefined):
   const direct = workflow.nodes.find((candidate) => candidate.id === stepId && candidate.type !== "start");
   if (direct) return direct;
   const alias = PM_STEP_ALIASES[workflow.id]?.[stepId];
-  return alias ? workflow.nodes.find((candidate) => candidate.id === alias && candidate.type !== "start") : undefined;
+  const viaAlias = alias ? workflow.nodes.find((candidate) => candidate.id === alias && candidate.type !== "start") : undefined;
+  if (viaAlias) return viaAlias;
+  // A step the user turned off: the item reads at the node it now leads to.
+  const redirect = workflow.redirects?.[alias ?? stepId];
+  return redirect ? workflow.nodes.find((candidate) => candidate.id === redirect && candidate.type !== "start") : undefined;
 }
 
 /** Where an item stands in its workflow: the node, its criteria, and where it can go from there. */

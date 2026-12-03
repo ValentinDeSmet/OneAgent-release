@@ -3,7 +3,7 @@
 // Priorities rows. Every write goes through the memory CLI so the same
 // validation applies to the cockpit, the Copilot agent and the command line.
 
-const OPERATIONS = ["work", "retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "workflows", "save-workflow", "delete-workflow", "reset-workflow", "migrate-priorities", "attach-task", "capacity", "sheets", "sheet", "sheet-save", "sheet-delete", "sheet-apply", "sheet-row", "sheet-request", "sheet-discard"];
+const OPERATIONS = ["work", "retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "workflows", "save-workflow", "delete-workflow", "reset-workflow", "migrate-priorities", "attach-task", "capacity", "sheets", "sheet", "sheet-save", "sheet-delete", "sheet-apply", "sheet-row", "sheet-request", "sheet-discard", "workflow-settings", "study-template"];
 /** Operations that change entities or relations: the cockpit state is refreshed after them. */
 const GRAPH_OPERATIONS = new Set(["retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "migrate-priorities", "attach-task", "sheet-apply", "sheet-row"]);
 /** Operations that only read. */
@@ -121,7 +121,16 @@ async function runProductOperation(cli, operation, input = {}) {
     const command = { "sheet-save": "save", "sheet-apply": "apply", "sheet-row": "row", "sheet-request": "request", "sheet-discard": "discard" }[operation];
     return JSON.parse(await cli.run(["sheets", command, "--stdin", "--json"], { input: JSON.stringify(body), logOutput: false }));
   }
-  if (operation === "workflows") return { workflows: await cli.json(["workflow", "list", "--json"]) };
+  if (operation === "workflows") return { workflows: await cli.json(["workflow", "list", "--json"]), studyTemplates: await cli.json(["workflow", "templates", "--json"]).catch(() => []) };
+  if (operation === "workflow-settings" || operation === "study-template") {
+    // The user's settings on top of a workflow, or their choice of parts for a study template; null resets them.
+    const id = operation === "workflow-settings" ? workflowId(input.id) : String(input.id || "");
+    if (operation === "study-template" && !STUDY_TEMPLATES.has(id)) throw new Error("Unknown study template.");
+    const settings = input.settings === null ? null : input.settings && typeof input.settings === "object" && !Array.isArray(input.settings) ? input.settings : undefined;
+    if (settings === undefined) throw new Error("Missing settings.");
+    const command = operation === "workflow-settings" ? "settings" : "template";
+    return JSON.parse(await cli.run(["workflow", command, id, ...(settings === null ? ["--reset"] : ["--set", JSON.stringify(settings)]), "--json"], { logOutput: false }));
+  }
   if (operation === "save-workflow") {
     const definition = input.definition && typeof input.definition === "object" && !Array.isArray(input.definition) ? input.definition : undefined;
     if (!definition) throw new Error("Missing workflow definition.");

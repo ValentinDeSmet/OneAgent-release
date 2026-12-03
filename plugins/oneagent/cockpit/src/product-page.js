@@ -20,7 +20,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   // Board columns: the phase every step maps to, named for any type of item.
   const PHASES = [['to_qualify', 'Not started'], ['qualifying', 'Qualify'], ['discovery', 'Study'], ['defined', 'Decide'], ['planned', 'Planned'], ['solution_design', 'Specify'], ['delivery', 'Deliver'], ['measuring', 'Follow up'], ['closed', 'Closed']];
   // Steps of older built-in workflows and the step that replaced them (PM_STEP_ALIASES in pm-workflows.ts).
-  const STEP_ALIASES = { full: { outcome: 'decide', define: 'decide', prioritize: 'decide', solution_design: 'being_solved', delivery: 'being_solved' }, direct_delivery: { define: 'decide', prioritize: 'decide', solution_design: 'being_solved', delivery: 'being_solved' } };
+  const STEP_ALIASES = { full: { outcome: 'decide', define: 'decide', prioritize: 'decide', solution_design: 'being_solved', delivery: 'being_solved' }, direct_delivery: { define: 'decide', prioritize: 'decide', solution_design: 'being_solved', delivery: 'being_solved' }, request: { understand: 'route', small_change: 'wait_solution' }, commitment: { understand: 'agree', assess: 'study_it', negotiate: 'agree', commit: 'planned', handover: 'tell' }, dependency: { check: 'waiting', works: 'waiting' } };
   const CHOICES = [['go', 'Go'], ['study', 'Study first'], ['later', 'Later'], ['drop', 'Drop']];
   // The outcome's indicators, older single-indicator outcomes included (pmIndicatorsOf in taxonomy.ts).
   const indicatorsOf = (outcome) => !outcome ? [] : Array.isArray(outcome.indicators) && outcome.indicators.length ? outcome.indicators
@@ -234,8 +234,12 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const edge = (workflow.edges || []).find((candidate) => workflow.nodes.find((node) => node.id === candidate.from)?.type === 'start');
     return workflow.nodes.find((node) => node.id === edge?.to) || nodesOf(workflow)[0];
   }
-  const nodeAt = (workflow, id) => workflow.nodes.find((node) => node.id === id && node.type !== 'start')
-    || workflow.nodes.find((node) => node.id === STEP_ALIASES[workflow.id]?.[id] && node.type !== 'start') || firstNode(workflow);
+  // A step id read as stored, as the step that replaced it (older built-ins), or as the node a step turned off leads to.
+  const nodeAt = (workflow, id) => {
+    const find = (candidate) => candidate && workflow.nodes.find((node) => node.id === candidate && node.type !== 'start');
+    const alias = STEP_ALIASES[workflow.id]?.[id];
+    return find(id) || find(alias) || find(workflow.redirects?.[alias || id]) || firstNode(workflow);
+  };
   const CONDITIONS = [...CHECKS.map(([id, text]) => [id, text]),
     ['discovery_validated', 'The discovery validated the problem'], ['discovery_pivoted', 'The discovery found a different problem'], ['discovery_invalidated', 'The discovery found no real problem'],
     ['discovery_inconclusive', 'The discovery is inconclusive'], ['discovery_cancelled', 'The discovery was cancelled'],
@@ -1876,7 +1880,13 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     functional_design: [['tracks', 'Tracks explored', 'text', 'The ways it could work, and what each one gives.'], ['direction', 'Chosen direction', 'text', 'The track kept, and why.'], ['journeys', 'User journeys', 'text', 'Draft: what the user sees and does.'], ['rules', 'Rules', 'text', 'Draft: the business rules.'], ['out_of_scope', 'Out of scope', 'text', 'What it does not do.'], ['questions', 'Open questions', 'text', 'What is left to settle.'], ['decision', 'Decision', 'text', 'Build it, adapt it, or drop it.']],
     feasibility: [['check', 'What to check', 'text', 'The questions to answer.'], ['systems', 'Systems and teams touched', 'text', 'Who and what it depends on.'], ['options', 'Options and effort', 'text', 'The ways to do it, and what each costs.'], ['risks', 'Risks', 'text', 'What could go wrong.'], ['decision', 'Decision', 'text', 'Feasible or not, at what cost.']]
   };
-  const partsOf = (d) => STUDY_PARTS[templateOf(d)] || STUDY_PARTS.discovery;
+  /** A study's parts: its template's, in the user's order, without the parts they turned off, with their own. */
+  const partsOf = (d) => {
+    const id = STUDY_PARTS[templateOf(d)] ? templateOf(d) : 'discovery', base = STUDY_PARTS[id], chosen = (ui.studyTemplates || []).find((template) => template.id === id);
+    if (!chosen) return base;
+    const byId = new Map(base.map((part) => [part[0], part]));
+    return (chosen.parts || []).filter((part) => !part.off).map((part) => byId.get(part.id) || [part.id, part.label, 'text', part.hint || '']);
+  };
   /** The problem a study speaks about: the item itself, or the problem a solution solves. */
   function studySubject(m, p) {
     if (p.kind === 'problem') return p;
@@ -2149,7 +2159,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
         ${foldable('evidence', historySection(p), plural(p.evidence.length, 'piece', 'pieces'))}
         <div class="pm-folds">
           ${fold('tasks', 'Tasks', tasks.length || 'none', taskList)}
-          ${p.workflow ? fold('workflow', 'Whole workflow', p.workflow.label, `${canvasHtml(p.workflow, { key: `item:${p.ref}`, current: p.state === 'closed' ? undefined : p.step.id, trail: trailOf(p), height: 460 })}<div class="pm-row">${btn('Edit this workflow', 'tertiary', `data-pm-edit-workflow="${esc(p.workflow.id)}"`)}</div>`) : ''}
+          ${p.workflow ? fold('workflow', 'Whole workflow', p.workflow.label, `${wfCards(p.workflow, { item: { current: p.state === 'closed' ? undefined : p.step?.id, done: trailOf(p) } })}<div class="pm-row">${btn('Edit this workflow', 'tertiary', `data-pm-edit-workflow="${esc(p.workflow.id)}"`)}</div>`) : ''}
         </div></div>
         ${propsAside(m, p)}</div>`;
   }
@@ -2290,6 +2300,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
 
   function editWorkflow(id, copy) {
     if (ui.dirty && ui.editing !== undefined && !copy && id !== ui.editing) { ui.error = 'Save or cancel your changes to this workflow first.'; render(true); return; }
+    ui.graphEdit = true;
     startEditing(id, copy);
     ui.workflowsOpen = true; ui.current = undefined; ui.error = '';
     render(true);
@@ -2345,8 +2356,145 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       <p class="pm-caption">Add a step, a decision, a wait or an end from the palette. Pull a wire from a ● output to the next node. A decision has one output per answer; loops are allowed. Click a node to edit what happens there and what the agent does.</p>`;
   }
 
+  // ---------------------------------------------------------------- Workflows as cards
+  // The way to read a workflow: its steps in reading order, decisions with their answers. In
+  // Settings, optional steps have a switch and a click on a card opens its settings; the canvas
+  // stays for changing the graph itself. On a work item: where it stands and what is done.
+  const PHASE_TONES = { qualifying: 'explore', discovery: 'explore', defined: 'explore', planned: 'ready', solution_design: 'delivery', delivery: 'delivery', measuring: 'impact' };
+  const phaseChip = (state) => state ? `<span class="pm-wfc-ph pm-wfc-ph-${PHASE_TONES[state] || 'explore'}">${esc(label(PHASES, state) || state)}</span>` : '';
+  /** Nodes in reading order: from the start, along the links (a decision's answers in order); ends last. */
+  function flowOrder(workflow) {
+    const nodes = workflow.nodes || [], byId = new Map(nodes.map((node) => [node.id, node]));
+    const start = nodes.find((node) => node.type === 'start'), seen = new Set(), order = [], queue = start ? [start.id] : [];
+    while (queue.length) {
+      const id = queue.shift();
+      if (seen.has(id) || !byId.has(id)) continue;
+      seen.add(id); order.push(byId.get(id));
+      const node = byId.get(id), outputs = node.type === 'decision' ? (node.outputs || []).map((output) => output.id) : ['next'];
+      for (const output of outputs) { const edge = (workflow.edges || []).find((candidate) => candidate.from === id && candidate.output === output); if (edge && !seen.has(edge.to)) queue.push(edge.to); }
+    }
+    for (const node of nodes) if (!seen.has(node.id)) order.push(node);
+    return [...order.filter((node) => node.type !== 'end'), ...order.filter((node) => node.type === 'end')];
+  }
+  const targetLabel = (workflow, id, output) => { const edge = (workflow.edges || []).find((candidate) => candidate.from === id && candidate.output === output); const node = edge && (workflow.nodes || []).find((candidate) => candidate.id === edge.to); return node ? node.label : ''; };
+  /** A workflow as cards. opts.settings: switches and selection; opts.item: { current, done } for a work item. */
+  function wfCards(workflow, opts = {}) {
+    const ordered = flowOrder(workflow);
+    // In Settings, a step turned off shows where it was: just before the node it now leads to.
+    if (opts.settings) for (const node of workflow.skipped || []) {
+      const at = ordered.findIndex((candidate) => candidate.id === node.goesTo);
+      ordered.splice(at >= 0 ? at : ordered.length, 0, { ...node, off: true });
+    }
+    const byId = new Map((workflow.nodes || []).map((node) => [node.id, node]));
+    const card = (node) => {
+      const done = (opts.item?.done || []).includes(node.id), now = opts.item?.current === node.id, sel = opts.settings && ui.wfcSel === node.id;
+      const cls = ['pm-wfc', node.type === 'decision' ? 'pm-wfc-dec' : '', node.type === 'end' ? 'pm-wfc-end' : '', node.template && !node.off ? 'pm-wfc-study' : '', node.off ? 'pm-wfc-off' : '', sel ? 'pm-wfc-sel' : '', now ? 'pm-wfc-now' : '', done ? 'pm-wfc-done' : ''].filter(Boolean).join(' ');
+      const attrs = opts.settings && node.type !== 'start' && node.type !== 'end' && !node.off ? ` role="button" tabindex="0" data-pm-wfc="${esc(node.id)}"` : '';
+      if (node.type === 'start') return `<div class="${cls}"><div class="pm-wfc-t">${esc(node.label)}</div>${phaseChip('qualifying').replace(/>[^<]*</, '>New<')}</div>`;
+      if (node.type === 'end') return `<div class="${cls}"${now ? ' aria-current="step"' : ''}><div class="pm-wfc-t">${esc(node.label)}</div>${sticker(label(CLOSURES, node.closure) || 'Closed', 'neutral')}</div>`;
+      const toggle = opts.settings && node.optional ? `<button type="button" class="vp-toggle vp-toggle--small pm-wfc-tg" role="switch" aria-checked="${!node.off}" ${node.off ? '' : 'data-checked'} data-pm-wfc-skip="${esc(node.id)}" aria-label="Use ${esc(node.label)}"></button>` : '';
+      if (node.type === 'decision') {
+        return `<div class="${cls}"${attrs}><div class="pm-wfc-t">◇ ${esc(node.label)}</div><div class="pm-wfc-outs">${(node.outputs || []).map((output) => { const to = targetLabel(workflow, node.id, output.id); return `<div><span>${esc(output.label)}${to && !output.label.toLowerCase().includes(to.toLowerCase()) ? ` <span class="pm-caption">→ ${esc(to)}</span>` : ''}</span></div>`; }).join('')}</div></div>`;
+      }
+      const next = node.off ? (byId.get(node.goesTo)?.label || 'the next step') : '';
+      return `<div class="${cls}"${attrs}${now ? ' aria-current="step"' : ''}>${toggle}<div class="pm-wfc-t">${node.template ? '<i class="pm-wfc-sq" aria-hidden="true"></i>' : ''}${esc(node.label)}</div>
+        <div class="pm-wfc-d">${node.off ? `Turned off: items go straight to ${esc(next)}.` : esc(node.description || '')}</div>
+        ${node.off ? '' : `<div class="pm-wfc-meta"><span>${esc(label(ACTORS, node.actor) || '')}</span>${phaseChip(node.state)}${node.template ? `<span>· ${esc(label(TEMPLATES, node.template) || node.template)}</span>` : ''}</div>`}</div>`;
+    };
+    return `<div class="pm-wfc-flow">${ordered.filter((node) => !(opts.item && node.type === 'start')).map(card).join('<span class="pm-wfc-arrow" aria-hidden="true">→</span>')}</div>`;
+  }
+
+  const wfSettingsOf = (workflow) => JSON.parse(JSON.stringify(workflow?.settings || {}));
+  const saveWfSettings = (id, settings, notice) => run('workflow-settings', { id, settings }, async () => { if (notice) ui.notice = notice; await loadWorkflows(); });
+  function wfCardsPanel(workflow) {
+    const node = (workflow.nodes || []).find((candidate) => candidate.id === ui.wfcSel);
+    if (!node) return '';
+    const base = workflow.settings?.steps?.[node.id] || {}, off = new Set(base.criteriaOff || []);
+    // The criteria of the step, including those turned off (they come from the settings).
+    const criteria = [...(node.criteria || []).map((criterion) => ({ ...criterion, on: true })), ...[...off].map((labelOff) => ({ label: labelOff, on: false }))];
+    return `<form class="pm-wfc-panel" data-pm-form="wf-step" data-pm-wf="${esc(workflow.id)}" data-pm-node="${esc(node.id)}">
+      <div class="pm-row"><b>${node.type === 'decision' ? '◇ ' : ''}${esc(node.label)}</b><button type="button" class="vp-icon-button vp-icon-button--small vp-icon-button--tertiary pm-push" data-pm-wfc-close aria-label="Close">✕</button></div>
+      ${node.optional ? `<p class="pm-caption">An optional step: its switch on the card turns it off, and items then go straight to the next one.</p>` : ''}
+      <label class="pm-field"><span>${node.type === 'decision' ? 'Question' : 'Name'}</span>${input('name="label" maxlength="120" required', node.label)}</label>
+      ${node.type === 'step' ? `<label class="pm-field"><span>Who acts</span>${select('name="actor"', ACTORS, node.actor)}</label>` : ''}
+      <label class="pm-field"><span>What it is for</span><textarea class="vp-textarea" name="description" rows="3" maxlength="2000">${esc(node.description || '')}</textarea></label>
+      ${node.template ? `<label class="pm-field"><span>Suggested study template</span>${select('name="template"', TEMPLATES, node.template)}</label><span class="pm-caption">Its parts are chosen in Settings → Study templates.</span>` : ''}
+      ${node.type === 'decision' ? `<div class="pm-field"><span>Answers</span>${(node.outputs || []).map((output) => `<span class="pm-caption">↳ ${esc(output.label)}${targetLabel(workflow, node.id, output.id) ? ` → ${esc(targetLabel(workflow, node.id, output.id))}` : ''}</span>`).join('')}<span class="pm-caption">To change the answers or where they go, use Edit as a graph.</span></div>` : ''}
+      ${criteria.length ? `<div class="pm-field"><span>To move on</span>${criteria.map((criterion) => `<label class="pm-wfc-crit"><span>${esc(criterion.label)}<small class="pm-caption">${criterion.check ? 'OneAgent checks it' : criterion.on ? 'Your call' : 'Turned off'}</small></span><input type="checkbox" data-vp-native name="crit" value="${esc(criterion.label)}"${criterion.on ? ' checked' : ''} aria-label="Use “${esc(criterion.label)}”"></label>`).join('')}</div>` : ''}
+      <label class="pm-field"><span>What the agent does here</span><textarea class="vp-textarea" name="agentInstructions" rows="3" maxlength="2000">${esc(node.agentInstructions || '')}</textarea></label>
+      <div class="pm-row">${btn('Save', '', 'type="submit"')}${btn('Cancel', 'tertiary', 'data-pm-wfc-close')}</div>
+    </form>`;
+  }
+  function workflowCardsScreen() {
+    const list = workflowList().filter((workflow) => !workflow.retired || workflow.usedBy);
+    if (!list.some((workflow) => workflow.id === ui.wfcId)) ui.wfcId = list[0]?.id;
+    const workflow = workflowOf(ui.wfcId);
+    if (!workflow) return '<p class="pm-quiet">No workflow yet.</p>';
+    const hasSettings = (candidate) => Boolean(candidate.settings && (candidate.settings.skip?.length || Object.keys(candidate.settings.steps || {}).length));
+    const status = (candidate) => candidate.builtIn ? (candidate.modified ? 'your copy of the built-in' : hasSettings(candidate) ? 'built-in · your settings' : 'built-in') : hasSettings(candidate) ? 'your own · your settings' : 'your own';
+    const entry = (candidate) => `<button type="button" class="pm-wfs-item" data-vp="1" data-pm-wfc-pick="${esc(candidate.id)}" aria-current="${candidate.id === workflow.id}">${kindShape((candidate.appliesTo || ['problem'])[0])}<b>${esc(candidate.label)}</b><small>${esc(`${candidate.usedBy || 0} open · ${status(candidate)}`)}</small></button>`;
+    const optional = [...(workflow.nodes || []).filter((node) => node.optional), ...(workflow.skipped || [])];
+    const copyNote = workflow.builtIn && workflow.modified
+      ? `<div class="pm-wfs-note pm-wfs-warn"><span>⚠</span><span><b>This is your copy of the built-in workflow, changed on the canvas.</b> OneAgent's improvements to the built-in do not reach it. Go back to the built-in to get them; then turn steps off or rename them here, as settings that stay on top of it.</span>${btn('Back to the built-in', 'secondary', `data-pm-wfc-builtin="${esc(workflow.id)}"`)}</div>`
+      : workflow.builtIn ? `<div class="pm-wfs-note"><span>ℹ</span><span>Built-in: your settings stay <b>on top of</b> it, so you get OneAgent's improvements with your settings applied.${optional.length ? ` Optional steps: ${optional.map((node) => `<b>${esc(node.label)}</b>`).join(', ')}.` : ''}</span></div>` : '';
+    const waits = (workflow.nodes || []).filter((node) => node.type === 'step' && node.actor === 'you').map((node) => node.label);
+    const ends = (workflow.nodes || []).filter((node) => node.type === 'end').map((node) => node.label);
+    return `<div class="pm-wfs">
+      <nav class="pm-wfs-list" aria-label="Workflows"><div class="pm-group">Built-in</div>${list.filter((candidate) => candidate.builtIn).map(entry).join('')}
+        <div class="pm-group">Your own</div>${list.filter((candidate) => !candidate.builtIn).map(entry).join('') || '<p class="pm-caption">None yet.</p>'}<button type="button" class="vp-link vp-link--small pm-left" data-pm-action="new-workflow">+ New workflow</button></nav>
+      <section class="pm-wfs-main">
+        <div class="pm-wfs-head"><div><h2>${kindShape((workflow.appliesTo || ['problem'])[0])}${esc(workflow.label)} ${sticker(workflow.builtIn ? (workflow.modified ? 'Your copy' : 'Built-in') : 'Your own', workflow.builtIn && !workflow.modified ? 'info' : 'neutral')}</h2>
+          <p class="pm-caption">${esc(workflow.description || '')}${workflow.whenToUse ? ` When: ${esc(workflow.whenToUse)}` : ''}</p></div>
+          <div class="pm-row">${btn('Edit as a graph', 'tertiary', `data-pm-wfc-graph="${esc(workflow.id)}"`)}${btn('Duplicate', 'tertiary', `data-pm-duplicate-workflow="${esc(workflow.id)}"`)}${hasSettings(workflow) ? btn('Reset my settings', 'tertiary', `data-pm-wfc-reset="${esc(workflow.id)}"`) : ''}</div></div>
+        ${copyNote}
+        <div class="pm-wfc-wrap${ui.wfcSel ? ' pm-wfc-open' : ''}">${wfCards(workflow, { settings: true })}${wfCardsPanel(workflow)}</div>
+        <div class="pm-wfs-foot"><span><b>Waits on you:</b> ${esc(waits.join(', ') || '—')}</span><span><b>Ends:</b> ${esc(ends.join(' · '))}, or closed at any step</span><span><b>Used by</b> ${workflow.usedBy || 0} open items</span></div>
+      </section></div>`;
+  }
+
+  // Study templates: the parts of each, chosen by the user, for every study made from it.
+  const templateOfId = (id) => (ui.studyTemplates || []).find((template) => template.id === id);
+  const STT_WHY = { discovery: 'Is it real, how big, what result would prove it solved, what could solve it?', simple: 'The answer is nearly known: write it down to decide and present.', experiment: 'Test one risky belief before building.', functional_design: 'Explore how it could work, before it goes to BMAD.', feasibility: 'Can we, with whom, at what cost?' };
+  const SOURCE_LABELS = { text: 'Written', problem: 'From the problem', impact: 'From the problem', evidence: 'From the memory', outcome: 'From the problem', hypotheses: 'From the study', solutions: 'The problem’s solutions' };
+  /** Where a part's content comes from, as the study page shows it. */
+  const partSource = (templateId, part) => SOURCE_LABELS[(STUDY_PARTS[templateId] || []).find((entry) => entry[0] === part.id)?.[2] || part.kind] || 'Written';
+  function saveTemplate(id, change, notice) {
+    const template = templateOfId(id), current = JSON.parse(JSON.stringify(template?.settings || {}));
+    const next = change(current);
+    const empty = !next.off?.length && !next.order?.length && !next.extra?.length;
+    void run('study-template', { id, settings: empty ? null : next }, async () => { if (notice) ui.notice = notice; await loadWorkflows(); });
+  }
+  function studyTemplatesScreen() {
+    const templates = ui.studyTemplates || [];
+    if (!templates.length) return '<p class="pm-quiet">Loading the study templates…</p>';
+    if (!templateOfId(ui.sttId)) ui.sttId = templates[0].id;
+    const template = templateOfId(ui.sttId), parts = template.parts || [];
+    const movable = parts.filter((part) => !part.locked);
+    const card = (t) => { const off = (t.parts || []).filter((part) => part.off).length; return `<button type="button" class="pm-stt-card" data-vp="1" data-pm-stt="${esc(t.id)}" aria-current="${t.id === template.id}"><b>${esc(label(TEMPLATES, t.id) || t.id)}</b><span class="pm-caption">${esc(STT_WHY[t.id] || '')}</span><span class="pm-stt-mini">${esc((t.parts || []).filter((part) => !part.off).map((part) => part.label).join(' · '))}</span>${off ? sticker(`${off} part${off > 1 ? 's' : ''} off`, 'warning') : ''}</button>`; };
+    const row = (part, at) => part.locked
+      ? `<div class="pm-stt-part"><span></span><span class="pm-stt-lock" title="Every study ends with its decision">🔒</span><span class="pm-stt-l"><b>${esc(part.label)}</b><small class="pm-caption">${esc(part.hint || '')} Always last.</small></span><span class="pm-stt-src">Written</span></div>`
+      : `<div class="pm-stt-part${part.off ? ' pm-stt-off' : ''}"><span class="pm-stt-move"><button type="button" data-pm-stt-move="${esc(part.id)}:-1"${at === 0 ? ' disabled' : ''} aria-label="Move ${esc(part.label)} up">▲</button><button type="button" data-pm-stt-move="${esc(part.id)}:1"${at === movable.length - 1 ? ' disabled' : ''} aria-label="Move ${esc(part.label)} down">▼</button></span>
+          <input type="checkbox" data-vp-native data-pm-stt-part="${esc(part.id)}"${part.off ? '' : ' checked'} aria-label="Use ${esc(part.label)}">
+          <span class="pm-stt-l"><b>${esc(part.label)}</b><small class="pm-caption">${esc(part.hint || '')}</small></span>
+          <span class="pm-row">${part.own ? `<span class="pm-stt-src">Yours</span><button type="button" class="vp-link vp-link--small" data-pm-stt-remove="${esc(part.id)}">Remove</button>` : `<span class="pm-stt-src">${esc(partSource(template.id, part))}</span>`}</span></div>`;
+    const used = parts.filter((part) => !part.off);
+    const settingsSet = Boolean(template.settings && (template.settings.off?.length || template.settings.order?.length || template.settings.extra?.length));
+    return `<div class="pm-stt-cards">${templates.map(card).join('')}</div>
+      <div class="pm-stt-editor"><section class="pm-stt-main">
+        <div class="pm-wfs-head"><div><h2>${esc(label(TEMPLATES, template.id) || template.id)} ${sticker('Built-in', 'info')}</h2><p class="pm-caption">${esc(STT_WHY[template.id] || '')}</p></div>
+          <div class="pm-row">${settingsSet ? btn('Reset my settings', 'tertiary', `data-pm-stt-reset="${esc(template.id)}"`) : ''}</div></div>
+        <div class="pm-stt-parts">${movable.map(row).join('')}${parts.filter((part) => part.locked).map(row).join('')}</div>
+        ${ui.sttAdding ? `<form class="pm-form pm-stt-add" data-pm-form="stt-add"><div class="pm-fields"><label class="pm-field"><span>Name of the part</span>${input('name="label" maxlength="80" required placeholder="e.g. Field visits"')}</label><label class="pm-field"><span>What it holds</span>${input('name="hint" maxlength="200" placeholder="e.g. What we saw in stores"')}</label></div><div class="pm-row">${btn('Add the part', '', 'type="submit"')}${btn('Cancel', 'tertiary', 'data-pm-stt-adding')}</div></form>` : `<button type="button" class="vp-link vp-link--small pm-left" data-pm-stt-adding>+ Add a part</button>`}
+        <p class="pm-caption">Your choice applies to every study made from this template, in every workflow. A part you turn off is hidden from the studies; what was already written in it is kept, and shows again if you turn it back on.</p>
+      </section>
+      <aside class="pm-stt-side"><b>A ${esc((label(TEMPLATES, template.id) || template.id).toLowerCase())} study reads</b>${used.map((part, at) => `<div class="pm-stt-p"><b>${at + 1}. ${esc(part.label)}</b><span>${esc(part.hint || '')}</span></div>`).join('')}</aside></div>`;
+  }
+
   function workflowsScreen() {
     if (ui.workflows === undefined) return `<div class="pm-body"><p class="pm-quiet">${ui.workflowsError ? esc(ui.workflowsError) : 'Loading workflows…'}</p>${ui.workflowsError ? btn('Retry', 'secondary', 'data-pm-action="reload-workflows"') : ''}</div>`;
+    if (ui.section === 'studies') return studyTemplatesScreen();
+    // Workflows read as cards; the canvas opens only to change a graph (Edit as a graph).
+    if (!ui.graphEdit) return workflowCardsScreen();
     if (ui.editing === undefined || !ui.draft) { const first = workflowList()[0]; if (first) startEditing(first.id); }
     const draft = ui.draft;
     if (!draft) return '<p class="pm-quiet">No workflow yet.</p>';
@@ -2357,6 +2505,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       saved?.builtIn && saved.modified ? btn('Reset to original', 'tertiary', 'data-pm-action="reset-workflow"') : '', saved && !saved.builtIn ? btn('Delete', 'tertiary', `data-pm-action="delete-workflow"${saved.usedBy ? ' disabled title="Open items follow this workflow"' : ''}`) : '',
       btn(ui.dirty ? 'Save' : 'Saved', '', `data-pm-action="save-workflow"${ui.dirty ? '' : ' disabled'}`)].join('');
     return `<header class="pm-head">${settingsMode ? '' : `<button type="button" class="vp-link vp-link--small pm-left" data-pm-action="close-workflows">${icon('arrow-left')} ${esc(label(VIEWS, ui.view))}</button><h1>Workflows</h1><p>The paths each type of item follows. At every node the agent reads its instructions and checks its criteria before proposing anything.</p>`}${tabs}</header>
+      <div class="pm-row">${btn('← Back to the cards', 'tertiary', 'data-pm-wfc-cards')}${saved?.builtIn ? `<span class="pm-caption">Saving the graph of a built-in workflow makes it your own copy: OneAgent's improvements to it no longer reach it. To turn steps off or rename them, use the cards instead.</span>` : ''}</div>
       <div class="pm-cv-bar"><div class="pm-row pm-grow">${pills}${draft.whenToUse ? `<span class="pm-caption">When: ${esc(draft.whenToUse)}</span>` : ''}</div><div class="pm-row">${actions}</div></div>
       <div class="pm-cv-editor">${canvasHtml(draft, { key: 'editor', editable: true, selected: ui.cvSelected, height: 620 })}<aside class="pm-cv-panel">${editorPanel(draft)}</aside></div>`;
   }
@@ -2914,6 +3063,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     try {
       const payload = await api('workflows', {});
       ui.workflows = Array.isArray(payload?.workflows) ? payload.workflows : [];
+      if (Array.isArray(payload?.studyTemplates)) ui.studyTemplates = payload.studyTemplates;
     } catch (error) {
       ui.workflowsError = `Workflows unavailable: ${error.message || error}`;
     }
@@ -3279,6 +3429,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (event.key === 'ArrowDown' && position < cards.length - 1) rmPlace(el.dataset.rmRef, column, lane, cards[position + 2]?.dataset.rmRef);
   }
   function onKeyDown(event) {
+    // A workflow card opens its settings with Enter or Space, like a button.
+    const wfcCard = event.target.closest?.('[data-pm-wfc]');
+    if (wfcCard && root.contains(wfcCard) && (event.key === 'Enter' || event.key === ' ') && event.target === wfcCard) { event.preventDefault(); wfcCard.click(); return; }
     if (event.key === 'Escape' && ui.filterOpen) { ui.filterOpen = false; root.querySelector('[data-pm-fpop]')?.setAttribute('hidden', ''); root.querySelector('[data-pm-fopen]')?.setAttribute('aria-expanded', 'false'); root.querySelector('[data-pm-fopen]')?.focus(); return; }
     if (event.key === 'Escape' && ui.rmCapEdit) { ui.rmCapEdit = undefined; ui.dirty = false; render(true); return; }
     const rmEl = event.target.closest?.('[data-rm-ref], [data-rm-bar]');
@@ -3327,7 +3480,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (cvNodeEl && root.contains(cvNodeEl) && !event.target.closest('[data-cv-port]') && !cvDrag?.moved) { if (ui.cvSelected !== cvNodeEl.dataset.cvNode) { ui.cvSelected = cvNodeEl.dataset.cvNode; render(true); } return; }
     // A property menu closes when you click anywhere else.
     if (ui.pop && !event.target.closest?.('[data-pm-popover], [data-pm-pop]')) { ui.pop = undefined; if (!event.target.closest?.('button, [data-pm-open], summary, input, select, textarea')) { render(); return; } }
-    const target = event.target.closest('button, [data-pm-open], summary');
+    const target = event.target.closest('button, [data-pm-open], summary, [data-pm-wfc]');
     if (!target || !root.contains(target) || target.disabled) return;
     const data = target.dataset;
     if (target.tagName === 'SUMMARY') {
@@ -3365,6 +3518,38 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     }
     if (data.pmCollectCancel !== undefined) { void run('collect', { subject: ui.current, clear: true }); return; }
     if (data.pmExternal) { postMessage({ type: 'openExternal', url: data.pmExternal }); return; }
+    // Workflows as cards, and study templates.
+    if (data.pmWfcSkip) {
+      const workflow = workflowOf(ui.wfcId); if (!workflow) return;
+      const settings = wfSettingsOf(workflow), skip = new Set(settings.skip || []);
+      const off = !skip.has(data.pmWfcSkip); if (off) skip.add(data.pmWfcSkip); else skip.delete(data.pmWfcSkip);
+      settings.skip = [...skip]; if (!settings.skip.length) delete settings.skip;
+      void saveWfSettings(workflow.id, Object.keys(settings).length ? settings : null, off ? 'Step turned off: items go straight to the next one.' : 'Step used again.');
+      return;
+    }
+    if (data.pmWfc !== undefined) { ui.wfcSel = ui.wfcSel === data.pmWfc ? undefined : data.pmWfc; ui.dirty = false; render(true); return; }
+    if (data.pmWfcClose !== undefined) { ui.wfcSel = undefined; ui.dirty = false; render(true); return; }
+    if (data.pmWfcPick) { ui.wfcId = data.pmWfcPick; ui.wfcSel = undefined; ui.dirty = false; render(true); return; }
+    if (data.pmWfcGraph) { editWorkflow(data.pmWfcGraph); return; }
+    if (data.pmWfcCards !== undefined) { leaveEditor(); ui.graphEdit = false; ui.error = ''; render(true); return; }
+    if (data.pmWfcReset) { void saveWfSettings(data.pmWfcReset, null, 'Your settings are removed: the workflow is the built-in one again.'); return; }
+    if (data.pmWfcBuiltin) { void run('reset-workflow', { id: data.pmWfcBuiltin }, async () => { ui.notice = 'Back to the built-in workflow: OneAgent’s improvements reach it again.'; await loadWorkflows(); }); return; }
+    if (data.pmStt) { ui.sttId = data.pmStt; ui.sttAdding = false; render(true); return; }
+    if (data.pmSttAdding !== undefined) { ui.sttAdding = !ui.sttAdding; ui.dirty = false; render(true); return; }
+    if (data.pmSttReset) { void run('study-template', { id: data.pmSttReset, settings: null }, () => loadWorkflows()); return; }
+    if (data.pmSttMove) {
+      const [partId, step] = data.pmSttMove.split(':'), template = templateOfId(ui.sttId);
+      const order = (template?.parts || []).filter((part) => !part.locked).map((part) => part.id), at = order.indexOf(partId), to = at + Number(step);
+      if (at < 0 || to < 0 || to >= order.length) return;
+      [order[at], order[to]] = [order[to], order[at]];
+      saveTemplate(ui.sttId, (current) => ({ ...current, order }));
+      return;
+    }
+    if (data.pmSttRemove) {
+      const id = data.pmSttRemove;
+      saveTemplate(ui.sttId, (current) => ({ ...current, extra: (current.extra || []).filter((part) => part.id !== id), off: (current.off || []).filter((part) => part !== id), order: (current.order || []).filter((part) => part !== id) }));
+      return;
+    }
     // Shared sheets.
     if (data.pmSheet !== undefined && target.classList.contains('pm-sh-card')) { ui.sheetId = data.pmSheet; ui.sheetSettings = undefined; ui.sheetDraft = undefined; ui.sheetDetail = undefined; render(); void loadSheets(); return; }
     if (data.pmSheetConnect !== undefined) { ui.connect = ui.connect ? undefined : { url: '', linkedTo: '', meeting: '' }; render(); return; }
@@ -3591,6 +3776,11 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (!root.contains(control)) return;
     const data = control.dataset;
     if (editorInput(control, true)) return;
+    if (data.pmSttPart) {
+      const id = data.pmSttPart, on = control.checked;
+      saveTemplate(ui.sttId, (current) => { const off = new Set(current.off || []); if (on) off.delete(id); else off.add(id); return { ...current, off: [...off] }; });
+      return;
+    }
     if (data.pmSheetInclude) { ui.sheetDecisions[data.pmSheetInclude] = { ...(ui.sheetDecisions[data.pmSheetInclude] || {}), include: control.checked }; render(); return; }
     if (data.pmSheetLink) { ui.sheetDecisions[data.pmSheetLink] = { ...(ui.sheetDecisions[data.pmSheetLink] || {}), link: control.value }; return; }
     if (data.pmSendInclude) { const cell = (ui.sheetDetail?.sendPlanDetail?.cells || []).find((candidate) => candidate.id === data.pmSendInclude); if (cell) sendChoice(cell).include = control.checked; render(); return; }
@@ -3658,6 +3848,26 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     event.preventDefault();
     const values = Object.fromEntries(new win.FormData(form).entries());
     const kind = form.dataset.pmForm;
+    if (kind === 'wf-step') {
+      const workflow = workflowOf(form.dataset.pmWf), node = workflow && (workflow.nodes || []).find((candidate) => candidate.id === form.dataset.pmNode);
+      if (!workflow || !node) return;
+      const settings = wfSettingsOf(workflow), previous = settings.steps?.[node.id] || {};
+      const kept = new Set(new win.FormData(form).getAll('crit').map(String));
+      const allCriteria = [...(node.criteria || []).map((criterion) => criterion.label), ...(previous.criteriaOff || [])];
+      const step = { label: String(values.label || '').trim(), description: String(values.description || '').trim(), agentInstructions: String(values.agentInstructions || '').trim(),
+        ...(values.actor ? { actor: values.actor } : {}), ...(values.template ? { template: values.template } : {}), criteriaOff: [...new Set(allCriteria.filter((labelOf) => !kept.has(labelOf)))] };
+      settings.steps = { ...(settings.steps || {}), [node.id]: step };
+      ui.dirty = false;
+      void saveWfSettings(workflow.id, settings, 'Saved as your settings on top of the workflow.').then(() => { ui.wfcSel = undefined; render(true); });
+      return;
+    }
+    if (kind === 'stt-add') {
+      const labelOf = String(values.label || '').trim(), hint = String(values.hint || '').trim();
+      if (!labelOf) return;
+      ui.sttAdding = false; ui.dirty = false;
+      saveTemplate(ui.sttId, (current) => ({ ...current, extra: [...(current.extra || []), { label: labelOf, ...(hint ? { hint } : {}) }] }), 'Part added: it shows in every study made from this template.');
+      return;
+    }
     if (kind === 'sheet-connect') {
       const url = String(values.url || '').trim();
       if (!/^https:\/\/docs\.google\.com\/spreadsheets\/d\//.test(url)) { ui.error = 'Paste the link of a Google Sheet (https://docs.google.com/spreadsheets/d/…).'; ui.dirty = false; render(true); return; }
@@ -3821,11 +4031,14 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     },
     /** Settings: show the workflow list, or open one in the editor. */
     openWorkflow(id) {
-      if (id) { if (workflowOf(id)) editWorkflow(id); else ui.pendingEdit = id; }
-      else if (ui.editing === undefined) render(true);
+      ui.section = 'workflows';
+      if (id) { ui.wfcId = id; ui.wfcSel = undefined; ui.graphEdit = false; }
+      render(true);
       root.scrollIntoView?.({ block: 'start' });
     },
     render() { if (mounted) render(); },
+    /** Settings: the workflows, or the study templates. */
+    showSection(section) { const next = section === 'studies' ? 'studies' : 'workflows'; if (next !== ui.section) { ui.notice = ''; ui.error = ''; } ui.section = next; if (mounted) render(true); },
     /** Open a work item's page (from Today). */
     open(ref) { openItem(ref); render(true); root.querySelector('.pm-page')?.scrollTo?.(0, 0); },
     /** Show one of the views (from Today). */

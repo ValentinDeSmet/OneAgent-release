@@ -1,5 +1,12 @@
 import {
   BUILT_IN_PM_WORKFLOWS,
+  STUDY_TEMPLATES,
+  STUDY_TEMPLATE_PARTS,
+  applyPmWorkflowSettings,
+  normalizePmWorkflowSettings,
+  normalizeStudyTemplateSettings,
+  type PmWorkflowSettings,
+  type StudyTemplateSettings,
   PM_DEFAULT_WORKFLOWS,
   PM_HORIZONS,
   PM_WORK_ITEM_KINDS,
@@ -77,8 +84,66 @@ export const pmOf = (entity: EntityRecord): Partial<PmMetadata> =>
 const refOf = (entity: Pick<EntityRecord, "kind" | "id">) => `${entity.kind}:${entity.id}`;
 const isOpen = (entity: EntityRecord) => pmOf(entity).state !== "closed" && entity.status !== "archived";
 
+export const PM_WORKFLOW_SETTINGS_UI_KEY = "pmWorkflowSettings";
+export const STUDY_TEMPLATE_SETTINGS_UI_KEY = "studyTemplateSettings";
+
+/** The user's settings per workflow id (optional steps turned off, step texts, criteria, template). */
+function workflowSettings(db: WorkMemoryDatabase): Record<string, PmWorkflowSettings> {
+  const raw = db.getUiState<{ version?: number; items?: Record<string, PmWorkflowSettings> }>(PM_WORKFLOW_SETTINGS_UI_KEY);
+  return raw?.version === 1 && raw.items && typeof raw.items === "object" ? raw.items : {};
+}
+/** A workflow before the user's settings: their own (or edited) graph, else the built-in. */
+function baseWorkflow(db: WorkMemoryDatabase, id: string): PmWorkflow | undefined {
+  return store(db).items.find((item) => item.id === id) ?? builtIn(id);
+}
+/** Change (or with null remove) the user's settings on a workflow. Items on a step turned off read at the node after it. */
+export function savePmWorkflowSettings(db: WorkMemoryDatabase, id: string, raw: unknown) {
+  return db.runInImmediateTransaction(() => {
+    const base = baseWorkflow(db, id);
+    if (!base) throw new Error(`Unknown workflow: ${id}.`);
+    const items = { ...workflowSettings(db) };
+    const settings = raw === null ? {} : normalizePmWorkflowSettings(base, raw);
+    if (Object.keys(settings).length) items[id] = settings; else delete items[id];
+    db.setUiState(PM_WORKFLOW_SETTINGS_UI_KEY, { version: 1, items });
+    return { workflow: listPmWorkflows(db).find((workflow) => workflow.id === id), settings: items[id] ?? null };
+  });
+}
+
+function studyTemplateSettings(db: WorkMemoryDatabase): Record<string, StudyTemplateSettings> {
+  const raw = db.getUiState<{ version?: number; items?: Record<string, StudyTemplateSettings> }>(STUDY_TEMPLATE_SETTINGS_UI_KEY);
+  return raw?.version === 1 && raw.items && typeof raw.items === "object" ? raw.items : {};
+}
+/** Each study template with its parts in the user's order: off for the parts turned off, own for theirs; the decision last. */
+export function listStudyTemplates(db: WorkMemoryDatabase) {
+  const all = studyTemplateSettings(db);
+  return STUDY_TEMPLATES.map((id) => {
+    const settings = all[id] ?? {}, off = new Set(settings.off ?? []);
+    const base = STUDY_TEMPLATE_PARTS[id].filter((part) => part.id !== "decision").map((part) => ({ id: part.id, label: part.label, kind: part.kind, hint: part.hint }));
+    const own = (settings.extra ?? []).map((part) => ({ id: part.id, label: part.label, kind: "text" as const, hint: part.hint ?? "", own: true }));
+    const parts = [...base, ...own];
+    const order = settings.order ?? [];
+    parts.sort((a, b) => (order.includes(a.id) ? order.indexOf(a.id) : 1000 + parts.indexOf(a)) - (order.includes(b.id) ? order.indexOf(b.id) : 1000 + parts.indexOf(b)));
+    const decision = STUDY_TEMPLATE_PARTS[id].find((part) => part.id === "decision")!;
+    type Part = { id: string; label: string; kind: string; hint: string; own?: boolean; off?: boolean; locked?: boolean };
+    const list: Part[] = [...parts.map((part) => ({ ...part, ...(off.has(part.id) ? { off: true } : {}) })), { id: decision.id, label: decision.label, kind: decision.kind, hint: decision.hint, locked: true }];
+    return { id, settings, parts: list };
+  });
+}
+/** Change (or with null remove) the user's choice of parts for a study template. */
+export function saveStudyTemplateSettings(db: WorkMemoryDatabase, id: string, raw: unknown) {
+  return db.runInImmediateTransaction(() => {
+    if (!(STUDY_TEMPLATES as readonly string[]).includes(id)) throw new Error(`Unknown study template: ${id}. Allowed: ${STUDY_TEMPLATES.join(", ")}.`);
+    const items = { ...studyTemplateSettings(db) };
+    const settings = raw === null ? {} : normalizeStudyTemplateSettings(id, raw);
+    if (Object.keys(settings).length) items[id] = settings; else delete items[id];
+    db.setUiState(STUDY_TEMPLATE_SETTINGS_UI_KEY, { version: 1, items });
+    return listStudyTemplates(db).find((template) => template.id === id);
+  });
+}
+
 export function listPmWorkflows(db: WorkMemoryDatabase): Array<PmWorkflow & { usedBy: number }> {
   const stored = store(db).items;
+  const settings = workflowSettings(db);
   const usage = new Map<string, number>();
   for (const item of workItems(db)) {
     const id = pmOf(item).workflow;
@@ -91,7 +156,7 @@ export function listPmWorkflows(db: WorkMemoryDatabase): Array<PmWorkflow & { us
     }),
     ...stored.filter((item) => !builtIn(item.id)).map((item) => ({ ...item, builtIn: false, modified: false }))
   ];
-  return effective.map((workflow) => ({ ...workflow, usedBy: usage.get(workflow.id) ?? 0 }));
+  return effective.map((workflow) => ({ ...applyPmWorkflowSettings(workflow, settings[workflow.id]), usedBy: usage.get(workflow.id) ?? 0 }));
 }
 
 export function getPmWorkflow(db: WorkMemoryDatabase, id: string): PmWorkflow | undefined {

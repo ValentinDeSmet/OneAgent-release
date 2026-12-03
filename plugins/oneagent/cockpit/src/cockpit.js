@@ -2619,7 +2619,7 @@ ${VITAMIN_PLAY_TOKENS}
         postMessage: message => vscode?.postMessage(message), getState: () => state, refOf: node => node.id.startsWith("capture:") ? node.id : entityRefForNode(node),
         openNode: id => { const node = (state.graph?.nodes || []).find(candidate => candidate.id === id); if (node) selectNode(node, { restore: true }); },
         openTask: id => { setActiveView("tasks"); if (activeCockpitView === "tasks") openTaskDetail(id); },
-        openWorkflows: id => { settingsTab = "workflows"; setActiveView("settings"); workflowsPage.mount(); workflowsPage.openWorkflow(id); },
+        openWorkflows: id => { settingsTab = "workflows"; setActiveView("settings"); workflowsPage.showSection("workflows"); workflowsPage.mount(); workflowsPage.openWorkflow(id); },
         openView: view => { if (view === "inbox:priorities") openInboxAt("priorities"); else setActiveView(view); },
         icons: ${JSON.stringify(PRODUCT_PAGE_ICONS).replace(/</g, "\\u003c")} });
       // Today: the same page, as the PM's day; a work item opens in Product.
@@ -2673,7 +2673,7 @@ ${VITAMIN_PLAY_TOKENS}
         if (view === "priorities") mountPriorities();
         if (view === "product") productPage.mount();
         if (view === "today") todayPage.mount();
-        if (view === "settings" && settingsTab === "workflows") workflowsPage.mount();
+        if (view === "settings" && (settingsTab === "workflows" || settingsTab === "studies")) { workflowsPage.showSection(settingsTab); workflowsPage.mount(); }
         vscode?.postMessage({ type: "cockpitPageChanged" });
         if (cockpitRendered) render();
         refreshStalePage();
@@ -11175,7 +11175,7 @@ ${VITAMIN_PLAY_TOKENS}
         const counts = diagnostics.counts || {};
         const version = state.extensionVersion || "unknown";
         // One section at a time: General, Product workflows, Memory types, Agent context, System.
-        const tabs = [["general", "General"], ["workflows", "Product workflows"], ["taxonomy", "Memory types"], ["context", "Agent context"], ["system", "System"]];
+        const tabs = [["general", "General"], ["workflows", "Product workflows"], ["studies", "Study templates"], ["taxonomy", "Memory types"], ["context", "Agent context"], ["system", "System"]];
         if (!tabs.some(([id]) => id === settingsTab)) settingsTab = "general";
         const cards = {
           version: '<article class="settings-card"><strong>Version</strong><span>OneAgent ' + escapeHtml(version) + '</span><span>Installed extension package</span><div class="proposal-actions"><button class="action" data-setting-action="checkForUpdates">Check for updates</button></div></article>',
@@ -11189,6 +11189,7 @@ ${VITAMIN_PLAY_TOKENS}
         const intros = {
           general: "Version, backup of your memory and help.",
           workflows: "The paths each type of work item follows, and what the agent does at every node.",
+          studies: "The parts of each study template: the ones you use, in your order, and your own.",
           taxonomy: "The entity and relation types of your memory.",
           context: "What the agent may read and change.",
           system: "Runtime health, storage and scope."
@@ -11203,12 +11204,13 @@ ${VITAMIN_PLAY_TOKENS}
           '<div class="vp-tabs settings-tabs"><div class="vp-tabs__list" role="tablist">' + tabs.map(([id, text]) => '<button type="button" class="vp-tabs__trigger" role="tab" data-settings-tab="' + id + '"' + (id === settingsTab ? ' data-selected aria-selected="true"' : ' aria-selected="false"') + '>' + escapeHtml(text) + '</button>').join("") + '</div></div>' +
           body;
         const workflowsWrap = document.querySelector("#workflowSettingsWrap");
-        if (workflowsWrap) workflowsWrap.hidden = settingsTab !== "workflows";
+        // Product workflows and study templates share one page, the Product page reduced to its settings.
+        if (workflowsWrap) workflowsWrap.hidden = settingsTab !== "workflows" && settingsTab !== "studies";
         document.querySelectorAll("[data-settings-tab]").forEach((button) => button.addEventListener("click", () => {
           settingsTab = button.dataset.settingsTab;
           try { localStorage.setItem("oneagent.settingsTab", settingsTab); } catch {}
           renderSettings(); renderContextScopePanel();
-          if (settingsTab === "workflows") workflowsPage.mount();
+          if (settingsTab === "workflows" || settingsTab === "studies") { workflowsPage.showSection(settingsTab); workflowsPage.mount(); }
         }));
         bindSettingsActions(document.querySelector("#settings"));
         document.querySelectorAll("#settings [data-my-product]").forEach((input) => input.addEventListener("change", () => {

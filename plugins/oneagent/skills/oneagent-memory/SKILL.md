@@ -332,7 +332,7 @@ A work item is an entity the user works on. Six kinds, each with its own workflo
   with the other team's deadline.
 - `dependency` (**Dependency**, "waiting on them"): what another team or person owes the
   user (`owned_by` that team or person); the user's own item `depends_on` it. Its workflow:
-  Agree what and when → Waiting on them → Check what you received → Does it work for you?
+  Agree what and when → Wait (they act; check what you receive) → Received.
   Their date is its `due`. Raise it when it is late or later than the item that depends on it.
 
 Not work items: a `feature` that addresses no problem, follows no workflow and is not
@@ -388,29 +388,41 @@ allowed. Each workflow applies to some kinds. Built-ins:
   known → Decide, not worth it → end refused) → Study (any template, Discovery in most
   cases) → **Decide** (per solution: go with its quarter and priority, study it first,
   later, or drop) → **Being solved** (waits until its chosen solutions are delivered) →
-  Follow up (measure the indicators) → "Outcome reached?" (yes → solved, inform the
+  Measure (the indicators) → "Outcome reached?" (yes → solved, inform the
   requesters; not yet → back to Decide). Problems on the older steps (define, prioritize,
   solution design, delivery) are read at Decide or Being solved.
-- **Problem · direct** (`direct_delivery`): Qualify → Decide → Being solved → Follow up, for
+- **Problem · direct** (`direct_delivery`): Qualify → Decide → Being solved → Measure, for
   a problem already proven or imposed (regulation).
 - **Solution** (`solution`): Candidate → the problem's decision (go → Planned, study first →
   Study, later → end later, drop → end dropped) → Study → "Go?" (build → Planned, adapt →
   Study again, drop) → Planned (quarter, priority) → Specify (BMAD brief or PRD, starting
   from its studies) → Delivery (Jira keys) → Delivered (the problem counts it).
-- **Request** (`request`): Understand the need → decision **Route** (attach to a problem →
-  wait for the decision; small change → deliver it; refuse or transfer) → Answer the
-  requester → end.
+- **Request** (`request`): feedback, kept for its words and the person who asked, and owed
+  an answer. Decision **Route** first, when it arrives (to a problem, existing or started
+  from it → To answer, shown on the problem, until the problem decides; small change → a
+  solution that implements it, planned, its why the request → To answer until it is
+  delivered; refuse or transfer) → Answer (when the problem decides, then when it is
+  delivered; you draft, the user sends) → Answered. Requests on the older steps are read at
+  Route (Understand the need) or To answer (Deliver the small change).
 - **Bug** (`bug`): Triage → "Recurring or structural?" (no → Fix → Verify → "Fixed?" →
   Inform the reporters; yes → start a problem → end merged).
-- **Commitment** (`commitment`): Understand the ask → Assess → "Can you commit?" (yes →
-  Commit and plan → Deliver my part → Confirm the handover; renegotiate → Negotiate → back
-  to Assess; decline → end declined).
-- **Dependency** (`dependency`): Agree what and when → Waiting on them (they act) → Check
-  what you received → "Does it work for you?" (yes → Received; no → back to waiting).
+- **Commitment** (`commitment`): Agree what and when → "Study it?" (yes → Study, usually a
+  feasibility; no → Planned; decline → end declined) → Planned (quarter, priority, before
+  their deadline) → Deliver → Tell them → Done. Link it to one of the user's problems only
+  when it touches it. Older steps are read at the step that replaced them.
+- **Dependency** (`dependency`): Agree what and when → Wait (they act; follow their date and
+  status, check what you receive) → Received.
 - **Fast track** is retired: kept for the problems already on it, never proposed.
 
-The user edits the workflows on a canvas in **Settings → Product workflows** (nodes,
-answers, conditions, the instructions you follow at each node).
+The user reads and adjusts the workflows as cards in **Settings → Product workflows**: they
+turn optional steps off (Study, Measure, Specify, Verify, Inform the reporters, Tell them),
+and rename a step, reword it, change who acts, turn criteria off or change the suggested
+study template. These are settings kept on top of the workflow: `oneagent_list_product_workflows`
+already applies them (a step turned off is left out; `redirects` says where an item on it now
+reads). The graph itself (nodes, answers, conditions) is changed on a canvas ("Edit as a
+graph"); for a built-in workflow that makes the user's own copy, which no longer receives
+OneAgent's improvements. **Settings → Study templates** chooses the parts of each study
+template (some turned off, reordered, parts of their own); write only the parts in use.
 `oneagent_save_product_workflow` creates or changes one only when the user asks, as a
 complete graph. Closing (solved, refused, merged, on hold, transferred) also works at any
 node.
