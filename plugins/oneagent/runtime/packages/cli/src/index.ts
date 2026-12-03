@@ -83,7 +83,7 @@ import { listPriorityViews, savePriorityView, deletePriorityView } from "../../t
 import { clearCollectPending, collectStatus, normalizeCollectImport, previousImports, readCollections, recordCollection, saveCollectRequest } from "./collect.ts";
 import { listStudyTemplates, savePmWorkflowSettings, saveStudyTemplateSettings } from "./pm-workflows.ts";
 import { WORK_ITEM_PROPOSAL_TYPE, retypedPm, acceptWorkItemProposal, attachTaskToWorkItem, createWorkItem, decideProblem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, proposeWorkItem, recoverWorkItemSources, removePmWorkflow, reorderRoadmap, roadmapCapacity, savePmWorkflow, setRoadmapCapacity, takeOnPreview, updateWorkItemFields } from "./pm-workflows.ts";
-import { applySheetUpdates, deleteSharedSheet, discardSheetPlan, listSharedSheets, planSheetSend, readSharedSheet, recordSheetSend, saveSharedSheet, setSheetRequest, SHEET_REVIEW_TYPE, sharedSheetDetail, sheetLinksByItem, sheetReasons, updateSheetRow } from "./shared-sheets.ts";
+import { applySheetUpdates, deleteSharedSheet, discardSheetPlan, ensureSheetReviews, listSharedSheets, planSheetSend, readSharedSheet, recordSheetSend, saveSharedSheet, setSheetRequest, SHEET_REVIEW_TYPE, sharedSheetDetail, sheetLinksByItem, sheetReasons, updateSheetRow } from "./shared-sheets.ts";
 import type { TaskDraft, TaskReadModelItem } from "../../tasks/src/index.ts";
 import {
   appendWikiLog,
@@ -6138,6 +6138,8 @@ function inboxListCommand(argv: string[]): void {
           throw new Error(`Inbox entity does not exist: ${ref.kind}:${ref.id}`);
         }
       }
+      // Updates read from a shared sheet before they had an Inbox entry get it now.
+      try { ensureSheetReviews(runtime.db); } catch { /* the Inbox still lists the rest */ }
       // An empty product scope still includes product-less review items. Strict
       // allowlists and the limit are pushed into SQLite before payload hydration.
       const items = access === "none"

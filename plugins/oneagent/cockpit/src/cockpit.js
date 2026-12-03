@@ -745,6 +745,57 @@ ${VITAMIN_PLAY_TOKENS}
       #inbox .ibx-ic.ibx-fam-link, #inbox .ibx-fam-tag.ibx-fam-link { background: var(--hover); color: var(--vp-semantic-color-content-neutral); }
       #inbox .ibx-ic.ibx-fam-create, #inbox .ibx-ic.ibx-fam-update, #inbox .ibx-ic.ibx-fam-link { font-weight: 700; font-size: 13px; }
       #inbox .ibx-fam-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: var(--vp-semantic-border-radius-full); font-size: 12px; font-weight: 600; white-space: nowrap; }
+      /* A proposed work item: what it is, where it goes, its context, what accepting does. */
+      #inbox .ibx-wk { display: grid; gap: 18px; margin-top: 12px; }
+      #inbox .ibx-d-head.ibx-d-head-wk { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
+      #inbox .ibx-d-head.ibx-d-head-wk .ibx-meta { flex: 1 1 260px; }
+      #inbox .ibx-d-head-wk .ibx-meta > span:not(.ibx-fam-tag) { white-space: nowrap; }
+      #inbox .ibx-title { display: grid; gap: 4px; }
+      #inbox .ibx-title-in { display: block; width: calc(100% + 9px); margin-left: -9px; padding: 4px 8px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 21px; font-weight: 700; line-height: 1.3; resize: none; overflow: hidden; field-sizing: content; min-height: 0; }
+      #inbox .ibx-title-in:hover { border-color: var(--vp-semantic-color-border-quiet); }
+      #inbox .ibx-title-in:focus { outline: none; border-color: var(--vp-semantic-color-border-brand); background: var(--vp-semantic-color-background-main); }
+      #inbox .ibx-title-h { font-size: 21px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+      #inbox .ibx-title-h .ibx-linkish { font-size: 13px; font-weight: 500; margin-left: 6px; }
+      #inbox .ibx-said { color: var(--muted); font-size: 12.5px; }
+      #inbox .ibx-said b { color: var(--text); font-weight: 500; }
+      #inbox .ibx-sec { display: grid; gap: 8px; }
+      #inbox .ibx-lbl { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+      #inbox .ibx-lbl-q { text-transform: none; letter-spacing: 0; font-weight: 400; }
+      #inbox .ibx-types { display: flex; flex-wrap: wrap; gap: 6px; }
+      #inbox .ibx-types .vp-chip[aria-pressed="true"] { border-color: var(--vp-semantic-color-border-brand); background: var(--vp-semantic-color-background-alternative); font-weight: 600; }
+      #inbox .ibx-thint { margin: 0; color: var(--muted); font-size: 12.5px; }
+      #inbox .ibx-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--vp-semantic-color-border-quiet); border-radius: 12px; overflow: hidden; }
+      #inbox .ibx-fact { display: grid; gap: 3px; align-content: start; padding: 10px 14px; border-right: 1px solid var(--vp-semantic-color-border-quiet); border-bottom: 1px solid var(--vp-semantic-color-border-quiet); }
+      #inbox .ibx-fact:nth-child(3n) { border-right: 0; }
+      #inbox .ibx-fact:nth-last-child(-n+3) { border-bottom: 0; }
+      #inbox .ibx-fk { color: var(--muted); font-size: 11.5px; font-weight: 400; }
+      #inbox .ibx-fv { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-weight: 600; overflow-wrap: anywhere; }
+      #inbox .ibx-fv svg { flex: none; width: 11px; height: 11px; }
+      #inbox .ibx-fv-empty { color: var(--muted); font-weight: 400; }
+      #inbox .ibx-ctx { padding: 2px 0 2px 14px; border-left: 3px solid var(--vp-semantic-color-border-quiet); line-height: 1.5; overflow-wrap: anywhere; }
+      #inbox .ibx-ctx p { margin: 0 0 6px; }
+      #inbox .ibx-ctx ol { margin: 4px 0 6px; padding-left: 20px; }
+      #inbox .ibx-ctx-clamped { max-height: 7.6em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+      #inbox .ibx-links { display: flex; flex-wrap: wrap; gap: 6px; }
+      #inbox .ibx-links .vp-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #inbox .ibx-next { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 10px 14px; border-radius: 10px; background: var(--vp-semantic-color-status-warning-quiet); overflow-wrap: anywhere; }
+      #inbox .ibx-next b { white-space: nowrap; }
+      #inbox .ibx-accept { display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--vp-semantic-color-background-alternative); }
+      #inbox .ibx-accept ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+      #inbox .ibx-card { padding: 10px 14px; border: 1px solid var(--vp-semantic-color-border-quiet); border-radius: 12px; overflow-wrap: anywhere; }
+      #inbox .ibx-changes, #inbox .ibx-srows { display: grid; border: 1px solid var(--vp-semantic-color-border-quiet); border-radius: 12px; overflow: hidden; }
+      #inbox .ibx-ch { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--vp-semantic-color-border-quiet); }
+      #inbox .ibx-ch:last-child, #inbox .ibx-sr:last-child { border-bottom: 0; }
+      #inbox .ibx-ch-k { color: var(--muted); font-size: 12.5px; }
+      #inbox .ibx-ch-v { overflow-wrap: anywhere; }
+      #inbox .ibx-ch del { color: var(--muted); }
+      #inbox .ibx-ch ins { text-decoration: none; font-weight: 700; }
+      #inbox .ibx-ch-keep { opacity: .65; }
+      #inbox .ibx-sr { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 14px; border-bottom: 1px solid var(--vp-semantic-color-border-quiet); overflow-wrap: anywhere; }
+      #inbox .ibx-srl { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 2px; }
+      #inbox .ibx-srl b { font-weight: 600; }
+      #inbox .ibx-row-wrap { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+      @container (max-width: 640px) { #inbox .ibx-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } #inbox .ibx-fact { border-right: 1px solid var(--vp-semantic-color-border-quiet) !important; border-bottom: 1px solid var(--vp-semantic-color-border-quiet) !important; } #inbox .ibx-ch { grid-template-columns: minmax(0, 1fr) auto; } #inbox .ibx-ch-k { grid-column: 1 / -1; } }
       #inbox .ibx-takeon { display: grid; gap: 10px; }
       #inbox .ibx-tk-item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12.5px; }
       #inbox .ibx-tk-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
@@ -1859,6 +1910,7 @@ ${VITAMIN_PLAY_TOKENS}
       let inboxHeightTimer, inboxScrollTo;
       // The type and title chosen in the Inbox for a proposed work item, sent when it is accepted.
       const inboxWorkEdits = {};
+      const inboxCtxOpen = new Set();
       const inboxCaptureText = {};
       const inboxCorrect = {};
       const inboxEdits = {};
@@ -9197,8 +9249,8 @@ ${VITAMIN_PLAY_TOKENS}
         const sheetReviews = groups.changes.filter((item) => item.type === "sheet_review");
         const looseChanges = groups.changes.filter((item) => !nestedIds.has(item.id) && !ibxFromPriorities(item) && item.type !== "sheet_review");
         const order = [
-          ...(show.changes ? moved.map((item) => "item:" + item.id) : []),
           ...(show.changes ? sheetReviews.map((item) => "item:" + item.id) : []),
+          ...(show.changes ? moved.map((item) => "item:" + item.id) : []),
           ...(show.learned ? groups.learned.flatMap((detail) => ["package:" + detail.package.id, ...nestedOf(detail).map((item) => "item:" + item.id)]) : []),
           ...(show.changes ? looseChanges.map((item) => "item:" + item.id) : []),
           ...(show.help ? groups.help.map((item) => "item:" + item.id) : []),
@@ -9213,8 +9265,10 @@ ${VITAMIN_PLAY_TOKENS}
         ibxRequestDetail(groups);
         const group = (title, n, html, id) => '<div class="ibx-g"' + (id ? ' data-ibx-group="' + id + '"' : '') + '><span>' + escapeHtml(title) + '</span><span>' + n + '</span></div>' + html;
         let list = "";
-        if (show.changes && moved.length) list += group("Moved from Priorities", moved.length, '<p class="ibx-g-note">Check the type of each, then accept: it becomes a work item and leaves Priorities. ' + IBX_FAMILY.update[0] + ' updates an item that already exists, ' + IBX_FAMILY.create[0] + ' creates one.</p>' + moved.map(ibxChangeItem).join(""), "priorities");
+        // Shared sheets first: they come back at every read; the move from Priorities happens once.
         if (show.changes && sheetReviews.length) list += group("From your shared sheets", sheetReviews.length, sheetReviews.map(ibxChangeItem).join(""), "sheets");
+        if (show.changes && moved.length) list += group("Moved from Priorities", moved.length, '<p class="ibx-g-note">Check the type of each, then accept: it becomes a work item and leaves Priorities. ' + IBX_FAMILY.update[0] + ' updates an item that already exists, ' + IBX_FAMILY.create[0] + ' creates one.</p>' + moved.map(ibxChangeItem).join(""), "priorities");
+
         if (show.learned && groups.learned.length) list += group("Learned from your documents", groups.learned.length, groups.learned.map((detail) => ibxPackageItem(detail) + nestedOf(detail).map(ibxSubjectItem).join("")).join(""));
         if (show.changes && looseChanges.length) list += group("Changes proposed by the agent", looseChanges.length, looseChanges.map(ibxChangeItem).join(""));
         if (show.help && groups.help.length) list += group("Needs your help", groups.help.length, groups.help.map(ibxHelpItem).join(""));
@@ -9517,6 +9571,175 @@ ${VITAMIN_PLAY_TOKENS}
           (absolute ? '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-open-file="' + escapeAttr(path) + '">↗ Open the file</button>' : '') + '</div></div>' + body;
       }
 
+      // A proposed work item, new or an update of one you have: what it is, where it goes,
+      // its context, and what accepting does. An update shows the item and what changes on it.
+      const IBX_TYPE_HINT = {
+        problem: "Something in your perimeter that does not work or could be better, and needs a choice. It starts at Qualify.",
+        feature: "A way to solve a problem. It starts as a Candidate.",
+        feature_request: "Someone asks for something specific; you sort out what it is later. It starts at Sort it.",
+        bug: "Something broken. It starts at Triage.",
+        commitment: "Your part in someone else's project, where you are on the critical path. It starts at Agree what and when.",
+        dependency: "What another team or person owes you. It starts at Agree what and when."
+      };
+      const ibxTypeName = (value) => (WORK_ITEM_TYPES.find(([key]) => key === value) || [])[1] || "Work item";
+      const ibxTypeWord = (value) => ibxTypeName(value).toLowerCase().replace(" / opportunity", "");
+      // The text of a proposal: its paragraphs, the links it gives, and its next action apart.
+      function ibxContextParts(text) {
+        const parts = { body: [], links: [], next: [] };
+        for (const paragraph of String(text || "").split(/\\n{2,}/).map((value) => value.trim()).filter(Boolean)) {
+          const link = /^Link:\\s*(https?:\\/\\/\\S+)$/i.exec(paragraph);
+          const next = /^Next action:\\s*([\\s\\S]+)$/i.exec(paragraph);
+          if (link) parts.links.push(link[1]);
+          else if (next) parts.next.push(next[1]);
+          else parts.body.push(paragraph);
+        }
+        for (const paragraph of parts.body) for (const found of paragraph.matchAll(/https?:\\/\\/[^\\s)>\\]]+/g)) if (!parts.links.includes(found[0])) parts.links.push(found[0]);
+        return parts;
+      }
+      // "Deliverables: 1. A. 2. B. 3. C." reads as a list when its numbers follow each other.
+      function ibxParagraphHtml(paragraph) {
+        const marks = [...paragraph.matchAll(/(^|\\s)(\\d{1,2})\\.\\s+(?=\\S)/g)];
+        const seq = [];
+        for (const mark of marks) if (Number(mark[2]) === seq.length + 1) seq.push(mark);
+        if (seq.length < 2) return '<p>' + escapeHtml(paragraph) + '</p>';
+        const at = (mark) => mark.index + mark[1].length;
+        const items = seq.map((mark, index) => paragraph.slice(at(mark) + mark[0].length - mark[1].length, index + 1 < seq.length ? at(seq[index + 1]) : undefined).trim());
+        let rest = "";
+        const cut = /[.!?]\\s+(?=\\p{Lu})/u.exec(items[items.length - 1]);
+        if (cut) { rest = items[items.length - 1].slice(cut.index + 1).trim(); items[items.length - 1] = items[items.length - 1].slice(0, cut.index + 1); }
+        const intro = paragraph.slice(0, at(seq[0])).trim();
+        return (intro ? '<p>' + escapeHtml(intro) + '</p>' : '') + '<ol>' + items.map((text) => '<li>' + escapeHtml(text) + '</li>').join("") + '</ol>' + (rest ? '<p>' + escapeHtml(rest) + '</p>' : '');
+      }
+      function ibxLinkName(url) {
+        try {
+          const parsed = new URL(url), host = parsed.hostname.replace(/^www\\./, "");
+          const site = /atlassian\\.net$/.test(host) ? (parsed.pathname.includes("/wiki/") ? "Confluence" : "Jira") : /docs\\.google\\.com$/.test(host) ? (parsed.pathname.includes("/spreadsheets/") ? "Google Sheet" : parsed.pathname.includes("/presentation/") ? "Google Slides" : "Google Doc") : host;
+          const last = decodeURIComponent(parsed.pathname.split("/").filter(Boolean).pop() || "").replace(/[+_-]+/g, " ").trim();
+          return site + (last && !/^\\d+$/.test(last) && last.length < 90 && !/^(edit|view)$/.test(last) ? " · " + last : "");
+        } catch { return url; }
+      }
+      function ibxTypeChips(item, chosen, note, label) {
+        const id = escapeAttr(item.id), pending = item.status === "pending";
+        return '<div class="ibx-sec"><span class="ibx-lbl">' + escapeHtml(label || "What is it?") + '</span><div class="ibx-types" role="group" aria-label="Type">' +
+          WORK_ITEM_TYPES.map(([value, text]) => '<button type="button" class="vp-chip vp-chip--small" data-ibx-wtype="' + id + '" data-value="' + escapeAttr(value) + '" aria-pressed="' + (value === chosen) + '"' + (pending ? '' : ' disabled') + '>' + escapeHtml(text) + '</button>').join("") +
+          '</div><span class="ibx-thint">' + escapeHtml(IBX_TYPE_HINT[chosen] || "") + '</span>' + (note ? '<p class="ibx-thint" data-ibx-wnote="' + id + '">' + note + '</p>' : '') + '</div>';
+      }
+      const ibxFact = (label, html, empty) => '<div class="ibx-fact"><span class="ibx-fk">' + escapeHtml(label) + '</span><span class="ibx-fv' + (html ? '' : ' ibx-fv-empty') + '">' + (html || escapeHtml(empty || "—")) + '</span></div>';
+      const ibxRefName = (ref) => graphTypeIcon(graphViewTypeForType(String(ref).split(":")[0])) + escapeHtml(ibxEntityName(ref));
+      function ibxWorkHead(item, tag, origin, acceptLabel) {
+        const id = escapeAttr(item.id), quick = inboxQuickActions(item), busy = inboxQuickBusy.get(item.id), date = ibxDate(item.createdAt, true);
+        const actions = '<div class="ibx-d-actions">' + (busy ? '<span class="ibx-busy" role="status">' + escapeHtml(busy) + '</span>' :
+          (quick.accept && item.status === "pending" ? '<button type="button" class="vp-button vp-button--small" data-quick-accept="' + id + '">' + escapeHtml(acceptLabel) + '</button>' : '') +
+          (quick.reject && item.status === "pending" ? '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-quick-reject="' + id + '">✕ Refuse</button>' : '')) +
+          '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-inspect="' + id + '">Review in full ↗</button></div>';
+        return '<div class="ibx-d-head ibx-d-head-wk"><div class="ibx-meta">' + tag + '<span>' + escapeHtml([origin, date].filter(Boolean).join(" · ")) + '</span></div>' + actions + '</div>';
+      }
+      function ibxContextHtml(item, proposal) {
+        const parts = ibxContextParts(proposal.description), open = inboxCtxOpen.has(item.id);
+        const asker = proposal.requester ? ibxEntityName(proposal.requester) : proposal.requesterText || "";
+        const long = parts.body.join(" ").length > 360 || parts.body.length > 2;
+        const from = proposal.sourceTaskId ? "from the Priorities row, kept as written" : proposal.captureId ? "from the document, kept as written" : "";
+        if (!parts.body.length && !parts.links.length && !parts.next.length && !proposal.verbatim) return "";
+        return '<div class="ibx-sec"><span class="ibx-lbl">Context' + (from ? ' <span class="ibx-lbl-q">· ' + escapeHtml(from) + '</span>' : '') + '</span>' +
+          (proposal.verbatim ? '<blockquote class="ibx-quote" style="--c:#7a5af8">“' + escapeHtml(proposal.verbatim) + '”<small>As it was said' + (asker ? ' · ' + escapeHtml(asker) : '') + '</small></blockquote>' : '') +
+          (parts.body.length ? '<div class="ibx-ctx' + (long && !open ? ' ibx-ctx-clamped' : '') + '">' + parts.body.map(ibxParagraphHtml).join("") + '</div>' + (long ? '<div><button type="button" class="ibx-linkish" data-ibx-ctx="' + escapeAttr(item.id) + '">' + (open ? 'Show less' : 'Show all') + '</button></div>' : '') : '') +
+          (parts.links.length ? '<div class="ibx-links">' + parts.links.map((url) => '<button type="button" class="vp-chip vp-chip--small" data-ibx-external="' + escapeAttr(url) + '" title="' + escapeAttr(url) + '">' + escapeHtml(ibxLinkName(url)) + ' ↗</button>').join("") + '</div>' : '') +
+          parts.next.map((text) => '<div class="ibx-next"><b>Next action</b><span>' + escapeHtml(text) + '</span></div>').join("") + '</div>';
+      }
+      function ibxWorkView(item) {
+        const payload = item.payload || {}, proposal = payload.proposal || {}, edit = inboxWorkEdits[item.id] || {}, id = escapeAttr(item.id);
+        const chosen = edit.kind || proposal.kind, word = ibxTypeWord(chosen), reason = String(proposal.reason || "");
+        const takeOn = proposal.existing ? item.takeOn : undefined;
+        const asker = proposal.requester ? ibxEntityName(proposal.requester) : proposal.requesterText || "";
+        const projects = (Array.isArray(proposal.relations) ? proposal.relations : []).filter((relation) => /^(project|initiative):/.test(String(relation.target || ""))).map((relation) => relation.target);
+        if (proposal.existing) {
+          // ↻ An update of an item you have.
+          const target = (takeOn && takeOn.item) || { ref: proposal.existing, kind: proposal.kind, label: ibxEntityName(proposal.existing) };
+          const origin = proposal.sourceTaskId ? (/^The agent matched/.test(reason) ? "Matched by the agent with a Priorities row" : "From the old Priorities page") : proposal.captureId ? "From a document" : "Proposed by the agent";
+          const IBX_STICKER = { fill: ["added", "positive"], replace: ["replaces", "info"], add: ["added", "positive"], keep: ["yours stays", "quiet"] };
+          const rows = ((takeOn && takeOn.changes) || []).map((change) => {
+            const [text, tone] = change.field === "tasks" ? ["attached", "positive"] : IBX_STICKER[change.action] || [change.action, "quiet"];
+            return '<div class="ibx-ch' + (change.action === "keep" ? ' ibx-ch-keep' : '') + '"><span class="ibx-ch-k">' + escapeHtml(change.label) + '</span><span class="ibx-ch-v">' + (change.from ? '<del>' + escapeHtml(change.from) + '</del> → ' : change.action === "fill" ? '<span class="ibx-quiet">none</span> → ' : '') + '<ins>' + escapeHtml(change.to) + '</ins></span><span class="vp-sticker vp-sticker--small vp-sticker--' + tone + '">' + escapeHtml(text) + '</span></div>';
+          }).join("");
+          const retyped = chosen !== proposal.kind;
+          const changes = rows
+            ? '<div class="ibx-changes">' + rows + '<div class="ibx-ch ibx-ch-keep"><span class="ibx-ch-k">' + (retyped ? 'Title, step' : 'Title, type, step') + '</span><span class="ibx-ch-v">stay as they are</span><span class="vp-sticker vp-sticker--small vp-sticker--quiet">unchanged</span></div></div>'
+            : '<p class="ibx-thint">Nothing changes on it: it already has all of this. Accepting only records the proposal as handled.</p>';
+          const why = takeOn && takeOn.replaces ? "From the old Priorities page, your real follow-up: its values replace the item’s." : ((takeOn && takeOn.changes) || []).some((change) => change.action === "keep") ? "What the item already has stays: only empty fields are filled." : "";
+          return ibxWorkHead(item, ibxFamTag("update", "Update of a " + ibxTypeWord(proposal.kind)), origin, "✓ Update the " + (retyped ? ibxTypeWord(proposal.kind) + ", as a " + word : ibxTypeWord(proposal.kind))) +
+            '<div class="ibx-wk">' +
+            '<div class="ibx-title"><div class="ibx-title-h">' + escapeHtml(target.label || "") + ' <button type="button" class="ibx-linkish" data-ibx-open-item="' + escapeAttr(target.ref || proposal.existing) + '">Open it ↗</button></div>' +
+              '<span class="ibx-said">' + escapeHtml([ibxTypeName(target.kind || proposal.kind), target.products && target.products.length ? "in " + target.products.join(", ") : "", target.step ? "at " + target.step : "", "its step does not move"].filter(Boolean).join(" · ")) + '</span></div>' +
+            (reason ? '<div class="ibx-sec"><span class="ibx-lbl">' + (/^The agent matched/.test(reason) ? 'Why the agent thinks it is the same' : 'Why it is this item') + '</span><div class="ibx-card">' + escapeHtml(reason) + '</div></div>' : '') +
+            '<div class="ibx-sec"><span class="ibx-lbl">What changes on it</span>' + changes + (why ? '<span class="ibx-thint">' + escapeHtml(why) + '</span>' : '') + '</div>' +
+            ibxTypeChips(item, chosen, retyped ? 'Accepted, the item becomes a ' + escapeHtml(word) + ' and starts at the first step of its workflow.' : '', "Its type") +
+            (proposal.sourceTaskId && item.status === "pending" ? '<div class="ibx-sec"><span class="ibx-lbl">Not the same after all?</span><div class="ibx-row-wrap"><button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-asnew="' + id + '">＋ Create it as a new ' + escapeHtml(ibxTypeWord(proposal.kind)) + '</button><span class="ibx-thint">or ask the agent to match the row with another item.</span></div></div>' : '') +
+            '</div>';
+        }
+        // ＋ A new item.
+        const label = edit.label ?? proposal.label ?? item.title ?? "";
+        const origin = proposal.sourceTaskId ? "From the old Priorities page" : proposal.captureId ? "From a document" : "Proposed by the agent";
+        const note = chosen === "problem" && proposal.kind !== "problem" && proposal.verbatim && asker
+          ? 'As a problem, the message stays attached to it as its first request from ' + escapeHtml(asker) + ', in their words, and gets an answer when the problem is decided. Write the title as the problem, not the question.'
+          : chosen === "problem" && proposal.kind !== "problem" && (asker || proposal.description)
+          ? 'As a problem, its text becomes the problem’s context' + (asker ? ' and ' + escapeHtml(asker) + ' stays on it as who asked' : '') + '. Write the title as the problem (who has it, what goes wrong), not as what to build.'
+          : '';
+        const level = proposal.level ? String(proposal.level).toUpperCase() : "";
+        const due = proposal.due ? escapeHtml(proposal.due) + (/^\\d{4}-Q\\d$/.test(String(proposal.due)) ? ' <span class="ibx-fk">approximate</span>' : '') : "";
+        const facts = '<div class="ibx-facts">' +
+          ibxFact("Product", proposal.product ? ibxRefName(proposal.product) : "", "None") +
+          ibxFact(chosen === "commitment" ? "Part of the project" : "Linked to", projects.map(ibxRefName).join(", "), "Nothing yet") +
+          ibxFact(chosen === "dependency" ? "Owed by" : chosen === "bug" ? "Reported by" : "Asked by", asker ? escapeHtml(asker) : "", "Nobody yet") +
+          ibxFact("Planned", proposal.quarter ? escapeHtml(proposal.quarter) : "", "Not planned") +
+          ibxFact(chosen === "bug" && proposal.severity ? "Severity" : "Priority", chosen === "bug" && proposal.severity ? escapeHtml(proposal.severity) : level ? '<span class="vp-sticker vp-sticker--small vp-sticker--neutral">' + escapeHtml(level) + '</span>' : "", "Not set") +
+          ibxFact("Deadline", due, "None") + '</div>';
+        const productName = proposal.product ? ibxEntityName(proposal.product) : "";
+        const next = ibxContextParts(proposal.description).next.length;
+        const bullets = [
+          'A ' + escapeHtml(word) + ' <b>' + escapeHtml(label || "…") + '</b> at its first step' + (productName ? ', in ' + escapeHtml(productName) : '') + '.',
+          proposal.quarter && level ? 'Planned in ' + escapeHtml(proposal.quarter) + ' with priority ' + escapeHtml(level) + '.' : level ? 'Priority ' + escapeHtml(level) + ', not planned in a quarter yet.' : proposal.quarter ? 'Planned in ' + escapeHtml(proposal.quarter) + '.' : '',
+          projects.length ? (chosen === "commitment" ? 'It contributes to ' : 'It is linked to ') + projects.map((ref) => escapeHtml(ibxEntityName(ref))).join(", ") + '.' : '',
+          note ? '' : asker ? escapeHtml(asker) + (chosen === "dependency" ? ' stays on it as who owes it.' : ' stays on it as who asked.') : '',
+          proposal.sourceTaskId ? 'The row leaves Priorities and stays attached as a task' + (next ? ', with its next action' : '') + '.' : '',
+          proposal.captureId ? 'It stays linked to the document it comes from.' : ''
+        ].filter(Boolean);
+        return ibxWorkHead(item, ibxFamTag("create", "New " + word), origin, "✓ Create the " + word) +
+          '<div class="ibx-wk">' +
+          '<div class="ibx-title"><textarea class="ibx-title-in" data-vp-native rows="1" id="ibxWiLabel-' + id + '" maxlength="300" data-ibx-wlabel="' + id + '" aria-label="Title"' + (item.status === "pending" ? '' : ' readonly') + '>' + escapeHtml(label) + '</textarea>' +
+            (proposal.sourceTaskId ? '<span class="ibx-said">As written in Priorities: <b>“' + escapeHtml(proposal.rowTitle || proposal.label || "") + '”</b> · titles are in English: change it here before creating.</span>' : '<span class="ibx-said">Change the title here before creating.</span>') + '</div>' +
+          ibxTypeChips(item, chosen, note) +
+          '<div class="ibx-sec"><span class="ibx-lbl">Where it goes</span>' + facts + '</div>' +
+          ibxContextHtml(item, proposal) +
+          '<div class="ibx-accept"><b>When you create it</b><ul>' + bullets.map((text) => '<li>' + text + '</li>').join("") + '</ul></div>' +
+          '</div>';
+      }
+      // ▦ Updates read from a shared sheet: what the read found, decided in its review (Product → Shared sheets).
+      function ibxSheetView(item) {
+        const payload = item.payload || {}, found = payload.found, summary = payload.summary || {};
+        const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+        const row = (family, html, hint) => '<div class="ibx-sr">' + (family ? '<span class="ibx-ic ibx-fam-' + family + '">' + IBX_FAMILY[family][0] + '</span>' : '<span class="ibx-ic">·</span>') + '<span>' + html + '</span><span class="ibx-fk">' + escapeHtml(hint || "") + '</span></div>';
+        const list = (values, more) => values.map((value) => escapeHtml(value)).join(", ") + (more > 0 ? ", …" : "");
+        let rows = "";
+        if (found) {
+          if (found.links.length) rows += row("update", '<b>' + plural(found.links.length + (found.moreLinks || 0), 'row is an item you already have', 'rows are items you already have') + '</b><ul class="ibx-srl">' + found.links.map((link) => '<li>' + escapeHtml(link.title) + ' <span class="ibx-quiet">→</span> ' + escapeHtml(ibxTypeName(link.item.kind)) + ' · <b>' + escapeHtml(link.item.label) + '</b></li>').join("") + (found.moreLinks ? '<li class="ibx-quiet">and ' + found.moreLinks + ' more</li>' : '') + '</ul>', "check them");
+          if (found.mine.count) rows += row("create", '<b>' + plural(found.mine.count, 'new row for you', 'new rows for you') + '</b> · ' + list(found.mine.titles, found.mine.count - found.mine.titles.length), "to create");
+          if (found.awaited.count) rows += row("create", '<b>' + plural(found.awaited.count, 'row you wait on', 'rows you wait on') + '</b>' + (found.awaited.owners.length ? ' · from ' + list(found.awaited.owners, 0) : ''), "waiting on them");
+          if (found.changed.count) rows += row("update", '<b>' + plural(found.changed.count, 'row changed', 'rows changed') + '</b> · ' + list(found.changed.titles, found.changed.count - found.changed.titles.length), "dates, status");
+          if (found.sameRow) rows += row("update", '<b>' + plural(found.sameRow, 'row maybe renamed', 'rows maybe renamed') + '</b>', "same row?");
+          if (found.gone) rows += row("", '<b>' + plural(found.gone, 'row gone from the tab', 'rows gone from the tab') + '</b>', "keep or close");
+          const quiet = [found.notAboutYou ? plural(found.notAboutYou, 'row not about you', 'rows not about you') : "", found.unchanged ? found.unchanged + ' unchanged' : ""].filter(Boolean);
+          if (quiet.length) rows += row("", '<span class="ibx-quiet">' + escapeHtml(quiet.join(", ")) + ': kept as context</span>', "");
+        } else {
+          rows = [["New rows for you", summary.newForYou], ["Changed", summary.changed], ["Maybe renamed", summary.sameRow], ["Gone from the tab", summary.gone], ["Unchanged", summary.unchanged]].filter(([, n]) => Number(n) > 0).map(([name, n]) => row("", '<b>' + escapeHtml(String(n)) + '</b> · ' + escapeHtml(name.toLowerCase()), "")).join("");
+        }
+        const follows = payload.follows ? 'Follows the ' + escapeHtml(String(payload.follows.kind || "").replace(/_/g, " ")) + ' <b>' + escapeHtml(payload.follows.label) + '</b> · nothing changes before you apply' : 'Nothing changes before you apply';
+        return '<div class="ibx-d-head ibx-d-head-wk"><div class="ibx-meta">' + ibxFamTag("update", "Updates from a shared sheet") + '<span>' + escapeHtml(["Read " + ibxDate(payload.readAt || item.createdAt, true), payload.rows ? payload.rows + " rows" : ""].filter(Boolean).join(" · ")) + '</span></div>' +
+          '<div class="ibx-d-actions"><button type="button" class="vp-button vp-button--small" data-ibx-sheet="' + escapeAttr(String(payload.sheet || "")) + '">Review and apply ↗</button></div></div>' +
+          '<div class="ibx-wk"><div class="ibx-title"><div class="ibx-title-h">' + escapeHtml(payload.label || item.title || "") + '</div><span class="ibx-said">' + follows + '</span></div>' +
+          '<div class="ibx-sec"><span class="ibx-lbl">What the read found</span><div class="ibx-srows">' + rows + '</div>' +
+          '<span class="ibx-thint">Each row says what it would become: an update of an item you have, a new item, or nothing. You choose there, then apply; the sheet itself is never written from the review.</span></div></div>';
+      }
+
       function ibxChangeView(item, automatic) {
         const kind = inboxProposalKind(item, inboxDetailCache[item.id]);
         const payload = item.payload || {};
@@ -9526,13 +9749,10 @@ ${VITAMIN_PLAY_TOKENS}
         const page = Boolean(payload.targetPath) || ["markdown_document_review", "wiki_write_review"].includes(String(payload.proposalKind || ""));
         const date = ibxDate(item.createdAt, true);
         const primary = typeof payload.primaryEntity === "string" && payload.primaryEntity ? payload.primaryEntity : "";
+        if (item.type === "sheet_review") return ibxSheetView(item);
+        if (payload.proposalKind === "work_item") return ibxWorkView(item);
         const retyped = ibxWorkRetyped(item), family = ibxFamily(item);
         const meta = '<div class="ibx-meta">' + (family ? ibxFamTag(family, retyped ? (family === "update" ? "Update · becomes a " + retyped : "New " + retyped) : kind.label) : '<span class="ibx-pill ibx-doc">' + escapeHtml(kind.label) + '</span>') + (date ? '<span>' + escapeHtml(date) + '</span>' : '') + (primary ? ibxPill(primary) : '') + '</div>';
-        if (item.type === "sheet_review") {
-          // Read from a shared sheet: decided in its review (Product → Shared sheets), not here.
-          return '<div class="ibx-d-head"><div>' + meta + '<h2>' + escapeHtml(item.title || "") + '</h2></div><div class="ibx-d-actions"><button type="button" class="vp-button vp-button--small" data-ibx-sheet="' + escapeAttr(String(payload.sheet || "")) + '">Review the updates ↗</button></div></div>' +
-            (item.body ? '<p class="ibx-why">' + escapeHtml(item.body) + '</p>' : '') + ibxChangeContent(item);
-        }
         const actions = '<div class="ibx-d-actions">' + (busy ? '<span class="ibx-busy" role="status">' + escapeHtml(busy) + '</span>' :
           (quick.accept ? '<button type="button" class="vp-button vp-button--small" data-quick-accept="' + id + '">' + (page || payload.proposalKind === "graph_change" ? "✓ Apply" : automatic ? "✓ Mark as seen" : ibxWorkRetyped(item) ? "✓ Accept as " + ibxWorkRetyped(item) : "✓ Accept") + '</button>' : '') +
           (quick.reject && !automatic ? '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-quick-reject="' + id + '"' + (quick.rejectNeedsReason ? ' title="A reason is required: the full review opens"' : '') + '>✕ Refuse</button>' : '') +
@@ -9547,57 +9767,12 @@ ${VITAMIN_PLAY_TOKENS}
           (body ? '<p class="ibx-why">' + escapeHtml(body) + '</p>' : '') + ibxChangeContent(item);
       }
 
-      // An update of an existing work item: which item, and field by field what accepting changes on it.
-      const IBX_TAKEON_ACTION = { fill: "added", replace: "replaces", add: "added", keep: "yours stays" };
-      function ibxTakeOnContent(item) {
-        const payload = item.payload || {}, proposal = payload.proposal || {}, takeOn = item.takeOn, target = takeOn.item || {}, id = escapeAttr(item.id), pending = item.status === "pending";
-        const edit = inboxWorkEdits[item.id] || {}, chosen = edit.kind || proposal.kind;
-        const typeName = (value) => (WORK_ITEM_TYPES.find(([key]) => key === value) || [])[1] || "Work item";
-        const rows = (takeOn.changes || []).map((change) => '<tr class="ibx-tk-' + escapeAttr(change.action) + '"><th scope="row">' + escapeHtml(change.label) + '</th><td>' + (change.from ? escapeHtml(change.from) : '<span class="ibx-quiet">—</span>') + '</td><td>' + (change.action === "keep" ? '<s>' + escapeHtml(change.to) + '</s>' : '<b>' + escapeHtml(change.to) + '</b>') + '</td><td><span class="ibx-tk-act">' + escapeHtml(IBX_TAKEON_ACTION[change.action] || change.action) + '</span></td></tr>').join("");
-        return '<div class="ibx-obs ibx-takeon">' +
-          '<div class="ibx-tk-item"><span class="ibx-quiet">Updates</span><span class="ibx-pill">' + graphTypeIcon(graphViewTypeForType(String(target.kind || proposal.kind || ""))) + escapeHtml(target.label || "") + '</span><span class="ibx-quiet">' + escapeHtml([typeName(target.kind || proposal.kind), target.step ? "at " + target.step : ""].filter(Boolean).join(" · ")) + '</span>' +
-            '<button type="button" class="ibx-linkish" data-ibx-open-item="' + escapeAttr(target.ref || proposal.existing || "") + '">Open it ↗</button></div>' +
-          (rows ? '<table class="ibx-tk-table"><thead><tr><th scope="col"></th><th scope="col">Now</th><th scope="col">After</th><th scope="col"></th></tr></thead><tbody>' + rows + '</tbody></table>'
-            : '<p class="ibx-hint">Nothing changes on it: it already has all of this. Accepting only records the proposal as handled.</p>') +
-          (takeOn.replaces ? '<p class="ibx-hint">From the old Priorities page, your real follow-up: its values replace the item’s. The item’s step does not move.</p>' : (takeOn.changes || []).some((change) => change.action === "keep") ? '<p class="ibx-hint">What the item already has stays: only empty fields are filled.</p>' : '') +
-          '<div class="ibx-edit-grid"><label for="ibxWiKind-' + id + '">It is a</label><select id="ibxWiKind-' + id + '" data-vp-native class="ibx-select" data-ibx-wkind="' + id + '"' + (pending ? '' : ' disabled') + '>' + WORK_ITEM_TYPES.map(([value, text]) => '<option value="' + escapeAttr(value) + '"' + (value === chosen ? ' selected' : '') + '>' + escapeHtml(text) + '</option>').join("") + '</select></div>' +
-          (chosen !== proposal.kind ? '<p class="ibx-hint" data-ibx-wnote="' + id + '">Accepted, the item becomes a ' + escapeHtml(typeName(chosen).toLowerCase()) + ' and starts at the first step of its workflow.</p>' : '') + '</div>';
-      }
-
       function ibxChangeContent(item) {
         const payload = item.payload || {}, kind = String(payload.proposalKind || ""), detail = inboxDetailCache[item.id];
         if (kind === "graph_change") {
           const changes = Array.isArray(payload.changes) ? payload.changes : [];
           return (payload.reason ? '<p class="ibx-why"><span class="ibx-quiet">Why:</span> ' + escapeHtml(payload.reason) + '</p>' : '') +
             (changes.length ? '<div class="ibx-obs"><ul class="ibx-changes">' + changes.map((change) => '<li>' + ibxGraphChangeHtml(change) + '</li>').join("") + '</ul></div>' : '');
-        }
-        if (item.type === "sheet_review") {
-          const summary = payload.summary || {};
-          const lines = [["New rows for you", summary.newForYou], ["Changed", summary.changed], ["Maybe renamed", summary.sameRow], ["Gone from the tab", summary.gone], ["Unchanged", summary.unchanged]].filter(([, n]) => Number(n) > 0);
-          return '<div class="ibx-obs"><div class="ibx-where">' + lines.map(([name, n]) => '<span class="ibx-quiet">' + escapeHtml(name) + '</span><span class="ibx-pill">' + escapeHtml(String(n)) + '</span>').join("") + '</div>' +
-            '<p class="ibx-hint">Each row says what it would become: a new item, an update of an item you already have, or nothing. You choose there, then apply; the sheet itself is never written from the review.</p></div>';
-        }
-        if (kind === "work_item" && payload.proposal?.existing && item.takeOn) return ibxTakeOnContent(item);
-        if (kind === "work_item") {
-          // Triaged here: its type and title can change before it is accepted; the words said stay attached.
-          const proposal = payload.proposal || {}, edit = inboxWorkEdits[item.id] || {}, id = escapeAttr(item.id), pending = item.status === "pending";
-          const chosen = edit.kind || proposal.kind, label = edit.label ?? proposal.label ?? item.title ?? "";
-          const asker = proposal.requester ? ibxEntityName(proposal.requester) : proposal.requesterText || "";
-          const facts = [["Asked by", asker], ["Product", proposal.product ? ibxEntityName(proposal.product) : ""], ["Planned", proposal.quarter], ["Deadline", proposal.due], ["From", proposal.sourceTaskId ? "the old Priorities page" : ""]].filter(([, value]) => value);
-          // Same rule as the CLI (createWorkItem): words said and who said them make the problem's first request.
-          const keeps = chosen === "problem" && proposal.kind !== "problem" && proposal.verbatim && asker
-            ? 'As a problem, the message stays attached to it as its first request from ' + escapeHtml(asker) + ', in their words, and gets an answer when the problem is decided. Write the title as the problem, not the question.'
-            : chosen === "problem" && proposal.kind !== "problem" && (asker || proposal.description)
-            ? 'As a problem, its text becomes the problem’s context' + (asker ? ' and ' + escapeHtml(asker) + ' stays on it as who asked' : '') + '. Write the title as the problem (who has it, what goes wrong), not as what to build.'
-            : chosen !== proposal.kind ? 'It starts at the first step of the ' + escapeHtml(((WORK_ITEM_TYPES.find(([value]) => value === chosen) || [])[1] || "new").toLowerCase()) + ' workflow.' : '';
-          return '<div class="ibx-obs"><div class="ibx-edit-grid">' +
-            '<label for="ibxWiKind-' + id + '">It is a</label><select id="ibxWiKind-' + id + '" data-vp-native class="ibx-select" data-ibx-wkind="' + id + '"' + (pending ? '' : ' disabled') + '>' + WORK_ITEM_TYPES.map(([value, text]) => '<option value="' + escapeAttr(value) + '"' + (value === chosen ? ' selected' : '') + '>' + escapeHtml(text) + '</option>').join("") + '</select>' +
-            '<label for="ibxWiLabel-' + id + '">Title</label><input id="ibxWiLabel-' + id + '" maxlength="300" data-ibx-wlabel="' + id + '" value="' + escapeAttr(label) + '"' + (pending && !proposal.existing ? '' : ' readonly') + '>' +
-            '</div>' + (proposal.existing ? '<span class="ibx-conf">takes on ' + escapeHtml(ibxEntityName(proposal.existing)) + ', not a duplicate</span>' : '') +
-            (keeps ? '<p class="ibx-hint" data-ibx-wnote="' + id + '">' + keeps + '</p>' : '') +
-            (proposal.verbatim ? '<blockquote class="ibx-quote" style="--c:#7a5af8">“' + escapeHtml(proposal.verbatim) + '”<small>As it was said' + (asker ? ' · ' + escapeHtml(asker) : '') + '</small></blockquote>' : '') +
-            (proposal.description ? '<p class="ibx-body">' + escapeHtml(proposal.description) + '</p>' : '') +
-            (facts.length ? '<div class="ibx-where">' + facts.map(([name, value]) => '<span class="ibx-quiet">' + escapeHtml(name) + '</span><span class="ibx-pill">' + escapeHtml(String(value)) + '</span>').join("") + '</div>' : '') + '</div>';
         }
         if (kind === "entity_created" && payload.entity && typeof payload.entity === "object") {
           const entity = payload.entity;
@@ -9966,6 +10141,9 @@ ${VITAMIN_PLAY_TOKENS}
           }
           if (data.ibxBack !== undefined) { inboxPickExplicit = false; renderInbox(); return; }
           if (data.ibxSheet !== undefined) { setActiveView("product"); productPage.openSheet(data.ibxSheet); return; }
+          if (data.ibxWtype) { inboxWorkEdits[data.ibxWtype] = { ...(inboxWorkEdits[data.ibxWtype] || {}), kind: data.value }; renderInbox(); return; }
+          if (data.ibxCtx) { if (inboxCtxOpen.has(data.ibxCtx)) inboxCtxOpen.delete(data.ibxCtx); else inboxCtxOpen.add(data.ibxCtx); renderInbox(); return; }
+          if (data.ibxAsnew) { inboxWorkEdits[data.ibxAsnew] = { ...(inboxWorkEdits[data.ibxAsnew] || {}), asNew: true }; quickInboxDecision("acceptInbox", data.ibxAsnew); return; }
           if (data.ibxOpenItem) { setActiveView("product"); productPage.open(data.ibxOpenItem); return; }
           if (data.ibxAuto !== undefined) { inboxAutoOpen = !inboxAutoOpen; renderInbox(); return; }
           if (data.ibxAutoClear !== undefined) { ibxGroups().auto.forEach((item) => quickInboxDecision("acceptInbox", item.id)); return; }
@@ -10001,7 +10179,11 @@ ${VITAMIN_PLAY_TOKENS}
           const data = event.target.dataset || {}, value = event.target.value;
           if (data.ibxFixText) inboxCorrect[data.ibxFixText] = { ...(inboxCorrect[data.ibxFixText] || { mode: "agent" }), text: value };
           if (data.ibxEditTitle) ibxEdit(data.ibxEditTitle).title = value;
-          if (data.ibxWlabel) inboxWorkEdits[data.ibxWlabel] = { ...(inboxWorkEdits[data.ibxWlabel] || {}), label: value };
+          if (data.ibxWlabel) {
+            const line = String(value).replace(/[\\r\\n]+/g, " ");
+            if (line !== value) event.target.value = line;
+            inboxWorkEdits[data.ibxWlabel] = { ...(inboxWorkEdits[data.ibxWlabel] || {}), label: line };
+          }
           if (data.ibxEditBody) ibxEdit(data.ibxEditBody).body = value;
           if (data.ibxEditEntity) ibxEdit(data.ibxEditEntity).entityText = value;
           if (data.ibxLinkSource) inboxLinkEdits[data.ibxLinkSource] = { ...(inboxLinkEdits[data.ibxLinkSource] || {}), sourceText: value };
@@ -10161,6 +10343,7 @@ ${VITAMIN_PLAY_TOKENS}
         if (item?.payload?.proposalKind !== "work_item") return undefined;
         const proposal = item.payload.proposal || {}, edit = inboxWorkEdits[item.id] || {}, set = {};
         if (edit.kind && edit.kind !== proposal.kind) set.kind = edit.kind;
+        if (edit.asNew && proposal.existing) set.asNew = true;
         if (edit.label !== undefined && !proposal.existing && edit.label.trim() !== String(proposal.label || "")) set.label = edit.label.trim();
         return Object.keys(set).length ? set : undefined;
       }

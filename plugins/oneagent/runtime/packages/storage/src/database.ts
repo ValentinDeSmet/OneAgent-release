@@ -1126,7 +1126,10 @@ export class WorkMemoryDatabase {
       measured_by: { sourceKinds: ["okr"], targetKind: "kpi" },
       contributes_to: { sourceKinds: ["project", "feature"], targetKind: "okr" }
     };
-    const expected = expectedEndpoints[input.relationType];
+    // Work that takes part in a project or an initiative (a commitment, a product, a team…)
+    // contributes_to it too; only the outcome link to an OKR keeps its strict shape.
+    const toProject = input.relationType === "contributes_to" && ["project", "initiative"].includes(input.targetKind);
+    const expected = toProject ? { sourceKinds: [input.sourceKind], targetKind: input.targetKind } : expectedEndpoints[input.relationType];
     if (!expected) return;
 
     const source = this.getEntity(input.sourceKind, input.sourceId);
@@ -1143,7 +1146,7 @@ export class WorkMemoryDatabase {
     }
     if (!expected.sourceKinds.includes(input.sourceKind) || input.targetKind !== expected.targetKind) {
       throw new Error(
-        `Invalid ${input.relationType} relation: expected ${expected.sourceKinds.join(" or ")} -> ${expected.targetKind}, received ${input.sourceKind} -> ${input.targetKind}.`
+        `Invalid ${input.relationType} relation: expected ${expected.sourceKinds.join(" or ")} -> ${expected.targetKind}${input.relationType === "contributes_to" ? " (or anything -> project or initiative)" : ""}, received ${input.sourceKind} -> ${input.targetKind}.`
       );
     }
 

@@ -373,6 +373,19 @@ function writeSheets<T>(db: WorkMemoryDatabase, update: (state: SheetsState) => 
   });
 }
 
+/**
+ * Make sure every read waiting for decisions has its Inbox entry (a read made
+ * before the Inbox showed them, or by an older version): writes only when one
+ * is missing or stale.
+ */
+export function ensureSheetReviews(db: WorkMemoryDatabase) {
+  const state = readSharedSheets(db);
+  const wanted = new Set(state.sheets.flatMap((sheet) => sheet.pending && toReview(sheet.pending) ? [sheetReviewId(sheet, sheet.pending)] : []));
+  const pending = db.listInboxFiltered({ status: "pending", types: [SHEET_REVIEW_TYPE], limit: 500 });
+  if ([...wanted].every((id) => db.getInboxItem(id)) && pending.every((item) => wanted.has(item.id) && item.payload?.found)) return;
+  db.runInImmediateTransaction(() => syncSheetReviews(db, readSharedSheets(db)));
+}
+
 /** The Inbox entry of the updates read from a sheet (Inbox item type). */
 export const SHEET_REVIEW_TYPE = "sheet_review" as const;
 const sheetReviewId = (sheet: SharedSheet, plan: SheetReadPlan) => `inbox_sheet_${sheet.id}_${plan.id}`.slice(0, 120);
@@ -392,7 +405,9 @@ function syncSheetReviews(db: WorkMemoryDatabase, state: SheetsState) {
     db.updateInboxStatus(item.id, sheet && sheet.lastReadAt && sheet.lastReadAt === item.payload?.readAt ? "accepted" : "superseded");
   }
   for (const [id, { sheet, plan }] of wanted) {
-    if (db.getInboxItem(id)) continue;
+    const filed = db.getInboxItem(id);
+    // An entry filed before it said what the read found gets it.
+    if (filed) { if (filed.status === "pending" && !filed.payload?.found) db.updateInboxPayload(id, { ...filed.payload, found: sheetFindings(db, plan), ...followsOf(db, sheet) }); continue; }
     const view = planView(sheet, plan), s = view.summary;
     const parts = [s.newForYou ? `${s.newForYou} new row${s.newForYou === 1 ? "" : "s"} for you` : "", s.changed ? `${s.changed} changed` : "", s.sameRow ? `${s.sameRow} maybe renamed` : "", s.gone ? `${s.gone} gone from the tab` : ""].filter(Boolean);
     db.insertInboxItem({
@@ -400,9 +415,36 @@ function syncSheetReviews(db: WorkMemoryDatabase, state: SheetsState) {
       title: `Updates from ${sheet.label}`,
       body: `Read ${plan.rows.length} rows: ${parts.join(", ")}. Review them in Product → Shared sheets; nothing changes before you apply them.`,
       ...(sheet.product?.startsWith("product:") ? { productId: sheet.product.slice("product:".length) } : {}),
-      payload: { proposalKind: "sheet_review", schemaVersion: 1, sheet: sheet.id, label: sheet.label, plan: plan.id, readAt: plan.readAt, rows: plan.rows.length, summary: s, toReview: toReview(plan) }
+      payload: { proposalKind: "sheet_review", schemaVersion: 1, sheet: sheet.id, label: sheet.label, plan: plan.id, readAt: plan.readAt, rows: plan.rows.length, summary: s, toReview: toReview(plan), found: sheetFindings(db, plan), ...followsOf(db, sheet) }
     });
   }
+}
+/** What the sheet follows, by name, for the Inbox entry. */
+function followsOf(db: WorkMemoryDatabase, sheet: SharedSheet) {
+  const [kind, ...rest] = String(sheet.linkedTo ?? "").split(":");
+  const entity = sheet.linkedTo ? db.getEntity(kind, rest.join(":")) : undefined;
+  return entity ? { follows: { kind: entity.kind, label: entity.label } } : {};
+}
+/** What a read found, in the order the user checks it: rows that are items they have, then their new rows, what they wait on, changes. */
+function sheetFindings(db: WorkMemoryDatabase, plan: SheetReadPlan) {
+  const titles = (list: SheetChange[]) => list.map((change) => change.title ?? change.label ?? "").filter(Boolean).slice(0, 6);
+  const fresh = plan.changes.filter((change) => change.type === "new");
+  const links = fresh.filter((change) => change.suggested === "link" && change.suggestedLink).map((change) => {
+    const [kind, ...rest] = String(change.suggestedLink).split(":");
+    return { title: change.title ?? "", item: { ref: change.suggestedLink!, kind, label: db.getEntity(kind, rest.join(":"))?.label ?? change.suggestedLink! } };
+  });
+  const mine = fresh.filter((change) => ["commitment", "feature_request", "task"].includes(String(change.suggested)));
+  const awaited = fresh.filter((change) => change.suggested === "dependency");
+  return {
+    links: links.slice(0, 8), moreLinks: Math.max(0, links.length - 8),
+    mine: { count: mine.length, titles: titles(mine) },
+    awaited: { count: awaited.length, owners: [...new Set(awaited.map((change) => change.owner ?? "").filter(Boolean))].slice(0, 6) },
+    changed: { count: plan.changes.filter((change) => change.type === "changed").length, titles: titles(plan.changes.filter((change) => change.type === "changed")) },
+    sameRow: plan.changes.filter((change) => change.type === "same_row").length,
+    gone: plan.changes.filter((change) => change.type === "gone").length,
+    notAboutYou: fresh.filter((change) => change.suggested === "skip").length,
+    unchanged: plan.unchanged
+  };
 }
 function findSheet(state: SheetsState, id: unknown): SharedSheet {
   const sheet = state.sheets.find((candidate) => candidate.id === String(id ?? ""));

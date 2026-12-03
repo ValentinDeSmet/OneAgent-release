@@ -403,7 +403,8 @@ function vitaminPlayEnhancerClient(config) {
     all("button").forEach(enhanceButton);
     all("select").forEach(enhanceSelect);
     all("input").forEach(enhanceInput);
-    all("textarea").forEach((area) => { if (!has(area, VP)) add(area, "vp-textarea"); });
+    // data-vp-native: a field the screen styles itself (like a title written in place).
+    all("textarea").forEach((area) => { if (!has(area, VP) && !area.hasAttribute("data-vp-native")) add(area, "vp-textarea"); });
     all("span, em, small, b").forEach((el) => { if (has(el, stickerHost)) enhanceSticker(el); });
     all("h1, h2, h3, h4").forEach((heading) => { if (!has(heading, VP)) add(heading, headingClass[heading.tagName]); });
     all("a[href]").forEach((link) => { if (!has(link, VP) && !link.closest(".vp-tabs__list")) add(link, "vp-link", "vp-link--small"); });

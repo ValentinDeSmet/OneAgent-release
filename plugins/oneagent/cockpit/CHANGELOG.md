@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.183
+
+- Copilot 0.6.60 and VS Code 0.1.183: **a proposed work item reads at a glance in the Inbox.** No more one block of text under a type list: its title is written in place (with how it was written in Priorities), its type is chosen with chips that say where it starts, **Where it goes** shows its product, project, who asked, quarter, priority and deadline, its **Context** is folded with numbered deliverables as a list, its links as chips (“Confluence · …”) and its **Next action** apart, and **When you create it** says what accepting does. The button says it: **Create the commitment**. An update shows the item (**Open it**), why the agent thinks it is the same, what changes line by line, and **Not the same after all?** creates it as a new item instead, titled as the row was written. An entry from a shared sheet lists what the read found: the rows that are items you already have (with their type and title), your new rows, what you wait on.
+- **A Priorities row about a project can be accepted.** Accepting such a row as a commitment failed with “Invalid contributes_to relation”: a commitment (or a product) that takes part in a project now contributes to it, as OneAgent proposes; only the link to an OKR keeps its strict shape. Nothing was half created by the failed attempts.
+- **Updates already read from a shared sheet show in the Inbox.** A sheet read before 0.1.182 (or with an older version) now gets its “Updates from …” entry as soon as the Inbox opens, without reading the sheet again. **From your shared sheets** is now the first group of the list: sheets come back at every read, the move from Priorities happens once.
+
 ## 0.1.182
 
 - Copilot 0.6.59 and VS Code 0.1.182: **in the Inbox, an update no longer looks like a creation.** Each proposal shows what it does with its sign and colour: **↻ an update** of something you already have (blue), **＋ something new** (green), **⇄ a link**. This holds for work items, what the agent learned from a document (“↻ Adds to OneFF” next to “＋ New product”), entities, links and graph changes. An update of a work item is titled with the item's name, opens it (**Open it ↗**) and shows field by field what it has **now** and **after**: added, replaced, or kept.

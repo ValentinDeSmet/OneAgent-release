@@ -839,13 +839,15 @@ export interface WorkItemProposalInput {
   captureId?: string;
   /** Set by the Priorities migration: the task the item replaces. */
   sourceTaskId?: string;
+  /** Set by the Priorities migration: the row's title as written (an update keeps the item's). */
+  rowTitle?: string;
   /** Tasks to attach to the new item once created. */
   taskIds?: string[];
   /** An existing work item to take on instead of creating one (kind:id). */
   existing?: string;
 }
 
-const PROPOSAL_FIELDS = ["kind", "label", "description", "verbatim", "why", "workflow", "step", "horizon", "quarter", "level", "rank", "due", "severity", "requester", "requesterText", "product", "source", "evidence", "relations", "reason", "captureId", "sourceTaskId", "taskIds", "existing"];
+const PROPOSAL_FIELDS = ["kind", "label", "description", "verbatim", "why", "workflow", "step", "horizon", "quarter", "level", "rank", "due", "severity", "requester", "requesterText", "product", "source", "evidence", "relations", "reason", "captureId", "sourceTaskId", "rowTitle", "taskIds", "existing"];
 const RELATION_TYPES = new Set(["informs", "addresses", "implements", "requested_by", "reported_by", "owned_by", "scoped_to", "related_to", "contributes_to", "impacts", "depends_on", "blocks", "supports"]);
 
 function checkRef(db: WorkMemoryDatabase, value: unknown, field: string, kinds?: string[]): string {
@@ -925,6 +927,7 @@ export function normalizeWorkItemProposal(db: WorkMemoryDatabase, raw: unknown):
     ...(text(input.reason, "reason", 2000) ? { reason: text(input.reason, "reason", 2000) } : {}),
     ...(text(input.captureId, "captureId", 200) ? { captureId: text(input.captureId, "captureId", 200) } : {}),
     ...(input.sourceTaskId !== undefined ? { sourceTaskId: String(input.sourceTaskId) } : {}),
+    ...(text(input.rowTitle, "rowTitle", 300) ? { rowTitle: text(input.rowTitle, "rowTitle", 300) } : {}),
     taskIds,
     ...(existingEntity ? { existing: refOf(existingEntity) } : {})
   };
@@ -1111,8 +1114,9 @@ export function takeOnPreview(db: WorkMemoryDatabase, raw: Record<string, unknow
   if (!entity) return undefined;
   const pm = pmOf(entity), workflow = pm.workflow ? getPmWorkflow(db, pm.workflow) : undefined;
   const step = workflow ? pmResolveStep(workflow, pm.step)?.label : undefined;
+  const products = pmWorkSnapshot(db, entity).productRefs.map((ref) => { const [k, ...rest] = ref.split(":"); return db.getEntity(k, rest.join(":"))?.label ?? ref; });
   return {
-    item: { ref: refOf(entity), kind: entity.kind, label: entity.label, ...(step ? { step } : {}), ...(pm.state ? { state: pm.state } : {}) },
+    item: { ref: refOf(entity), kind: entity.kind, label: entity.label, ...(step ? { step } : {}), ...(pm.state ? { state: pm.state } : {}), ...(products.length ? { products } : {}) },
     replaces: Boolean(raw?.sourceTaskId),
     changes: takeOnPlan(db, entity, raw as unknown as WorkItemProposalInput).preview
   };
@@ -1148,7 +1152,13 @@ function takeOnWorkItem(db: WorkMemoryDatabase, proposal: WorkItemProposalInput)
  * the retype hook the CLI provides (it also moves the item's page).
  */
 export function acceptWorkItemProposal(db: WorkMemoryDatabase, item: InboxItem, overrides: Record<string, unknown> = {}, hooks: { retype?: (ref: string, kind: string) => string } = {}) {
-  const proposal = (item.payload?.proposal ?? {}) as Record<string, unknown>;
+  const asked = (item.payload?.proposal ?? {}) as Record<string, unknown>;
+  // Not the same after all: the update becomes a new item, titled as the row was written.
+  const asNew = overrides.asNew === true && Boolean(asked.existing);
+  const proposal: Record<string, unknown> = asNew
+    ? (({ existing: _existing, ...rest }) => ({ ...rest, label: String(rest.rowTitle ?? (/row “(.+?)” \(/.exec(String(rest.reason ?? ""))?.[1]) ?? rest.label) }))(asked)
+    : asked;
+  overrides = Object.fromEntries(Object.entries(overrides).filter(([key]) => key !== "asNew"));
   const merged: Record<string, unknown> = { ...proposal, ...overrides };
   if (proposal.existing && overrides.kind && overrides.kind !== proposal.kind) {
     if (!hooks.retype) throw new Error("Changing the type of an existing item is not available here.");
@@ -1281,7 +1291,8 @@ export function migratePriorities(db: WorkMemoryDatabase, options: { dryRun?: bo
       reason: existing
         ? `${byAgent ? `The agent matched the Priorities row “${String(row.title)}” (${row.priority}) with this existing ${KIND_LABELS[kind].toLowerCase()}` : `The Priorities row “${String(row.title)}” (${row.priority}) is about this existing ${KIND_LABELS[kind].toLowerCase()}`}: validating updates it with the row's level, deadline and requester (planned in its deadline's quarter), which replace its own, and attaches the row as a task. Its step does not move.`
         : `Moved from Priorities (${row.priority}${row.workType && row.workType !== "unspecified" ? `, work type ${row.workType}` : ""}), planned in its deadline's quarter when it has one. Check the type before validating.`,
-      sourceTaskId: String(row.id)
+      sourceTaskId: String(row.id),
+      rowTitle: String(row.title).slice(0, 300)
     };
     if (options.dryRun) { proposals.push({ taskId: String(row.id), title: String(row.title), proposal }); continue; }
     try {
