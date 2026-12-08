@@ -2,6 +2,7 @@
 
 ## Recent versions
 
+- **0.6.63**: reading a document proposes work items first (a problem with the solutions the meeting sketched and the people who asked, by name, or an update of the existing item, its step included); they lead the document in the Inbox; tasks only for what the user must do personally; Inbox groups ordered by their latest change.
 - **0.6.62**: each sheet row in the review shows what it holds (status coloured by how it reads, owners, dates, other columns, what is expected) and what accepting does; each row asks whether it is something you already have (yes: it updates the item you choose; no: create it as a commitment, dependency, request, problem, solution or task; or not for me), with why OneAgent proposes it; the page keeps its place.
 - **0.6.61**: a shared sheet proposes only what is live (done rows are not proposed, rows on hold are set aside); the agent passes the rows it matched with your items (links), shown first as updates; Apply stays in view.
 - **0.6.60**: a proposed work item reads at a glance in the Inbox (title in place, type chips, where it goes, folded context with links and next action, what creating does; an update shows the item, why it is the same and what changes); a Priorities row about a project can be accepted as a commitment (it contributes to the project); updates already read from a shared sheet show in the Inbox, whose first group they are.
