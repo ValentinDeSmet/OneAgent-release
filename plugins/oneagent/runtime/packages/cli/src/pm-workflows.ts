@@ -34,6 +34,7 @@ import {
 } from "../../shared/src/index.ts";
 import type { TaskRecord, WorkMemoryDatabase } from "../../storage/src/index.ts";
 import { isPriorityTask, listPriorities, priorityType } from "../../tasks/src/priorities.ts";
+import { reviewObservation } from "../../source-intake/src/observations.ts";
 
 /**
  * Product workflows and work items. Workflow templates are stored in ui_state,
@@ -845,9 +846,13 @@ export interface WorkItemProposalInput {
   taskIds?: string[];
   /** An existing work item to take on instead of creating one (kind:id). */
   existing?: string;
+  /** Who asked, by name or kind:id: people met in the same document may not exist yet; they are found or created when accepted. */
+  requesters?: string[];
+  /** A problem's possible solutions, from the same document: created with it, at Candidate, addressing it. */
+  solutions?: Array<{ label: string; description?: string }>;
 }
 
-const PROPOSAL_FIELDS = ["kind", "label", "description", "verbatim", "why", "workflow", "step", "horizon", "quarter", "level", "rank", "due", "severity", "requester", "requesterText", "product", "source", "evidence", "relations", "reason", "captureId", "sourceTaskId", "rowTitle", "taskIds", "existing"];
+const PROPOSAL_FIELDS = ["kind", "label", "description", "verbatim", "why", "workflow", "step", "horizon", "quarter", "level", "rank", "due", "severity", "requester", "requesterText", "product", "source", "evidence", "relations", "reason", "captureId", "sourceTaskId", "rowTitle", "taskIds", "existing", "requesters", "solutions"];
 const RELATION_TYPES = new Set(["informs", "addresses", "implements", "requested_by", "reported_by", "owned_by", "scoped_to", "related_to", "contributes_to", "impacts", "depends_on", "blocks", "supports"]);
 
 function checkRef(db: WorkMemoryDatabase, value: unknown, field: string, kinds?: string[]): string {
@@ -905,6 +910,17 @@ export function normalizeWorkItemProposal(db: WorkMemoryDatabase, raw: unknown):
     return task.id;
   });
   if (input.sourceTaskId !== undefined && !db.getTask(String(input.sourceTaskId))) throw new Error(`Task not found: ${String(input.sourceTaskId)}`);
+  const requesters = [...new Set(list(input.requesters, "requesters").map((name) => String(name).trim()).filter(Boolean))];
+  if (requesters.length > 12 || requesters.some((name) => name.length > 160)) throw new Error("requesters: at most 12 names of at most 160 characters.");
+  if (input.solutions !== undefined && kind !== "problem") throw new Error("Only a problem brings solutions.");
+  const solutions = list(input.solutions, "solutions").map((solution) => {
+    const value: Record<string, unknown> = solution && typeof solution === "object" && !Array.isArray(solution) ? solution as Record<string, unknown> : { label: solution };
+    const solutionLabel = String(value.label ?? "").trim();
+    if (!solutionLabel || solutionLabel.length > 300) throw new Error("Each solution needs a label of at most 300 characters.");
+    const solutionText = text(value.description, "solution description");
+    return { label: solutionLabel, ...(solutionText ? { description: solutionText } : {}) };
+  });
+  if (solutions.length > 8) throw new Error("At most 8 solutions.");
   return {
     kind, label,
     ...(text(input.description, "description") ? { description: text(input.description, "description") } : {}),
@@ -929,7 +945,9 @@ export function normalizeWorkItemProposal(db: WorkMemoryDatabase, raw: unknown):
     ...(input.sourceTaskId !== undefined ? { sourceTaskId: String(input.sourceTaskId) } : {}),
     ...(text(input.rowTitle, "rowTitle", 300) ? { rowTitle: text(input.rowTitle, "rowTitle", 300) } : {}),
     taskIds,
-    ...(existingEntity ? { existing: refOf(existingEntity) } : {})
+    ...(existingEntity ? { existing: refOf(existingEntity) } : {}),
+    ...(requesters.length ? { requesters } : {}),
+    ...(solutions.length ? { solutions } : {})
   };
 }
 
@@ -981,6 +999,50 @@ function uniqueEntityId(db: WorkMemoryDatabase, kind: string, label: string): st
 }
 
 /**
+ * Who asked, as entities: a kind:id that exists, else a person or a team found by
+ * its name (or an alias), else a person created with that name. A person the
+ * agent proposed from the same document is then accepted with it.
+ */
+function resolveRequesters(db: WorkMemoryDatabase, names: string[], captureId?: string): string[] {
+  const fold = (value: unknown) => String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const refs: string[] = [];
+  for (const name of names) {
+    const [kind, ...rest] = name.split(":");
+    if (rest.length && ["person", "team"].includes(kind) && db.getEntity(kind, rest.join(":"))) { refs.push(name); continue; }
+    const wanted = fold(name);
+    const found = ["person", "team"].flatMap((candidateKind) => db.listEntities(candidateKind)).find((entity) => fold(entity.label) === wanted || fold(entity.id) === wanted || (entity.aliases ?? []).some((alias) => fold(alias) === wanted));
+    let person = found;
+    if (!person) {
+      const id = normalizeEntityId(name).slice(0, 60).replace(/-+$/g, "");
+      person = db.getEntity("person", id) ?? db.upsertEntity({ id: id || "person", kind: "person", label: name, status: "active" });
+    }
+    refs.push(refOf(person));
+    // The card that proposed this person from the same document is accepted with the item.
+    if (captureId) {
+      for (const observation of db.listObservations({ captureId, validationStatuses: ["captured", "proposed"] })) {
+        const proposed = (observation.metadata as Record<string, any> | undefined)?.newEntity;
+        if (proposed && ["person", "team"].includes(String(proposed.kind)) && fold(proposed.label) === fold(person.label)) {
+          try { reviewObservation(db, observation.id, "accepted", "Accepted with the work item it asked for."); } catch { /* left for the user */ }
+        }
+      }
+    }
+  }
+  return [...new Set(refs)];
+}
+const requesterRelation = (kind: string) => kind === "bug" ? "reported_by" : kind === "dependency" ? "owned_by" : "requested_by";
+/** A problem's solutions from the same proposal: each at Candidate, addressing the problem. */
+function createSolutions(db: WorkMemoryDatabase, proposal: WorkItemProposalInput, problemRef: string): string[] {
+  return (proposal.solutions ?? []).map((solution) => createWorkItem(db, {
+    kind: "feature", label: solution.label,
+    ...(solution.description ? { description: solution.description } : {}),
+    ...(proposal.product ? { product: proposal.product } : {}),
+    ...(proposal.source ? { source: proposal.source } : {}),
+    evidence: proposal.evidence ?? [],
+    relations: [{ type: "addresses", target: problemRef }]
+  }).item);
+}
+
+/**
  * Create a work item: the entity, its product fields at the first step of its
  * workflow (or the given step), its links and attached tasks. Used by an
  * accepted proposal and by a direct creation the user asked for.
@@ -990,10 +1052,11 @@ export function createWorkItem(db: WorkMemoryDatabase, raw: unknown, options: { 
   if (proposal.existing) return takeOnWorkItem(db, proposal);
   // A problem born from someone's words keeps them as its first request: the person, the words
   // as said, and an answer owed when the problem decides (it is shown in the problem's Requests).
-  const ask = proposal.kind === "problem" && proposal.verbatim && (proposal.requester || proposal.requesterText) ? proposal.verbatim : undefined;
+  const ask = proposal.kind === "problem" && proposal.verbatim && (proposal.requester || proposal.requesterText || proposal.requesters?.length) ? proposal.verbatim : undefined;
   return db.runInImmediateTransaction(() => {
+    const who = [...new Set([...(proposal.requester ? [proposal.requester] : []), ...resolveRequesters(db, proposal.requesters ?? [], proposal.captureId)])];
     const id = uniqueEntityId(db, proposal.kind, proposal.label);
-    const description = [proposal.description, proposal.verbatim && !ask && !proposal.description?.includes(proposal.verbatim) ? `As said: “${proposal.verbatim}”` : "", proposal.requesterText && !proposal.requester && !ask ? `Asked by: ${proposal.requesterText}` : ""].filter(Boolean).join("\n\n");
+    const description = [proposal.description, proposal.verbatim && !ask && !proposal.description?.includes(proposal.verbatim) ? `As said: “${proposal.verbatim}”` : "", proposal.requesterText && !proposal.requester && !proposal.requesters?.length && !ask ? `Asked by: ${proposal.requesterText}` : ""].filter(Boolean).join("\n\n");
     const fields = applyPmWorkflowChange(db, {}, { workflow: proposal.workflow, ...(proposal.step ? { step: proposal.step } : {}) }, proposal.kind);
     for (const key of ["why", "quarter", "level", "rank", "due", "severity", "source"] as const) if (proposal[key] !== undefined) fields[key] = proposal[key];
     const entity = db.upsertEntity({
@@ -1007,7 +1070,7 @@ export function createWorkItem(db: WorkMemoryDatabase, raw: unknown, options: { 
       if (sourceRef === targetRef) return;
       db.upsertEntityRelation({ sourceKind, sourceId: source.join(":"), targetKind, targetId: target.join(":"), relationType: type });
     };
-    if (proposal.requester) link(ref, proposal.requester, proposal.kind === "bug" ? "reported_by" : proposal.kind === "dependency" ? "owned_by" : "requested_by");
+    for (const requester of who) link(ref, requester, requesterRelation(proposal.kind));
     if (proposal.product) link(ref, proposal.product, "scoped_to");
     for (const evidence of proposal.evidence ?? []) link(evidence, ref, "informs");
     for (const relation of proposal.relations ?? []) link(ref, relation.target, relation.type);
@@ -1022,9 +1085,10 @@ export function createWorkItem(db: WorkMemoryDatabase, raw: unknown, options: { 
       });
       request = refOf(asked);
       link(request, ref, "informs");
-      if (proposal.requester) link(request, proposal.requester, "requested_by");
+      for (const requester of who) link(request, requester, "requested_by");
       if (proposal.product) link(request, proposal.product, "scoped_to");
     }
+    const solutions = createSolutions(db, proposal, ref);
     for (const taskId of [...new Set([...(proposal.taskIds ?? []), ...(proposal.sourceTaskId ? [proposal.sourceTaskId] : [])])]) {
       db.upsertTaskLink({ taskId, relationType: "about", targetKind: entity.kind, targetId: entity.id, metadata: { workItem: true } });
     }
@@ -1033,7 +1097,7 @@ export function createWorkItem(db: WorkMemoryDatabase, raw: unknown, options: { 
       const task = db.getTask(proposal.sourceTaskId)!;
       db.updateTask({ taskId: task.id, tracking: { ...task.tracking, inPriorities: false, priorityRemoved: false, migratedTo: ref } as TaskRecord["tracking"] });
     }
-    return { item: ref, entity, ...(request ? { request } : {}) };
+    return { item: ref, entity, ...(request ? { request } : {}), ...(solutions.length ? { solutions } : {}) };
   });
 }
 
@@ -1083,6 +1147,12 @@ function takeOnPlan(db: WorkMemoryDatabase, entity: EntityRecord, proposal: Work
     preview.push({ field: "workflow", label: "Workflow", to: `${workflow?.label ?? proposal.workflow}${step ? ` · ${step}` : ""}`, action: "fill" });
   }
   if (pm.tracked === false) { change.tracked = null; preview.push({ field: "tracked", label: "In your work", from: "set aside", to: "taken on again", action: "replace" }); }
+  // A document can move an item on (a study decided, a delivery done): accepting moves it.
+  if (pm.workflow && proposal.step && proposal.step !== pm.step && !proposal.sourceTaskId) {
+    const workflow = getPmWorkflow(db, pm.workflow);
+    const from = workflow ? pmResolveStep(workflow, pm.step)?.label : pm.step, to = workflow?.nodes.find((node) => node.id === proposal.step)?.label;
+    if (to) { change.step = proposal.step; preview.push({ field: "step", label: "Step", ...(from ? { from } : {}), to, action: "replace" }); }
+  }
   if (field("quarter", "Planned", pm.quarter ?? pm.horizon, proposal.quarter)) Object.assign(change, { quarter: proposal.quarter, ...(proposal.rank !== undefined ? { rank: proposal.rank } : {}) });
   if (field("level", "Priority", pm.level, proposal.level, (value) => value.toUpperCase())) change.level = proposal.level;
   if (field("due", "Deadline", pm.due, proposal.due)) change.due = proposal.due;
@@ -1097,6 +1167,9 @@ function takeOnPlan(db: WorkMemoryDatabase, entity: EntityRecord, proposal: Work
     if (action !== "keep") links.push([ref, proposal.requester, requesterType]);
   }
   if (proposal.product && !snapshot.productRefs.length) { preview.push({ field: "product", label: "Product", to: name(proposal.product), action: "fill" }); links.push([ref, proposal.product, "scoped_to"]); }
+  const newAskers = (proposal.requesters ?? []).filter((asker) => !snapshot.requesterRefs.includes(asker));
+  if (newAskers.length) preview.push({ field: "requesters", label: kind === "dependency" ? "Owner" : kind === "bug" ? "Reported by" : "Asked by", to: newAskers.map((asker) => asker.includes(":") ? name(asker) : asker).join(", "), action: "add" });
+  if (proposal.solutions?.length) preview.push({ field: "solutions", label: proposal.solutions.length === 1 ? "Solution" : "Solutions", to: proposal.solutions.map((solution) => solution.label).join(", "), action: "add" });
   for (const evidence of proposal.evidence ?? []) links.push([evidence, ref, "informs"]);
   for (const relation of proposal.relations ?? []) links.push([ref, relation.target, relation.type]);
   const added = [...(proposal.evidence ?? []).map((target) => name(target)), ...(proposal.relations ?? []).map((relation) => `${relation.type.replace(/_/g, " ")} ${name(relation.target)}`)];
@@ -1135,6 +1208,8 @@ function takeOnWorkItem(db: WorkMemoryDatabase, proposal: WorkItemProposalInput)
     const updated = Object.keys(plan.change).length ? updateWorkItemFields(db, entity, plan.change) : entity;
     const ref = refOf(updated);
     for (const [source, target, type] of plan.links) linkRefs(db, source === refOf(entity) ? ref : source, target === refOf(entity) ? ref : target, type);
+    for (const asker of resolveRequesters(db, proposal.requesters ?? [], proposal.captureId)) linkRefs(db, ref, asker, requesterRelation(updated.kind));
+    const solutions = updated.kind === "problem" ? createSolutions(db, proposal, ref) : [];
     for (const taskId of plan.tasks) {
       db.upsertTaskLink({ taskId, relationType: "about", targetKind: updated.kind, targetId: updated.id, metadata: { workItem: true } });
     }
@@ -1142,7 +1217,7 @@ function takeOnWorkItem(db: WorkMemoryDatabase, proposal: WorkItemProposalInput)
       const task = db.getTask(proposal.sourceTaskId)!;
       db.updateTask({ taskId: task.id, tracking: { ...task.tracking, inPriorities: false, priorityRemoved: false, migratedTo: ref } as TaskRecord["tracking"] });
     }
-    return { item: ref, entity: updated, existing: true };
+    return { item: ref, entity: updated, existing: true, ...(solutions.length ? { solutions } : {}) };
   });
 }
 
@@ -1158,8 +1233,12 @@ export function acceptWorkItemProposal(db: WorkMemoryDatabase, item: InboxItem, 
   const proposal: Record<string, unknown> = asNew
     ? (({ existing: _existing, ...rest }) => ({ ...rest, label: String(rest.rowTitle ?? (/row “(.+?)” \(/.exec(String(rest.reason ?? ""))?.[1]) ?? rest.label) }))(asked)
     : asked;
-  overrides = Object.fromEntries(Object.entries(overrides).filter(([key]) => key !== "asNew"));
+  // Solutions unticked in the Inbox are not created.
+  const solutionsOff = Array.isArray(overrides.solutionsOff) ? new Set((overrides.solutionsOff as unknown[]).map(Number)) : undefined;
+  overrides = Object.fromEntries(Object.entries(overrides).filter(([key]) => key !== "asNew" && key !== "solutionsOff"));
   const merged: Record<string, unknown> = { ...proposal, ...overrides };
+  if (solutionsOff && Array.isArray(merged.solutions)) merged.solutions = (merged.solutions as unknown[]).filter((_, index) => !solutionsOff.has(index));
+  if (Array.isArray(merged.solutions) && !merged.solutions.length) delete merged.solutions;
   if (proposal.existing && overrides.kind && overrides.kind !== proposal.kind) {
     if (!hooks.retype) throw new Error("Changing the type of an existing item is not available here.");
     merged.existing = hooks.retype(String(proposal.existing), String(overrides.kind));
@@ -1174,9 +1253,10 @@ export function acceptWorkItemProposal(db: WorkMemoryDatabase, item: InboxItem, 
   // Retyped from a request, the ask keeps the title it was proposed with; the problem takes the new one.
   const created = createWorkItem(db, merged, { askLabel: String(proposal.label ?? "") });
   const request = "request" in created ? created.request : undefined;
-  db.updateInboxPayload(item.id, { ...item.payload, accepted: { item: created.item, at: new Date().toISOString(), ...(request ? { request } : {}), ...(Object.keys(overrides).length ? { overrides } : {}) } });
+  const solutions = "solutions" in created && Array.isArray(created.solutions) ? created.solutions : undefined;
+  db.updateInboxPayload(item.id, { ...item.payload, accepted: { item: created.item, at: new Date().toISOString(), ...(request ? { request } : {}), ...(solutions ? { solutions } : {}), ...(Object.keys(overrides).length ? { overrides } : {}) } });
   db.updateInboxStatus(item.id, "accepted");
-  return { itemId: item.id, status: "accepted", created: created.item, ...(request ? { request } : {}) };
+  return { itemId: item.id, status: "accepted", created: created.item, ...(request ? { request } : {}), ...(solutions ? { solutions } : {}) };
 }
 
 /** The open Priorities subjects the move takes, and where their proposal stands in the Inbox. */

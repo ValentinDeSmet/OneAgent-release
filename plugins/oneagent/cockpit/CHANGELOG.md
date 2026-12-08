@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.186
+
+- Copilot 0.6.63 and VS Code 0.1.186: **reading a meeting brings work items first.** When a document holds something to do at product level, the agent now proposes a work item for it before anything else: a problem (who has it, what goes wrong, the words said), with the solutions the same meeting sketched (each created at Candidate, addressing it), or an update of the item that already exists (the people who asked, the solutions, the step it moves to, like a study decided). Facts, decisions, risks and people then feed these work items or the product. A request is kept for an ask whose need nobody explains; a task only for something you must do yourself that is not a work item (another team's action is a dependency, a study is a step of its work item).
+- **The work items lead the document in the Inbox.** **Work items from this document** comes first, with each problem, its solutions and who asked; **What it learned** follows, as what feeds them. The proposal shows **Solutions it brings** (untick one you do not want) and **Asked by**; accepting creates the problem **and its solutions**.
+- **Who asked is filled in.** The agent can name the people who asked even when they are only proposed from the same meeting: accepting the work item links them, found by name, or creates them (and accepts their card).
+- **The Inbox shows what changed last first.** Its groups keep their categories, ordered by their latest change, each listing its rows newest first.
+
 ## 0.1.185
 
 - Copilot 0.6.62 and VS Code 0.1.185: **each row of a shared sheet says what it holds.** In the review, a row shows what accepting does with it (**↻ Updates Request · Settings Versioning**, **＋ New commitment**, **Not created**, **Left for later**) and a summary of the row as the sheet writes it: its status, coloured by how it reads (done, late, on hold, in progress, to do), its owners, their date, its priority and other columns (links as chips), its comment and what is expected.

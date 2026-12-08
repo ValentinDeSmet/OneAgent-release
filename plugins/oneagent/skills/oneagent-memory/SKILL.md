@@ -193,10 +193,12 @@ result and must not be retried automatically. Preserve the existing memory bindi
    you created by mistake becomes a document with `oneagent_note_to_document`; curate it
    next. Report the captureId. Never present a capture as accepted knowledge. Do not retry
    an uncertain write automatically: first check the notes or the curation queue to avoid
-   duplicates. After curating, sum up in the chat what you proposed (numbered, with what each
-   would change) and that it waits in the Inbox: the user decides either here ("1 et 3 ok, 2
-   non") or in the Inbox, the same proposals in both places. Proposed people, products and
-   links are not created until accepted: never say they were created.
+   duplicates. After curating, sum up in the chat what you proposed, the work items first
+   (new or updated, with their solutions and who asked), then what feeds them (numbered,
+   with what each would change), and that it waits in the Inbox, at the top of the
+   document: the user decides either here ("1 et 3 ok, 2 non") or in the Inbox, the same
+   proposals in both places. Nothing is created until accepted: never say "created" or
+   "nouvelle entité créée", say "proposed".
 4. For a BMAD contribution, use the company's BMAD plugin and its existing
    repository tools. Establish the product repository and requested artifact
    before writing. Include only private facts the user has authorized for that
@@ -698,16 +700,22 @@ failed ones), do it yourself with the MCP tools, one capture at a time:
    person present or cited** (a meeting's attendees first), and the teams, projects,
    products, features or tickets it names. Collect the missing ones: you never create them
    on your own, but you always **propose** them to the user (see below).
-   Start from what the document is mainly for: the ask, the problem, the decision. Propose it
-   first (a new subject through step 6, or the decision), then the facts that support it; a
+   **Work items first.** The work items are what the user manages: their subjects and
+   priorities. Everything else you take from a document only feeds them. So start with
+   step 6: for anything to do at product level, propose the work item (new, or an update
+   of the one that exists), then the facts, decisions, risks and people that feed it (their
+   subject is that work item) or that belong to the product (subject: the product). A
    technical detail never comes first.
 5. `oneagent_propose_observation` for each atomic interpretation: kind (claim, decision,
-   question, task, risk, feature_request, insight, metric, relationship), title, your
+   question, task, risk, insight, metric, relationship), title, your
    interpretation in body, an **exact** passage of the capture in excerpt, the subject
    entity when it exists (the most specific one: the ticket or feature rather than its
    product), a confidence. Decisions, risks and questions are observations, never entities.
    Keep separate claims separate. The title you show the user is **exactly** the title you
-   send: no ticket prefix, translation or rewording added only in the chat.
+   send: no ticket prefix, translation or rewording added only in the chat. A **task** is only
+   something the user must do personally that is not itself a work item ("send the deck to
+   Greg"); an action of another team is a dependency, and work on a subject (a study, a
+   delivery) is a step of its work item, never a task.
    **Links and new entities go through the Inbox too.** A link the capture states between two
    entities: kind `relationship`, `entity` its source, `linkTarget` its target, `linkType` the
    relation type — accepted in the Inbox, the link is created with the quote as its source.
@@ -715,10 +723,24 @@ failed ones), do it yourself with the MCP tools, one capture at a time:
    `newEntityLabel` (one per missing entity, attendees first). While curating, never call
    `oneagent_upsert_relation` or `oneagent_create_entity` yourself, unless the user asks for
    that link or entity in the conversation.
-6. For each clear new ask, bug, or commitment of the user found in the capture, propose a
-   work item with `oneagent_propose_work_item` (see "Product work"): it goes to the Inbox,
-   where the user triages it. Evidence about an existing item becomes an observation whose
-   subject is that item, not a new work item.
+6. For everything to do at product level in the capture, propose a work item with
+   `oneagent_propose_work_item` (see "Product work"); it goes to the Inbox, at the top of
+   the document, where the user decides it:
+   - a need, a complaint, something that does not work as expected in the user's perimeter
+     is a **problem** (who has it, what goes wrong, why it matters), with the words said as
+     verbatim and the people who asked as `requesters` (by name if you are proposing them
+     from this document: they are linked, or created, when the user accepts). When the same
+     document sketches how to solve it, give the problem its `solutions` (each a solution
+     at Candidate, addressing it): one meeting giving both the problem and its solution is
+     the best case;
+   - a request only for a clear ask whose need nobody explains;
+   - a bug, a commitment (their subject, where they count on the user), a dependency (what
+     another team owes the user);
+   - **the subject already exists** (search first): propose an **update** of it
+     (`existing`): the people who asked, the evidence, solutions for a problem, and the step
+     when the document moves it on ("the redesign waits for a functional study" puts its
+     solution at its study step, with the functional design template). Evidence about it
+     also becomes observations whose subject is that item.
 7. `oneagent_finish_curation` with a one-line summary (status curated); status failed only
    when the capture cannot be curated, with the reason.
 

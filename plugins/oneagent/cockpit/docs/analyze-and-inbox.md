@@ -44,7 +44,7 @@ A collected document shows where it comes from in the Inbox (meeting, mail threa
 
 ## Find what needs review
 
-The Inbox is split in two: the list on the left, the picked item on the right. Each proposal shows what it does to your memory, with its sign and colour: **↻ an update** of something that already exists (blue), **＋ something new** (green), **⇄ a link** (neutral). An update is never shown like a creation. The list is grouped by where things come from:
+The Inbox is split in two: the list on the left, the picked item on the right. Each proposal shows what it does to your memory, with its sign and colour: **↻ an update** of something that already exists (blue), **＋ something new** (green), **⇄ a link** (neutral). An update is never shown like a creation. The list is grouped by where things come from; the group changed last comes first, and each group lists its rows newest first:
 
 - **Moved from Priorities**: the rows of the old Priorities page, each proposed as a work item with its priority and deadline. A row that is the same subject as an item you already have (the agent matches them, even with another title or language) is an update of that item; the others are new items. **Open the Inbox**, on the banner of **Waiting on me**, opens this group. Accepted, a row leaves Priorities and stays a task attached to its work item.
 - **From your shared sheets**: the updates the agent read from a shared sheet (“Updates from DKT FF sync”). It lists what the read found: the rows that are items you already have (with their type and title, to check), your new rows and what you wait on. **Review and apply ↗** opens their review in **Product → Shared sheets**, where you choose and apply them.
@@ -58,7 +58,9 @@ The first item opens beside the list. ↗ on a row (or **Review in full ↗**) o
 
 ## Review what was learned
 
-A document opens on its cards, one per thing learned. Each card shows its type, the statement, the exact quote from the document, and where it goes: **Adds to** an entity, **Creates a link** between two entities, or **Creates the person** (or team, product…) when the memory does not have it yet.
+A document opens on the **work items** it brings, first: they are what you manage, and the rest of what it learned feeds them. **Work items from this document** lists each one (a new problem with the solutions the meeting sketched and the people who asked, or an update of an item you already have); **Review →** opens it to decide. A problem proposed with its solutions is created with them, each at Candidate and addressing it; untick a solution you do not want. The people who asked are linked when you accept, found by their name or created when your memory does not have them yet (their card from the same document is accepted with it).
+
+Below come its cards, one per thing learned, which feed these work items or the product. Each card shows its type, the statement, the exact quote from the document, and where it goes: **Adds to** an entity, **Creates a link** between two entities, or **Creates the person** (or team, product…) when the memory does not have it yet.
 
 - **✓ Accept**: the information enriches the entity, with the quote as its source. An accepted link is created between the two entities; an accepted new entity is created.
 - **✕ Refuse**: it stays in the document only, and the agent does not propose it again.
