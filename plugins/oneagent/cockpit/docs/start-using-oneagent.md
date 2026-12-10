@@ -28,9 +28,10 @@ The response includes a button that opens the most relevant guide directly insid
 - **Today** is your day: what waits on you, your commitments this quarter by priority, your tasks, who waits for an answer, what is new and the outcomes to follow, each with its action.
 - **Memory graph** shows entities and how they are related, one level at a time: double-click
   a team, a product or a work item to see what it holds, and the **Level** bar (or Esc) to go back up.
-- **Settings → General → My products**: tick the products you carry. They come first in the
-  Product filter (a line separates them from the others), and **Me** with **Products only** in
-  the graph's Filters shows only them. A work item belongs to the product that holds it: the one
+- **Settings → General → My products**: tick the products you carry. In Product, Tasks and
+  Notes, every filter and group by product shows only them: the work of other products gathers
+  under **Other products**. The Memory page is for exploring, so it keeps every product; there
+  **Me** with **Products only** in the graph's Filters shows only yours. A work item belongs to the product that holds it: the one
   it is scoped to, directly or through its feature; a product it only impacts “also concerns” it.
 - **Product** (◆) is your work hub: problems, requests, bugs, commitments and dependencies
   (what another team owes you, “waiting on them”), each following its workflow. **Waiting on me** shows what waits on your decision, in the order to take
@@ -82,8 +83,7 @@ The response includes a button that opens the most relevant guide directly insid
   on a work item, under **Whole workflow**, with where it stands and what is done.
 - **Tasks** is your linked work list.
 - **Notes** keeps manual thoughts and open questions.
-- **Inbox** holds information and changes that need your review.
-- **Sources** shows saved captures and indexed documents.
+- **Inbox** holds information and changes that need your review, and, under **All documents**, every document you gave OneAgent with what was learned from it.
 - **Settings** has one tab per area: General, Product workflows, Study templates, Memory types,
   Agent context and System.
 
@@ -91,7 +91,7 @@ The response includes a button that opens the most relevant guide directly insid
 
 Choose the action that matches your need:
 
-- For a quick thought or question, open **Notes**, select **+ Note**, link an entity, and save.
+- For a quick thought or question, open **Notes**, write it in the box at the top (type **@** to link it to your work) and press ⌘↵; give your notes to the agent when you want.
 - For an action, open **Tasks** and select **Add task**.
 - For a meeting summary, document, feedback, or larger piece of information, open **Settings → Quick actions → Capture memory**.
 - To bring in your meeting notes, mail and chat from the Copilot app (with a Google tool available to the agent), use **Collect what’s new** in the Inbox, or **Collect evidence** on a work item.
@@ -103,7 +103,7 @@ Linking an entity is important. It tells OneAgent what the item concerns and mak
 
 - A note appears in **Notes**.
 - A task appears in **Tasks**.
-- A capture appears in **Sources** with its indexing status.
+- A capture appears in **Inbox → All documents**, with where its reading stands.
 - The linked entity can show the new item in its detail panel.
 
 Use the refresh button at the bottom of the OneAgent navigation bar if a recent change is not visible yet.

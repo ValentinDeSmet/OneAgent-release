@@ -63,7 +63,7 @@ export function createCockpitHost({ connection, updates, emit, runAgentLoop, ope
   const notify = async (level, message, ...rest) => {
     const options = typeof rest[0] === "object" && !Array.isArray(rest[0]) ? rest.shift() : {};
     if (!rest.length && !options.modal) { emitHost({ kind: "notice", level, message }); return undefined; }
-    const answer = await ask({ mode: "choice", title: message, detail: options.detail, choices: rest.map((choice) => typeof choice === "string" ? choice : choice.title) });
+    const answer = await ask({ mode: "confirm", level, title: message, detail: options.detail, choices: rest.map((choice) => typeof choice === "string" ? choice : choice.title) });
     return Number.isInteger(answer) ? rest[answer] : undefined;
   };
   const input = async (options = {}) => {

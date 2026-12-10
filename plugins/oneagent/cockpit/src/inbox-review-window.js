@@ -6,7 +6,7 @@ function createInboxReviewWindow({ document, draftState, discardDraft, onClose }
   const discard = document.querySelector('#inboxDiscardClose');
   let currentKey, returnTo;
   const controls = () => [...body.querySelectorAll('input, textarea, select')]
-    .filter(el => !el.disabled && !el.readOnly && !el.matches('[data-document-content], [data-observation-selected]'));
+    .filter(el => !el.disabled && !el.readOnly && !el.matches('[data-document-content]'));
   function dirty(el) {
     if (el.type === 'checkbox' || el.type === 'radio') return el.checked !== el.defaultChecked;
     if (el.tagName === 'SELECT') return el.value !== ([...el.options].find(option => option.defaultSelected) || el.options[0])?.value;
@@ -15,7 +15,7 @@ function createInboxReviewWindow({ document, draftState, discardDraft, onClose }
   function controlKey(el) {
     if (el.id) return el.id;
     const attr = [...el.attributes].find(attr => attr.name.startsWith('data-'));
-    return attr ? [el.closest('[data-observation-review]')?.dataset.observationReview || '', attr.name, attr.value].join(':') : undefined;
+    return attr ? [attr.name, attr.value].join(':') : undefined;
   }
   const changed = () => draftState().dirty || controls().some(dirty);
   function resetNotice() { notice.textContent = ''; discard.hidden = true; }
@@ -33,8 +33,7 @@ function createInboxReviewWindow({ document, draftState, discardDraft, onClose }
     body.replaceChildren();
     onClose();
     // Cards may have been replaced by a background refresh.
-    const trigger = [...document.querySelectorAll('[data-inspect], [data-open-curation-package]')]
-      .find(el => el.dataset.inspect === target?.id && target?.kind === 'item' || el.dataset.openCurationPackage === target?.id && target?.kind === 'package');
+    const trigger = [...document.querySelectorAll('[data-inspect]')].find(el => el.dataset.inspect === target?.id);
     (trigger || document.querySelector('[data-view="inbox"]'))?.focus();
   }
   function requestClose() {

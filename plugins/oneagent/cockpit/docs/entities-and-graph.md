@@ -90,3 +90,16 @@ The graph and memory table use the full page width. A node click in Navigate mod
 - Archive entities that are no longer operational rather than deleting useful history.
 
 The graph helps you navigate knowledge. To save a reusable visual arrangement, use a [Graph View](graph-views.md). To control what the agent may use, configure the [Active Context](active-context.md).
+
+## Memory types
+
+**Settings → Memory types** lists the types of what your memory holds, grouped by what they are for:
+
+- **Work items**: Problem, Solution, Request, Bug, Commitment and Dependency, the kinds you follow in Product, each with its workflow;
+- **Products and organisation**: Product, Repository, Project, Team, Domain, Subdomain and Person;
+- **Objectives and progress**: Mission, OKR, KPI and Practice;
+- **Knowledge**: Study, Insight, and General for what fits no other type yet;
+- **Your types**: the ones you add with **+ New type**. Their description tells the agent when to use them;
+- **Older types**: kept for the entities that still use them. Reading a document no longer proposes an **Initiative**; yours keep working, and **Merge…** moves them to Project or another type when you are ready.
+
+Each row shows how many entities use the type. A 🔒 type is one OneAgent relies on: it cannot be merged or deleted. **Merge…** on another built-in type moves its entities to the type you choose; the old type then redirects to it, and **Un-alias** undoes that. The **Relation types** tab lists the kinds of links between entities.

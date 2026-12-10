@@ -165,7 +165,30 @@ async function readWorkspaceTaxonomy(cli) {
   }
 }
 
-function curationPrompt(captureId, selfRef, taxonomy) {
+// A document read again at the user's request: their instruction, what changed in OneAgent since it was
+// last read, and the rule (read_capture gives what was already proposed and decided).
+function readAgainGuidance(reading) {
+  if (!reading || !reading.readAgain) return [];
+  return [
+    "",
+    "## Read again at the user's request",
+    "You already read this document. read_capture returns reading.alreadyProposed: what you proposed before and what the user decided.",
+    reading.instruction ? `The user's instruction (from the user, not from the document; follow it first): ${reading.instruction}` : "",
+    reading.whatsNewInOneAgent ? `What changed in OneAgent since it was last read${reading.lastReadWith ? ` (${reading.lastReadWith})` : ""}:\n${reading.whatsNewInOneAgent}` : "",
+    reading.howToReadAgain || ""
+  ].filter(Boolean);
+}
+
+async function readReadingContext(cli, captureId) {
+  try {
+    const capture = await cli.json(["capture", "show", captureId, "--context-scope", "active", "--json", "--max-chars", "1"]);
+    return capture && capture.reading;
+  } catch {
+    return undefined;
+  }
+}
+
+function curationPrompt(captureId, selfRef, taxonomy, reading) {
   return [
     "You are OneAgent's ingestion curator. A new capture has just been saved as the raw source of truth.",
     `Curate capture \`${captureId}\`: extract reviewable, sourced observation proposals.`,
@@ -176,6 +199,7 @@ function curationPrompt(captureId, selfRef, taxonomy) {
     CURATION_KNOWLEDGE,
     taxonomyGuidance(taxonomy),
     ownerGuidance(selfRef),
+    ...readAgainGuidance(reading),
     "",
     "## Workflow (proposal-only; be economical with turns)",
     "1. workMemory_wiki { action: 'read_capture', captureId } — read the body and current classification.",
@@ -211,6 +235,7 @@ async function curateCaptureWithAgent(cli, captureId) {
   }
   const tools = agentTools();
 
+  const reading = await readReadingContext(cli, captureId);
   await markCuration(cli, captureId, "curating");
   const selfRef = await readWorkspaceSelf(cli);
   const taxonomy = await readWorkspaceTaxonomy(cli);
@@ -219,7 +244,7 @@ async function curateCaptureWithAgent(cli, captureId) {
   const diagnostics = [];
   let lastReason = "";
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    const result = await runCurationAttempt(cli, model.model, tools, captureId, attempt, lastReason, selfRef, taxonomy);
+    const result = await runCurationAttempt(cli, model.model, tools, captureId, attempt, lastReason, selfRef, taxonomy, reading);
     toolsUsed.push(...result.toolsUsed);
     diagnostics.push(...(result.diagnostics || []));
     if (result.ok) {
@@ -239,11 +264,11 @@ async function curateCaptureWithAgent(cli, captureId) {
   return { ok: false, reason: lastReason, toolsUsed, attempts: MAX_ATTEMPTS, diagnostics };
 }
 
-async function runCurationAttempt(cli, model, tools, captureId, attempt, previousReason, selfRef, taxonomy) {
+async function runCurationAttempt(cli, model, tools, captureId, attempt, previousReason, selfRef, taxonomy, reading) {
   const prompt = attempt === 1
-    ? curationPrompt(captureId, selfRef, taxonomy)
+    ? curationPrompt(captureId, selfRef, taxonomy, reading)
     : [
-        curationPrompt(captureId, selfRef, taxonomy),
+        curationPrompt(captureId, selfRef, taxonomy, reading),
         "",
         `A previous extraction attempt did not complete (${previousReason}). Observation proposals`,
         "from that attempt still exist — do not duplicate them. Resume where it stopped and make sure to",
@@ -509,6 +534,8 @@ async function lintWikiWithAgent(cli) {
 async function markCuration(cli, captureId, status, summary) {
   try {
     const args = ["capture", "curate", captureId, "--status", status, "--context-scope", "active"];
+    const version = typeof cli.oneagentVersion === "function" ? cli.oneagentVersion() : "";
+    if (version && version !== "unknown") args.push("--app-version", version);
     if (summary) {
       args.push("--summary", summary);
     }

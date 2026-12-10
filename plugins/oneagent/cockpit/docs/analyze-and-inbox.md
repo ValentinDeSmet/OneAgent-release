@@ -14,7 +14,7 @@ For a note or capture, analysis can propose sourced information such as:
 
 Each item should include an exact source excerpt. Analysis does not rewrite the original source.
 
-Regular captures may be analyzed automatically when automatic curation is enabled. Notes are only analyzed when you select **Analyze note**.
+Regular captures may be analyzed automatically when automatic curation is enabled. Notes are only analyzed when you give them to the agent (**Give it to the agent**, or **Give N notes to the agent** on the Notes page).
 
 ## How the Inbox works
 
@@ -52,9 +52,11 @@ The Inbox is split in two: the list on the left, the picked item on the right. E
 - **Changes proposed by the agent**: page edits, graph changes, new work items, entities and links proposed outside a document.
 - **Needs your help**: a reading the agent could not finish, explained in plain words.
 
-Checks the agent did on its own and that bring nothing new to decide fold into one line, “N checks done automatically”; **See them** lists them and **Mark them all as seen** clears them. **All**, **Learned**, **Changes** and **Needs you**, at the top, filter the list. **Already decided**, at the bottom of the list, keeps the reviewed documents and graph changes.
+Checks the agent did on its own and that bring nothing new to decide fold into one line, “N checks done automatically”; **See them** lists them and **Mark them all as seen** clears them. **All**, **Learned**, **Changes** and **Needs you**, at the top, filter the list. Documents already decided are in **All documents**; **Already decided**, at the bottom of the list, keeps the graph changes that come from no document.
 
-The first item opens beside the list. ↗ on a row (or **Review in full ↗**) opens the full review window, with every field, the graph change composer and the wiki decision. Closing it never accepts or rejects anything. On a narrow screen the list and the detail take turns; **← All** goes back to the list.
+The Inbox has two views, at the top: **To decide**, described here, and **All documents**: every document you gave OneAgent, decided or not (see [All your documents](#all-your-documents)).
+
+The first item opens beside the list. A document is reviewed there entirely. For a change proposed by the agent, ↗ on its row (or **Review in full ↗**) opens the full review window, with its formatted preview; closing it never accepts or rejects anything. On a narrow screen the list and the detail take turns; **← All** goes back to the list.
 
 ## Review what was learned
 
@@ -71,6 +73,22 @@ Below come its cards, one per thing learned, which feed these work items or the 
 
 **Accept the N left** accepts every card not decided yet. Decided cards fold into a short list under the cards. **A** accepts, **C** corrects, **R** refuses and **↓** / **↑** move between cards, when no field has the focus.
 
+When another document says the same thing, or the opposite, the card shows it: **Also said in** or **Says the opposite of**, with that document and what it says. Once both are accepted, you say whether they really match: **✓ Same fact** or **✕ Not the same**, **✓ They disagree** or **✕ No conflict**.
+
+A decided card keeps two links:
+
+- **History**: what happened to it, in words (proposed by the agent, corrected, accepted by you…).
+- **Correct**: change its type, statement, details or entity, then **Save the correction**. Your version comes back above as a new card, marked **Corrects an accepted one** with what it **Was**: once you accept it, it replaces the old one. A refused card can be corrected the same way, to decide it again. A link or a new entity already changed the memory: correct it on its card in the memory.
+
+### Use what you accepted
+
+Under the decided cards, **Use what you accepted** puts the document to work, with the agent in the chat:
+
+- **✎ Write a page from it**: pick the entity the page is about (the entities of this document are offered first), say what the page should say or leave out if you want, then **Ask the agent to write it**. The agent reads the current page, keeps what is still right and drafts the complete page from what you accepted. The draft comes to your Inbox, to read, change, then publish or not (see [Propose and edit a Markdown document](#propose-and-edit-a-markdown-document)). **Worth a page** shows when several documents or decisions now say things about the same subject.
+- **⇄ Change the graph from it**: say what should change (a new feature, a link between two products…), or leave it empty and the agent proposes. The agent shows its plan in the chat, each change with the information behind it, and changes nothing before you agree.
+
+When the chat cannot be opened, the message is shown to copy into it.
+
 **▤ Read the notes** shows the document's text with what was learned highlighted in place, in the colour of its type. Click a highlight to go to its card; “see it in place”, under a quote, does the opposite. A quote that is no longer in the text is counted, not highlighted.
 
 ## Review change proposals
@@ -85,6 +103,29 @@ When the agent could not tell which product or team a document is about, it stop
 
 When the chat cannot be opened, the message to the agent is shown instead, with **Copy**.
 
+## All your documents
+
+**All documents**, at the top of the Inbox, lists every document you gave OneAgent: meeting notes, pasted texts, files, collected mail and chat. Your personal notes and questions stay in **Notes**. The list has the same layout as **To decide**: the documents on the left, newest first and grouped by month, the picked one on the right.
+
+Each row says where the document is: **Not read yet**, **The agent is reading it**, **Waiting to be read again**, **With the agent in the chat**, **N to review**, **N kept · M refused**, **Nothing proposed** or **Reading failed**, and how many times it was read. Search by title, kind or product; the chips keep only the documents to review, not read, being read, decided, failed or archived. **Last read before** keeps those the agent last read with an older version of OneAgent.
+
+A document opens on what the agent learned from it, decided or not: what waits is decided here as in **To decide**, and the work items it brought are listed with what you decided. **Readings** lists each time the agent read it, newest first: the date, the version of OneAgent, the instruction you gave, and what that reading proposed (kept, refused, to review). **Archive it** sets aside a document that brought something; a document that brought nothing can be deleted.
+
+### Read a document again
+
+OneAgent improves: it may now propose things it could not before (problems and their solutions, the people who asked…). **↻ Read again** asks the agent to read a document once more:
+
+1. Write, if you want, what it should do differently: “OneAgent can now propose problems and their solutions: look for them, and link the requests to the people who asked.”
+2. **Read it again**. The row shows **Waiting to be read again**, then the new proposals come to **To decide** and to the document.
+
+The agent gets what it already proposed from the document and what you decided, your instruction, and what changed in OneAgent since it last read it (the headlines of the release notes). It proposes only what is new or better now: what you refused stays refused unless your instruction asks otherwise, and what you kept comes back as an update, never twice. A document never read is simply read (**Read it**).
+
+### Read several documents again
+
+**Select several**, at the top of the list, adds a box to each row; **Select the N shown** takes every document the search and the chips keep (for example all those last read before a version). **Read again…** opens the same instruction for all of them; each is read with what changed since its own last reading.
+
+In VS Code the agent reads them one after the other. In the Copilot app, they go to the chat agent in one message.
+
 ## Propose and edit a Markdown document
 
 You can also ask the agent directly: **“Propose a document in the Inbox for this entity; I want to review it before it is published.”** Resolve an existing entity first. This explicit drafting request does not require an accepted curation package.
@@ -96,12 +137,12 @@ You can also ask the agent directly: **“Propose a document in the Inbox for th
 
 Publication uses Markdown files and SQLite full-text search; no embedding service is needed. Replacing a page requires a complete document preserving relevant existing content. If the draft or target file has changed since review, publication is refused: reread and reconcile before preparing a new proposal. Failed saves preserve your local draft; uncertain writes are never replayed automatically. Full document access is required for editing and acceptance under a strict Context.
 
-The same editor is shared by VS Code and Copilot. Company BMAD documents stay in their own repositories. Automatic source analysis still requires accepted observations before proposing a wiki synthesis.
+The same editor is shared by VS Code and Copilot. Company BMAD documents stay in their own repositories. A page drafted from a document uses only what you accepted from it (see [Use what you accepted](#use-what-you-accepted)).
 
 ## Understand the history
 
 Reviewed, rejected, corrected, and superseded items remain available for provenance. Stale evidence is clearly marked and cannot be newly accepted as current.
 
-If analysis fails, the saved note or capture remains intact. Check [Troubleshooting](troubleshooting.md), then run **Analyze note**, **Curate**, or **Curate Pending Captures** again.
+If analysis fails, the saved note or capture remains intact. Check [Troubleshooting](troubleshooting.md), then give the note to the agent again, or open the document in **Inbox → All documents** and select **↻ Read again**.
 
 For the earlier steps, see [From capture to trusted knowledge](capture-and-ingestion.md).

@@ -9,13 +9,12 @@ function createCockpitRuntime(vscode) {
 const cockpitPages = new WeakMap();
 const pageLoads = {
   tasks: ["tasks", "entities", "tasksBoard"],
-  notes: ["manualNotes", "entities", "contextScope"],
-  sources: ["sources", "captures", "entities"],
-  map: ["graph", "memoryIndex", "tasks", "manualNotes", "entities", "graphFilters", "contextScope", "graphViews", "taxonomy"],
+  notes: ["manualNotes", "entities", "contextScope", "curationPackageState", "noteProposals"],
+  map: ["graph", "memoryIndex", "tasks", "manualNotes", "entities", "graphFilters", "contextScope", "graphViews", "taxonomy", "captures"],
   workspace: ["entities", "tasks", "manualNotes", "contextScope"],
-  inbox: ["inbox", "graphChangeHistoryState", "curationPackageState", "captures", "entities", "contextScope", "collections"],
+  inbox: ["inbox", "graphChangeHistoryState", "curationPackageState", "captures", "documents", "entities", "contextScope", "collections"],
   today: ["today", "manualNotes", "entities", "contextScope", "graph", "tasks", "inbox", "captures", "todayLayout"],
-  settings: ["graph", "diagnostics", "taxonomy", "entities", "cockpitTheme", "contextScope", "githubBackup"],
+  settings: ["graph", "diagnostics", "taxonomy", "entities", "cockpitTheme", "contextScope", "githubBackup", "sources"],
   help: ["documentation", "documentationState"],
   career: [],
   priorities: [],
@@ -23,6 +22,7 @@ const pageLoads = {
 };
 
 const { readMemoryLocations } = require("./memory-location.js");
+const { versionAt, whatsNewSince } = require("./release-history.js");
 const { renderCockpitHtml } = require("./cockpit.js");
 const { registerCopilotIntegration } = require("./copilot-tools.js").createCopilotTools(vscode);
 const { curateCaptureWithAgent, lintWikiWithAgent } = require("./curation.js").createCurationRuntime(vscode);
@@ -694,6 +694,12 @@ class WorkMemoryCli {
 
   commandCwd() {
     return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || this.memoryWorkspaceRoot();
+  }
+
+  // The version of the OneAgent pages (0.1.x), the one the release notes name. In the Copilot app
+  // extensionVersion() gives the plugin's own version instead.
+  oneagentVersion() {
+    return WorkMemoryCli.prototype.extensionVersion.call(this);
   }
 
   extensionVersion() {
@@ -2448,19 +2454,20 @@ async function runContextBoundaryCommand(cli, args, options, authorization, acti
     return { cancelled: false, output: await run(false) };
   } catch (error) {
     if (!isContextBoundaryError(error)) throw error;
-    const detail = error instanceof Error ? error.message : String(error);
+    const raw = error instanceof Error ? error.message : String(error);
+    const detail = /allow-boundary-change/.test(raw) ? "The agent is limited to a selection right now." : raw;
     if (authorization.createOnlyRef && detail.includes(`Entity is outside the active strict context scope: ${authorization.createOnlyRef}`)) {
       throw new Error(`The id ${authorization.createOnlyRef} is unavailable in the active context. Choose another id or activate the existing entity; Add never overwrites it.`);
     }
     const choice = await vscode.window.showWarningMessage(
-      `${action} changes the active strict context boundary.`,
+      `${action} changes what the agent may read and change.`,
       {
         modal: true,
-        detail: `${detail}\n\nOnly confirm if you intentionally want the agent's allowed context to change.`
+        detail: `${detail}\n\nConfirm only if you mean to change it.`
       },
-      "Change context boundary"
+      "Change what the agent sees"
     );
-    if (choice !== "Change context boundary") return { cancelled: true };
+    if (choice !== "Change what the agent sees") return { cancelled: true };
     authorization.approved = true;
     return { cancelled: false, output: await run(true) };
   }
@@ -2599,7 +2606,8 @@ async function handleCockpitMessage(cli, webview, message) {
         cli,
         ["context-scope", "set", "--stdin", "--json"],
         { input: JSON.stringify(message.scope || {}), logOutput: false },
-        { approved: false },
+        // Settings → What the agent sees: the Apply click is the confirmation, like Reset or a saved view.
+        { approved: message.confirmed === true },
         "Activating this context"
       );
       if (result.cancelled) {
@@ -2636,7 +2644,7 @@ async function handleCockpitMessage(cli, webview, message) {
         cli,
         ["context-scope", "clear"],
         { logOutput: false },
-        { approved: false },
+        { approved: message.confirmed === true },
         "Clearing this context"
       );
       if (result.cancelled) {
@@ -2898,7 +2906,7 @@ async function handleCockpitMessage(cli, webview, message) {
     if (message.type === "createManualNote") {
       await postOperation(webview, "running", `Saving "${String(message.title || "note")}"...`);
       const payload = await createManualNote(cli, message);
-      await webview.postMessage({ type: "manualNoteSaved", id: payload.id, payload });
+      await webview.postMessage({ type: "manualNoteSaved", id: payload.id, payload, requestId: message.requestId });
       await confirmEditorWrite();
       await postOperation(webview, "success", "Note saved locally. Updating search and views...");
       const indexingWarning = await indexManualNote(cli, payload.id);
@@ -2911,7 +2919,7 @@ async function handleCockpitMessage(cli, webview, message) {
     if (message.type === "updateManualNote") {
       await postOperation(webview, "running", `Saving changes to "${String(message.title || "note")}"...`);
       const payload = await updateManualNote(cli, message);
-      await webview.postMessage({ type: "manualNoteSaved", id: payload.id, payload });
+      await webview.postMessage({ type: "manualNoteSaved", id: payload.id, payload, requestId: message.requestId });
       await confirmEditorWrite();
       const indexingWarning = payload?.reingest?.status === "failed" ? String(payload.reingest.error || "indexing failed") : "";
       await postOperation(webview, indexingWarning ? "warning" : "success", indexingWarning ? `Note updated locally, but search indexing needs attention: ${indexingWarning}` : "Note updated.");
@@ -2939,6 +2947,13 @@ async function handleCockpitMessage(cli, webview, message) {
         await postCockpitState(cli, webview);
       }
     }
+    if (message.type === "curateManualNotes") {
+      const ids = [...new Set((Array.isArray(message.ids) ? message.ids : []).map((id) => String(id || "").trim()).filter(Boolean))];
+      if (ids.length) {
+        await curateManualNotes(cli, webview, ids);
+        await postCockpitState(cli, webview);
+      }
+    }
     if (message.type === "captureGeneric") {
       await postOperation(webview, "running", `Capturing "${String(message.title || "capture")}"...`);
       const result = await saveGenericCapture(cli, message);
@@ -2951,17 +2966,23 @@ async function handleCockpitMessage(cli, webview, message) {
       await maybeCurateCapture(cli, webview, result.capture?.id);
       await postCockpitState(cli, webview);
     }
+    if (message.type === "readAgain") {
+      await readDocumentsAgain(cli, webview, message);
+    }
+    if (message.type === "archiveDocument" || message.type === "restoreDocument") {
+      const id = String(message.id || "").trim();
+      if (id) {
+        await cli.run(["capture", message.type === "archiveDocument" ? "archive" : "restore", id, "--context-scope", "active", "--json"], { logOutput: false });
+        await postOperation(webview, "success", message.type === "archiveDocument" ? "Document archived: it stays searchable, under Archived." : "Document restored.");
+        await postCockpitState(cli, webview);
+      }
+    }
     if (message.type === "curateCapture") {
       const captureId = String(message.id || "").trim();
       if (captureId) {
         await runCuration(cli, webview, captureId);
         await postCockpitState(cli, webview);
       }
-    }
-    if (message.type === "curatePending") {
-      await postOperation(webview, "running", "Curating the pending capture queue...");
-      await curatePendingCaptures(cli);
-      await postCockpitState(cli, webview);
     }
     if (message.type === "reingestCapture") {
       const captureId = String(message.id || "").trim();
@@ -3143,27 +3164,6 @@ async function handleCockpitMessage(cli, webview, message) {
       await cli.run(args);
       await postCockpitState(cli, webview);
     }
-    if (message.type === "proposeGraphChange") {
-      const evidenceObservationIds = normalizeStringList(message.evidenceObservationIds);
-      const changes = Array.isArray(message.changes) ? message.changes : [];
-      const reason = String(message.reason || "").trim();
-      if (!reason) throw new Error("A graph transaction reason is required.");
-      if (!evidenceObservationIds.length) throw new Error("Select at least one accepted observation as evidence.");
-      if (!changes.length) throw new Error("Add at least one graph change operation.");
-      const proposal = JSON.parse(await cli.run([
-        "graph-change", "propose", "--stdin", "--context-scope", "active", "--json"
-      ], {
-        input: JSON.stringify({
-          title: String(message.title || "").trim() || undefined,
-          reason,
-          evidenceObservationIds,
-          changes
-        }),
-        logOutput: false
-      }));
-      await postOperation(webview, "success", `Graph transaction proposed for review: ${proposal.item?.title || proposal.id || "proposal"}.`);
-      await postCockpitState(cli, webview);
-    }
     if (message.type === "reviewCurationPackage") {
       const packageId = String(message.id || "").trim();
       if (!packageId) throw new Error("Missing curation package id.");
@@ -3225,25 +3225,14 @@ async function handleCockpitMessage(cli, webview, message) {
       if (message.subjectEntity) args.push("--entity", String(message.subjectEntity));
       else if (Object.prototype.hasOwnProperty.call(message, "subjectEntity")) args.push("--clear-entity");
       if (Number.isFinite(Number(message.confidence))) args.push("--confidence", String(message.confidence));
-      await cli.run(args, { logOutput: false });
+      const edited = await cli.json(args);
       // "Save and accept" in the Inbox: the corrected version is accepted in the same step.
+      // Correcting a decided piece makes a new version: that one is accepted, not the old one.
       if (message.accept === true) {
-        await cli.run(["observation", "accept", id, "--context-scope", "active", "--json"], { logOutput: false });
-        await applyObservationEffects(cli, webview, [id], message.link);
+        const acceptId = String(edited?.id || id);
+        await cli.run(["observation", "accept", acceptId, "--context-scope", "active", "--json"], { logOutput: false });
+        await applyObservationEffects(cli, webview, [acceptId], message.link);
       }
-      await postCockpitState(cli, webview);
-    }
-    if (message.type === "mergeObservations") {
-      const ids = normalizeStringList(message.ids);
-      if (ids.length < 2) throw new Error("Select at least two observations to merge.");
-      const args = ["observation", "merge", ...ids, "--reason", String(message.reason || ""), "--context-scope", "active", "--json"];
-      await cli.run(args, { logOutput: false });
-      await postCockpitState(cli, webview);
-    }
-    if (message.type === "measureObservation") {
-      const id = String(message.id || "").trim();
-      if (!id) throw new Error("Missing observation id.");
-      await cli.run(["observation", "measure", id, "--reason", String(message.reason || ""), "--context-scope", "active", "--json"], { logOutput: false });
       await postCockpitState(cli, webview);
     }
     if (message.type === "reviewObservationEvidence") {
@@ -3257,30 +3246,6 @@ async function handleCockpitMessage(cli, webview, message) {
         "--json"
       ];
       if (message.reason) args.push("--reason", String(message.reason));
-      await cli.run(args, { logOutput: false });
-      await postCockpitState(cli, webview);
-    }
-    if (message.type === "setPackageWikiDecision") {
-      const packageId = String(message.id || "").trim();
-      if (!packageId) throw new Error("Missing curation package id.");
-      const args = ["curation-package", "wiki-decision", packageId, "--decision", message.decision === "suggested" ? "suggested" : "not_needed", "--context-scope", "active", "--json"];
-      if (message.decision === "suggested") {
-        const target = String(message.target || "").trim();
-        if (!target) throw new Error("A wiki synthesis requires a durable target entity.");
-        const page = String(message.page || "index.md").trim();
-        const pathArgs = ["wiki", "resolve-path", "--entity", target, "--page", page, "--context-scope", "active", "--json"];
-        if (message.home) pathArgs.push("--home", String(message.home));
-        const resolved = await cli.json(pathArgs);
-        args.push(
-          "--reason", String(message.reason || ""),
-          "--target", `${resolved.subject.kind}:${resolved.subject.id}`,
-          "--home", `${resolved.home.kind}:${resolved.home.id}`,
-          "--page", resolved.page
-        );
-        if (message.productId) args.push("--product", String(message.productId));
-      }
-      const evidenceIds = normalizeStringList(message.evidenceObservationIds);
-      if (evidenceIds.length) args.push("--evidence", evidenceIds.join(","));
       await cli.run(args, { logOutput: false });
       await postCockpitState(cli, webview);
     }
@@ -3408,7 +3373,7 @@ async function handleCockpitMessage(cli, webview, message) {
   } catch (error) {
     if (message.editorRequestId && !editorWriteConfirmed) await webview.postMessage({ type: "editorResult", requestId: message.editorRequestId, error: error instanceof Error ? error.message : String(error) });
     if (message.type === "createManualNote" || message.type === "updateManualNote") {
-      await webview.postMessage({ type: "manualNoteSaveFailed" });
+      await webview.postMessage({ type: "manualNoteSaveFailed", requestId: message.requestId, error: error instanceof Error ? error.message : String(error) });
     }
     await postOperation(webview, "error", error instanceof Error ? error.message : String(error));
     await showCliError(cli, error);
@@ -3713,6 +3678,110 @@ async function loadScopedManualNotes(cli) {
   ).values()];
 }
 
+// Every document given to OneAgent, with its readings: the Inbox lists them under All documents.
+// Each reading shows the version that read it (recorded, or the one released last before it).
+async function loadDocuments(cli) {
+  try {
+    const [result, seen] = await Promise.all([
+      cli.json(["capture", "documents", "--json", "--context-scope", "active"]),
+      appVersionsSeen(cli)
+    ]);
+    return (result?.documents || []).map((document) => ({
+      ...document,
+      readings: (document.readings || []).map((reading) => ({ ...reading, version: reading.appVersion || versionAt(reading.finishedAt || reading.requestedAt, seen) }))
+    }));
+  } catch (error) {
+    cli.output?.appendLine?.(`Inbox: the documents could not be read: ${error instanceof Error ? error.message : String(error)}`);
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+// The versions this memory ran with, from the day each was first seen: a reading without its version
+// takes the one in use that day.
+async function appVersionsSeen(cli) {
+  const current = cli.oneagentVersion();
+  let seen = {};
+  try { seen = await cli.json(["ui-state", "get", "appVersions", "--json"]) || {}; } catch { seen = {}; }
+  if (!seen || typeof seen !== "object" || Array.isArray(seen)) seen = {};
+  if (current && current !== "unknown" && !seen[current]) {
+    seen = { ...seen, [current]: new Date().toISOString() };
+    try { await cli.run(["ui-state", "set", "appVersions", "--stdin", "--json"], { input: JSON.stringify(seen), logOutput: false }); } catch { /* kept for next time */ }
+  }
+  return seen;
+}
+
+function readChangelog(cli) {
+  try { return fs.readFileSync(path.join(cli.context.extensionPath, "CHANGELOG.md"), "utf8"); } catch { return ""; }
+}
+
+// "Read again": the agent reads documents it already read, with the user's instruction, what it proposed
+// before and what the user decided, and what changed in OneAgent since each was last read.
+async function readDocumentsAgain(cli, webview, message) {
+  const ids = [...new Set((Array.isArray(message.ids) ? message.ids : [message.id]).map((id) => String(id || "").trim()).filter(Boolean))];
+  if (!ids.length) return;
+  const instruction = String(message.instruction || "").trim().slice(0, 4000);
+  const documents = await loadDocuments(cli);
+  const byId = new Map((Array.isArray(documents) ? documents : []).map((document) => [document.id, document]));
+  const current = cli.oneagentVersion(), changelog = readChangelog(cli);
+  const versions = {};
+  for (const id of ids) {
+    const last = (byId.get(id)?.readings || []).filter((reading) => reading.status === "done").at(-1);
+    if (last?.version) versions[id] = { sinceVersion: last.version, whatsNew: whatsNewSince(changelog, last.version, current) };
+  }
+  const label = ids.length === 1 ? `“${byId.get(ids[0])?.title || ids[0]}”` : `${ids.length} documents`;
+  await postOperation(webview, "running", `Preparing ${label} to be read again...`);
+  // A document whose file changed is indexed again first, so the agent reads what it says now.
+  for (const id of ids) {
+    try { await cli.json(["capture", "reingest", id, "--context-scope", "active", "--json"]); }
+    catch (error) { cli.output?.appendLine?.(`Read again: ${id} could not be indexed again: ${error instanceof Error ? error.message : String(error)}`); }
+  }
+  try {
+    await cli.run(["capture", "reread", "--stdin", "--json", "--context-scope", "active"], {
+      input: JSON.stringify({ captureIds: ids, ...(instruction ? { instruction } : {}), ...(current && current !== "unknown" ? { appVersion: current } : {}), versions }),
+      logOutput: false
+    });
+  } catch (error) {
+    await postOperation(webview, "error", `Read again: ${error instanceof Error ? error.message : String(error)}`);
+    await postCockpitState(cli, webview);
+    return;
+  }
+  await postCockpitState(cli, webview, { silent: true });
+  let read = 0;
+  for (const [index, id] of ids.entries()) {
+    await postOperation(webview, "running", ids.length === 1 ? `The agent reads ${label} again...` : `The agent reads the documents again: ${index + 1} of ${ids.length}...`);
+    const result = await curateCaptureWithAgent(cli, id);
+    if (result.ok) { read += 1; await postCockpitState(cli, webview, { silent: true }); continue; }
+    if (result.unavailable) {
+      if (await handOffCurationToChat(cli, ids.slice(index), { readAgain: true, instruction })) {
+        await postOperation(webview, "success", `${ids.length - read === 1 ? "The document is" : ids.length - read + " documents are"} read again by the chat agent: follow it in the conversation. What it proposes waits for you in the Inbox.`);
+      } else {
+        await postOperation(webview, "warning", `Waiting for the agent: ${result.reason}`);
+      }
+      await postCockpitState(cli, webview);
+      return;
+    }
+    cli.output.appendLine(`Read again failed for ${id}: ${result.reason} (${result.attempts || 0} attempt(s)).`);
+  }
+  await postOperation(webview, read === ids.length ? "success" : "warning", read === ids.length
+    ? `${ids.length === 1 ? label + " was" : ids.length + " documents were"} read again. What is new waits for you in the Inbox.`
+    : `${read} of ${ids.length} documents read again; the others failed (see Output > OneAgent).`);
+  await postCockpitState(cli, webview);
+}
+
+// The work items the agent proposed from a note and that wait in the Inbox: the Notes page counts
+// them with the note's observations (what is left to decide).
+async function loadNoteProposals(cli) {
+  try {
+    const inbox = await cli.json(["inbox", "--json", "--scope", "portfolio", "--context-scope", "active"]);
+    return (Array.isArray(inbox) ? inbox : [])
+      .filter((item) => item?.status === "pending" && item.payload?.proposalKind === "work_item" && item.payload?.proposal?.captureId)
+      .map((item) => ({ id: item.id, captureId: item.payload.proposal.captureId, kind: item.payload.proposal.kind, label: item.payload.proposal.label, existing: item.payload.proposal.existing }));
+  } catch (error) {
+    cli.output?.appendLine?.(`Notes: the Inbox proposals could not be read: ${error instanceof Error ? error.message : String(error)}`);
+    return [];
+  }
+}
+
 async function loadCockpitState(cli, options = {}) {
   const load = async () => {
     const startedAt = Date.now();
@@ -3742,7 +3811,9 @@ async function loadCockpitState(cli, options = {}) {
       diagnostics: () => cli.json(["diagnose", "--json"]),
       entities: () => cli.json(["entity", "list", "--json"]),
       captures: () => cli.json(["capture", "list", "--json"]),
+      documents: () => loadDocuments(cli),
       manualNotes: () => loadScopedManualNotes(cli),
+      noteProposals: () => loadNoteProposals(cli),
       today: () => cli.json(["today", "--json", "--context-scope", "active"]),
       graphFilters: () => cli.json(["ui-state", "get", "graphFilters", "--json"]),
       todayLayout: () => cli.json(["ui-state", "get", "todayLayout", "--json"]),
@@ -3758,7 +3829,9 @@ async function loadCockpitState(cli, options = {}) {
       githubBackup: () => cli.json(["memory", "github-backup", "status", "--json"]).catch(error => ({ configured: false, error: error.message || String(error) })),
       memoryIndex: () => cli.json(["memory-index", "--json"]).catch(error => ({ entries: [], error: error.message || String(error) }))
     };
-    const keys = pageLoads[options.page] || Object.keys(loaders);
+    // A write that cannot change some of a page's data skips reading it again (a saved note
+    // changes no proposal of the Inbox): the page keeps what it already shows for those keys.
+    const keys = (pageLoads[options.page] || Object.keys(loaders)).filter((key) => !(options.skip || []).includes(key));
     const result = Object.fromEntries(await Promise.all(keys.map(async key => [key, await loaders[key]()])));
     if (result.graphChangeHistoryState) {
       const history = result.graphChangeHistoryState;
@@ -4990,13 +5063,18 @@ async function askAgentToPrepareStep(cli, input) {
  * chat agent, which curates with the OneAgent tools and presents the
  * observations for review. Returns false when this host has no chat to ask.
  */
-async function handOffCurationToChat(cli, captureIds) {
+async function handOffCurationToChat(cli, captureIds, options = {}) {
   if (typeof vscode.oneagentAskAgent !== "function" || !captureIds.length) return false;
   let queue = [];
   try { queue = await cli.json(["curation", "queue", "--json"]) || []; } catch { queue = []; }
   const title = (id) => queue.find((item) => item.id === id)?.title;
   const list = captureIds.map((id) => "- " + (title(id) ? "“" + title(id) + "” " : "") + "(" + id + ")").join("\n");
-  const prompt = (captureIds.length === 1
+  const prompt = options.readAgain
+    ? (captureIds.length === 1 ? "Read this OneAgent document again" : "Read these " + captureIds.length + " OneAgent documents again, one by one") +
+      " with the OneAgent tools (oneagent_read_note, oneagent_resolve_entities, oneagent_propose_work_item, oneagent_propose_observation, oneagent_finish_curation)." +
+      (options.instruction ? "\nMy instruction: " + options.instruction : "") +
+      "\nYou already read them: oneagent_read_note gives for each what you proposed before, what I decided and what changed in OneAgent since; follow its howToReadAgain. Then show me only what is new, so I can validate it:\n" + list
+    : (captureIds.length === 1
     ? "Curate the following OneAgent capture"
     : "Curate these " + captureIds.length + " pending OneAgent captures, one by one") +
     " with the OneAgent tools (oneagent_list_curation_queue, oneagent_read_note, oneagent_resolve_entities, oneagent_propose_observation, oneagent_finish_curation), then show me the proposed observations so I can validate them:\n" + list;
@@ -5011,6 +5089,30 @@ async function handOffCurationToChat(cli, captureIds) {
     catch (error) { cli.output?.appendLine?.(`Curation: failed to mark ${id} as handed to the chat: ${error instanceof Error ? error.message : String(error)}`); }
   }
   return true;
+}
+
+// "Give N notes to the agent": the agent reads them one by one; a host without its own model
+// runtime (the Copilot application) hands them all to the chat agent in one request.
+async function curateManualNotes(cli, webview, ids) {
+  if (ids.length === 1) return runCuration(cli, webview, ids[0]);
+  await postOperation(webview, "running", `Giving ${ids.length} notes to the agent...`);
+  let read = 0;
+  for (const [index, id] of ids.entries()) {
+    const result = await curateCaptureWithAgent(cli, id);
+    if (result.ok) { read += 1; continue; }
+    if (result.unavailable) {
+      if (await handOffCurationToChat(cli, ids.slice(index))) {
+        await postOperation(webview, "success", `${ids.length - read} notes handed to the chat agent: follow it in the conversation. What it wants to keep waits for you in the Inbox.`);
+      } else {
+        await postOperation(webview, "warning", `The notes wait for the agent. ${result.reason}`);
+      }
+      return;
+    }
+    cli.output.appendLine(`Curation failed for ${id}: ${result.reason} (${result.attempts || 0} attempt(s)).`);
+  }
+  await postOperation(webview, read === ids.length ? "success" : "warning", read === ids.length
+    ? `The agent read the ${ids.length} notes. What it wants to keep waits for you in the Inbox.`
+    : `The agent read ${read} of ${ids.length} notes. See Output > OneAgent for the others.`);
 }
 
 async function runCuration(cli, webview, captureId) {
@@ -5061,6 +5163,7 @@ async function createManualNote(cli, message) {
   ];
   const tags = normalizeManualNoteTags(message.tags);
   if (tags.length) args.push("--tags", tags.join(","));
+  for (const ref of normalizeManualNoteLinks(message.related, primary)) args.push("--related", `${ref}:related_to`);
   const created = JSON.parse(await cli.run(args, { input: content, logOutput: false }));
   return { ...created, content };
 }
@@ -5076,7 +5179,7 @@ async function indexManualNote(cli, noteId) {
 
 async function refreshSavedManualNoteViews(cli, webview, refs) {
   try {
-    await postCockpitState(cli, webview, { silent: true });
+    await postCockpitState(cli, webview, { silent: true, skip: ["curationPackageState", "noteProposals"] });
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     cli.output?.appendLine?.(`Note saved locally, but the cockpit could not refresh: ${detail}`);
@@ -5112,7 +5215,24 @@ async function updateManualNote(cli, message) {
   const tags = normalizeManualNoteTags(message.tags);
   if (tags.length) args.push("--tags", tags.join(","));
   else args.push("--tags", "");
-  return JSON.parse(await cli.run(args, { input: content, logOutput: false }));
+  let updated = JSON.parse(await cli.run(args, { input: content, logOutput: false }));
+  // What the note is about besides its main subject: only the links the person changed.
+  if (Array.isArray(message.related)) {
+    const wanted = normalizeManualNoteLinks(message.related, primary);
+    const before = normalizeManualNoteLinks(message.originalRelated, primary);
+    for (const ref of wanted.filter((entry) => !before.includes(entry))) {
+      updated = { ...updated, ...JSON.parse(await cli.run(["capture", "relate", noteId, "--entity", ref, "--relation", "related_to", "--context-scope", "active", "--json"], { logOutput: false })) };
+    }
+    for (const ref of before.filter((entry) => !wanted.includes(entry))) {
+      updated = { ...updated, ...JSON.parse(await cli.run(["capture", "unrelate", noteId, "--entity", ref, "--context-scope", "active", "--json"], { logOutput: false })) };
+    }
+  }
+  return updated;
+}
+
+function normalizeManualNoteLinks(value, primary) {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.map((ref) => String(ref || "").trim()).filter((ref) => /^[a-z_]+:.+/.test(ref) && ref !== primary && ref !== "oneagent:oneagent"))];
 }
 
 async function refreshManualNoteEntityContexts(cli, webview, refs) {

@@ -303,24 +303,51 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   const FILTER_GROUPS = [['type', 'Type'], ['product', 'Product'], ['level', 'Priority']];
   const filterCount = () => FILTER_GROUPS.reduce((sum, [group]) => sum + ui.filters[group].length, 0);
   function passes(p, pm = p.pm) {
-    const chosen = ui.filters, products = p.products || [];
+    const chosen = ui.filters;
     return (!chosen.type.length || chosen.type.includes(p.kind))
-      && (!chosen.product.length || (products.length ? products.some((product) => chosen.product.includes(refOf(product))) : chosen.product.includes('')))
+      && (!chosen.product.length || chosen.product.includes(productKey(p)) || ownProducts(p).some((product) => chosen.product.includes(refOf(product))))
       && (!chosen.level.length || chosen.level.includes(pm.level || ''));
   }
   function searched(p) {
     const query = ui.search.trim().toLowerCase();
     return !query || [p.node.label, p.node.meta?.description, p.pm.why, (p.requesters || []).map((r) => r.label).join(' ')].join(' ').toLowerCase().includes(query);
   }
-  /** The products the work items belong to, for the filter and the lanes: yours first (focus level primary). */
-  function productChoices() {
-    const seen = new Map();
-    for (const row of workRows()) for (const product of row.products || []) if (product?.ref && !seen.has(product.ref)) seen.set(product.ref, [product.ref, product.label || product.ref, Boolean(product.mine)]);
-    return [...seen.values()].sort((a, b) => Number(b[2]) - Number(a[2]) || String(a[1]).localeCompare(String(b[1])));
+  // Your products (Settings → My products, focus level primary). Filters, groups and lanes by
+  // product show only them: a work item of someone else's product goes under Other products.
+  // While you have chosen none, every product counts as yours.
+  const OTHER_PRODUCTS = '~other';
+  let mineMemo = {};
+  function myProductRefs() {
+    const state = getState() || {};
+    if (mineMemo.refs && mineMemo.entities === state.entities && mineMemo.graph === state.graph && mineMemo.work === ui.work) return mineMemo.refs;
+    const refs = new Set();
+    for (const entity of state.entities || []) if (entity.kind === 'product' && entity.focusLevel === 'primary') refs.add(`product:${entity.id}`);
+    for (const node of state.graph?.nodes || []) if (kindOf(node) === 'product' && node.meta?.focusLevel === 'primary') refs.add(refOf(node));
+    for (const row of workRows()) for (const product of [...(row.products || []), ...(row.otherProducts || [])]) if (product?.mine && product.ref) refs.add(product.ref);
+    mineMemo = { entities: state.entities, graph: state.graph, work: ui.work, refs };
+    return refs;
   }
+  /** A work item's products that count: yours, or all of them while you have chosen none. */
+  function ownProducts(p) {
+    const mine = myProductRefs(), products = p.products || [];
+    return mine.size ? products.filter((product) => mine.has(refOf(product))) : products;
+  }
+  /** Its products to show, yours first. */
+  const productsShown = (p) => { const own = ownProducts(p); return [...own, ...(p.products || []).filter((product) => !own.includes(product))]; };
+  /** Its product lane: your first product, Other products, or No product (''). */
+  const productKey = (p) => { const own = ownProducts(p); return own.length ? refOf(own[0]) : (p.products || []).length ? OTHER_PRODUCTS : ''; };
+  const productKeyName = (key) => key === OTHER_PRODUCTS ? 'Other products' : !key ? 'No product' : (productChoices().find(([ref]) => ref === key) || [])[1] || key;
+  /** The products to filter and group by: yours, by name (every product while you have chosen none). */
+  function productChoices() {
+    const mine = myProductRefs(), seen = new Map();
+    for (const row of workRows()) for (const product of [...(row.products || []), ...(row.otherProducts || [])]) if (product?.ref && !seen.has(product.ref) && (!mine.size || mine.has(product.ref))) seen.set(product.ref, [product.ref, product.label || product.ref, true]);
+    return [...seen.values()].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+  }
+  /** Whether some work item belongs only to other people's products. */
+  const hasOtherProducts = () => myProductRefs().size > 0 && workRows().some((row) => { const all = [...(row.products || []), ...(row.otherProducts || [])]; return all.length && !all.some((product) => myProductRefs().has(product.ref)); });
   function filterText(group, value) {
     if (group === 'type') return typeLabel(value);
-    if (group === 'product') return value ? (productChoices().find(([ref]) => ref === value) || [])[1] || value : 'No product';
+    if (group === 'product') return productKeyName(value);
     return value ? value.toUpperCase() : 'no level';
   }
   function filterMenu() {
@@ -329,11 +356,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     return `<div class="pm-fmenu" data-pm-fmenu><button type="button" class="pm-fbtn${count ? ' pm-fbtn-on' : ''}" data-pm-fopen aria-haspopup="true" aria-expanded="${ui.filterOpen}" aria-label="${count ? `Filter, ${plural(count, 'filter', 'filters')} on` : 'Filter'}">${icon('filter')}<span>Filter${count ? ` · ${count}` : ''}</span><span aria-hidden="true">▾</span></button>
       <div class="pm-fpop" data-pm-fpop${ui.filterOpen ? '' : ' hidden'}><div class="pm-fgroups">
         <div><span class="pm-caps">Type</span>${TYPES.map(([id, text]) => box('type', id, text, `<span class="pm-sq pm-sq-${id}"></span>`)).join('')}</div>
-        <div><span class="pm-caps">Product</span>${(() => {
-          // Your products first, then a line, then the others.
-          const choices = productChoices(), mine = choices.filter((choice) => choice[2]), others = choices.filter((choice) => !choice[2]);
-          return mine.map(([ref, name]) => box('product', ref, name)).join('') + (mine.length && others.length ? '<hr class="pm-fsep" aria-hidden="true">' : '') + others.map(([ref, name]) => box('product', ref, name)).join('');
-        })()}${box('product', '', 'No product')}</div>
+        <div><span class="pm-caps">Product</span>${productChoices().map(([ref, name]) => box('product', ref, name)).join('')}${hasOtherProducts() ? box('product', OTHER_PRODUCTS, 'Other products') : ''}${box('product', '', 'No product')}</div>
         <div><span class="pm-caps">Priority</span>${LEVEL_LIST.map(([id, text]) => box('level', id, text, priorityIcon(id))).join('')}${box('level', '', 'No level yet', priorityIcon(''))}</div></div>
         <div class="pm-ffoot"><button type="button" class="pm-flink" data-pm-fclear>Clear all</button></div></div></div>`;
   }
@@ -534,7 +557,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     return days !== undefined && days <= 30 ? 'month' : 'later';
   }
   const DUE_BUCKETS = [['overdue', 'Overdue'], ['month', 'Within 30 days'], ['later', 'Later'], ['none', 'No deadline']];
-  const productOf = (p) => p.products.map((product) => product.label).join(', ') || 'No product';
+  const productOf = (p) => productsShown(p).map((product) => product.label).join(', ') || 'No product';
+  /** The list group by product: your products, else Other products, else No product. */
+  const productGroupOf = (p) => { const own = ownProducts(p); return own.length ? own.map((product) => product.label).join(', ') : productKeyName(productKey(p)); };
   /** Each column: how it sorts, and the values its filter offers (from the work items shown). */
   const LIST_COLUMNS = [
     { key: 'topic', label: 'Work item', first: ['A to Z', 'Z to A'], sort: (p) => p.node.label.toLowerCase(), values: (p) => [p.kind], text: (value) => typeLabel(value) },
@@ -596,7 +621,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const total = m.nodes.filter((node) => isWorkNode(m, node)).length;
     // By problem: a problem leads its group, followed by its solutions; the rest is not tied to a problem.
     const problemOf = (p) => p.kind === 'problem' ? p.node : p.problems[0];
-    const groupKey = { product: productOf, type: (p) => typeLabel(p.kind, true), quarter: (p) => shortQuarter(plannedQuarter(p.pm)), problem: (p) => problemOf(p)?.label || 'Not tied to a problem' }[ui.listGroup];
+    const groupKey = { product: productGroupOf, type: (p) => typeLabel(p.kind, true), quarter: (p) => shortQuarter(plannedQuarter(p.pm)), problem: (p) => problemOf(p)?.label || 'Not tied to a problem' }[ui.listGroup];
     let groups = groupKey ? [...list.reduce((map, p) => map.set(groupKey(p), [...(map.get(groupKey(p)) || []), p]), new Map())] : [['', list]];
     if (ui.listGroup === 'problem') {
       groups = groups.map(([name, group]) => [name, [...group.filter((p) => p.kind === 'problem'), ...group.filter((p) => p.kind !== 'problem')]])
@@ -628,11 +653,13 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   const PHASE_COLORS = { to_qualify: 'var(--vp-semantic-color-content-quiet)', qualifying: 'var(--vp-semantic-color-extended-blue, #1c7ed6)', discovery: 'var(--vp-semantic-color-extended-purple, #7048e8)', defined: 'var(--vp-semantic-color-extended-pink, #d6336c)', planned: 'var(--vp-semantic-color-extended-blue, #4dabf7)', solution_design: 'var(--vp-semantic-color-extended-orange, #f08c00)', delivery: 'var(--vp-semantic-color-extended-turquoise, #0ca678)', measuring: 'var(--vp-semantic-color-status-positive, #2f9e44)', closed: 'var(--vp-semantic-color-border-quiet)' };
   const LEVEL_COLORS = { p1: 'var(--vp-semantic-color-status-negative, #e03131)', p2: 'var(--vp-semantic-color-status-warning, #f08c00)', p3: 'var(--vp-semantic-color-extended-blue, #1c7ed6)', p4: 'var(--vp-semantic-color-content-quiet)', '': 'var(--vp-semantic-color-border-quiet)' };
   const levelValues = () => [...LEVEL_LIST.map(([id, text]) => ({ id, label: text, color: LEVEL_COLORS[id] })), { id: '', label: 'No level yet', color: LEVEL_COLORS[''] }];
-  const firstProduct = (p) => (p.products || [])[0] ? refOf(p.products[0]) : '';
   const productValues = (list) => {
-    const refs = new Set(list.map(firstProduct));
-    const known = productChoices().filter(([ref]) => refs.has(ref)).map(([ref, name]) => ({ id: ref, label: name, color: 'var(--vp-semantic-color-extended-teal, #0b7285)', icon: kindShape('product') }));
-    return refs.has('') ? [...known, { id: '', label: 'No product', color: 'var(--vp-semantic-color-border-quiet)' }] : known;
+    const keys = new Set(list.map(productKey)), names = new Map(productChoices().map(([ref, name]) => [ref, name]));
+    for (const p of list) for (const product of ownProducts(p)) if (!names.has(refOf(product))) names.set(refOf(product), product.label);
+    const known = [...names].filter(([ref]) => keys.has(ref)).sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([ref, name]) => ({ id: ref, label: name, color: 'var(--vp-semantic-color-extended-teal, #0b7285)', icon: kindShape('product') }));
+    return [...known,
+      ...(keys.has(OTHER_PRODUCTS) ? [{ id: OTHER_PRODUCTS, label: 'Other products', color: 'var(--vp-semantic-color-content-quiet)', icon: kindShape('product') }] : []),
+      ...(keys.has('') ? [{ id: '', label: 'No product', color: 'var(--vp-semantic-color-border-quiet)' }] : [])];
   };
   // Days in the current phase, from the day it entered it (pm.stateSince).
   function daysInPhase(p) {
@@ -660,10 +687,10 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
         const planned = [...new Set([...quarterChoices(), ...list.map((p) => plannedQuarter(p.pm)).filter((q) => q && q !== 'later')])].sort();
         return [...planned.map((q) => ({ id: q, label: q === currentQuarter() ? `${quarterName(q)} · now` : quarterName(q), color: q < currentQuarter() ? 'var(--vp-semantic-color-content-quiet)' : 'var(--vp-semantic-color-extended-blue, #1c7ed6)' })), { id: 'later', label: 'Later', color: 'var(--vp-semantic-color-extended-purple, #7048e8)' }, { id: '', label: 'Not planned', color: 'var(--vp-semantic-color-border-quiet)' }];
       }, of: (p) => plannedQuarter(p.pm) || '' },
-      product: { label: 'Product', hint: 'The product it belongs to', values: productValues, of: firstProduct }
+      product: { label: 'Product', hint: 'The product it belongs to', values: productValues, of: productKey }
     },
     rows: {
-      product: { label: 'Product', values: productValues, of: firstProduct },
+      product: { label: 'Product', values: productValues, of: productKey },
       type: { label: 'Type', values: () => TYPES.map(([id, text]) => ({ id, label: text, icon: kindShape(id) })), of: (p) => p.kind },
       level: { label: 'Priority', values: levelValues, of: (p) => p.pm.level || '' }
     },
@@ -701,7 +728,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const tasks = row.tasks || [];
     const doneTasks = tasks.filter((task) => task.status === 'done').length;
     const age = daysInPhase(p);
-    const products = p.products || [];
+    const products = productsShown(p);
     const quarter = plannedQuarter(p.pm);
     const you = yourMove(p);
     const stepHtml = p.state === 'closed'
@@ -941,7 +968,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   const rmColour = (entry, pm) => ui.rmColour === 'type' ? `pm-mx-${WORK_KINDS.has(entry.kind) ? entry.kind : 'none'}` : `pm-mx-${pm.level || 'none'}`;
   const RM_GROUPS = {
     level: { name: 'priority level', lanes: () => [...LEVEL_LIST.map(([id, text]) => [id, text]), ['', 'No level yet']], key: (entry, pm) => pm.level || '', head: (key) => priorityIcon(key), keepEmpty: true },
-    product: { name: 'product', lanes: () => [...productChoices(), ['', 'No product']], key: (entry) => (entry.products || [])[0] ? refOf(entry.products[0]) : '', head: () => '' },
+    product: { name: 'product', lanes: () => [...productChoices().map(([ref, name]) => [ref, name]), [OTHER_PRODUCTS, 'Other products'], ['', 'No product']], key: (entry) => productKey(entry), head: () => '' },
     type: { name: 'type', lanes: () => [...TYPES.map(([id, , many]) => [id, many]), ['solution', 'Solutions']], key: (entry) => WORK_KINDS.has(entry.kind) ? entry.kind : 'solution', head: (key) => key === 'solution' ? '' : `<span class="pm-sq pm-sq-${key}"></span>` }
   };
   const rmGroup = () => RM_GROUPS[ui.rmGroup] || RM_GROUPS.level;
@@ -950,10 +977,10 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const group = rmGroup(), keys = new Set(list.map(rmLaneOf));
     let lanes = group.lanes();
     if (ui.rmGroup === 'product') {
-      // Every product of the work items shown, by name, then the work items without one.
-      const names = new Map(lanes.filter(([key]) => key));
-      for (const entry of list) { const product = (entry.products || [])[0]; if (product && !names.has(refOf(product))) names.set(refOf(product), product.label); }
-      lanes = [...[...names].sort((a, b) => String(a[1]).localeCompare(String(b[1]))), ['', 'No product']];
+      // Your products of the work items shown, by name, then Other products, then the work items without one.
+      const names = new Map(lanes.filter(([key]) => key && key !== OTHER_PRODUCTS));
+      for (const entry of list) for (const product of ownProducts(entry)) if (!names.has(refOf(product))) names.set(refOf(product), product.label);
+      lanes = [...[...names].sort((a, b) => String(a[1]).localeCompare(String(b[1]))), [OTHER_PRODUCTS, 'Other products'], ['', 'No product']];
     }
     return lanes.filter(([key]) => (group.keepEmpty && key !== 'solution') || keys.has(key));
   }
@@ -2619,7 +2646,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   // Today's layout: blocks in four areas (top and bottom span the page, two columns between).
   // "Edit the page" lets you drag each block, move it with its arrows, hide it or bring it back.
   const TD_BLOCKS = [['waiting', 'Waiting on you', 'main'], ['quarter', 'Your commitments this quarter', 'main'], ['tasks', 'Your tasks this week', 'main'],
-    ['answers', 'Waiting for your answer', 'side'], ['new', 'New since your last working day', 'side'], ['outcomes', 'Outcomes to follow', 'side'], ['more', 'Mission, OKRs and KPIs · Also to review', 'bottom']];
+    ['answers', 'Waiting for your answer', 'side'], ['new', 'New since your last working day', 'side'], ['outcomes', 'Outcomes to follow', 'side'], ['more', 'My mission · Also to review', 'bottom']];
   const TD_ZONES = [['top', 'Top, full width'], ['main', 'Left column'], ['side', 'Right column'], ['bottom', 'Bottom, full width']];
   const tdBlock = (id) => TD_BLOCKS.find(([candidate]) => candidate === id);
   function tdLayout() {
@@ -2744,7 +2771,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const bar = quarter.length ? `<div class="pm-td-bar">${[['done', 'pm-td-done'], ['delivery', 'pm-td-delivery'], ['shaping', 'pm-td-shaping'], ['new', 'pm-td-new']].map(([key, cls]) => phases[key] ? `<span class="${cls}" style="flex:${phases[key]}"></span>` : '').join('')}</div>
       <div class="pm-td-legend"><span><i class="pm-td-done"></i>${phases.done} delivered</span><span><i class="pm-td-delivery"></i>${phases.delivery} in delivery</span><span><i class="pm-td-shaping"></i>${phases.shaping} being shaped</span><span><i class="pm-td-new"></i>${phases.new} not started</span><span class="pm-push">${esc(plural(weeksLeft, 'week', 'weeks'))} left in the quarter</span></div>` : '';
     const taskRows = tasks.map((task) => { const due = String(task.deadline || '').slice(0, 10), late = due && due < today;
-      return `<div class="pm-td-task"><button type="button" class="pm-td-box" data-pm-task-done="${esc(task.id)}" aria-label="Mark “${esc(task.title)}” done"></button><button type="button" class="vp-link vp-link--small pm-left" data-pm-task="${esc(task.id)}">${esc(task.title)}</button><span class="pm-td-when${late || due === today ? ' pm-td-late' : ''}">${task.status === 'blocked' && !due ? 'Blocked' : !due ? '' : due === today ? 'Today' : late ? `Late · ${esc(shortDay(due))}` : esc(shortDay(due))}</span></div>`; }).join('');
+      return `<div class="pm-td-task"><button type="button" class="pm-td-box" data-pm-task-done="${esc(task.id)}" aria-label="Mark “${esc(task.title)}” done"></button><button type="button" class="vp-link vp-link--small pm-left" data-pm-task="${esc(task.id)}">${esc(task.title)}</button><span class="pm-td-when${late || due === today ? ' pm-td-late' : ''}">${task.status === 'blocked' && !due ? 'Waiting' : !due ? '' : due === today ? 'Today' : late ? `Late · ${esc(shortDay(due))}` : esc(shortDay(due))}</span></div>`; }).join('');
     const answerRows = answers.slice(0, 4).map((p) => {
       const who = p.requesters[0], n = daysAgo(p.node.meta?.createdAt);
       return `<div class="pm-td-row pm-td-row-person">${who ? `<span class="pm-wi-avatar" style="background:${personColour(who.label)}">${esc(initials(who.label))}</span>` : '<span class="pm-td-rank">?</span>'}<div class="pm-td-main"><b>${esc(p.requesters.map((person) => person.label).slice(0, 2).join(', ') || 'Nobody linked yet')}</b>${tdTitle(p)}<div class="pm-td-meta">${n !== undefined ? tdWhy(`asked ${plural(n, 'day', 'days')} ago`, n > 14 ? 'warn' : '') : ''}${p.pm.route ? `<span>${esc(label(ROUTES, p.pm.route))}</span>` : ''}</div></div><div class="pm-td-act">${p.requesters.length ? agentAskPurpose(p, 'Draft the answer', 'answer') : btn('Add who asked', 'secondary', `data-pm-open="${esc(p.ref)}"`)}</div></div>`;
@@ -4281,6 +4308,30 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       root.scrollIntoView?.({ block: 'start' });
     },
     render() { if (mounted) render(); },
+    /** Tasks: the step a work item is at, once the workflows are read (undefined before). */
+    stepOf(pm) {
+      const workflow = pm && typeof pm === 'object' && pm.workflow ? workflowOf(pm.workflow) : undefined;
+      if (!workflow || pm.closure) return undefined;
+      return nodeAt(workflow, pm.step)?.label;
+    },
+    /** Tasks: the products a work item belongs to (refs), once the work list is read (undefined before). */
+    productsOf(ref) {
+      if (!ui.work) return undefined;
+      const row = rowOf(ref);
+      return row ? (row.products || []).map((product) => product.ref).filter(Boolean) : [];
+    },
+    /** Tasks: read the work list if no page has yet, then call back. */
+    loadWorkOnce(done) {
+      if (ui.work || loadingWork || ui.workOnce) return;
+      ui.workOnce = true;
+      void loadWork().finally(() => done?.());
+    },
+    /** Tasks: read the workflows if no page has yet, then call back. */
+    loadWorkflowsOnce(done) {
+      if (workflowList().length || ui.workflowsLoading) return;
+      ui.workflowsLoading = true;
+      void loadWorkflows().finally(() => { ui.workflowsLoading = false; done?.(); });
+    },
     /** Settings: the workflows, or the study templates. */
     showSection(section) { const next = section === 'studies' ? 'studies' : 'workflows'; if (next !== ui.section) { ui.notice = ''; ui.error = ''; } ui.section = next; if (mounted) render(true); },
     /** Open a work item's page (from Today). */

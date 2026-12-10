@@ -72,6 +72,7 @@ import {
 } from "../../source-intake/src/index.ts";
 import {
   inspectInboxPayloadReferences,
+  type CaptureReadingRecord,
   type ObservationSearchResult,
   type SourceProvenanceRecord,
   type WorkMemoryDatabase
@@ -1762,8 +1763,16 @@ async function captureCommand(argv: string[]): Promise<void> {
     captureCurateCommand(argv);
     return;
   }
+  if (subcommand === "reread") {
+    await captureRereadCommand(argv);
+    return;
+  }
+  if (subcommand === "documents") {
+    captureDocumentsCommand(argv);
+    return;
+  }
 
-  throw new Error("Unknown capture command. Use: pnpm wm capture create|update|archive|resolve|restore|classify|relate|unrelate|reingest|reclassify|review|curate|show|open|list.");
+  throw new Error("Unknown capture command. Use: pnpm wm capture create|update|archive|resolve|restore|classify|relate|unrelate|reingest|reclassify|review|curate|reread|documents|show|open|list.");
 }
 
 /** Manage the workspace owner ("me"): the person entity first-person mentions resolve to. */
@@ -1853,6 +1862,8 @@ function curationCommand(argv: string[]): void {
             curationStatus: capture.curationStatus,
             ingestionStatus: capture.ingestionStatus,
             createdAt: capture.createdAt,
+            // Read again at the user's request: read_note gives what was already proposed and the instruction.
+            ...(() => { const open = runtime.db.openCaptureReading(capture.id); return open?.status === "requested" && (open.instruction || capture.curatedAt) ? { readAgain: true, ...(open.instruction ? { instruction: open.instruction } : {}) } : {}; })(),
             // A collected document: its facts date from the original, not from the import.
             ...(capture.origin?.date ? { sourceDate: capture.origin.date } : {}),
             ...(capture.origin ? { origin: { kind: capture.origin.kind, ...(capture.origin.url ? { url: capture.origin.url } : {}), ...(capture.origin.participants ? { participants: capture.origin.participants } : {}) } } : {})
@@ -3014,8 +3025,18 @@ function captureShowCommand(argv: string[]): void {
     const content = capture.path && fs.existsSync(capture.path)
       ? parseCaptureFile(fs.readFileSync(capture.path, "utf8")).body
       : undefined;
+    const open = runtime.db.openCaptureReading(captureId);
+    const previous = open ? previousProposals(runtime, captureId) : undefined;
+    const reading = open && previous && (previous.observations.length || previous.workItems.length || open.instruction) ? {
+      readAgain: true,
+      ...(open.instruction ? { instruction: open.instruction } : {}),
+      ...(open.sinceVersion ? { lastReadWith: `OneAgent ${open.sinceVersion}` } : {}),
+      ...(open.whatsNew ? { whatsNewInOneAgent: open.whatsNew } : {}),
+      alreadyProposed: previous,
+      howToReadAgain: "You already read this document. Follow the user's instruction first. Propose only what is new or what OneAgent can now represent better (with the tools and kinds it has today). Never propose again what is already proposed or kept; for something kept that should change, propose an update of the item it became. What the user refused stays refused unless the instruction asks to reconsider it. Finish with finish_curation (captureMemory curate) as usual."
+    } : undefined;
     if (hasFlag(argv, "--json")) {
-      console.log(JSON.stringify({ ...scopedCapture, ...(optionValue(argv, "--max-chars") !== undefined
+      console.log(JSON.stringify({ ...scopedCapture, ...(reading ? { reading } : {}), ...(optionValue(argv, "--max-chars") !== undefined
         ? readTextSection(content || "", { offset: Number(optionValue(argv, "--offset") ?? 0), maxChars: Number(optionValue(argv, "--max-chars")), revision: optionValue(argv, "--revision") })
         : { content }) }, null, 2));
       return;
@@ -3388,6 +3409,173 @@ function captureListCommand(argv: string[]): void {
   }
 }
 
+/** Each reading of a document is kept: started (curating), then done or failed. A reading asked by the user
+ *  ("Read again") is opened by capture reread and closed here; any other reading is recorded as it happens. */
+function recordCaptureReading(runtime: ReturnType<typeof createCliRuntime>, captureId: string, status: string, summary: string | undefined, appVersion: string | undefined): void {
+  const open = runtime.db.openCaptureReading(captureId);
+  const version = appVersion && !open?.appVersion ? { appVersion } : {};
+  if (status === "curating") {
+    if (open) runtime.db.updateCaptureReading(open.id, { status: "reading", ...version });
+    else runtime.db.insertCaptureReading({ captureId, status: "reading", ...version });
+    return;
+  }
+  if (status !== "curated" && status !== "failed") return;
+  const closed = { status: status === "curated" ? "done" as const : "failed" as const, finishedAt: nowIso(), ...(summary ? { summary } : {}), ...version };
+  if (open) runtime.db.updateCaptureReading(open.id, closed);
+  else runtime.db.insertCaptureReading({ captureId, ...closed });
+}
+
+/** What the agent already proposed from a document and what the user decided: given to it when it reads the document again. */
+function previousProposals(runtime: ReturnType<typeof createCliRuntime>, captureId: string) {
+  const decision = (status: string) => status === "accepted" ? "kept by the user" : status === "rejected" ? "refused by the user" : "waiting for the user's decision";
+  const observations = runtime.db.listObservations({ captureId }).filter((observation) => observation.validationStatus !== "superseded" as string)
+    .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
+    .map((observation) => ({
+      kind: observation.kind,
+      title: observation.title,
+      excerpt: observation.excerpt,
+      decision: decision(observation.validationStatus),
+      ...(observation.subjectKind && observation.subjectId ? { addsTo: `${observation.subjectKind}:${observation.subjectId}` } : {}),
+      proposedAt: observation.createdAt
+    }));
+  const workItems = (["pending", "accepted", "rejected"] as InboxStatus[])
+    .flatMap((status) => runtime.db.listInboxFiltered({ status, proposalKinds: ["work_item"] }))
+    .filter((item) => (item.payload as { proposal?: { captureId?: string } })?.proposal?.captureId === captureId)
+    .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
+    .map((item) => {
+      const proposal = (item.payload as { proposal?: Record<string, unknown> }).proposal ?? {};
+      return {
+        kind: proposal.kind,
+        label: proposal.label,
+        ...(proposal.existing ? { updates: proposal.existing } : {}),
+        decision: decision(item.status),
+        proposedAt: item.createdAt
+      };
+    });
+  return { observations, workItems };
+}
+
+/** "Read again": the agent reads documents it already read, with what it proposed, what the user decided,
+ *  the user's instruction and what changed in OneAgent since. */
+async function captureRereadCommand(argv: string[]): Promise<void> {
+  if (!hasFlag(argv, "--stdin")) throw new Error("Send {captureIds, instruction?, appVersion?, sinceVersion?, whatsNew?} as JSON through --stdin.");
+  const input = JSON.parse(await readStdin()) as Record<string, unknown>;
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("JSON object expected.");
+  for (const key of Object.keys(input)) if (!["captureIds", "instruction", "appVersion", "sinceVersion", "whatsNew", "versions"].includes(key)) throw new Error(`Unknown field: ${key}`);
+  const ids = [...new Set((Array.isArray(input.captureIds) ? input.captureIds : []).map((id) => String(id || "").trim()).filter(Boolean))];
+  if (!ids.length) throw new Error("captureIds: give at least one document.");
+  const text = (value: unknown) => typeof value === "string" && value.trim() ? value.trim() : undefined;
+  const instruction = text(input.instruction);
+  if (instruction && instruction.length > 4000) throw new Error("The instruction is too long (4000 characters at most).");
+  // Each document may have its own "since": versions maps captureId -> {sinceVersion, whatsNew}.
+  const versions = input.versions && typeof input.versions === "object" && !Array.isArray(input.versions) ? input.versions as Record<string, { sinceVersion?: string; whatsNew?: string }> : {};
+  const runtime = createCliRuntime(argv);
+  try {
+    const contextScope = activeResolvedContextScope(runtime, argv);
+    const readings = [];
+    for (const id of ids) {
+      const capture = assertCaptureMutationInsideStrictScope(runtime, contextScope, id);
+      const own = versions[id] ?? {};
+      const fields = {
+        status: "requested" as const,
+        instruction: instruction ?? "",
+        appVersion: text(input.appVersion) ?? "",
+        sinceVersion: text(own.sinceVersion) ?? text(input.sinceVersion) ?? "",
+        whatsNew: text(own.whatsNew) ?? text(input.whatsNew) ?? "",
+        summary: ""
+      };
+      const open = runtime.db.openCaptureReading(id);
+      const reading = open
+        ? runtime.db.updateCaptureReading(open.id, { ...fields, requestedAt: nowIso() })
+        : runtime.db.insertCaptureReading({ captureId: id, ...Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== "")) as typeof fields });
+      const updated = runtime.db.updateCaptureCuration(id, { curationStatus: "pending", curatedAt: capture.curatedAt ?? null, curationSummary: "Waiting to be read again." });
+      rewriteCaptureFile(runtime, updated);
+      readings.push({ captureId: id, title: capture.title, readingId: reading.id });
+    }
+    appendCurationLog(runtime, { action: "reread", captureIds: ids, instruction: instruction ?? null });
+    if (hasFlag(argv, "--json")) console.log(JSON.stringify({ readings }, null, 2));
+    else console.log(`${readings.length} document(s) waiting to be read again.`);
+  } finally {
+    runtime.close();
+  }
+}
+
+/** Readings made before they were recorded one by one: the curation log keeps when each document was curated. */
+function legacyCaptureReadings(runtime: ReturnType<typeof createCliRuntime>): Map<string, Array<{ at: string; status: string; summary?: string }>> {
+  const byCapture = new Map<string, Array<{ at: string; status: string; summary?: string }>>();
+  try {
+    const logDir = path.join(path.resolve(runtime.config.workspaceRoot, runtime.config.workspace.memoryRoot), "curation-log");
+    if (!fs.existsSync(logDir)) return byCapture;
+    for (const file of fs.readdirSync(logDir).filter((name) => name.endsWith(".jsonl")).sort()) {
+      for (const line of fs.readFileSync(path.join(logDir, file), "utf8").split("\n")) {
+        if (!line.trim()) continue;
+        let entry: Record<string, unknown>;
+        try { entry = JSON.parse(line); } catch { continue; }
+        const captureId = typeof entry.captureId === "string" ? entry.captureId : "";
+        if (!captureId || (entry.status !== "curated" && entry.status !== "failed") || typeof entry.at !== "string") continue;
+        const list = byCapture.get(captureId) ?? [];
+        list.push({ at: entry.at, status: entry.status, ...(typeof entry.summary === "string" && entry.summary ? { summary: entry.summary } : {}) });
+        byCapture.set(captureId, list);
+      }
+    }
+  } catch {
+    // The history only lacks the old readings.
+  }
+  return byCapture;
+}
+
+/** Every document given to OneAgent (not the personal notes), newest first: its readings, what they proposed
+ *  and what the user decided. The Inbox lists them under All documents. */
+function captureDocumentsCommand(argv: string[]): void {
+  const runtime = createCliRuntime(argv);
+  try {
+    const contextScope = activeResolvedContextScope(runtime, argv);
+    let captures = runtime.db.listCaptures({}).filter((capture) => !["note", "question"].includes(capture.contentType));
+    if (contextScope?.scope.mode === "strict") {
+      const allowed = new Set(contextScope.captureIds);
+      captures = contextScope.scope.sourceAccess === "none" ? [] : captures.filter((capture) => allowed.has(capture.id));
+    }
+    const ids = captures.map((capture) => capture.id);
+    const recorded = new Map<string, CaptureReadingRecord[]>();
+    for (const reading of runtime.db.listCaptureReadings(ids)) recorded.set(reading.captureId, [...(recorded.get(reading.captureId) ?? []), reading]);
+    const legacy = legacyCaptureReadings(runtime);
+    const workItems = new Map<string, Array<Record<string, unknown>>>();
+    for (const status of ["pending", "accepted", "rejected"] as InboxStatus[]) {
+      for (const item of runtime.db.listInboxFiltered({ status, proposalKinds: ["work_item"] })) {
+        const proposal = (item.payload as { proposal?: Record<string, unknown> })?.proposal ?? {};
+        const captureId = typeof proposal.captureId === "string" ? proposal.captureId : "";
+        if (!captureId) continue;
+        workItems.set(captureId, [...(workItems.get(captureId) ?? []), { id: item.id, status: item.status, kind: proposal.kind, label: proposal.label, existing: proposal.existing, createdAt: item.createdAt, updatedAt: item.updatedAt }]);
+      }
+    }
+    const documents = captures
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+      .map((capture) => {
+        const own = recorded.get(capture.id) ?? [];
+        // The log also keeps the readings recorded since: only the older ones are added.
+        const firstRecorded = own[0]?.requestedAt;
+        const old = (legacy.get(capture.id) ?? []).filter((entry) => !firstRecorded || entry.at < firstRecorded)
+          .map((entry) => ({ status: entry.status === "curated" ? "done" : "failed", requestedAt: entry.at, finishedAt: entry.at, ...(entry.summary ? { summary: entry.summary } : {}), legacy: true }));
+        const observations = runtime.db.listObservations({ captureId: capture.id });
+        const count = (status: string) => observations.filter((observation) => observation.validationStatus === status).length;
+        const packages = runtime.db.listCurationPackages({ captureId: capture.id });
+        const scoped = captureForStrictScope(capture, contextScope);
+        return {
+          ...scoped,
+          readings: [...old, ...own.map(({ whatsNew, ...reading }) => ({ ...reading, ...(whatsNew ? { hasWhatsNew: true } : {}) }))],
+          packageIds: packages.map((record) => record.id),
+          observations: { total: observations.length, proposed: count("proposed"), accepted: count("accepted"), rejected: count("rejected"),
+            times: observations.map((observation) => ({ at: observation.createdAt, status: observation.validationStatus })) },
+          workItems: (workItems.get(capture.id) ?? []).sort((left, right) => String(left.createdAt).localeCompare(String(right.createdAt)))
+        };
+      });
+    if (hasFlag(argv, "--json")) console.log(JSON.stringify({ documents }, null, 2));
+    else for (const document of documents) console.log(`${document.id}\t${document.title} · ${document.readings.length} reading(s) · ${document.observations.total} proposal(s)`);
+  } finally {
+    runtime.close();
+  }
+}
+
 function captureCurateCommand(argv: string[]): void {
   const captureId = positionalValues(argv)[1];
   if (!captureId) {
@@ -3418,6 +3606,7 @@ function captureCurateCommand(argv: string[]): void {
       curationSummary: summary ?? null
     });
     rewriteCaptureFile(runtime, capture);
+    recordCaptureReading(runtime, captureId, effectiveStatus, summary, optionValue(argv, "--app-version"));
     if (observationPackage) {
       runtime.db.updateCurationPackage(observationPackage.id, { summary: summary ?? observationPackage.summary });
     }
@@ -8719,7 +8908,9 @@ Commands:
   pnpm wm capture reingest (--all | --failed | --entity <kind:id>) [--force] [--json]
   pnpm wm capture reclassify --from <kind:id> --to <kind:id>
   pnpm wm capture review <capture-id> [--status reviewed|archived|superseded|captured] [--json]
-  pnpm wm capture curate <capture-id> [--status pending|curating|curated|failed] [--summary <text>] [--json]
+  pnpm wm capture curate <capture-id> [--status pending|curating|curated|failed] [--summary <text>] [--app-version <version>] [--json]
+  pnpm wm capture reread --stdin [--json]   ({captureIds, instruction?, appVersion?, sinceVersion?, whatsNew?, versions?: {captureId: {sinceVersion, whatsNew}}})
+  pnpm wm capture documents [--json]   (documents given to OneAgent, with their readings and what they proposed)
   pnpm wm capture show <capture-id> [--json]
   pnpm wm capture open <capture-id>
   pnpm wm capture list [--ids <comma-separated, max 100>] [--include-content] [--primary <kind:id> | --entity <kind:id>] [--content-type <type>] [--status <status>] [--ingestion-status <status>] [--curation-status <status>] [--json]

@@ -1,8 +1,11 @@
 const { createCareerPage } = require("./career-page.js");
 const { createProductPage } = require("./product-page.js");
+const { createNotesPage } = require("./notes-page.js");
 const { createGraphContainment } = require("./graph-containment.js");
 const { vpIcon } = require("./vitamin-icons.js");
 const PRODUCT_PAGE_ICONS = Object.fromEntries(["sparkles", "arrow-left", "check-circle", "warning-error", "user", "settings", "time", "external-link", "filter", "calendar", "mail", "message", "file", "lock"].map((name) => [name, vpIcon(name, 16)]));
+const CAREER_PAGE_ICONS = Object.fromEntries(["edit", "add", "star", "trophy", "message", "sparkles", "line-chart", "close", "search", "check-circle", "arrow-right", "arrow-left", "chevron-down", "rocket", "play", "bar-chart", "history", "file-copy", "warning-error", "time", "lock", "check", "list-check", "text", "eye-off", "layers-three", "focus", "database", "more", "question", "refresh"].map((name) => [name, vpIcon(name, 16)]));
+const NOTES_PAGE_ICONS = Object.fromEntries(["edit", "question", "sparkles", "expand", "information", "search", "chevron-down", "time", "check-circle", "mail", "calendar-date", "warning-error"].map((name) => [name, vpIcon(name, 16)]));
 const { createTableColumns } = require("./table-columns.js");
 const { createMemoryTable } = require("./memory-table.js");
 const { createMemoryExplorer } = require("./memory-explorer.js");
@@ -795,6 +798,52 @@ ${VITAMIN_PLAY_TOKENS}
       #inbox .ibx-srl { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 2px; }
       #inbox .ibx-srl b { font-weight: 600; }
       #inbox .ibx-row-wrap { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+      /* To decide / All documents. */
+      #inbox .ibx-modes { display: flex; gap: 2px; padding: 3px; border-radius: var(--vp-semantic-border-radius-full); background: var(--hover); }
+      #inbox .ibx-mode { flex: none; border: 0; border-radius: var(--vp-semantic-border-radius-full); padding: 6px 14px; background: none; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+      #inbox .ibx-mode[aria-pressed="true"] { background: var(--vp-semantic-color-container-brand); color: var(--vp-semantic-color-content-on-brand-neutral); }
+      #inbox .ibx-mode b { margin-inline-start: 6px; font-weight: 600; opacity: .75; }
+      #inbox .ibx-to-docs { margin: 14px 8px 0; color: var(--muted); font-size: 12.5px; }
+      #inbox .ibx-doc-tools { display: grid; gap: 8px; padding: 10px 0 4px; }
+      #inbox .ibx-doc-q { width: 100%; box-sizing: border-box; }
+      #inbox .ibx-doc-filters { display: flex; flex-wrap: wrap; gap: 4px; }
+      #inbox .ibx-doc-filters .ibx-tab { background: var(--hover); }
+      #inbox .ibx-doc-filters .ibx-tab[aria-pressed="true"] { background: var(--vp-semantic-color-container-brand); color: var(--vp-semantic-color-content-on-brand-neutral); box-shadow: none; }
+      #inbox .ibx-doc-filters .ibx-tab[aria-pressed="true"] b { color: inherit; opacity: .8; }
+      #inbox .ibx-doc-row2 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; font-size: 12.5px; color: var(--muted); }
+      #inbox .ibx-doc-before { display: inline-flex; align-items: center; gap: 6px; }
+      #inbox .ibx-doc-before select { font: inherit; font-size: 12.5px; }
+      #inbox .ibx-doc-selbar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px; border-radius: 10px; background: var(--accent-soft-bg); font-size: 12.5px; font-weight: 600; }
+      #inbox .ibx-doc-selbar .vp-button { margin-inline-start: auto; }
+      #inbox .ibx-doc-row { display: flex; align-items: flex-start; gap: 4px; }
+      #inbox .ibx-doc-row .ibx-it { flex: 1; min-width: 0; padding-inline-end: 10px; }
+      #inbox .ibx-doc-check { flex: none; width: 16px; height: 16px; margin: 13px 0 0 6px; accent-color: var(--blue); }
+      #inbox .ibx-doc-st { grid-column: 2; margin-top: 3px; font-size: 11.5px; font-weight: 600; }
+      #inbox .ibx-doc-st .ibx-quiet { font-weight: 400; }
+      #inbox .ibx-doc-review { color: var(--vp-semantic-color-status-info, var(--blue)); }
+      #inbox .ibx-doc-unread, #inbox .ibx-doc-reading { color: var(--vp-semantic-color-status-warning, #b35c00); }
+      #inbox .ibx-doc-failed { color: var(--vp-semantic-color-status-negative, #c92a2a); }
+      #inbox .ibx-doc-decided { color: var(--muted); font-weight: 500; }
+      #inbox .ibx-doc-banner { margin: 0; padding: 9px 12px; border-radius: 10px; background: var(--vp-semantic-color-background-alternative); font-size: 13px; }
+      #inbox .ibx-doc-banner-reading { background: var(--vp-semantic-color-status-warning-quiet); }
+      #inbox .ibx-doc-banner-failed { background: var(--vp-semantic-color-status-negative-quiet, #fde8e8); }
+      #inbox .ibx-ra { display: grid; gap: 8px; padding: 12px 14px; border: 1.5px solid var(--vp-semantic-color-border-brand); border-radius: 14px; }
+      #inbox .ibx-ra-h { display: grid; gap: 2px; }
+      #inbox .ibx-ra-h b { font-size: 15px; }
+      #inbox .ibx-ra textarea { width: 100%; box-sizing: border-box; font: inherit; }
+      #inbox .ibx-ra-docs { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-size: 13px; }
+      #inbox .ibx-ra .ibx-hint { margin: 0; }
+      #inbox .ibx-rds { gap: 6px; }
+      #inbox .ibx-rd-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 0; }
+      #inbox .ibx-rd { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 10px; padding: 6px 0; font-size: 12.5px; position: relative; }
+      #inbox .ibx-rd:not(:last-child)::before { content: ""; position: absolute; left: 6px; top: 18px; bottom: -6px; border-left: 2px solid var(--vp-semantic-color-border-quiet); }
+      #inbox .ibx-rd-dot { width: 10px; height: 10px; margin-top: 3px; border-radius: 50%; background: var(--vp-semantic-color-status-positive, #2f9e44); }
+      #inbox .ibx-rd-failed .ibx-rd-dot { background: var(--vp-semantic-color-status-negative, #c92a2a); }
+      #inbox .ibx-rd-requested .ibx-rd-dot, #inbox .ibx-rd-reading .ibx-rd-dot { background: var(--vp-semantic-color-status-warning, #b35c00); }
+      #inbox .ibx-rd-ask { margin: 4px 0 0; padding: 4px 10px; border-left: 3px solid var(--vp-semantic-color-border-brand); color: var(--text); font-style: italic; overflow-wrap: anywhere; }
+      #inbox .ibx-rd-res { color: var(--muted); margin-top: 2px; }
+      #inbox .ibx-doc-foot { display: flex; flex-wrap: wrap; gap: 8px 18px; padding-top: 10px; border-top: 1px solid var(--vp-semantic-color-border-quiet); }
+      #inbox .ibx-danger { color: var(--vp-semantic-color-status-negative, #c92a2a); }
       @container (max-width: 640px) { #inbox .ibx-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } #inbox .ibx-fact { border-right: 1px solid var(--vp-semantic-color-border-quiet) !important; border-bottom: 1px solid var(--vp-semantic-color-border-quiet) !important; } #inbox .ibx-ch { grid-template-columns: minmax(0, 1fr) auto; } #inbox .ibx-ch-k { grid-column: 1 / -1; } }
       /* The work items a document brings, first: the rest of what it learned feeds them. */
       #inbox .ibx-wi-sec { display: grid; gap: 8px; margin: 14px 0 6px; padding: 12px 14px; border: 1.5px solid var(--vp-semantic-color-border-brand); border-radius: 14px; }
@@ -891,12 +940,28 @@ ${VITAMIN_PLAY_TOKENS}
       #inbox .ibx-edit-grid input { width: 100%; box-sizing: border-box; }
       #inbox .ibx-select { justify-self: start; padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-full); background: var(--panel); color: var(--text); font: inherit; font-size: 12.5px; }
       #inbox .ibx-done-list { display: grid; gap: 6px; }
-      #inbox .ibx-done { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 8px 12px; border-radius: 10px; background: var(--hover); font-size: 12.5px; }
-      #inbox .ibx-done-t { min-width: 0; overflow-wrap: anywhere; }
+      #inbox .ibx-done { display: grid; gap: 8px; padding: 8px 12px; border-radius: 10px; background: var(--hover); font-size: 12.5px; }
+      #inbox .ibx-done-line { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+      #inbox .ibx-done-tools { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; margin-inline-start: auto; }
+      #inbox .ibx-done .ibx-fix { background: var(--panel); }
+      #inbox .ibx-hist { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+      #inbox .ibx-hist li { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+      #inbox .ibx-hist li > .ibx-quiet:first-child { min-width: 92px; }
+      #inbox .ibx-rel { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--vp-semantic-color-status-positive, #2f9e44) 10%, transparent); font-size: 12.5px; }
+      #inbox .ibx-rel.against { background: color-mix(in srgb, var(--vp-semantic-color-status-warning, #f08c00) 14%, transparent); }
+      #inbox .ibx-rel-t { min-width: 0; flex: 1 1 180px; overflow-wrap: anywhere; }
+      #inbox .ibx-rel > :last-child:not(.ibx-rel-t) { margin-inline-start: auto; }
+      #inbox .ibx-rel-acts { display: inline-flex; gap: 12px; }
+      #inbox .ibx-use { display: grid; gap: 10px; margin-top: 6px; }
+      #inbox .ibx-use-tip { margin: 0; font-size: 12.5px; }
+      #inbox .ibx-use-acts { background: var(--hover); }
+      #inbox .ibx-use-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px; }
+      #inbox .ibx-chip-b { padding: 3px 10px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-full); background: var(--panel); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+      #inbox .ibx-chip-b[aria-pressed="true"] { border-color: var(--blue); color: var(--blue); }
+      #inbox .ibx-done-t { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
       #inbox .ibx-push { margin-inline-start: auto; }
       #inbox .ibx-ok { color: var(--vp-semantic-color-status-positive, #2f9e44); font-weight: 700; }
       #inbox .ibx-no { color: var(--muted); font-weight: 700; }
-      #inbox .ibx-more { margin: 0; color: var(--muted); font-size: 12px; }
       #inbox .ibx-links { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
       #inbox .ibx-details summary { color: var(--muted); font-size: 12.5px; cursor: pointer; }
       #inbox .ibx-notes { padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--panel); font-size: 13.5px; line-height: 1.65; overflow-wrap: anywhere; }
@@ -945,7 +1010,7 @@ ${VITAMIN_PLAY_TOKENS}
       .inbox-review-body .help-doc { line-height: 1.65; overflow-wrap: anywhere; }
       .inbox-review-body .help-doc pre, .inbox-review-body .help-doc table { max-width: 100%; overflow: auto; }
       .inbox-review-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-s) var(--vp-semantic-spacing-xl); border-top: 1px solid var(--border); color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
-      .inbox-review-footer:has(#inboxCloseNotice:empty) { display: none; }
+      .inbox-review-footer:has(#inboxCloseNotice:empty) { display: none !important; }
       @media (max-width: 640px) {
         .inbox-review-dialog { width: calc(100vw - 16px); height: calc(100dvh - 16px); max-height: calc(100dvh - 16px); border-radius: var(--vp-semantic-border-radius-s); }
         .inbox-review-header, .inbox-review-footer { padding: var(--vp-semantic-spacing-s); }
@@ -954,54 +1019,28 @@ ${VITAMIN_PLAY_TOKENS}
         .inbox-section-head { flex-wrap: wrap; }
       }
       .inbox-history-empty { margin: 0 var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-xs); border: 1px dashed var(--border); border-radius: var(--vp-semantic-border-radius-main); color: var(--dim); font-size: var(--vp-typography-caption-font-size); }
-      .curation-package-card { cursor: pointer; }
-      .curation-package-card.history { background: var(--surface); }
-      .curation-package-card .package-progress { color: var(--text-soft); }
-      .observation-list { display: grid; gap: var(--vp-semantic-spacing-xs); }
-      .observation-review { display: grid; gap: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); }
-      .observation-review.proposed { border-color: var(--vp-semantic-color-status-warning); }
-      .observation-review.accepted { border-color: var(--vp-semantic-color-status-positive); }
-      .observation-review.rejected, .observation-review.superseded { opacity: 0.72; }
-      .observation-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--vp-semantic-spacing-xs); align-items: start; }
-      .observation-head input[type="checkbox"] { width: 15px; height: 15px; margin-top: var(--vp-semantic-spacing-2xs); accent-color: var(--blue); }
-      .observation-head strong { display: block; overflow-wrap: anywhere; font-size: var(--vp-typography-caption-font-size); }
-      .observation-head small { display: block; margin-top: var(--vp-semantic-spacing-3xs); color: var(--dim); font-size: var(--vp-typography-caption-font-size); line-height: 1.35; }
-      .observation-fields { display: grid; gap: var(--vp-semantic-spacing-xs); }
       .observation-quote { margin: 0; padding: var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-xs); border-inline-start: 3px solid var(--accent-soft-border); border-radius: 0 var(--vp-semantic-border-radius-main) var(--vp-semantic-border-radius-main) 0; background: var(--overlay); color: var(--text-soft); font-size: var(--vp-typography-caption-font-size); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
       .observation-citation { color: var(--dim); font-size: var(--vp-typography-caption-font-size); overflow-wrap: anywhere; }
       .observation-relation { display: grid; gap: var(--vp-semantic-spacing-2xs); padding: var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--overlay); }
       .observation-relation span { color: var(--muted); font-size: var(--vp-typography-caption-font-size); line-height: 1.4; }
-      .observation-relation .relation-unavailable { color: var(--yellow); }
-      .observation-metadata { display: grid; gap: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-xs); border: 1px solid var(--accent-soft-border); border-radius: var(--vp-semantic-border-radius-main); background: var(--accent-soft-bg); }
-      .observation-metadata > strong { color: var(--text); font-size: var(--vp-typography-caption-font-size); }
-      .metadata-readonly-note { color: var(--muted); font-size: var(--vp-typography-caption-font-size); line-height: 1.45; }
-      .metadata-proposal-list { display: grid; gap: var(--vp-semantic-spacing-xs); }
-      .metadata-proposal { display: grid; gap: var(--vp-semantic-spacing-2xs); padding: var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); }
-      .metadata-proposal strong { margin: 0; color: var(--text); font-size: var(--vp-typography-caption-font-size); }
-      .metadata-proposal span { color: var(--muted); font-size: var(--vp-typography-caption-font-size); line-height: 1.4; overflow-wrap: anywhere; }
       .metadata-json { margin: var(--vp-semantic-spacing-2xs) 0 0; padding: var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--overlay); color: var(--text-soft); font-family: var(--vscode-editor-font-family); font-size: var(--vp-typography-caption-font-size); line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
-      .curation-batch, .wiki-decision { display: grid; gap: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); }
-      .curation-batch > strong, .wiki-decision > strong { font-size: var(--vp-typography-caption-font-size); }
-      .wiki-evidence-list { display: grid; gap: var(--vp-semantic-spacing-2xs); max-height: 150px; overflow-y: auto; }
-      .wiki-evidence-list label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--vp-semantic-spacing-xs); color: var(--muted); font-size: var(--vp-typography-caption-font-size); line-height: 1.35; text-transform: none; }
-      .wiki-evidence-list input { width: 14px; height: 14px; min-height: 0; margin-top: var(--vp-semantic-spacing-4xs); accent-color: var(--blue); }
       .list-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--vp-semantic-spacing-s); }
-      .source-card, .settings-card { padding: var(--vp-semantic-spacing-s); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); }
+      .settings-card { padding: var(--vp-semantic-spacing-s); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); }
       .my-products { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: var(--vp-semantic-spacing-xs); }
       .my-product { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-      .source-card strong, .settings-card strong { display: block; margin-bottom: var(--vp-semantic-spacing-2xs); font-size: var(--vp-typography-body-s-font-size); }
-      .source-card span, .settings-card span { display: block; color: var(--muted); font-size: var(--vp-typography-caption-font-size); line-height: 1.5; overflow-wrap: anywhere; }
+      .settings-card strong { display: block; margin-bottom: var(--vp-semantic-spacing-2xs); font-size: var(--vp-typography-body-s-font-size); }
+      .settings-card span { display: block; color: var(--muted); font-size: var(--vp-typography-caption-font-size); line-height: 1.5; overflow-wrap: anywhere; }
       .settings-card span.backup-failed { color: var(--vp-semantic-color-status-negative, #c4122f); }
-      .source-card .failure-detail { margin-top: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-xs); border: 1px solid var(--vp-semantic-color-status-negative); border-radius: var(--vp-semantic-border-radius-main); background: var(--vp-semantic-color-status-negative-quiet); color: var(--red); }
-      .notes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: var(--vp-semantic-spacing-s); }
+      .indexed-files-card { grid-column: 1 / -1; }
+      .indexed-files-card summary { margin-top: var(--vp-semantic-spacing-xs); color: var(--blue); cursor: pointer; font-size: var(--vp-typography-caption-font-size); }
+      .indexed-files { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; max-height: 420px; overflow: auto; }
+      .indexed-files li { display: grid; gap: 1px; padding: 6px 0; border-top: 1px solid var(--border); font-size: var(--vp-typography-caption-font-size); }
+      .indexed-files li span { display: inline; }
+      .indexed-files code { color: var(--muted); overflow-wrap: anywhere; font-size: 11px; }
       .note-card { display: grid; gap: var(--vp-semantic-spacing-xs); min-width: 0; padding: var(--vp-semantic-spacing-s); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); color: var(--text); text-align: start; }
       .note-card:hover, .note-card.selected { border-color: var(--border-strong); background: var(--hover); }
       .note-card strong { overflow: hidden; font-size: var(--vp-typography-body-s-font-size); text-overflow: ellipsis; white-space: nowrap; }
       .note-card p { display: -webkit-box; min-height: 34px; margin: 0; overflow: hidden; color: var(--text-soft); font-size: var(--vp-typography-caption-font-size); line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-      .note-card-meta { display: flex; flex-wrap: wrap; gap: var(--vp-semantic-spacing-2xs); }
-      .note-toolbar { display: grid; grid-template-columns: minmax(180px, 1fr) repeat(3, minmax(120px, auto)); gap: var(--vp-semantic-spacing-xs); margin-bottom: var(--vp-semantic-spacing-s); }
-      .note-toolbar :is(.vp-select-container, .vp-input-container) { width: 100%; }
-      .note-empty { padding: var(--vp-semantic-spacing-m); border: 1px dashed var(--border); border-radius: var(--vp-semantic-border-radius-main); color: var(--muted); font-size: var(--vp-typography-caption-font-size); text-align: center; }
       .note-body { min-height: 220px !important; }
       .side-card { border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--panel); overflow: hidden; }
       .side-head { display: flex; justify-content: space-between; align-items: center; min-height: 40px; padding: 0 var(--vp-semantic-spacing-s); border-bottom: 1px solid var(--border); }
@@ -1012,7 +1051,7 @@ ${VITAMIN_PLAY_TOKENS}
       .detail-window .side-body { padding: var(--vp-semantic-spacing-m) 0 0; }
       .detail-window [data-detail-pane] > .side-head h2 { display: none; }
       .detail-window .metrics { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
-      .inbox-review-footer:has(#detailWindowNotice:empty) { display: none; }
+      .inbox-review-footer:has(#detailWindowNotice:empty) { display: none !important; }
       #tasks .task { min-width: 0; overflow-wrap: anywhere; }
       #tasks .task > span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
       #tasks .task strong { overflow-wrap: anywhere; }
@@ -1032,76 +1071,103 @@ ${VITAMIN_PLAY_TOKENS}
       .feed-item { padding: var(--vp-semantic-spacing-s); border-bottom: 1px solid var(--border); }
       .feed-item strong { display: block; margin-bottom: var(--vp-semantic-spacing-2xs); font-size: var(--vp-typography-caption-font-size); }
       .feed-item span { color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
+      .tasks-head-actions { display: grid; justify-items: end; gap: 6px; max-width: 420px; }
+      .tasks-head-actions .summary { margin: 0; text-align: end; }
+      .task-ask-copy { width: 100%; box-sizing: border-box; font: inherit; font-size: 12px; }
+      .task-work-item { display: grid; gap: 4px; margin: 10px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); font-size: 12.5px; }
+      .task-work-item > span { color: var(--muted); line-height: 1.45; }
+      .task-work-item .detail-actions { margin-top: 4px; }
+      .bv-step { color: var(--muted); }
+      .ac-wrap { display: grid; gap: 14px; max-width: 860px; container-type: inline-size; }
+      .ac-now { margin: 0; padding: 10px 14px; border-radius: var(--vp-semantic-border-radius-main); background: var(--hover); font-size: 13.5px; line-height: 1.5; }
+      .ac-now.on { background: var(--accent-soft-bg); color: var(--text); }
+      .ac-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+      .ac-choice { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--panel); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+      .ac-choice b { font-size: 13.5px; }
+      .ac-choice span { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+      .ac-choice[aria-pressed="true"] { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
+      .ac-choice[aria-pressed="true"] b { color: var(--blue); }
+      .ac-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; justify-self: start; padding: 3px; border-radius: 12px; background: var(--hover); }
+      .ac-seg button { display: grid; gap: 2px; max-width: 300px; padding: 7px 12px; border: 0; border-radius: 9px; background: none; color: var(--text); font: inherit; font-size: 12.5px; text-align: start; cursor: pointer; }
+      .ac-seg small { color: var(--muted); font-size: 11.5px; line-height: 1.4; }
+      .ac-seg button[aria-pressed="true"] { background: var(--panel); color: var(--blue); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+      .ac-pick { display: grid; gap: 8px; }
+      .ac-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px; }
+      .ac-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 10px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-full); background: var(--panel); font-size: 12.5px; }
+      .ac-chip.out { color: var(--muted); text-decoration: line-through; }
+      .ac-x { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+      .ac-x:hover { background: var(--hover); color: var(--text); }
+      .ac-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .ac-input, .ac-select, .ac-date, .ac-number { min-height: 32px; box-sizing: border-box; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; font-size: 12.5px; }
+      .ac-input { flex: 1 1 240px; min-width: 0; }
+      .ac-number { width: 110px; }
+      .ac-link { padding: 0; border: 0; background: none; color: var(--blue); font: inherit; font-size: 12.5px; cursor: pointer; }
+      .ac-link:hover { text-decoration: underline; }
+      .ac-quiet { color: var(--muted); font-size: 12.5px; }
+      p.ac-quiet, .ac-note { margin: 0; font-size: 12.5px; }
+      .ac-advanced { border-top: 1px solid var(--border); padding-top: 10px; }
+      .ac-advanced summary { color: var(--muted); font-size: 12.5px; cursor: pointer; }
+      .ac-advanced-body { display: grid; gap: 12px; padding-top: 12px; }
+      .ac-field { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 4px 14px; align-items: start; font-size: 12.5px; }
+      .ac-l { padding-top: 7px; color: var(--muted); }
+      .ac-c { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+      .ac-dates, .ac-budget { display: inline-flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+      .ac-checks { display: grid; gap: 6px; }
+      .ac-check { display: flex; gap: 8px; align-items: baseline; }
+      .ac-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+      .ac-foot { border-top: 1px solid var(--border); padding-top: 10px; }
+      @container (max-width: 560px) { .ac-field { grid-template-columns: minmax(0, 1fr); } .ac-l { padding-top: 0; } }
       .settings-section { margin-top: var(--vp-semantic-spacing-s); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--panel); overflow: hidden; }
-      .today-outcomes { display: grid; gap: var(--vp-semantic-spacing-s); margin-top: var(--vp-semantic-spacing-s); }
-      .today-outcome-head { display: flex; align-items: center; justify-content: space-between; gap: var(--vp-semantic-spacing-s); }
-      .today-outcome-head h2 { margin: 0; font-size: var(--vp-typography-body-s-font-size); }
-      .today-outcome-head p { margin: var(--vp-semantic-spacing-2xs) 0 0; color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
-      .today-outcome-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--vp-semantic-spacing-xs); }
-      .today-outcome-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: var(--vp-semantic-spacing-xs); }
-      .today-outcome-metrics .metric { min-height: 58px; }
-      .today-mission-list, .today-standalone-list { display: grid; gap: var(--vp-semantic-spacing-s); }
-      .today-mission { border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--panel); overflow: hidden; }
-      .today-mission-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--vp-semantic-spacing-s); align-items: center; padding: var(--vp-semantic-spacing-s) var(--vp-semantic-spacing-s); border-bottom: 1px solid var(--border); }
-      .today-mission-title { display: flex; align-items: center; gap: var(--vp-semantic-spacing-xs); min-width: 0; }
-      .today-mission-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--vp-typography-body-s-font-size); }
-      .today-mission-title span, .today-mission-copy { color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
-      .today-mission-copy { margin: var(--vp-semantic-spacing-2xs) 0 0; line-height: 1.45; }
-      .today-progress-ring { display: grid; place-items: center; min-width: 58px; min-height: 42px; padding: var(--vp-semantic-spacing-2xs) var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); }
-      .today-progress-ring strong { font-size: var(--vp-typography-body-m-font-size); }
-      .today-progress-ring span { color: var(--dim); font-size: var(--vp-typography-caption-font-size); text-transform: uppercase; }
-      .today-okr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-xs); }
-      .today-okr { display: grid; gap: var(--vp-semantic-spacing-xs); align-content: start; min-width: 0; padding: var(--vp-semantic-spacing-s); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); }
-      .today-okr.at-risk { border-color: var(--vp-semantic-color-status-warning); }
-      .today-okr-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--vp-semantic-spacing-xs); }
-      .today-okr-title { min-width: 0; }
-      .today-okr-title strong { display: block; margin-bottom: var(--vp-semantic-spacing-2xs); font-size: var(--vp-typography-body-s-font-size); line-height: 1.35; }
-      .today-okr-title span { display: block; color: var(--muted); font-size: var(--vp-typography-caption-font-size); line-height: 1.4; }
-      .today-status { display: inline-flex; align-items: center; padding: var(--vp-semantic-spacing-3xs) var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-full); color: var(--muted); font-size: var(--vp-typography-caption-font-size); white-space: nowrap; }
-      .today-status.risk, .today-trend.worsening { color: var(--yellow); border-color: var(--vp-semantic-color-status-warning); background: var(--vp-semantic-color-status-warning-quiet); }
-      .today-status.good, .today-trend.improving { color: var(--green); border-color: var(--vp-semantic-color-status-positive); background: var(--vp-semantic-color-status-positive-quiet); }
-      .today-progress { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--vp-semantic-spacing-xs); align-items: center; }
-      .today-progress .bar { height: 6px; }
-      .today-progress .bar span { background: var(--accent); }
-      .today-progress b { color: var(--text-soft); font-size: var(--vp-typography-caption-font-size); }
-      .today-kr-list { display: grid; gap: var(--vp-semantic-spacing-xs); }
-      .today-kr { display: grid; gap: var(--vp-semantic-spacing-2xs); padding: var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--overlay); }
-      .today-kr-head, .today-kr-values { display: flex; justify-content: space-between; gap: var(--vp-semantic-spacing-xs); align-items: baseline; }
-      .today-kr-head strong { font-size: var(--vp-typography-caption-font-size); line-height: 1.35; }
-      .today-kr-head span, .today-kr-values { color: var(--dim); font-size: var(--vp-typography-caption-font-size); }
-      .today-kr .bar { height: 4px; }
-      .today-kr .bar span { background: var(--green); }
-      .today-alignment { display: grid; gap: var(--vp-semantic-spacing-xs); }
-      .today-alignment-row { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: var(--vp-semantic-spacing-xs); align-items: start; }
-      .today-alignment-row > span { color: var(--dim); font-size: var(--vp-typography-caption-font-size); text-transform: uppercase; }
-      .today-alignment-items { display: flex; flex-wrap: wrap; gap: var(--vp-semantic-spacing-2xs); }
-      .today-alignment-chip { display: inline-flex; align-items: center; gap: var(--vp-semantic-spacing-2xs); max-width: 100%; padding: var(--vp-semantic-spacing-3xs) var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-full); background: var(--panel); color: var(--text-soft); font-size: var(--vp-typography-caption-font-size); }
-      button.today-alignment-chip:hover { border-color: var(--border-strong); color: var(--text); }
-      .today-card-actions { display: flex; flex-wrap: wrap; gap: var(--vp-semantic-spacing-2xs); margin-top: auto; }
-      .today-kpi-section, .today-alert-section { padding: var(--vp-semantic-spacing-s); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--panel); }
-      .today-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(245px, 1fr)); gap: var(--vp-semantic-spacing-xs); margin-top: var(--vp-semantic-spacing-xs); }
-      .today-kpi { display: grid; grid-template-columns: minmax(0, 1fr) 138px; gap: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-s); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); }
-      .today-kpi-main { min-width: 0; }
-      .today-kpi-main strong { display: block; margin-bottom: var(--vp-semantic-spacing-2xs); font-size: var(--vp-typography-caption-font-size); }
-      .today-kpi-value { display: flex; gap: var(--vp-semantic-spacing-xs); align-items: baseline; }
-      .today-kpi-value b { font-size: var(--vp-typography-subtitle-l-font-size); }
-      .today-kpi-value span, .today-kpi-meta { color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
-      .today-kpi-meta { margin-top: var(--vp-semantic-spacing-2xs); line-height: 1.4; }
-      .today-kpi-viz { display: grid; justify-items: end; align-content: space-between; gap: var(--vp-semantic-spacing-2xs); min-width: 0; }
-      .today-sparkline { width: 132px; height: 42px; overflow: visible; }
-      .today-sparkline path { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
-      .today-sparkline circle { fill: var(--accent); }
-      .today-trend { display: inline-flex; align-items: center; padding: var(--vp-semantic-spacing-3xs) var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-full); color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
-      .today-alerts { display: grid; gap: var(--vp-semantic-spacing-xs); margin-top: var(--vp-semantic-spacing-xs); }
-      .today-alert { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--vp-semantic-spacing-xs); align-items: center; padding: var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); }
-      .today-alert i { width: 7px; height: 7px; border-radius: var(--vp-semantic-border-radius-full); background: var(--yellow); }
-      .today-alert.critical i { background: var(--red); }
-      .today-alert.info i { background: var(--accent); }
-      .today-alert strong { display: block; margin-bottom: var(--vp-semantic-spacing-3xs); font-size: var(--vp-typography-caption-font-size); }
-      .today-alert span { color: var(--muted); font-size: var(--vp-typography-caption-font-size); line-height: 1.4; }
-      .today-empty-outcomes { padding: var(--vp-semantic-spacing-m); border: 1px dashed var(--border); border-radius: var(--vp-semantic-border-radius-main); color: var(--muted); font-size: var(--vp-typography-caption-font-size); text-align: center; }
       .diagnostic-list { border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); overflow: hidden; }
       .task-detail { display: grid; gap: var(--vp-semantic-spacing-s); align-content: start; grid-auto-rows: max-content; }
+      /* The task card: written in place, properties as one-click choices (Linear-like). */
+      .detail-window .side-task > .side-head { display: none; }
+      .td { gap: var(--vp-semantic-spacing-xs); container-type: inline-size; }
+      .td textarea.td-title, .td textarea.td-desc, .td textarea.td-notes { display: block; width: 100%; box-sizing: border-box; resize: none; overflow: hidden; border: 1px solid transparent; border-radius: var(--vp-semantic-border-radius-s); background: transparent; color: var(--text); font: inherit; padding: 4px 8px; margin-inline-start: -8px; width: calc(100% + 16px); }
+      .td textarea.td-title { font-size: var(--vp-typography-title-s-font-size, 22px); line-height: 1.3; font-weight: 700; min-height: 0; }
+      .td textarea.td-desc { font-size: 14px; line-height: 1.5; color: var(--text); min-height: 44px; }
+      .td textarea.td-notes { font-size: 13px; line-height: 1.5; min-height: 44px; border-color: var(--border); margin-inline-start: 0; width: 100%; padding: 8px 10px; }
+      .td textarea:hover { border-color: var(--border); }
+      .td textarea:focus { outline: none; border-color: var(--vp-semantic-color-border-brand); background: var(--panel); }
+      .td textarea::placeholder { color: var(--dim); font-weight: 400; }
+      .td-props { display: grid; gap: 2px; margin: 6px 0 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-m, 12px); }
+      .td-prop { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 36px; }
+      .td-prop-for { align-items: start; padding-top: 6px; }
+      .td-l { color: var(--muted); font-size: 13px; }
+      .td-seg { display: flex; flex-wrap: wrap; gap: 4px; }
+      .td-opt { border: 1px solid var(--border); background: transparent; color: var(--muted); border-radius: 999px; padding: 4px 11px; font-size: 12.5px; line-height: 1.3; cursor: pointer; }
+      .td-opt:hover { border-color: var(--border-strong); color: var(--text); }
+      .td-opt[aria-checked="true"] { border-color: transparent; background: var(--vp-semantic-color-container-brand, #3643ba); color: var(--vp-semantic-color-content-on-brand-neutral, #fff); font-weight: 600; }
+      .td-opt-critical[aria-checked="true"] { background: var(--vp-semantic-color-status-negative, #e03131); }
+      .td-opt-high[aria-checked="true"] { background: var(--vp-semantic-color-status-warning, #f08c00); color: #1a1a1a; }
+      .td-opt-blocked[aria-checked="true"] { background: var(--vp-semantic-color-status-warning, #f08c00); color: #1a1a1a; }
+      .td-opt-done[aria-checked="true"] { background: var(--vp-semantic-color-status-positive, #2f9e44); }
+      .td-opt:focus-visible { outline: 2px solid var(--vp-semantic-color-border-brand); outline-offset: 1px; }
+      .td-due { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .td input.td-date { border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-s); background: transparent; color: var(--text); font: inherit; font-size: 13px; padding: 4px 8px; }
+      .td-clear { border: 0; background: none; color: var(--muted); font-size: 12.5px; cursor: pointer; text-decoration: underline; padding: 0; }
+      .td-for { display: grid; gap: 6px; min-width: 0; }
+      .td-links { display: flex; flex-wrap: wrap; gap: 6px; }
+      .td-link { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; padding: 3px 4px 3px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 12.5px; }
+      .td-link small { color: var(--dim); }
+      .td-link .bv-ent { color: var(--text); font-size: 12.5px; }
+      .td-link .chip-x { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 14px; line-height: 1; padding: 0 6px; border-radius: 999px; }
+      .td-link .chip-x:hover { background: var(--track); color: var(--text); }
+      .td-none { color: var(--dim); font-size: 13px; }
+      .td-add > summary { cursor: pointer; color: var(--vp-semantic-color-content-brand, var(--accent)); font-size: 12.5px; list-style: none; width: max-content; }
+      .td-add > summary::-webkit-details-marker { display: none; }
+      .td-add[open] { display: grid; gap: var(--vp-semantic-spacing-xs); padding: 10px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-s); }
+      .td-notes-l { color: var(--muted); font-size: 13px; margin-top: 6px; }
+      .td .task-work-item { margin: 6px 0 0; }
+      .td-meta { margin: 4px 0 0; color: var(--dim); font-size: 12px; }
+      .td-meta:empty { display: none; }
+      .td-foot { display: flex; align-items: center; gap: var(--vp-semantic-spacing-m); flex-wrap: wrap; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--border); }
+      .td-foot > .vp-button { margin-inline-start: auto; }
+      .td-quiet { color: var(--muted) !important; }
+      @container (max-width: 460px) {
+        .td-prop { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 4px 0; }
+        .td-foot > .vp-button { width: 100%; justify-content: center; order: -1; }
+      }
       .field { display: grid; gap: var(--vp-semantic-spacing-2xs); }
       .field label { color: var(--dim); font-size: var(--vp-typography-caption-font-size); text-transform: uppercase; }
       .action-group { display: grid; gap: var(--vp-semantic-spacing-2xs); margin-top: var(--vp-semantic-spacing-s); }
@@ -1472,6 +1538,19 @@ ${VITAMIN_PLAY_TOKENS}
       .tax-banner b { color: var(--text); }
       .tax-sec-head { display: flex; align-items: center; justify-content: space-between; gap: var(--vp-semantic-spacing-xs); margin: var(--vp-semantic-spacing-s) 0 var(--vp-semantic-spacing-2xs); }
       .tax-sec-head label { color: var(--dim); font-size: var(--vp-typography-caption-font-size); text-transform: uppercase; letter-spacing: .06em; }
+      .tax-intro { margin: 0 0 var(--vp-semantic-spacing-xs); color: var(--muted); font-size: 12.5px; line-height: 1.5; max-width: 760px; }
+      .tax-group { margin-top: var(--vp-semantic-spacing-s); }
+      .tax-group .tax-sec-head { align-items: flex-end; border-bottom: 1px solid var(--border); padding-bottom: 6px; margin: 0 0 4px; }
+      .tax-group h3 { margin: 0; font-size: 13.5px; }
+      .tax-group .tax-sec-head p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+      .tax-count { color: var(--muted); font-weight: 400; font-size: 12px; }
+      .tax-usage.none { color: var(--dim); font-family: inherit; }
+      #taxonomyBody { container-type: inline-size; }
+      @container (max-width: 560px) {
+        #taxonomyBody .tax-row { flex-wrap: wrap; row-gap: 4px; }
+        #taxonomyBody .tax-main { flex: 1 1 calc(100% - 24px); }
+        #taxonomyBody .tax-row > .tax-usage { margin-inline-start: 18px; margin-inline-end: auto; }
+      }
       .tax-row { display: flex; align-items: center; gap: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-2xs) var(--vp-semantic-spacing-xs); border-radius: var(--vp-semantic-border-radius-main); }
       .tax-row:hover { background: var(--surface); }
       .tax-dot { width: 10px; height: 10px; border-radius: var(--vp-semantic-border-radius-full); flex: none; background: var(--dim); }
@@ -1479,7 +1558,7 @@ ${VITAMIN_PLAY_TOKENS}
       .tax-title { display: flex; align-items: baseline; gap: var(--vp-semantic-spacing-xs); }
       .tax-title b { font-size: var(--vp-typography-caption-font-size); }
       .tax-title code { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); font-size: var(--vp-typography-caption-font-size); color: var(--dim); }
-      .tax-desc { margin: var(--vp-semantic-spacing-4xs) 0 0; color: var(--muted); font-size: var(--vp-typography-caption-font-size); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .tax-desc { margin: var(--vp-semantic-spacing-4xs) 0 0; color: var(--muted); font-size: var(--vp-typography-caption-font-size); line-height: 1.45; }
       .tax-usage { flex: none; font-family: var(--vscode-editor-font-family, ui-monospace, monospace); font-size: var(--vp-typography-caption-font-size); color: var(--muted); font-variant-numeric: tabular-nums; }
       .tax-badge { flex: none; font-size: var(--vp-typography-caption-font-size); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: var(--vp-semantic-spacing-3xs) var(--vp-semantic-spacing-xs); border-radius: var(--vp-semantic-border-radius-full); border: 1px solid var(--border); color: var(--muted); background: var(--surface); }
       .tax-badge.custom { border-color: var(--accent-soft-border); background: var(--accent-soft-bg); color: var(--blue); }
@@ -1638,9 +1717,6 @@ ${VITAMIN_PLAY_TOKENS}
         .proposal-actions {
           justify-content: flex-start;
         }
-        .note-toolbar {
-          grid-template-columns: 1fr;
-        }
         .help-shell { grid-template-columns: minmax(210px, 270px) minmax(0, 1fr); }
       }
       @media (max-width: 680px) {
@@ -1661,22 +1737,9 @@ ${VITAMIN_PLAY_TOKENS}
         .title-row {
           flex-direction: column;
         }
-        .metrics,
-        .today-outcome-metrics {
+        .metrics {
           grid-template-columns: 1fr;
         }
-        .today-outcome-head,
-        .today-mission-head {
-          grid-template-columns: 1fr;
-          align-items: stretch;
-        }
-        .today-outcome-head { flex-direction: column; }
-        .today-outcome-actions { justify-content: flex-start; }
-        .today-okr-grid { grid-template-columns: 1fr; padding: var(--vp-semantic-spacing-xs); }
-        .today-kpi { grid-template-columns: 1fr; }
-        .today-kpi-viz { justify-items: start; }
-        .today-alert { grid-template-columns: auto minmax(0, 1fr); }
-        .today-alert .action { grid-column: 2; justify-self: start; }
         .help-panel { overflow: auto; }
         .help-shell { display: block; height: auto; }
         .help-sidebar { border-inline-end: 0; border-bottom: 1px solid var(--border); }
@@ -1689,6 +1752,7 @@ ${VITAMIN_PLAY_TOKENS}
       ${require("node:fs").readFileSync(require("node:path").join(__dirname,"career-page.css"),"utf8")}
       ${require("node:fs").readFileSync(require("node:path").join(__dirname,"board-view.css"),"utf8")}
       ${require("node:fs").readFileSync(require("node:path").join(__dirname,"product-page.css"),"utf8")}
+      ${require("node:fs").readFileSync(require("node:path").join(__dirname,"notes-page.css"),"utf8")}
       ${assets.vitaminPlayCss ? "}" : ""}
     </style>
   </head>
@@ -1705,7 +1769,6 @@ ${VITAMIN_PLAY_TOKENS}
           <button data-view="tasks" title="Tasks">✓</button>
           <button data-view="notes" title="Notes">✎</button>
           <button data-view="inbox" title="Inbox">↧</button>
-          <button data-view="sources" title="Sources">◇</button>
           <button data-view="help" title="Help and guides" aria-label="Help and guides">?</button>
           <button data-view="settings" title="Settings">⚙</button>
         </nav>
@@ -1747,7 +1810,7 @@ ${VITAMIN_PLAY_TOKENS}
             <select class="control" id="graphLayoutMode" title="Graph layout algorithm"><option value="force">Layout: force</option><option value="hierarchy">Layout: hierarchy</option><option value="circle">Layout: circle</option><option value="grid">Layout: grid</option></select>
             <select class="control" id="graphGroupMode" title="Group visible nodes without changing the memory graph"><option value="none">Group: none</option><option value="auto">Group: auto</option><option value="by_type">Group: type</option></select>
           </div>
-          <div class="toolbar"><div class="graph-search"><input class="control" id="filter" placeholder="Find or filter nodes" autocomplete="off"><div class="graph-search-results" id="graphSearchResults" hidden></div></div><div class="hidden-mode" id="graphHiddenModeToggle" title="What to do with nodes hidden by filters: remove them or keep them as faded ghosts"><span>Hidden</span><button type="button" data-hidden-mode="hide" class="active">Hide</button><button type="button" data-hidden-mode="fade">Fade</button></div><div class="operation" id="operationStatus"></div><button class="control" id="curationQueueBadge" style="display:none" title="Captures awaiting agent curation — click to curate them all now"></button></div>
+          <div class="toolbar"><div class="graph-search"><input class="control" id="filter" placeholder="Find or filter nodes" autocomplete="off"><div class="graph-search-results" id="graphSearchResults" hidden></div></div><div class="hidden-mode" id="graphHiddenModeToggle" title="What to do with nodes hidden by filters: remove them or keep them as faded ghosts"><span>Hidden</span><button type="button" data-hidden-mode="hide" class="active">Hide</button><button type="button" data-hidden-mode="fade">Fade</button></div><div class="operation" id="operationStatus"></div><button class="control" id="curationQueueBadge" style="display:none" title="Documents the agent has not read yet: see them in Inbox → All documents"></button></div>
         </header>
         <div class="content">
           <section class="stage">
@@ -1774,7 +1837,6 @@ ${VITAMIN_PLAY_TOKENS}
             <section class="panel list-panel" data-panel="tasks"><div id="tasks"></div></section>
             <section class="panel list-panel" data-panel="notes"><div id="notes"></div></section>
             <section class="panel list-panel" data-panel="inbox"><div id="inbox"></div></section>
-            <section class="panel list-panel" data-panel="sources"><div id="sources"></div></section>
             <section class="panel list-panel help-panel" data-panel="help"><div id="help"></div></section>
             <section class="panel list-panel" data-panel="settings"><div id="settings"></div><section class="settings-workflows" id="workflowSettingsWrap" hidden><div id="workflowSettings"></div></section></section>
             <section class="panel list-panel" data-panel="workspace"><div id="workspace"></div></section>
@@ -1895,19 +1957,14 @@ ${VITAMIN_PLAY_TOKENS}
       let documentationReleaseNotesAcknowledged = false;
       let documentationWorkspaceAcknowledged = false;
       let pendingNoteDetailId = undefined;
-      let noteDraftEntityRef = undefined;
-      let noteSearch = "";
+      let noteDraftSeed = undefined;
       const pendingSavedManualNotes = new Map();
-      let noteTypeFilter = "all";
-      let noteStatusFilter = "active";
-      let noteEntityFilter = "all";
       const noteDetailCache = {};
       const manualNoteDetailFailures = {};
       const pendingManualNoteDetailIds = new Set();
       let inboxHistoryExpanded = false;
       let selectedInboxId = undefined;
       const inboxQuickBusy = new Map();
-      let selectedCurationPackageId = undefined;
       // The Inbox page: the tab, the picked item, and what is being corrected.
       const IBX_KINDS = {
         decision: ["Decision", "#3643ba"], insight: ["Insight", "#f08c00"], feature_request: ["Request", "#7a5af8"],
@@ -1916,6 +1973,15 @@ ${VITAMIN_PLAY_TOKENS}
       };
       const IBX_DOC_KINDS = { meeting: "Meeting notes", note: "Note", document: "Document", user_interview: "User interview", one_to_one: "One-to-one", feedback: "Feedback" };
       let inboxTab = "all";
+      // All documents: every document given to OneAgent, its readings, and Read again (one or several).
+      let inboxMode = (() => { try { return localStorage.getItem("oneagent.inboxMode") === "documents" ? "documents" : "decide"; } catch { return "decide"; } })();
+      let inboxDocQuery = "";
+      let inboxDocFilter = "all";
+      let inboxDocBefore = "";
+      let inboxDocSelecting = false;
+      const inboxDocSelected = new Set();
+      let inboxReadAgain = undefined;
+      const inboxReadAgainSent = new Map();
       let inboxPick = undefined;
       let inboxPickExplicit = false;
       let inboxNotesFor = undefined;
@@ -1932,6 +1998,9 @@ ${VITAMIN_PLAY_TOKENS}
       const inboxLinkEdits = {};
       const inboxHelpDraft = {};
       const inboxAsks = {};
+      // A decided piece of information shows its history or a correction form; a document asks the agent for a page or a graph change.
+      const inboxDoneOpen = {};
+      let inboxUse = undefined;
       const inboxObsBusy = new Map();
       const inboxDetailRequested = new Set();
       // Collect what's new: the panel's choices while it is open, and the requests sent to the chat.
@@ -1950,7 +2019,6 @@ ${VITAMIN_PLAY_TOKENS}
       const IBX_WORK_KINDS = ["problem", "feature", "feature_request", "bug", "commitment", "dependency"];
       const IBX_COLLECT_STALE_MS = 6 * 3600e3;
 
-      let selectedObservationReviewIds = new Set();
       let pendingInboxDetailId = undefined;
       const inboxDetailCache = {};
       const curationPackageDetailCache = {};
@@ -2164,6 +2232,7 @@ ${VITAMIN_PLAY_TOKENS}
 
       window.addEventListener("message", (event) => {
         if (typeof careerPage !== "undefined" && careerPage.receive(event.data)) return;
+        if (typeof notesPage !== "undefined") notesPage.receive(event.data);
         if (typeof productPage !== "undefined" && productPage.receive(event.data)) return;
         if (typeof workflowsPage !== "undefined" && workflowsPage.receive(event.data)) return;
         if (typeof todayPage !== "undefined" && todayPage.receive(event.data)) return;
@@ -2204,7 +2273,6 @@ ${VITAMIN_PLAY_TOKENS}
           if (!detailWindows.isOpen("tasks") && !findTask(selectedTaskId)) selectedTaskId = undefined;
           if (!detailWindows.isOpen("notes") && selectedNoteId !== "__new__" && !findManualNote(selectedNoteId)) selectedNoteId = undefined;
           if (!findInboxItem(selectedInboxId)) selectedInboxId = undefined;
-          if (!findCurationPackage(selectedCurationPackageId)) selectedCurationPackageId = undefined;
           const graphDelta = previousGraph === state.graph ? undefined : computeGraphDelta(previousGraph, state.graph);
           if (graphDelta) {
             recentGraphChanges = { ids: graphDelta.ids, at: Date.now() };
@@ -2229,14 +2297,12 @@ ${VITAMIN_PLAY_TOKENS}
           }
           renderOperation();
         }
-        if (event.data?.type === "taskPriorityResult" && event.data.id === selectedTaskId) {
-          const button = document.querySelector("#taskPriorityMembership"), notice = document.querySelector("#taskPriorityNotice");
-          // A confirmed write changes the revision and may add an entity link.
-          // Wait for the fresh task state before enabling another edit.
-          if (button) button.disabled = !event.data.error && !event.data.cancelled;
-          const linkButton = document.querySelector("#taskLinkPriority");
-          if (linkButton) linkButton.disabled = !event.data.error && !event.data.cancelled;
-          if (notice) notice.textContent = event.data.error || (event.data.cancelled ? "Tracking unchanged." : (event.data.message || (event.data.inPriorities ? "Added to priorities." : "Removed from priorities; the task is kept.")) + (event.data.refreshError ? " Refresh the card to load its new state." : ""));
+        if (event.data?.type === "agentAsked" && event.data.requestId && taskAsks[event.data.requestId]) {
+          const key = taskAsks[event.data.requestId];
+          delete taskAsks[event.data.requestId];
+          taskAskState[key] = event.data.sent ? { sent: true } : { prompt: event.data.prompt || taskAskState[key]?.prompt };
+          if (activeCockpitView === "tasks") renderTasks();
+          renderTaskDetail();
         }
         if (event.data?.type === "inboxDetail" && event.data.id) {
           inboxDetailCache[event.data.id] = event.data.payload;
@@ -2324,8 +2390,13 @@ ${VITAMIN_PLAY_TOKENS}
           delete manualNoteDetailFailures[event.data.id];
           pendingManualNoteDetailIds.delete(event.data.id);
           pendingNoteDetailId = undefined;
-          selectedNoteId = event.data.id;
-          noteDraftEntityRef = undefined;
+          // A note saved from the quick capture leaves the open window alone; one written in the
+          // window from the quick capture's draft empties that draft.
+          if (!event.data.requestId) {
+            if (selectedNoteId === "__new__" && noteDraftSeed?.fromQuick) notesPage.clearDraft();
+            selectedNoteId = event.data.id;
+            noteDraftSeed = undefined;
+          }
           renderNotes();
           renderNoteDetail();
         }
@@ -2403,6 +2474,7 @@ ${VITAMIN_PLAY_TOKENS}
           contextScopeActivated = Boolean(payload && payload.scope && (payload.scope.selectedEntities || []).length > 0);
           contextScopeDraftDirty = false;
           contextActivationBusy = false;
+          agentSeesChoice = undefined;
           if (payload?.scope) contextScopeDraft = normalizeContextScopeDraft(payload.scope);
           renderContextScopePanel();
         }
@@ -2682,7 +2754,7 @@ ${VITAMIN_PLAY_TOKENS}
         document,
         draftState: () => documentReview.state(reviewWindowItemId),
         discardDraft: () => documentReview.discard(reviewWindowItemId),
-        onClose: () => { selectedInboxId = undefined; selectedCurationPackageId = undefined; reviewWindowItemId = undefined; selectedObservationReviewIds.clear(); renderInbox(); }
+        onClose: () => { selectedInboxId = undefined; reviewWindowItemId = undefined; renderInbox(); }
       });
 
       const detailWindows = (${createDetailWindows.toString()})({ document, onClose: kind => {
@@ -2694,7 +2766,9 @@ ${VITAMIN_PLAY_TOKENS}
       const careerPage = (${createCareerPage.toString()})({ document,
         postMessage: message => vscode?.postMessage(message), openFile: file => vscode?.postMessage({type:"openFile",path:file}),
         openTask: id => { setActiveView("tasks"); if (activeCockpitView === "tasks") openTaskDetail(id); },
-        openNote: id => { setActiveView("notes"); if (activeCockpitView === "notes") selectManualNote(id); }, openUrl: url => vscode?.postMessage({type:"openExternal",url}), onActivate: () => setActiveView("career") });
+        openNote: id => { setActiveView("notes"); if (activeCockpitView === "notes") selectManualNote(id); }, openUrl: url => vscode?.postMessage({type:"openExternal",url}), onActivate: () => setActiveView("career"),
+        openRef: ref => { const node = (state.graph?.nodes || []).find(candidate => entityRefForNode(candidate) === ref); if (node) selectNode(node, { restore: true }); },
+        icons: ${JSON.stringify(CAREER_PAGE_ICONS).replace(/</g, "\\u003c")} });
       // Tasks and the Product board share one board frame (board-view.js).
       const boardViewFactory = (${createBoardView.toString()});
       const productPage = (${createProductPage.toString()})({ document, createBoard: boardViewFactory,
@@ -2725,6 +2799,18 @@ ${VITAMIN_PLAY_TOKENS}
       });
       window.addEventListener("oneagent-career-collect", event => { if (!detailWindows.requestClose()) return; void careerPage.collect(event.detail || {}); });
       const submitDetail = message => detailWindows.submit(message, value => vscode?.postMessage(value));
+      const notesPage = (${createNotesPage.toString()})({ document, storage: (() => { try { return window.localStorage; } catch { return undefined; } })(),
+        getState: () => state, getNotes: () => manualNotes(), noteStatus: note => manualNoteStatus(note),
+        noteContent: note => { const detail = noteDetailCache[note.id]; if (manualNoteDetailFailures[note.id] || detail?.detailError) return { error: true }; return detail ? { content: String(detail.content || "") } : undefined; },
+        entityName: ref => ref === "oneagent:oneagent" ? "General" : ibxEntityName(ref), entityIcon: kind => graphTypeIcon(graphViewTypeForType(kind)),
+        writableEntities: () => manualNoteWritableEntities(),
+        defaultLink: () => { if (!activeStrictContext()) return ""; const first = manualNoteWritableEntities()[0]; return first ? first.kind + ":" + first.id : ""; },
+        canEdit: () => !activeStrictContext() || manualNoteWritableEntities().length > 0,
+        describeObservation: observation => notesObservationSummary(observation), describeProposal: proposal => notesProposalSummary(proposal),
+        relativeTime: iso => relativeTime(iso), deriveTitle: text => deriveCaptureTitle(String(text || "")),
+        post: message => vscode?.postMessage(message), openNote: id => selectManualNote(id), openInbox: captureId => openInboxForNote(captureId),
+        openNewNote: seed => openNewManualNote(undefined, { ...seed, fromQuick: true }),
+        icons: ${JSON.stringify(NOTES_PAGE_ICONS).replace(/</g, "\\u003c")} });
       function openTaskDetail(id) {
         if (!detailWindows.open("tasks", id, id === "__new__" ? "New task" : "Task")) return;
         selectedTaskId = id; renderTasks(); renderTaskDetail();
@@ -2797,7 +2883,6 @@ ${VITAMIN_PLAY_TOKENS}
         if (visible("tasks")) renderTasks();
         if (visible("notes")) renderNotes();
         if (visible("inbox")) renderInbox();
-        if (visible("sources")) renderSources();
         if (visible("help")) renderDocumentation();
         if (visible("settings")) { renderSettings(); renderContextScopePanel(); }
         if (visible("workspace")) renderWorkspace();
@@ -5840,7 +5925,8 @@ ${VITAMIN_PLAY_TOKENS}
         return html || '<div class="ec-sec"><p class="ec-note">No observation or capture attached.</p></div>';
       }
 
-      const TASK_STATUS_FR = { open: "To do", ready: "Ready to start", in_progress: "In progress", pending: "To clarify", candidate: "To validate", blocked: "Waiting", done: "Done" };
+      // The same four statuses as the Tasks page; a proposed task is still to validate.
+      const TASK_STATUS_FR = { open: "To do", ready: "To do", in_progress: "In progress", pending: "To do", candidate: "To validate", blocked: "Waiting", done: "Done" };
       const taskStatusLabel = (status) => TASK_STATUS_FR[status] || String(status || "");
       function setMemoryLayoutGraph() { memoryExplorer?.setLayout?.("graph"); }
 
@@ -6626,21 +6712,29 @@ ${VITAMIN_PLAY_TOKENS}
         });
       }
 
+      // Documents the agent has not read yet (notes are read when you give them, from Notes). A click opens them in Inbox → All documents.
+      function curationQueueCounts() {
+        const documents = (state.captures || []).filter((capture) => !["note", "question"].includes(capture.contentType) && capture.status !== "archived");
+        return { unread: documents.filter((capture) => capture.curationStatus === "pending").length, failed: documents.filter((capture) => capture.curationStatus === "failed").length };
+      }
       function renderCurationQueue() {
         const badge = document.querySelector("#curationQueueBadge");
         if (!badge) return;
-        const waiting = (state.captures || []).filter((capture) =>
-          capture.curationStatus === "pending" || capture.curationStatus === "failed" || capture.curationStatus === "curating"
-        ).length;
-        badge.style.display = waiting > 0 ? "" : "none";
-        badge.textContent = "⚙ " + waiting + " to curate";
-        badge.disabled = false;
+        const { unread, failed } = curationQueueCounts();
+        badge.style.display = unread + failed > 0 ? "" : "none";
+        badge.textContent = "▤ " + [unread ? unread + " not read" : "", failed ? failed + " failed" : ""].filter(Boolean).join(" · ");
       }
 
-      document.querySelector("#curationQueueBadge")?.addEventListener("click", (event) => {
-        event.target.disabled = true;
-        event.target.textContent = "⚙ curating...";
-        vscode?.postMessage({ type: "curatePending" });
+      document.querySelector("#curationQueueBadge")?.addEventListener("click", () => {
+        const { unread } = curationQueueCounts();
+        inboxMode = "documents";
+        try { localStorage.setItem("oneagent.inboxMode", inboxMode); } catch { /* the mode is only remembered when possible */ }
+        inboxDocFilter = unread ? "unread" : "failed";
+        inboxDocQuery = "";
+        inboxDocBefore = "";
+        inboxPick = undefined;
+        setActiveView("inbox");
+        renderInbox();
       });
 
       function renderDiagnostics() {
@@ -7880,25 +7974,9 @@ ${VITAMIN_PLAY_TOKENS}
         vscode?.postMessage({ type: "clearContextScope" });
       }
 
-      function contextScopeCountsHtml() {
-        const counts = contextScopeCounts || { entities: 0, captures: 0, sources: 0 };
-        return '<div class="metric"><span>Entities</span><strong>' + (counts.entities || 0) + '</strong></div>'
-          + '<div class="metric"><span>Captures</span><strong>' + (counts.captures || 0) + '</strong></div>'
-          + '<div class="metric"><span>Sources</span><strong>' + (counts.sources || 0) + '</strong></div>'
-          + '<div class="metric"><span>Observations</span><strong>' + (counts.observations || 0) + '</strong></div>'
-          + '<div class="metric"><span>Packages</span><strong>' + (counts.curationPackages || 0) + '</strong></div>'
-          + '<div class="metric"><span>Tasks</span><strong>' + (counts.tasks || 0) + '</strong></div>'
-          + '<div class="metric"><span>Inbox</span><strong>' + (counts.inbox || 0) + '</strong></div>';
-      }
-
       function renderContextScopeCounts() {
-        const counts = document.querySelector("#contextScopeCounts");
-        if (counts) counts.innerHTML = contextScopeCountsHtml();
         const status = document.querySelector("#contextScopeStatus");
-        if (status) {
-          const count = (contextScopeDraft && contextScopeDraft.selectedEntities.length) || 0;
-          status.textContent = count === 0 ? "off" : (contextScopeActivated ? "active" : "draft");
-        }
+        if (status) status.textContent = agentSeesNow().chip;
         updateGraphIsolateControls();
       }
 
@@ -7914,67 +7992,198 @@ ${VITAMIN_PLAY_TOKENS}
         renderGraphContextPanel();
         const body = document.querySelector("#contextScopeBody");
         if (!body || !contextScopeDraft) return;
-        const draft = contextScopeDraft;
-        const count = draft.selectedEntities.length;
-        const modeBtn = (mode) => '<button type="button" data-cs-mode="' + mode + '" style="height:26px;padding:0 9px;border:1px solid var(--border);border-radius:6px;font-size:11px;' + (draft.mode === mode ? "background:var(--active-bg);color:var(--active-fg);" : "background:transparent;color:var(--muted);") + '">' + (mode === 'strict' ? 'Limit to this selection' : 'Whole memory') + '</button>';
-        const selections = (draft.nodeSelections || []).slice().sort((left, right) => left.role.localeCompare(right.role) || refLabel(left.entity.kind + ":" + left.entity.id).localeCompare(refLabel(right.entity.kind + ":" + right.entity.id)));
-        const roleOptions = (selected) => ["pinned", "included", "proposed", "exploratory", "excluded"].map((role) => '<option value="' + role + '"' + (role === selected ? " selected" : "") + '>' + role + '</option>').join("");
-        const chips = selections.length === 0
-          ? '<p class="summary" style="color:var(--muted);font-size:12px;margin:0;">No entities yet. Use "Base on current view", or pick nodes in Context mode.</p>'
-          : selections.map((selection) => {
-              const ref = selection.entity.kind + ":" + selection.entity.id;
-              const detail = [selection.reason, Number.isFinite(selection.confidence) ? Math.round(selection.confidence * 100) + "%" : "", Number.isFinite(selection.estimatedTokens) ? "~" + selection.estimatedTokens + " tok" : ""].filter(Boolean).join(" · ");
-              return '<div style="display:grid;grid-template-columns:minmax(0,1fr) 92px 22px;gap:5px;align-items:center;width:100%;padding:5px;border:1px solid var(--border);border-radius:7px;">'
-                + '<div style="min-width:0;"><div style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(refLabel(ref)) + '</div>' + (detail ? '<div style="font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + escapeHtml(detail) + '</div>' : "") + '</div>'
-                + '<select data-cs-role="' + escapeAttr(ref) + '" style="height:24px;border:1px solid var(--border);border-radius:5px;background:var(--surface-2);color:inherit;font-size:10px;">' + roleOptions(selection.role) + '</select>'
-                + '<button type="button" data-cs-remove="' + escapeAttr(ref) + '" title="Remove" style="border:0;background:transparent;color:var(--muted);">×</button></div>';
-            }).join("");
-        const actionStyle = "height:30px;padding:0 11px;border:1px solid var(--border);border-radius:7px;background:var(--surface-2);color:inherit;font-size:12px;";
-        const primaryStyle = "height:30px;padding:0 11px;border:1px solid var(--border-strong);border-radius:7px;background:var(--active-bg);color:var(--active-fg);font-size:12px;";
-        const inputStyle = "height:28px;width:100%;border:1px solid var(--border);border-radius:6px;background:var(--surface-2);color:inherit;padding:0 7px;font-size:11px;";
-        const preview = contextScopePreviewDetails || {};
-        const estimated = Number(preview.estimatedTokens || 0);
-        const budget = Number(preview.budget ?? draft.tokenBudget ?? defaultContextTokenBudget);
-        const previewLine = 'Included ' + (preview.included?.length || count) + ' · proposed ' + (preview.proposed?.length || selections.filter((item) => item.role === "proposed").length) + ' · excluded ' + (preview.excluded?.length || selections.filter((item) => item.role === "excluded").length) + ' · stale ' + (preview.stale?.length || 0) + ' · out ' + (preview.outOfScope?.length || 0);
-        body.innerHTML =
-          '<div style="display:flex;gap:6px;margin-bottom:10px;">' + ["guided", "strict"].map(modeBtn).join("") + '</div>'
-          + '<div style="margin-bottom:10px;"><button type="button" id="contextScopeSeed" style="' + actionStyle + '">Base on current view</button></div>'
-          + '<div style="color:var(--muted);font-size:11px;text-transform:uppercase;margin-bottom:6px;">Context roles (' + selections.length + ')</div>'
-          + '<div style="display:flex;flex-direction:column;gap:5px;margin-bottom:12px;">' + chips + '</div>'
-          + '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:13px;"><span style="color:var(--muted);">Depth</span><button type="button" data-cs-depth="-1" style="width:24px;height:24px;border:1px solid var(--border);border-radius:6px;background:transparent;color:inherit;">−</button><strong>' + (draft.depth || 0) + '</strong><button type="button" data-cs-depth="1" style="width:24px;height:24px;border:1px solid var(--border);border-radius:6px;background:transparent;color:inherit;">+</button><span style="color:var(--muted);font-size:11px;">graph neighbors</span></div>'
-          + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px;">'
-          + '<label style="font-size:10px;color:var(--muted);">Source access<select id="contextSourceAccess" style="' + inputStyle + '">' + ["none", "metadata", "snippets", "full"].map((value) => '<option value="' + value + '"' + (draft.sourceAccess === value ? " selected" : "") + '>' + value + '</option>').join("") + '</select></label>'
-          + '<label style="font-size:10px;color:var(--muted);">Refresh policy<select id="contextRefreshPolicy" style="' + inputStyle + '">' + ["frozen", "monitored", "dynamic"].map((value) => '<option value="' + value + '"' + (draft.refreshPolicy === value ? " selected" : "") + '>' + value + '</option>').join("") + '</select></label>'
-          + '<label style="font-size:10px;color:var(--muted);">From<input id="contextTimeFrom" type="date" value="' + escapeAttr(draft.timeRange?.from?.slice(0, 10) || "") + '" style="' + inputStyle + '"></label>'
-          + '<label style="font-size:10px;color:var(--muted);">To<input id="contextTimeTo" type="date" value="' + escapeAttr(draft.timeRange?.to?.slice(0, 10) || "") + '" style="' + inputStyle + '"></label>'
-          + '<label style="font-size:10px;color:var(--muted);grid-column:1/-1;">Budget tokens (0 = automatique)<input id="contextTokenBudget" type="number" min="0" value="' + escapeAttr(draft.tokenBudget ?? defaultContextTokenBudget) + '" style="' + inputStyle + '"></label>'
-          + '<label style="font-size:10px;color:var(--muted);grid-column:1/-1;">Allowed relations<input id="contextAllowedRelations" value="' + escapeAttr((draft.allowedRelationTypes || []).join(", ")) + '" placeholder="all relation types" style="' + inputStyle + '"></label>'
-          + '<label style="font-size:10px;color:var(--muted);grid-column:1/-1;">Observation validation<input id="contextObservationValidationStatuses" value="' + escapeAttr((draft.observationValidationStatuses || draft.validationStatuses || []).join(", ")) + '" placeholder="accepted, proposed" style="' + inputStyle + '"></label>'
-          + '<label style="font-size:10px;color:var(--muted);">Evidence status<input id="contextObservationEvidenceStatuses" value="' + escapeAttr((draft.observationEvidenceStatuses || []).filter((value) => value !== "measured").join(", ")) + '" placeholder="standalone, corroborated, contradicted" style="' + inputStyle + '"></label>'
-          + '<label style="font-size:10px;color:var(--muted);">Measurement<select id="contextObservationMeasurement" style="' + inputStyle + '">' + ["any", "measured", "unmeasured"].map((value) => '<option value="' + value + '"' + (draft.observationMeasurement === value ? ' selected' : '') + '>' + value + '</option>').join("") + '</select></label>'
-          + '</div>'
-          + '<div class="metrics" id="contextScopeCounts" style="grid-template-columns:repeat(auto-fit,minmax(72px,1fr));margin-bottom:8px;">' + contextScopeCountsHtml() + '</div>'
-          + '<div style="font-size:11px;color:' + (estimated > budget ? "var(--danger)" : "var(--muted)") + ';margin-bottom:5px;">~' + estimated + ' / ' + (budget || 'automatique') + ' tokens</div>'
-          + '<div style="font-size:10px;color:var(--muted);margin-bottom:12px;">' + escapeHtml(previewLine) + '</div>'
-          + '<div style="display:flex;gap:8px;"><button type="button" id="contextScopeActivate" style="' + primaryStyle + (count === 0 ? "opacity:0.5;" : "") + '"' + (count === 0 ? " disabled" : "") + '>Use as agent context</button><button type="button" id="contextScopeClear" style="' + actionStyle + '">Clear</button></div>'
-          + '<div style="margin-top:10px;color:var(--muted);font-size:11px;">Agent searches are limited to this scope while active.</div>';
-        body.querySelectorAll("[data-cs-mode]").forEach((button) => button.addEventListener("click", () => contextScopeSetMode(button.dataset.csMode)));
-        body.querySelectorAll("[data-cs-depth]").forEach((button) => button.addEventListener("click", () => contextScopeChangeDepth(Number(button.dataset.csDepth))));
-        body.querySelectorAll("[data-cs-remove]").forEach((button) => button.addEventListener("click", () => contextScopeToggleRef(button.dataset.csRemove)));
-        body.querySelectorAll("[data-cs-role]").forEach((select) => select.addEventListener("change", () => contextScopeSetRole(select.dataset.csRole, select.value)));
-        body.querySelector("#contextSourceAccess")?.addEventListener("change", (event) => contextScopeUpdatePolicy("sourceAccess", event.target.value));
-        body.querySelector("#contextRefreshPolicy")?.addEventListener("change", (event) => contextScopeUpdatePolicy("refreshPolicy", event.target.value));
-        body.querySelector("#contextTimeFrom")?.addEventListener("change", (event) => contextScopeUpdateTimeRange("from", event.target.value));
-        body.querySelector("#contextTimeTo")?.addEventListener("change", (event) => contextScopeUpdateTimeRange("to", event.target.value));
-        body.querySelector("#contextTokenBudget")?.addEventListener("change", (event) => contextScopeUpdatePolicy("tokenBudget", Math.max(0, Number(event.target.value) || 0)));
-        body.querySelector("#contextAllowedRelations")?.addEventListener("change", (event) => contextScopeUpdatePolicy("allowedRelationTypes", commaValues(event.target.value)));
-        body.querySelector("#contextObservationValidationStatuses")?.addEventListener("change", (event) => contextScopeUpdatePolicy("observationValidationStatuses", commaValues(event.target.value)));
-        body.querySelector("#contextObservationEvidenceStatuses")?.addEventListener("change", (event) => contextScopeUpdatePolicy("observationEvidenceStatuses", commaValues(event.target.value)));
-        body.querySelector("#contextObservationMeasurement")?.addEventListener("change", (event) => contextScopeUpdatePolicy("observationMeasurement", event.target.value));
-        body.querySelector("#contextScopeSeed")?.addEventListener("click", seedContextScopeFromView);
-        body.querySelector("#contextScopeActivate")?.addEventListener("click", activateContextScope);
-        body.querySelector("#contextScopeClear")?.addEventListener("click", clearContextScope);
+        renderAgentSeesPanel(body);
         renderContextScopeCounts();
+      }
+
+      // Settings → Agent context: what the agent sees, in three choices. The policies are folded under Advanced.
+      let agentSeesChoice = undefined;
+      let agentSeesAdvanced = false;
+      const AGENT_SEES_LINKS = [["Structure", "part of, depends on, owns…"], ["Work", "drives, blocks, implements…"], ["People", "owner, stakeholder, asked by…"], ["Practice & mission", "measured by, informs the mission…"]];
+      /** Yours (Settings → My products), or any product while you have chosen none: groups and filters by product show only these. */
+      function isMyProduct(nodeOrRef) {
+        const mine = myProductRefs(), ref = typeof nodeOrRef === "string" ? nodeOrRef : entityRefForNode(nodeOrRef);
+        return !mine.length || mine.includes(ref);
+      }
+      let myProductsMemo = {};
+      function myProductRefs() {
+        if (myProductsMemo.refs && myProductsMemo.entities === state.entities && myProductsMemo.graph === state.graph) return myProductsMemo.refs;
+        const refs = [];
+        for (const entity of state.entities || []) if (entity.kind === "product" && entity.focusLevel === "primary") refs.push("product:" + entity.id);
+        for (const node of state.graph?.nodes || []) {
+          if (node.type !== "product" || node.meta?.focusLevel !== "primary") continue;
+          const ref = entityRefForNode(node);
+          if (ref && !refs.includes(ref)) refs.push(ref);
+        }
+        myProductsMemo = { entities: state.entities, graph: state.graph, refs };
+        return refs;
+      }
+      function agentSeesRefs(scope, key = "selectedEntities") { return (Array.isArray(scope?.[key]) ? scope[key] : []).filter((entity) => entity?.kind && entity.id).map((entity) => entity.kind + ":" + entity.id); }
+      function agentSeesDraftChoice(draft) {
+        const refs = agentSeesRefs(draft);
+        if (!refs.length) return "all";
+        const mine = myProductRefs();
+        return mine.length && refs.length === mine.length && mine.every((ref) => refs.includes(ref)) && !agentSeesRefs(draft, "excludedEntities").length ? "products" : "selection";
+      }
+      function agentSeesNames(refs, max = 3) {
+        const names = refs.map((ref) => ibxEntityName(ref));
+        if (names.length > max) return names.slice(0, max).join(", ") + " and " + (names.length - max) + " more";
+        return names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names.at(-1) : names[0] || "";
+      }
+      // What applies now, from the stored context (not the draft being prepared).
+      function agentSeesNow() {
+        const stored = state.contextScope?.scope;
+        const refs = stored && stored.mode !== "disabled" ? agentSeesRefs(stored) : [];
+        if (!refs.length) return { active: false, chip: "Whole memory", text: "Right now the agent sees all of your memory." };
+        const depth = Number(stored.depth) || 0;
+        const around = depth ? ", with what is linked to " + (refs.length > 1 ? "them" : "it") + (depth > 1 ? " up to " + depth + " links away" : "") : "";
+        return stored.mode === "strict"
+          ? { active: true, chip: "Limited", text: "Right now the agent only sees " + agentSeesNames(refs) + around + ". It cannot read or change anything else." }
+          : { active: true, chip: "Focused", text: "Right now the agent focuses on " + agentSeesNames(refs) + around + ". It may use the rest of your memory, and tells you when it does." };
+      }
+      function agentSeesSelect(attr, value, options) {
+        return '<select class="ac-select" data-vp-native ' + attr + '>' + options.map(([key, label]) => '<option value="' + escapeAttr(key) + '"' + (key === value ? ' selected' : '') + '>' + escapeHtml(label) + '</option>').join("") + '</select>';
+      }
+      function agentSeesAdvancedHtml(draft) {
+        const validation = (draft.observationValidationStatuses || draft.validationStatuses || []).slice().sort().join(",");
+        const evidence = (draft.observationEvidenceStatuses || []).filter((value) => value !== "measured").slice().sort().join(",");
+        const allowed = Array.isArray(draft.allowedRelationTypes) ? new Set(draft.allowedRelationTypes) : undefined;
+        const budget = contextTokenBudgetOrDefault(draft.tokenBudget);
+        const links = RELATION_TYPE_GROUPS.map(([group, types], index) => {
+          const on = !allowed || types.some((type) => allowed.has(type));
+          return '<label class="ac-check"><input type="checkbox" data-vp-native data-ac-links="' + index + '"' + (on ? ' checked' : '') + '><span><b>' + escapeHtml(group) + '</b> <span class="ac-quiet">' + escapeHtml(AGENT_SEES_LINKS[index][1]) + '</span></span></label>';
+        }).join("");
+        const row = (label, control, hint) => '<div class="ac-field"><span class="ac-l">' + label + '</span><div class="ac-c">' + control + (hint ? '<small class="ac-quiet">' + hint + '</small>' : '') + '</div></div>';
+        return '<details class="ac-advanced"' + (agentSeesAdvanced ? ' open' : '') + ' data-ac-advanced><summary>Advanced</summary><div class="ac-advanced-body">' +
+          row("How far around it", agentSeesSelect("data-ac-depth", String(Number(draft.depth) || 0), [["0", "Only what you picked"], ["1", "And what is directly linked to it"], ["2", "Up to two links away"], ["3", "Up to three links away"]])) +
+          row("Documents it reads", agentSeesSelect("data-ac-sources", draft.sourceAccess || "full", [["full", "The whole text"], ["snippets", "The relevant passages"], ["metadata", "Their titles only"], ["none", "No documents"]]),
+            "Reading documents again or checking a quote needs the passages or the whole text.") +
+          row("Dates", '<span class="ac-dates"><label>From <input type="date" class="ac-date" data-vp-native data-ac-from value="' + escapeAttr(draft.timeRange?.from?.slice(0, 10) || "") + '"></label><label>to <input type="date" class="ac-date" data-vp-native data-ac-to value="' + escapeAttr(draft.timeRange?.to?.slice(0, 10) || "") + '"></label></span>', "Leave empty for any date.") +
+          row("Links it follows", '<div class="ac-checks">' + links + '</div>') +
+          row("What it learned from documents", agentSeesSelect("data-ac-obs", validation, [["", "Everything, even what you have not decided"], ["accepted,proposed", "What you accepted, and what waits in the Inbox"], ["accepted", "Only what you accepted"]])) +
+          row("When documents disagree", agentSeesSelect("data-ac-evidence", evidence, [["", "Keep everything"], ["corroborated,standalone", "Leave out what another document contradicts"], ["corroborated", "Only what another document confirms"]])) +
+          row("When your memory changes", agentSeesSelect("data-ac-refresh", draft.refreshPolicy || "monitored", [["monitored", "Suggest what to add"], ["dynamic", "Follow it on its own"], ["frozen", "Keep this context as it is"]])) +
+          row("Size", agentSeesSelect("data-ac-budget-mode", budget ? "manual" : "auto", [["auto", "Automatic"], ["manual", "Limit it"]]) + (budget ? '<label class="ac-budget"><input type="number" min="1000" step="1000" class="ac-number" data-vp-native data-ac-budget value="' + escapeAttr(budget) + '"> tokens</label>' : ''),
+            "Only the packs prepared for one task are cut to this size; what the agent can read does not change.") +
+          '</div></details>';
+      }
+      function renderAgentSeesPanel(body) {
+        const draft = contextScopeDraft, now = agentSeesNow(), mine = myProductRefs();
+        const choice = agentSeesChoice || agentSeesDraftChoice(draft);
+        const refs = agentSeesRefs(draft), left = agentSeesRefs(draft, "excludedEntities");
+        const ready = choice === "all" || (choice === "products" ? mine.length > 0 : refs.length > 0);
+        const pending = choice === "all" ? now.active : (contextScopeDraftDirty || !contextScopeActivated);
+        const card = (id, title, text) => '<button type="button" class="ac-choice" data-ac-choice="' + id + '" aria-pressed="' + (choice === id) + '"><b>' + title + '</b><span>' + text + '</span></button>';
+        let detail = "";
+        if (choice === "products" && !mine.length) {
+          detail = '<p class="ac-note">None of your products is ticked yet. <button type="button" class="ac-link" data-ac-general>Tick yours in General → My products</button></p>';
+        } else if (choice !== "all") {
+          const strict = draft.mode === "strict";
+          detail += '<div class="ac-seg" role="group" aria-label="How the agent uses it">' +
+            '<button type="button" data-ac-mode="guided" aria-pressed="' + !strict + '"><b>Focus on it</b><small>It may use the rest of your memory, and tells you when it does</small></button>' +
+            '<button type="button" data-ac-mode="strict" aria-pressed="' + strict + '"><b>Only this</b><small>It cannot read or change anything else. What you ask it to add stays allowed</small></button></div>';
+          if (choice === "selection") {
+            const chip = (ref, out) => '<span class="ac-chip' + (out ? ' out' : '') + '">' + escapeHtml(ibxEntityName(ref)) + '<button type="button" class="ac-x" data-ac-remove="' + escapeAttr(ref) + '" aria-label="Remove ' + escapeAttr(ibxEntityName(ref)) + '">×</button></span>';
+            detail += '<div class="ac-pick">' + (refs.length ? '<div class="ac-chips">' + refs.map((ref) => chip(ref, false)).join("") + '</div>' : '<p class="ac-quiet">Nothing picked yet.</p>') +
+              (left.length ? '<div class="ac-chips"><span class="ac-quiet">Left out:</span>' + left.map((ref) => chip(ref, true)).join("") + '</div>' : '') +
+              '<div class="ac-add"><input class="ac-input" data-vp-native list="acEntities" autocomplete="off" placeholder="Add a product, a work item, a person…" data-ac-add-input aria-label="Add an entity">' +
+              '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ac-add>Add</button>' +
+              ((state.graph?.nodes || []).length ? '<button type="button" class="ac-link" data-ac-seed>Take what the Memory page shows</button>' : '') + '</div>' +
+              '<datalist id="acEntities">' + (state.entities || []).map((entity) => '<option value="' + escapeAttr(ibxEntityText(entity.kind + ":" + entity.id)) + '"></option>').join("") + '</datalist></div>';
+          }
+          const counts = contextScopeCounts || {};
+          if (refs.length && Number(counts.entities)) {
+            const parts = [[counts.entities, "entity", "entities"], [counts.captures, "document", "documents"], [counts.tasks, "task", "tasks"]].filter(([n]) => Number(n) > 0).map(([n, one, many]) => n + " " + (Number(n) === 1 ? one : many));
+            detail += '<p class="ac-quiet ac-counts">With what is linked: ' + escapeHtml(parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts.at(-1) : parts[0]) + '.</p>';
+          }
+          detail += agentSeesAdvancedHtml(draft);
+        }
+        const actions = pending ? '<div class="ac-actions"><button type="button" class="vp-button vp-button--small" data-ac-apply' + (!ready || contextActivationBusy ? ' disabled' : '') + '>' + (contextActivationBusy ? 'Applying…' : 'Apply') + '</button>' +
+          '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ac-cancel>Cancel changes</button><span class="ac-quiet">Not applied yet: the agent still works as described above.</span></div>' : '';
+        body.innerHTML = '<div class="ac-wrap"><p class="ac-now' + (now.active ? ' on' : '') + '" role="status">' + escapeHtml(now.text) + '</p>' +
+          '<div class="ac-choices" role="group" aria-label="What the agent sees">' +
+          card("all", "All of your memory", "Every product, work item, note and document.") +
+          card("products", "My products", mine.length ? escapeHtml(agentSeesNames(mine)) + ", with what is linked to " + (mine.length > 1 ? "them." : "it.") : "The products you ticked as yours.") +
+          card("selection", "A selection", "The products, work items or people you pick.") + '</div>' +
+          detail + actions +
+          '<p class="ac-quiet ac-foot">It applies to every chat with the agent, from its next message. A saved view and the packs prepared for one task are on the Memory page, in Context. <button type="button" class="ac-link" data-help-guide="context">How the agent context works</button></p></div>';
+        body.onclick = (event) => {
+          const button = event.target.closest("button");
+          if (!button || !body.contains(button)) return;
+          const data = button.dataset;
+          if (data.acChoice) { agentSeesPick(data.acChoice); return; }
+          if (data.acMode) { contextScopeSetMode(data.acMode); return; }
+          if (data.acRemove) { contextScopeToggleRef(data.acRemove); return; }
+          if (data.acAdd !== undefined) { agentSeesAdd(); return; }
+          if (data.acSeed !== undefined) { seedContextScopeFromView(); return; }
+          if (data.acGeneral !== undefined) { settingsTab = "general"; try { localStorage.setItem("oneagent.settingsTab", settingsTab); } catch {} renderSettings(); return; }
+          if (data.acApply !== undefined) { agentSeesApply(); return; }
+          if (data.acCancel !== undefined) { agentSeesChoice = undefined; initContextScopeFromState(); renderContextScopePanel(); updateGraphIsolateControls(); }
+        };
+        body.onkeydown = (event) => { if (event.key === "Enter" && event.target.matches?.("[data-ac-add-input]")) { event.preventDefault(); agentSeesAdd(); } };
+        body.onchange = (event) => {
+          const data = event.target.dataset || {}, value = event.target.value;
+          if (data.acDepth !== undefined) { contextScopeDraft.depth = Number(value) || 0; agentSeesChanged(); return; }
+          if (data.acSources !== undefined) { contextScopeUpdatePolicy("sourceAccess", value); return; }
+          if (data.acRefresh !== undefined) { contextScopeUpdatePolicy("refreshPolicy", value); return; }
+          if (data.acFrom !== undefined) { contextScopeUpdateTimeRange("from", value); return; }
+          if (data.acTo !== undefined) { contextScopeUpdateTimeRange("to", value); return; }
+          if (data.acObs !== undefined) { contextScopeDraft.validationStatuses = undefined; contextScopeUpdatePolicy("observationValidationStatuses", value ? value.split(",") : undefined); return; }
+          if (data.acEvidence !== undefined) { contextScopeUpdatePolicy("observationEvidenceStatuses", value ? value.split(",") : undefined); return; }
+          if (data.acBudgetMode !== undefined) { contextScopeUpdatePolicy("tokenBudget", value === "auto" ? 0 : 128000); return; }
+          if (data.acBudget !== undefined) { contextScopeUpdatePolicy("tokenBudget", Math.max(0, Number(value) || 0)); return; }
+          if (data.acLinks !== undefined) {
+            const known = new Set(RELATION_TYPE_GROUPS.flatMap(([, types]) => types));
+            const allowed = Array.isArray(contextScopeDraft.allowedRelationTypes) ? contextScopeDraft.allowedRelationTypes : [...known];
+            const groups = RELATION_TYPE_GROUPS.map(([, types], index) => body.querySelector('[data-ac-links="' + index + '"]')?.checked ? types : []);
+            const own = allowed.filter((type) => !known.has(type));
+            const next = [...groups.flat(), ...own];
+            contextScopeUpdatePolicy("allowedRelationTypes", groups.every((types, index) => types.length === RELATION_TYPE_GROUPS[index][1].length) && !own.length ? undefined : next);
+          }
+        };
+        body.querySelector("[data-ac-advanced]")?.addEventListener("toggle", (event) => { agentSeesAdvanced = event.target.open; });
+      }
+      function agentSeesChanged() {
+        markContextDraftChanged();
+        renderContextScopePanel();
+        previewContextScopeDraft();
+      }
+      function agentSeesPick(choice) {
+        agentSeesChoice = choice;
+        if (choice === "products") {
+          const mine = myProductRefs();
+          if (mine.length) {
+            contextScopeDraft.nodeSelections = mine.map((ref) => ({ entity: parseEntityRefString(ref), role: "included" }));
+            syncContextScopeDraft();
+            if (!Number(contextScopeDraft.depth)) contextScopeDraft.depth = 1;
+            agentSeesChanged();
+            updateGraphIsolateControls();
+            return;
+          }
+        }
+        renderContextScopePanel();
+      }
+      function agentSeesAdd() {
+        const field = document.querySelector("#contextScopeBody [data-ac-add-input]");
+        const ref = ibxResolveEntity(field?.value);
+        if (!ref) {
+          field?.focus();
+          field?.setCustomValidity("Pick an entity from the list.");
+          field?.reportValidity();
+          field?.addEventListener("input", () => field.setCustomValidity(""), { once: true });
+          return;
+        }
+        addRefsToContextScope([ref]);
+        document.querySelector("#contextScopeBody [data-ac-add-input]")?.focus();
+      }
+      function agentSeesApply() {
+        const choice = agentSeesChoice || agentSeesDraftChoice(contextScopeDraft);
+        contextActivationBusy = true;
+        renderContextScopePanel();
+        // The Apply click is the confirmation: the host does not ask again.
+        if (choice === "all") vscode?.postMessage({ type: "clearContextScope", confirmed: true });
+        else if (contextScopeDraft?.selectedEntities?.length) vscode?.postMessage({ type: "setContextScope", scope: contextScopeDraft, confirmed: true });
+        else { contextActivationBusy = false; renderContextScopePanel(); }
       }
 
       function renderGraphContextPanel() {
@@ -8025,7 +8234,7 @@ ${VITAMIN_PLAY_TOKENS}
           : "";
         const pack = selectedContextPack;
         const packSummary = pack
-          ? '<div class="context-pack-summary' + (contextPackOutdated ? " warning" : "") + '"><strong>Pack v' + escapeHtml(pack.version) + '</strong> · ' + escapeHtml(pack.actualTokens || 0) + '/' + escapeHtml(pack.budget || 'automatique') + ' tokens · ' + escapeHtml(pack.entryCount ?? (pack.entries || []).length) + ' entries' + (pack.truncated ? ' · truncated' : '') + '<br>' + escapeHtml(pack.request || "") + (contextPackOutdated ? '<br>This pack predates the current Context View draft.' : '') + '</div>'
+          ? '<div class="context-pack-summary' + (contextPackOutdated ? " warning" : "") + '"><strong>Pack v' + escapeHtml(pack.version) + '</strong> · ' + escapeHtml(pack.actualTokens || 0) + '/' + escapeHtml(pack.budget || 'automatic') + ' tokens · ' + escapeHtml(pack.entryCount ?? (pack.entries || []).length) + ' entries' + (pack.truncated ? ' · truncated' : '') + '<br>' + escapeHtml(pack.request || "") + (contextPackOutdated ? '<br>This pack predates the current Context View draft.' : '') + '</div>'
           : '<div class="context-pack-summary">No Context Pack compiled yet. Activate the view, describe the agent objective, then prepare the concrete pack.</div>';
         const packError = contextPackErrorMessage
           ? '<div class="context-pack-summary warning">' + escapeHtml(contextPackErrorMessage) + '</div>'
@@ -8047,7 +8256,7 @@ ${VITAMIN_PLAY_TOKENS}
           + '<div class="context-role-list">' + roleRows + '</div>'
           + '<div class="context-panel-row"><label class="context-panel-field">Depth<select id="graphContextDepth">' + [0,1,2,3].map((value) => '<option value="' + value + '"' + (Number(draft.depth) === value ? " selected" : "") + '>' + value + ' level' + (value === 1 ? "" : "s") + '</option>').join("") + '</select></label><label class="context-panel-field">Source access<select id="graphContextSourceAccess">' + ["none", "metadata", "snippets", "full"].map((value) => '<option value="' + value + '"' + (draft.sourceAccess === value ? " selected" : "") + '>' + value + '</option>').join("") + '</select></label></div>'
           + '<details class="context-advanced"><summary>Advanced settings</summary><div class="context-advanced-body"><div class="context-panel-row"><label class="context-panel-field">Refresh policy<select id="graphContextRefreshPolicy">' + ["frozen", "monitored", "dynamic"].map((value) => '<option value="' + value + '"' + (draft.refreshPolicy === value ? " selected" : "") + '>' + value + '</option>').join("") + '</select></label> ' + contextBudgetControl("graphContextTokenBudget", draft) + ' </div><div class="context-panel-row"><label class="context-panel-field">From<input id="graphContextTimeFrom" type="date" value="' + escapeAttr(draft.timeRange?.from?.slice(0,10) || "") + '"></label><label class="context-panel-field">To<input id="graphContextTimeTo" type="date" value="' + escapeAttr(draft.timeRange?.to?.slice(0,10) || "") + '"></label></div><label class="context-panel-field">Allowed relations<input id="graphContextAllowedRelations" value="' + escapeAttr((draft.allowedRelationTypes || []).join(", ")) + '" placeholder="all relation types"></label><label class="context-panel-field">Observation validation<input id="graphContextObservationValidationStatuses" value="' + escapeAttr((draft.observationValidationStatuses || draft.validationStatuses || []).join(", ")) + '" placeholder="accepted, proposed"></label><div class="context-panel-row"><label class="context-panel-field">Evidence status<input id="graphContextObservationEvidenceStatuses" value="' + escapeAttr((draft.observationEvidenceStatuses || []).filter((value) => value !== "measured").join(", ")) + '" placeholder="standalone, corroborated, contradicted"></label><label class="context-panel-field">Measurement<select id="graphContextObservationMeasurement">' + ["any", "measured", "unmeasured"].map((value) => '<option value="' + value + '"' + (draft.observationMeasurement === value ? ' selected' : '') + '>' + value + '</option>').join("") + '</select></label></div></div></details>'
-          + '<div class="context-pack-summary">Included ' + escapeHtml(preview.included?.length || activeCount) + ' · proposed ' + escapeHtml(preview.proposed?.length || 0) + ' · excluded ' + escapeHtml(preview.excluded?.length || 0) + ' · stale ' + escapeHtml(preview.stale?.length || 0) + '<br>~' + estimated + ' / ' + (budget || 'automatique') + ' tokens</div>' + previewWarning
+          + '<div class="context-pack-summary">Included ' + escapeHtml(preview.included?.length || activeCount) + ' · proposed ' + escapeHtml(preview.proposed?.length || 0) + ' · excluded ' + escapeHtml(preview.excluded?.length || 0) + ' · stale ' + escapeHtml(preview.stale?.length || 0) + '<br>~' + estimated + ' / ' + (budget || 'automatic') + ' tokens</div>' + previewWarning
           + '<div class="context-panel-actions"><button type="button" id="graphContextSync">Use visible nodes</button><button type="button" id="graphContextClear">Clear</button><button type="button" class="primary" id="graphContextActivate"' + (activeCount === 0 || contextActivationBusy ? " disabled" : "") + '>' + escapeHtml(activateLabel) + '</button></div></section>'
           + '<section class="context-panel-section"><div class="context-panel-section-head"><strong>Context Pack</strong><small>Concrete agent payload</small></div>'
           + '<label class="context-panel-field">Agent objective<textarea class="context-pack-objective" id="contextPackObjective" placeholder="What should the agent accomplish with this context?">' + escapeHtml(contextPackObjective) + '</textarea></label>'
@@ -8286,15 +8495,20 @@ ${VITAMIN_PLAY_TOKENS}
         const root = document.querySelector("#tasks");
         if (!root) return;
         const allTasks = state.tasks || [];
+        // The product of a task linked to a work item comes from the work list: read it once.
+        if (typeof productPage !== "undefined") productPage.loadWorkOnce(() => { if (activeCockpitView === "tasks") renderTasks(); });
         const tasks = tasksBoard.apply(allTasks);
         const scrollLeft = root.querySelector(".bv-scroll")?.scrollLeft || 0;
-        root.innerHTML = '<div class="title-row"><div><h1>Tasks</h1><p>What you have to do, from every work item, product and note.</p></div></div>' +
+        root.innerHTML = '<div class="title-row"><div><h1>Tasks</h1><p>What you have to do, from every work item, product and note.</p></div>' +
+          '<div class="tasks-head-actions"><button type="button" class="vp-button vp-button--small vp-button--secondary" id="tasksWorkItems"' + (taskAskState.list?.pending ? ' disabled' : '') + ' title="The agent looks for the tasks that are really work items and asks you about each one">Find the tasks that are work items</button>' +
+          taskAskNotice("list", "Sent to the agent: it asks you about each task in the chat.") + '</div></div>' +
           '<div class="bv-bar">' + tasksBoard.controlsHtml(allTasks, tasksBoard.searchHtml("Search tasks…") + tasksBoard.filtersHtml(allTasks)) +
           '<button type="button" class="action primary bv-new" id="addTask">+ Add task</button></div>' +
           tasksBoard.boardHtml(tasks);
         const scroller = root.querySelector(".bv-scroll");
         if (scroller) scroller.scrollLeft = scrollLeft;
         root.querySelector("#addTask").addEventListener("click", () => openTaskDetail("__new__"));
+        root.querySelector("#tasksWorkItems")?.addEventListener("click", () => taskAskAgent("list", tasksWorkItemsPrompt()));
         tasksBoard.bind(root);
       }
 
@@ -8317,12 +8531,30 @@ ${VITAMIN_PLAY_TOKENS}
         const toSunday = (7 - new Date().getDay()) % 7;
         return n < 0 ? "late" : n === 0 ? "today" : n <= toSunday ? "week" : n <= toSunday + 7 ? "next" : "later";
       }
+      // What a task is for: a work item or a study first, then any entity but a source.
+      const TASK_FOR_FIRST = ["problem", "feature", "feature_request", "bug", "commitment", "dependency", "discovery"];
       function taskMainRef(task) {
         const refs = taskEntityRefs(task);
-        return refs.find((ref) => !ref.startsWith("source:")) || refs[0];
+        return refs.find((ref) => TASK_FOR_FIRST.includes(ref.split(":")[0])) || refs.find((ref) => !ref.startsWith("source:")) || refs[0];
+      }
+      // A task's product: one it is linked to, else the product of the work item it serves (once the work list is read).
+      // Only your products (Settings → My products) make a group: the others gather under Other products.
+      const TASK_OTHER_PRODUCTS = "other-products";
+      function taskProductRefs(task) {
+        const refs = taskEntityRefs(task), products = refs.filter((ref) => ref.startsWith("product:"));
+        if (typeof productPage !== "undefined") for (const ref of refs) if (!ref.startsWith("product:")) products.push(...(productPage.productsOf(ref) || []));
+        return [...new Set(products)];
       }
       function taskProductRef(task) {
-        return taskEntityRefs(task).find((ref) => ref.startsWith("product:"));
+        const products = taskProductRefs(task), mine = products.filter((ref) => isMyProduct(ref));
+        return mine[0] || (products.length ? TASK_OTHER_PRODUCTS : undefined);
+      }
+      function taskProductValues(tasks) {
+        const keys = new Set(tasks.map((task) => taskProductRef(task) || "none"));
+        const refs = [...keys].filter((key) => key.startsWith("product:")).sort((left, right) => taskEntityName(left).localeCompare(taskEntityName(right)));
+        return [...refs.map((ref) => ({ id: ref, label: taskEntityName(ref), color: "var(--vp-semantic-color-extended-teal, #0b7285)", icon: graphTypeIcon("product") })),
+          ...(keys.has(TASK_OTHER_PRODUCTS) ? [{ id: TASK_OTHER_PRODUCTS, label: "Other products", color: "var(--vp-semantic-color-content-quiet)", icon: graphTypeIcon("product") }] : []),
+          ...(keys.has("none") ? [{ id: "none", label: "No product", color: "var(--vp-semantic-color-border-quiet)" }] : [])];
       }
       function taskEntityName(ref) {
         if (!ref) return "";
@@ -8333,16 +8565,37 @@ ${VITAMIN_PLAY_TOKENS}
         const graphNode = (state.graph?.nodes || []).find((node) => entityRefForNode(node) === ref || node.id === ref);
         return graphNode?.label || id;
       }
+      const TASK_FOR_KINDS = { problem: "the problem", feature: "the solution", feature_request: "the request", bug: "the bug", commitment: "the commitment", dependency: "the dependency", discovery: "the study", product: "the product", person: "", team: "the team", project: "the project", okr: "the OKR", mission: "your mission" };
+      // A work item's current step, once the Product workflows are read.
+      function taskForStep(ref) {
+        // The entity list holds every entity; the graph only the level the Memory page shows.
+        const [kind, ...rest] = String(ref).split(":"), id = rest.join(":");
+        const entity = (state.entities || []).find((candidate) => candidate.kind === kind && candidate.id === id);
+        const node = entity ? undefined : (state.graph?.nodes || []).find((candidate) => entityRefForNode(candidate) === ref);
+        const pm = entity ? entity.metadata?.pm : node?.meta?.pm;
+        if (!pm || typeof pm !== "object" || typeof productPage === "undefined") return "";
+        const step = productPage.stepOf(pm);
+        if (!step && pm.workflow) productPage.loadWorkflowsOnce(() => { if (activeCockpitView === "tasks") renderTasks(); });
+        return step || "";
+      }
       function taskEntityPill(ref) {
-        const kind = ref.split(":")[0];
-        return '<span class="bv-ent" title="' + escapeAttr(kind.replace(/_/g, " ")) + '">' + graphTypeIcon(graphViewTypeForType(kind)) + '<span>' + escapeHtml(taskEntityName(ref)) + '</span></span>';
+        const kind = ref.split(":")[0], name = taskEntityName(ref), step = taskForStep(ref);
+        const what = TASK_FOR_KINDS[kind] ?? ("the " + kind.replace(/_/g, " "));
+        const title = "For " + (what ? what + " “" + name + "”" : name) + (step ? ", at the step “" + step + "”" : "");
+        return '<span class="bv-ent" title="' + escapeAttr(title) + '">' + graphTypeIcon(graphViewTypeForType(kind)) + '<span>' + escapeHtml(name) + '</span>' + (step ? '<span class="bv-step">· ' + escapeHtml(step) + '</span>' : '') + '</span>';
       }
       function taskRefValues(tasks, of, noneLabel) {
         const refs = [...new Set(tasks.map(of).filter(Boolean))].sort((left, right) => taskEntityName(left).localeCompare(taskEntityName(right)));
         const values = refs.map((ref) => ({ id: ref, label: taskEntityName(ref), color: colors[graphViewTypeForType(ref.split(":")[0])] || "var(--vp-semantic-color-content-quiet)", icon: graphTypeIcon(graphViewTypeForType(ref.split(":")[0])) }));
         return tasks.some((task) => !of(task)) ? [...values, { id: "none", label: noneLabel, color: "var(--vp-semantic-color-border-quiet)" }] : values;
       }
-      const TASK_STATUSES = [["pending", "Pending", "var(--vp-semantic-color-content-quiet)"], ["open", "Open", "var(--vp-semantic-color-extended-blue, #1c7ed6)"], ["in_progress", "In progress", "var(--vp-semantic-color-extended-purple, #7048e8)"], ["blocked", "Blocked", "var(--vp-semantic-color-status-negative, #e03131)"], ["ready", "Ready", "var(--vp-semantic-color-extended-turquoise, #0ca678)"], ["done", "Done", "var(--vp-semantic-color-status-positive, #2f9e44)"]];
+      // Four columns: To do gathers the older pending, ready and open values; Waiting is a blocked task.
+      const TASK_STATUSES = [["todo", "To do", "var(--vp-semantic-color-extended-blue, #1c7ed6)"], ["in_progress", "In progress", "var(--vp-semantic-color-extended-purple, #7048e8)"], ["blocked", "Waiting", "var(--vp-semantic-color-status-warning, #f08c00)"], ["done", "Done", "var(--vp-semantic-color-status-positive, #2f9e44)"]];
+      function taskColumn(task) {
+        const status = normalizeTaskStatus(task?.status);
+        return status === "in_progress" || status === "blocked" || status === "done" ? status : "todo";
+      }
+      const taskColumnLabel = (task) => (TASK_STATUSES.find(([id]) => id === taskColumn(task)) || [])[1] || "To do";
       const TASK_DUE = [["late", "Overdue", "var(--vp-semantic-color-status-negative, #e03131)"], ["today", "Today", "var(--vp-semantic-color-status-warning, #f08c00)"], ["week", "This week", "var(--vp-semantic-color-extended-blue, #1c7ed6)"], ["next", "Next week", "var(--vp-semantic-color-extended-purple, #7048e8)"], ["later", "Later", "var(--vp-semantic-color-content-quiet)"], ["none", "No date", "var(--vp-semantic-color-border-quiet)"]];
       const TASK_PRIORITIES = [["critical", "Critical", "var(--vp-semantic-color-status-negative, #e03131)"], ["high", "High", "var(--vp-semantic-color-extended-orange, #e8590c)"], ["medium", "Medium", "var(--vp-semantic-color-extended-blue, #1c7ed6)"], ["low", "Low", "var(--vp-semantic-color-content-quiet)"]];
       const listValues = (list) => () => list.map(([id, label, color]) => ({ id, label, color }));
@@ -8355,33 +8608,33 @@ ${VITAMIN_PLAY_TOKENS}
         save: (value) => { state.tasksBoard = value; vscode?.postMessage({ type: "saveBoardSettings", key: "tasksBoard", value }); },
         rerender: () => renderTasks(),
         views: [
-          { id: "all", label: "All tasks", hint: "By status", cols: "status", rows: "none", quick: [] },
           { id: "week", label: "My week", hint: "Yours, by due date", cols: "due", rows: "none", quick: ["me"] },
+          { id: "all", label: "All tasks", hint: "By status", cols: "status", rows: "none", quick: [] },
           { id: "product", label: "By product", hint: "One row per product, by status", cols: "status", rows: "product", quick: [] }
         ],
         columns: {
-          status: { label: "Status", hint: "Drag a card to change its status", values: listValues(TASK_STATUSES), of: (task) => normalizeTaskStatus(task.status), drop: (id, status) => moveTaskToStatus(id, status) },
+          status: { label: "Status", hint: "Drag a card to change its status", values: listValues(TASK_STATUSES), of: taskColumn, drop: (id, column) => moveTaskToStatus(id, column === "todo" ? "open" : column) },
           due: { label: "Due date", hint: "Drag a card to give it a date", values: listValues(TASK_DUE), of: taskDueBucket, drop: (id, bucket) => setTaskDue(id, bucket), canDrop: (bucket) => ["today", "week", "next", "none"].includes(bucket) },
           priority: { label: "Priority", hint: "Drag a card to change its priority", values: listValues(TASK_PRIORITIES), of: taskPriority, drop: (id, priority) => updateTaskField(id, { priority }) },
-          linked: { label: "Linked to", hint: "Its main entity", values: (tasks) => taskRefValues(tasks, taskMainRef, "Not linked"), of: (task) => taskMainRef(task) || "none" }
+          linked: { label: "What it is for", hint: "The work item, product or person it serves", values: (tasks) => taskRefValues(tasks, taskMainRef, "Nothing yet"), of: (task) => taskMainRef(task) || "none" }
         },
         rows: {
-          product: { label: "Product", values: (tasks) => taskRefValues(tasks, taskProductRef, "No product"), of: (task) => taskProductRef(task) || "none" },
-          linked: { label: "Linked to", values: (tasks) => taskRefValues(tasks, taskMainRef, "Not linked"), of: (task) => taskMainRef(task) || "none" },
+          product: { label: "Product", values: taskProductValues, of: (task) => taskProductRef(task) || "none" },
+          linked: { label: "What it is for", values: (tasks) => taskRefValues(tasks, taskMainRef, "Nothing yet"), of: (task) => taskMainRef(task) || "none" },
           priority: { label: "Priority", values: listValues(TASK_PRIORITIES), of: taskPriority }
         },
         quick: [
           { id: "me", label: "Me", title: "Tasks assigned to you", test: (task) => !task.assignee || task.assignee === "me" },
           { id: "late", label: "Overdue", test: (task) => taskDueBucket(task) === "late" },
-          { id: "week", label: "Due this week", test: (task) => ["late", "today", "week"].includes(taskDueBucket(task)) },
-          { id: "priorities", label: "In priorities", test: (task) => Boolean(task.inPriorities) }
+          { id: "week", label: "Due this week", test: (task) => ["late", "today", "week"].includes(taskDueBucket(task)) }
         ],
         filters: [
-          { key: "linked", label: "Linked to", of: (task) => taskEntityRefs(task), options: (tasks) => taskEntityOptions(tasks).map((option) => ({ value: option.ref, label: taskEntityName(option.ref), icon: graphTypeIcon(graphViewTypeForType(option.ref.split(":")[0])) })).sort((left, right) => left.label.localeCompare(right.label)).concat(tasks.some((task) => !taskEntityRefs(task).length) ? [{ value: "", label: "Not linked" }] : []) },
+          { key: "linked", label: "For", of: (task) => taskEntityRefs(task), options: (tasks) => taskEntityOptions(tasks).filter((option) => !option.ref.startsWith("product:") || isMyProduct(option.ref)).map((option) => ({ value: option.ref, label: taskEntityName(option.ref), icon: graphTypeIcon(graphViewTypeForType(option.ref.split(":")[0])) })).sort((left, right) => left.label.localeCompare(right.label)).concat(tasks.some((task) => !taskEntityRefs(task).length) ? [{ value: "", label: "Not linked" }] : []) },
+          { key: "product", label: "Product", of: (task) => taskProductRef(task) || "none", options: (tasks) => taskProductValues(tasks).map((value) => ({ value: value.id, label: value.label, icon: value.icon })) },
           { key: "priority", label: "Priority", of: taskPriority, options: () => TASK_PRIORITIES.map(([value, label]) => ({ value, label })) },
           { key: "assignee", label: "Assigned to", of: (task) => task.assignee || "me", options: () => [{ value: "me", label: "Me" }, { value: "agent", label: "The agent" }] }
         ],
-        fields: [{ id: "entity", label: "Linked entity" }, { id: "due", label: "Due date" }, { id: "priority", label: "Priority" }, { id: "description", label: "Description" }, { id: "links", label: "Links" }, { id: "priorities", label: "In priorities" }, { id: "assignee", label: "Assignee" }],
+        fields: [{ id: "entity", label: "What it is for" }, { id: "due", label: "Due date" }, { id: "priority", label: "Priority" }, { id: "description", label: "Description" }, { id: "links", label: "Links" }, { id: "assignee", label: "Assignee" }],
         sorts: [
           ["due", "Due date", (left, right) => String(left.deadline || "9999").localeCompare(String(right.deadline || "9999")) || PRIORITY_RANK[taskPriority(left)] - PRIORITY_RANK[taskPriority(right)]],
           ["priority", "Priority", (left, right) => PRIORITY_RANK[taskPriority(left)] - PRIORITY_RANK[taskPriority(right)] || String(left.deadline || "9999").localeCompare(String(right.deadline || "9999"))],
@@ -8423,7 +8676,7 @@ ${VITAMIN_PLAY_TOKENS}
 
       function moveTaskToStatus(id, status) {
         const task = findTask(id);
-        if (!task || !status || normalizeTaskStatus(task.status) === status) return;
+        if (!task || !status || taskColumn(task) === taskColumn({ status })) return;
         selectedTaskId = id;
         state.tasks = (state.tasks || []).map((candidate) => candidate.id === id ? { ...candidate, status, updatedAt: new Date().toISOString() } : candidate);
         renderTasks();
@@ -8449,9 +8702,100 @@ ${VITAMIN_PLAY_TOKENS}
         return '<article class="bv-card bv-task' + (done ? " done" : "") + (task.id === selectedTaskId ? " selected" : "") + '" data-bv-card="' + id + '" data-task="' + id + '"' + (draggable ? " data-bv-drag" : "") + ' tabindex="0" role="button" aria-label="' + escapeAttr(task.title) + '">' +
           '<button type="button" class="bv-check" data-bv-act="done" data-bv-id="' + id + '" aria-label="' + (done ? "Mark as not done" : "Mark as done") + '" title="' + (done ? "Mark as not done" : "Mark as done") + '">✓</button>' +
           '<div class="bv-t">' + escapeHtml(task.title) + '</div>' +
-          (task.inPriorities && has("priorities") ? '<span class="bv-star" title="In priorities" aria-label="In priorities">★</span>' : "") +
           (description && !done && has("description") ? '<div class="bv-d">' + escapeHtml(description) + '</div>' : "") +
           (foot ? '<div class="bv-foot">' + foot + '</div>' : "") + '</article>';
+      }
+
+      const taskAsks = {}, taskAskState = {};
+      let taskAskSeq = 0;
+      function taskAskAgent(key, text) {
+        const requestId = "task-" + (++taskAskSeq);
+        taskAsks[requestId] = key;
+        taskAskState[key] = { pending: true, prompt: text };
+        vscode?.postMessage({ type: "askAgentText", requestId, text });
+        if (activeCockpitView === "tasks") renderTasks();
+        renderTaskDetail();
+      }
+      function taskAskNotice(key, sentText) {
+        const ask = taskAskState[key];
+        if (!ask) return "";
+        if (ask.pending) return '<p class="summary" role="status">Sending to the agent…</p>';
+        if (ask.sent) return '<p class="summary" role="status">' + escapeHtml(sentText) + '</p>';
+        return '<p class="summary" role="status">The chat could not be opened. Paste this into it:</p><textarea class="task-ask-copy" readonly rows="4">' + escapeHtml(ask.prompt || "") + '</textarea>';
+      }
+      const TASK_WORK_ITEM_RULE = "A task is an action someone does. A work item is something followed in Product: a problem, a solution, a request, a bug, a commitment or a dependency.";
+      function taskWorkItemPrompt(task) {
+        return "In OneAgent, the task “" + task.title + "” (task id " + task.id + ") may really be a work item rather than an action. " + TASK_WORK_ITEM_RULE +
+          " Read the task and what it is linked to, then ask me one short question: which kind it should be and why, or say it is a real task. On my yes, create the work item in English with the task's description and its links (product, people, other items), then archive the task and tell me what you did. Change nothing before my answer.";
+      }
+      function tasksWorkItemsPrompt() {
+        return "In OneAgent, go through my open tasks and find the ones that are really work items rather than actions. " + TASK_WORK_ITEM_RULE +
+          " Take them one at a time: for each, ask me one short question (the kind it should be and why). On my yes, create the work item in English with the task's description and its links, archive the task, then go on to the next one. On my no, leave it as a task. Change nothing before my answer, and stop when I say so.";
+      }
+      function taskWorkItemHtml(task) {
+        if (task.status === "archived") return "";
+        return '<div class="task-work-item"><b>Is it a work item?</b><span>' + escapeHtml(TASK_WORK_ITEM_RULE) + '</span>' +
+          '<div class="detail-actions"><button class="action" id="taskWorkItem" type="button"' + (taskAskState["item:" + task.id]?.pending ? ' disabled' : '') + '>Ask the agent to turn it into one</button></div>' +
+          '<p class="summary" id="taskWorkItemNotice" role="status"></p>' + taskAskNotice("item:" + task.id, "Sent to the agent: answer its question in the chat.") + '</div>';
+      }
+
+      // The task card: its title and description written in place, its properties as one-click
+      // choices, what it is for as pills, then its notes. Creating a task uses the same card.
+      const TASK_PRIORITY_CHOICES = [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["critical", "Critical"]];
+      const TASK_ASSIGNEE_CHOICES = [["me", "Me"], ["agent", "The agent"]];
+      const TASK_ORIGINS = { manual: "Added by you", agent: "Added by the agent", inbox: "Accepted in the Inbox", concept: "Found in a document", task: "Added from another task" };
+      const taskOneLine = (value) => String(value || "").replace(/\\s*\\n\\s*/g, " ").trim();
+      function taskMetaText(task) {
+        return [TASK_ORIGINS[task.origin] || "", task.createdAt ? "created " + relativeTime(task.createdAt) : "", task.updatedAt && task.updatedAt !== task.createdAt ? "changed " + relativeTime(task.updatedAt) : ""].filter(Boolean).join(" · ");
+      }
+      function taskChoiceHtml(id, label, choices, value) {
+        return '<div class="td-prop"><span class="td-l" id="' + escapeAttr(id) + 'Label">' + escapeHtml(label) + '</span>' +
+          '<div class="td-seg" role="radiogroup" aria-labelledby="' + escapeAttr(id) + 'Label" data-td-seg="' + escapeAttr(id) + '">' +
+          choices.map(([choice, text]) => '<button type="button" role="radio" class="td-opt td-opt-' + escapeAttr(choice) + '" data-td-value="' + escapeAttr(choice) + '" aria-checked="' + (choice === value) + '">' + escapeHtml(text) + '</button>').join("") +
+          '</div><input type="hidden" id="' + escapeAttr(id) + '" value="' + escapeAttr(value) + '"></div>';
+      }
+      function taskFormHtml(ids, values) {
+        const prefix = ids.links;
+        return '<textarea id="' + ids.title + '" class="td-title" rows="1" maxlength="180" data-vp-native placeholder="What is there to do?" aria-label="Title">' + escapeHtml(values.title) + '</textarea>' +
+          '<textarea id="' + ids.body + '" class="td-desc" rows="2" maxlength="2000" data-vp-native placeholder="Add a description…" aria-label="Description">' + escapeHtml(values.body) + '</textarea>' +
+          '<div class="td-props">' +
+          taskChoiceHtml(ids.status, "Status", TASK_STATUSES.map(([value, label]) => [value === "todo" ? "open" : value, label]), values.status) +
+          taskChoiceHtml(ids.priority, "Priority", TASK_PRIORITY_CHOICES, values.priority) +
+          taskChoiceHtml(ids.assignee, "Assigned to", TASK_ASSIGNEE_CHOICES, values.assignee) +
+          '<div class="td-prop"><label class="td-l" for="' + ids.deadline + '">Due</label><div class="td-due"><input id="' + ids.deadline + '" class="td-date" type="date" data-vp-native value="' + escapeAttr(values.deadline) + '">' +
+          '<button type="button" class="td-clear" data-td-clear="' + ids.deadline + '"' + (values.deadline ? '' : ' hidden') + '>No date</button></div></div>' +
+          '<div class="td-prop td-prop-for"><span class="td-l">What it is for</span><div class="td-for">' +
+          '<div class="td-links" id="' + escapeAttr(prefix) + 'TaskLinkChips"></div>' +
+          '<input type="hidden" id="' + escapeAttr(prefix) + 'TaskLinks" value="' + escapeAttr(taskLinksToText(values.links || [])) + '">' +
+          '<details class="td-add" data-td-add="' + escapeAttr(prefix) + '"><summary>+ Link it to a work item, a product or a person</summary>' +
+          customMenuHtml(prefix + "TaskRelation", "How it is linked", TASK_RELATION_TYPES, "concerns") +
+          taskLinkEntityPickerHtml(prefix, captureEntities()) +
+          '<div class="detail-actions"><button type="button" class="action" id="' + escapeAttr(prefix) + 'AddTaskLink">Add the link</button></div>' +
+          '</details></div></div>' +
+          '</div>' +
+          '<label class="td-notes-l" for="' + ids.notes + '">Notes</label>' +
+          '<textarea id="' + ids.notes + '" class="td-notes" rows="2" data-vp-native placeholder="What to remember while doing it">' + escapeHtml(values.notes) + '</textarea>';
+      }
+      function taskGrow(area) { if (!area?.style) return; area.style.height = "auto"; area.style.height = area.scrollHeight + "px"; }
+      function bindTaskForm(root, prefix) {
+        if (!root?.querySelectorAll) return;
+        bindMenus(root);
+        bindTaskLinkSelector(prefix);
+        root.querySelectorAll("[data-td-seg]").forEach((group) => group.querySelectorAll("[data-td-value]").forEach((option) => option.addEventListener("click", () => {
+          const input = document.querySelector("#" + group.dataset.tdSeg);
+          if (input) input.value = option.dataset.tdValue;
+          group.querySelectorAll("[data-td-value]").forEach((other) => other.setAttribute("aria-checked", String(other === option)));
+        })));
+        root.querySelectorAll("[data-td-clear]").forEach((button) => button.addEventListener("click", () => {
+          const input = document.querySelector("#" + button.dataset.tdClear);
+          if (input) input.value = "";
+          button.hidden = true;
+        }));
+        root.querySelectorAll(".td-date").forEach((input) => input.addEventListener("change", () => { const clear = root.querySelector('[data-td-clear="' + input.id + '"]'); if (clear) clear.hidden = !input.value; }));
+        root.querySelectorAll(".td-title, .td-desc, .td-notes").forEach((area) => { taskGrow(area); area.addEventListener("input", () => taskGrow(area)); });
+        // The title stays one line: Enter does not break it.
+        root.querySelectorAll(".td-title").forEach((area) => area.addEventListener("keydown", (event) => { if (event.key === "Enter") event.preventDefault(); }));
+        document.querySelector("#" + prefix + "AddTaskLink")?.addEventListener("click", () => { const add = root.querySelector('[data-td-add="' + prefix + '"]'); if (add) add.open = false; });
       }
 
       function renderTaskDetail() { detailWindows.render("tasks", renderTaskDetailContent); }
@@ -8461,7 +8805,7 @@ ${VITAMIN_PLAY_TOKENS}
           return;
         }
         const task = findTask(selectedTaskId);
-        document.querySelector("#taskDetailStatus").textContent = task ? normalizeTaskStatus(task.status) : "none";
+        document.querySelector("#taskDetailStatus").textContent = task ? taskColumnLabel(task) : "none";
         if (!task) {
           document.querySelector("#taskDetail").innerHTML = '<p class="summary">Select a task to inspect details, set owner, priority and deadline.</p><button class="action" id="emptyAddTask">Add task</button>';
           document.querySelector("#emptyAddTask").addEventListener("click", () => {
@@ -8472,49 +8816,34 @@ ${VITAMIN_PLAY_TOKENS}
           return;
         }
         document.querySelector("#taskDetail").innerHTML =
-          '<div class="task-detail">' +
-          '<div class="detail-title"><b>Edit task</b><span>' + escapeHtml(task.origin || "") + '</span></div>' +
-          '<div class="field"><label>Title</label><input id="taskTitle" maxlength="180" value="' + escapeAttr(task.title) + '"></div>' +
-          '<div class="field"><label>Description</label><textarea id="taskBody" maxlength="2000" placeholder="Task description">' + escapeHtml(task.body || "") + '</textarea></div>' +
-          customMenuHtml("taskStatus", "Status", ["pending", "open", "in_progress", "blocked", "ready", "done"].map(value => ({ value, label: value.replace(/_/g, " ") })), normalizeTaskStatus(task.status)) +
-          customMenuHtml("taskPriority", "Priority", ["low", "medium", "high", "critical"], task.priority || "medium") +
-          customMenuHtml("taskAssignee", "Assignee", ["me", "agent"], task.assignee || "me") +
-          '<div class="field"><label>Deadline</label><input id="taskDeadline" type="date" value="' + escapeAttr(task.deadline || "") + '"></div>' +
-          '<div class="field"><label>Notes</label><textarea id="taskNotes" placeholder="Operational notes">' + escapeHtml(task.notes || "") + '</textarea></div>' +
-          taskLinkSelectorHtml("edit", taskEditableLinks(task)) +
-          (task.priorityIds?.length ? '<p class="summary">For priorities: ' + task.priorityIds.map(id => escapeHtml(findTask(id)?.title || id)).join(', ') + '</p>' : '') +
-          (task.priorityRevision && task.status !== "archived" ? '<div class="detail-actions"><button class="action" id="taskLinkPriority" type="button">Manage linked priorities</button></div>' : '') +
-          '<div class="detail-actions">' + (task.priorityRevision && task.assignee === "me" && task.status !== "archived" ? '<button class="action" id="taskPriorityMembership" type="button">' + (task.inPriorities ? 'Remove from priorities' : 'Add to priorities') + '</button>' : '') + '<button class="action" data-career-ref="task:' + escapeAttr(task.id) + '">To highlight in a one-to-one</button><button class="action" id="archiveTask">Archive</button><button class="action" id="saveTask">Save</button></div><p class="summary" id="taskPriorityNotice" role="status">' + (task.priorityRevision && task.assignee === "me" ? 'Tracking in Priorities is an explicit choice, independent of the task’s urgency.' : '') + '</p>' +
+          '<div class="task-detail td">' +
+          taskFormHtml({ title: "taskTitle", body: "taskBody", status: "taskStatus", priority: "taskPriority", assignee: "taskAssignee", deadline: "taskDeadline", notes: "taskNotes", links: "edit" }, {
+            title: task.title, body: task.body || "", status: taskColumn(task) === "todo" ? "open" : taskColumn(task), priority: task.priority || "medium",
+            assignee: task.assignee || "me", deadline: task.deadline || "", notes: task.notes || "", links: taskEditableLinks(task)
+          }) +
+          taskWorkItemHtml(task) +
+          '<p class="td-meta">' + escapeHtml(taskMetaText(task)) + '</p>' +
+          '<div class="td-foot"><button type="button" class="vp-link vp-link--small td-quiet" data-career-ref="task:' + escapeAttr(task.id) + '">To highlight in a one-to-one</button>' +
+          '<button type="button" class="vp-link vp-link--small td-quiet" id="archiveTask">Archive</button>' +
+          '<button type="button" class="vp-button vp-button--small" id="saveTask">Save</button></div>' +
           '</div>';
-        bindMenus(document.querySelector("#taskDetail"));
-        bindTaskLinkSelector("edit");
+        bindTaskForm(document.querySelector("#taskDetail"), "edit");
         const draftSnapshot = () => JSON.stringify(["taskTitle", "taskBody", "taskStatus", "taskPriority", "taskAssignee", "taskDeadline", "taskNotes", "editTaskLinks"].map(id => document.querySelector("#" + id)?.value || ""));
         const originalDraft = draftSnapshot();
-        document.querySelector("#taskLinkPriority")?.addEventListener("click", event => {
+        document.querySelector("#taskWorkItem")?.addEventListener("click", () => {
           if (draftSnapshot() !== originalDraft) {
-            document.querySelector("#taskPriorityNotice").textContent = "Save the card’s changes before changing what it is attached to.";
+            document.querySelector("#taskWorkItemNotice").textContent = "Save the card’s changes first.";
             return;
           }
-          for (const id of ["taskLinkPriority", "taskPriorityMembership"]) { const button = document.querySelector("#" + id); if (button) button.disabled = true; }
-          document.querySelector("#taskPriorityNotice").textContent = "Choose the priority…";
-          vscode?.postMessage({ type: "setTaskPriorityLink", id: task.id, revision: task.priorityRevision });
-        });
-        document.querySelector("#taskPriorityMembership")?.addEventListener("click", (event) => {
-          if (draftSnapshot() !== originalDraft) {
-            document.querySelector("#taskPriorityNotice").textContent = "Save the card’s changes before changing its tracking in Priorities.";
-            return;
-          }
-          for (const id of ["taskLinkPriority", "taskPriorityMembership"]) { const button = document.querySelector("#" + id); if (button) button.disabled = true; }
-          document.querySelector("#taskPriorityNotice").textContent = "Updating tracking…";
-          vscode?.postMessage({ type: "setTaskPriorityMembership", id: task.id, revision: task.priorityRevision, inPriorities: !task.inPriorities });
+          taskAskAgent("item:" + task.id, taskWorkItemPrompt(task));
         });
         document.querySelector("#saveTask").addEventListener("click", () => {
           submitDetail({
             type: "updateTask",
             id: task.id,
-            title: document.querySelector("#taskTitle").value || "none",
+            title: taskOneLine(document.querySelector("#taskTitle").value) || "none",
             body: document.querySelector("#taskBody").value || "none",
-            status: document.querySelector("#taskStatus").value,
+            status: document.querySelector("#taskStatus").value === "open" && taskColumn(task) === "todo" ? normalizeTaskStatus(task.status) : document.querySelector("#taskStatus").value,
             priority: document.querySelector("#taskPriority").value,
             assignee: document.querySelector("#taskAssignee").value,
             deadline: document.querySelector("#taskDeadline").value || "none",
@@ -8530,25 +8859,20 @@ ${VITAMIN_PLAY_TOKENS}
       function renderNewTaskDetail() {
         document.querySelector("#taskDetailStatus").textContent = "new";
         document.querySelector("#taskDetail").innerHTML =
-          '<div class="task-detail">' +
-          '<div class="detail-title"><b>Add task</b><span>manual</span></div>' +
-          '<div class="field"><label>Title</label><input id="newTaskTitle" maxlength="180" placeholder="Task title"></div>' +
-          '<div class="field"><label>Description</label><textarea id="newTaskBody" maxlength="2000" placeholder="Task description"></textarea></div>' +
-          customMenuHtml("newTaskStatus", "Status", ["pending", "open", "in_progress", "blocked", "ready", "done"].map(value => ({ value, label: value.replace(/_/g, " ") })), "open") +
-          customMenuHtml("newTaskPriority", "Priority", ["low", "medium", "high", "critical"], "medium") +
-          customMenuHtml("newTaskAssignee", "Assignee", ["me", "agent"], "me") +
-          '<div class="field"><label>Deadline</label><input id="newTaskDeadline" type="date"></div>' +
-          '<div class="field"><label>Notes</label><textarea id="newTaskNotes" placeholder="Operational notes"></textarea></div>' +
-          taskLinkSelectorHtml("new", []) +
-          '<div class="detail-actions"><button class="action" id="cancelNewTask">Cancel</button><button class="action" id="createTask">Create task</button></div>' +
+          '<div class="task-detail td">' +
+          taskFormHtml({ title: "newTaskTitle", body: "newTaskBody", status: "newTaskStatus", priority: "newTaskPriority", assignee: "newTaskAssignee", deadline: "newTaskDeadline", notes: "newTaskNotes", links: "new" }, {
+            title: "", body: "", status: "open", priority: "medium", assignee: "me", deadline: "", notes: "", links: []
+          }) +
+          '<div class="td-foot"><button type="button" class="vp-link vp-link--small td-quiet" id="cancelNewTask">Cancel</button>' +
+          '<button type="button" class="vp-button vp-button--small" id="createTask">Create the task</button></div>' +
           '</div>';
-        bindMenus(document.querySelector("#taskDetail"));
-        bindTaskLinkSelector("new");
+        bindTaskForm(document.querySelector("#taskDetail"), "new");
+        document.querySelector("#newTaskTitle")?.focus();
         document.querySelector("#cancelNewTask").addEventListener("click", () => {
           detailWindows.requestClose();
         });
         document.querySelector("#createTask").addEventListener("click", () => {
-          const title = document.querySelector("#newTaskTitle").value.trim();
+          const title = taskOneLine(document.querySelector("#newTaskTitle").value);
           if (!title) {
             document.querySelector("#newTaskTitle").focus();
             return;
@@ -8567,10 +8891,6 @@ ${VITAMIN_PLAY_TOKENS}
         });
       }
 
-      const MANUAL_NOTE_TYPES = [
-        { value: "note", label: "Note" },
-        { value: "question", label: "Question" }
-      ];
       const NOTE_ATTENTION_TAG = "needs-attention";
       const NOTE_RESOLVED_TAG = "resolved";
 
@@ -8593,6 +8913,9 @@ ${VITAMIN_PLAY_TOKENS}
           note?.contentType,
           note?.primaryEntityKind,
           note?.primaryEntityId,
+          note?.curationStatus,
+          note?.curatedAt,
+          JSON.stringify(note?.relatedEntities || []),
           JSON.stringify(note?.tags || [])
         ].join("|");
       }
@@ -8689,13 +9012,6 @@ ${VITAMIN_PLAY_TOKENS}
         return "active";
       }
 
-      function manualNoteEntityLabel(note) {
-        const ref = manualNoteEntityRef(note);
-        if (!ref) return "Limited context";
-        if (ref === "oneagent:oneagent") return "General";
-        return entityDisplayLabel(ref);
-      }
-
       function activeStrictContext() {
         if (state.contextScope?.scope?.mode !== "strict") return undefined;
         return state.contextScope.resolved || state.contextScope;
@@ -8724,44 +9040,7 @@ ${VITAMIN_PLAY_TOKENS}
         return content.replace(/^#+\\s*/gm, "").replace(/\\s+/g, " ").slice(0, 220);
       }
 
-      function manualNoteMatchesFilters(note) {
-        if (noteTypeFilter !== "all" && note.contentType !== noteTypeFilter) return false;
-        if (noteStatusFilter !== "all" && manualNoteStatus(note) !== noteStatusFilter) return false;
-        if (noteEntityFilter !== "all" && !manualNoteEntityRefs(note).includes(noteEntityFilter)) return false;
-        const query = noteSearch.trim().toLowerCase();
-        if (!query) return true;
-        const searchable = [
-          note.title,
-          manualNoteEntityLabel(note),
-          manualNoteEntityRef(note),
-          manualNotePreview(note),
-          ...(note.tags || [])
-        ].join(" ").toLowerCase();
-        return searchable.includes(query);
-      }
-
-      function manualNoteEntityFilterOptions(notes) {
-        const refs = [...new Set(notes.flatMap(manualNoteEntityRefs))];
-        return refs
-          .map((ref) => ({ ref, label: ref === "oneagent:oneagent" ? "General" : entityDisplayLabel(ref) }))
-          .sort((left, right) => left.label.localeCompare(right.label));
-      }
-
-      function renderManualNoteCard(note) {
-        const status = manualNoteStatus(note);
-        const selected = note.id === selectedNoteId ? " selected" : "";
-        const updated = note.updatedAt ? relativeTime(note.updatedAt) || String(note.updatedAt).slice(0, 10) : "";
-        return '<button type="button" class="note-card' + selected + '" data-note-id="' + escapeAttr(note.id) + '" aria-pressed="' + (selected ? "true" : "false") + '">' +
-          '<strong>' + escapeHtml(note.title || "Untitled note") + '</strong>' +
-          '<p>' + escapeHtml(manualNotePreview(note)) + '</p>' +
-          '<div class="note-card-meta">' +
-          '<span class="badge inbox-kind">' + escapeHtml(note.contentType === "question" ? "Question" : "Note") + '</span>' +
-          '<span class="badge">' + escapeHtml(status) + '</span>' +
-          '<span class="badge">' + escapeHtml(manualNoteEntityLabel(note)) + '</span>' +
-          (updated ? '<span class="badge">' + escapeHtml(updated) + '</span>' : "") +
-          '</div></button>';
-      }
-
+      // Notes (notes-page.js): quick capture on top, then each note by where it is in its life.
       function renderNotes() {
         const root = document.querySelector("#notes");
         if (!root) return;
@@ -8780,123 +9059,65 @@ ${VITAMIN_PLAY_TOKENS}
             vscode?.postMessage({ type: "loadManualNotes", ids });
           }
         }
-        const entityOptions = manualNoteEntityFilterOptions(allNotes);
-        if (noteEntityFilter !== "all" && !entityOptions.some((entry) => entry.ref === noteEntityFilter)) {
-          noteEntityFilter = "all";
-        }
-        const notes = allNotes.filter(manualNoteMatchesFilters);
-        const entityFilterHtml = '<select class="control" id="noteEntityFilter" aria-label="Filter notes by entity"><option value="all">All entities</option>' +
-          entityOptions.map((entry) => '<option value="' + escapeAttr(entry.ref) + '"' + (noteEntityFilter === entry.ref ? " selected" : "") + '>' + escapeHtml(entry.label) + '</option>').join("") +
-          '</select>';
-        root.innerHTML =
-          '<div class="title-row"><div><h1>Notes</h1><p>Keep a thought or an open question and link it to the work it concerns.</p></div>' +
-          '<div class="proposal-actions"><button class="action" id="addManualNote">+ Note</button><span class="chip">' + notes.length + "/" + allNotes.length + '</span></div></div>' +
-          '<div class="note-toolbar">' +
-          '<input class="control" id="noteSearch" type="search" aria-label="Search notes by title, text, entity, or tag" value="' + escapeAttr(noteSearch) + '" placeholder="Search title, text, entity, or tag">' +
-          '<select class="control" id="noteTypeFilter" aria-label="Filter notes by type"><option value="all">All types</option><option value="note"' + (noteTypeFilter === "note" ? " selected" : "") + '>Notes</option><option value="question"' + (noteTypeFilter === "question" ? " selected" : "") + '>Questions</option></select>' +
-          '<select class="control" id="noteStatusFilter" aria-label="Filter notes by status"><option value="all">All statuses</option><option value="active"' + (noteStatusFilter === "active" ? " selected" : "") + '>Active</option><option value="resolved"' + (noteStatusFilter === "resolved" ? " selected" : "") + '>Resolved</option><option value="archived"' + (noteStatusFilter === "archived" ? " selected" : "") + '>Archived</option></select>' +
-          entityFilterHtml +
-          '</div>' +
-          (notes.length ? '<div class="notes-grid">' + notes.map(renderManualNoteCard).join("") + '</div>' : '<div class="note-empty">No note matches these filters.</div>');
-
-        root.querySelector("#addManualNote")?.addEventListener("click", () => openNewManualNote());
-        root.querySelector("#noteSearch")?.addEventListener("input", (event) => {
-          noteSearch = event.target.value;
-          renderNotes();
-          renderNoteDetail();
-          const field = document.querySelector("#noteSearch");
-          field?.focus();
-          field?.setSelectionRange(field.value.length, field.value.length);
-        });
-        root.querySelector("#noteTypeFilter")?.addEventListener("change", (event) => {
-          noteTypeFilter = event.target.value || "all";
-          renderNotes();
-          renderNoteDetail();
-        });
-        root.querySelector("#noteStatusFilter")?.addEventListener("change", (event) => {
-          noteStatusFilter = event.target.value || "active";
-          renderNotes();
-          renderNoteDetail();
-        });
-        root.querySelector("#noteEntityFilter")?.addEventListener("change", (event) => {
-          noteEntityFilter = event.target.value || "all";
-          renderNotes();
-          renderNoteDetail();
-        });
-        root.querySelectorAll("[data-note-id]").forEach((card) => {
-          card.addEventListener("click", () => selectManualNote(card.dataset.noteId));
-        });
+        notesPage.render();
       }
 
-      function openNewManualNote(primary) {
+      // What the agent took from a note, in the words of the Inbox: new (＋), adds to (↻) or links (⇄).
+      function notesObservationSummary(observation) {
+        const meta = observation?.metadata && typeof observation.metadata === "object" ? observation.metadata : {};
+        const subject = observation?.subjectKind && observation?.subjectId ? observation.subjectKind + ":" + observation.subjectId : "";
+        const link = ibxLinkOf(observation);
+        if (link) return { family: "link", title: ibxEntityName(link.source) + " → " + ibxEntityName(link.target), what: String(link.type || "related_to").replace(/_/g, " "), meta: "A link between two things you have" };
+        if (meta.newEntity && meta.newEntity.kind) return { family: "create", title: String(meta.newEntity.label || observation.title || ""), what: "new " + String(meta.newEntity.kind).replace(/_/g, " "), meta: subject ? "Linked to " + ibxEntityName(subject) : "" };
+        const kind = ibxKind(observation);
+        return { family: subject ? "update" : "", title: String(observation?.title || ""), what: kind.label.toLowerCase(), meta: subject ? "Adds to " + ibxEntityName(subject) : "Stays with the note" };
+      }
+      function notesProposalSummary(proposal) {
+        const word = ibxTypeWord(proposal.kind);
+        return proposal.existing
+          ? { family: "update", title: ibxEntityName(proposal.existing), what: "update of a " + word, meta: "A work item from this note" }
+          : { family: "create", title: String(proposal.label || ""), what: "new " + word, meta: "A work item from this note" };
+      }
+      // Opens the Inbox on what a note brought, when something is left to decide.
+      function openInboxForNote(captureId) {
+        inboxTab = "all";
+        const found = captureId && (state.curationPackages || []).find((detail) => (detail.capture?.id || detail.package?.captureId) === captureId && ibxObservations(detail).some(ibxOpen));
+        const proposal = captureId && !found && (state.noteProposals || []).find((entry) => entry.captureId === captureId);
+        if (found) { inboxPick = "package:" + found.package.id; inboxPickExplicit = true; }
+        else if (proposal) { inboxPick = "item:" + proposal.id; inboxPickExplicit = true; }
+        if (detailWindows.isOpen("notes") && !detailWindows.requestClose()) return;
+        setActiveView("inbox");
+        renderInbox();
+      }
+
+      function openNewManualNote(primary, seed) {
         if (!detailWindows.open("notes", "__new__", "New note")) return;
-        const entities = manualNoteWritableEntities();
-        const available = new Set(entities.map((entity) => entity.kind + ":" + entity.id));
-        noteDraftEntityRef = primary && available.has(primary)
-          ? primary
-          : entities[0]
-            ? entities[0].kind + ":" + entities[0].id
-            : undefined;
+        const available = new Set(manualNoteWritableEntities().map((entity) => entity.kind + ":" + entity.id));
+        const links = (Array.isArray(seed?.links) ? seed.links : []).filter((ref) => available.has(ref));
+        if (primary && available.has(primary) && !links.includes(primary)) links.unshift(primary);
+        noteDraftSeed = { title: String(seed?.title || ""), body: String(seed?.body || ""), kind: seed?.kind === "question" ? "question" : "note", today: Boolean(seed?.today), links, fromQuick: Boolean(seed?.fromQuick) };
         selectedNoteId = "__new__";
         // Opening another new note should start with a fresh editor.
         const detailRoot = document.querySelector("#noteDetail");
         if (detailRoot) delete detailRoot.dataset.manualNoteEditorId;
         setActiveView("notes");
+        renderNoteDetail();
       }
 
       function selectManualNote(id) {
         if (!detailWindows.open("notes", id, "Note")) return;
         selectedNoteId = id;
-        renderNotes();
         renderNoteDetail();
       }
 
       function manualNoteEditorHtml(note, detail) {
         const creating = !note;
-        const prefix = creating ? "newNote" : "editNote";
-        const current = creating
-          ? {}
-          : { ...(detail || {}), ...(note || {}), content: detail?.content };
-        const entities = manualNoteWritableEntities();
-        const entityOptions = taskLinkEntityOptions(entities);
-        const entityRef = creating
-          ? noteDraftEntityRef || entityOptions[0]?.ref || ""
-          : manualNoteEntityRef(current);
-        const picker = taskLinkPickerStateFor(prefix, entityOptions);
-        if (entityOptions.some((option) => option.ref === entityRef)) picker.selectedRef = entityRef;
-        const tags = new Set(Array.isArray(current.tags) ? current.tags : []);
-        const status = creating ? "new" : manualNoteStatus(current);
-        const type = current.contentType === "question" ? "question" : "note";
+        const current = creating ? {} : { ...(detail || {}), ...(note || {}) };
         const historical = current.status === "superseded";
-        const canSave = !historical && entityOptions.length > 0 && (!activeStrictContext() || entityOptions.some((option) => option.ref === entityRef));
-        const statusActions = creating || historical ? "" :
-          status === "active"
-            ? (type === "question" ? '<button class="action" id="resolveManualNote">Mark resolved</button>' : "") +
-              '<button class="action" data-career-ref="capture:' + escapeAttr(note.id) + '">To highlight in a one-to-one</button>' +
-          '<button class="action" id="archiveManualNote">Archive</button>'
-            : '<button class="action" id="restoreManualNote">Restore</button>';
-        return '<div class="task-detail">' +
-          '<div class="detail-title"><b>' + (creating ? "New note" : historical ? "Historical note" : "Edit note") + '</b><span>' + escapeHtml(status) + '</span></div>' +
-          '<p class="summary">' + (creating
-            ? "Write naturally. OneAgent saves and indexes the note locally."
-            : historical
-              ? "This version is kept for provenance and audit history."
-              : "Changes are saved back to the same local note and made searchable again.") + '</p>' +
-          (historical ? '<div class="inbox-problems"><strong>Historical note version</strong><span>This superseded version is read-only and cannot be restored.</span></div>' : "") +
-          (!historical && !canSave ? '<div class="inbox-problems"><strong>No writable entity in the active context</strong><span>Change the active context before creating or moving this note.</span></div>' : "") +
-          customMenuHtml(prefix + "Type", "Type", MANUAL_NOTE_TYPES, type) +
-          taskLinkEntityPickerHtml(prefix, entities) +
-          '<div class="field"><label for="' + prefix + 'Title">Title optional</label><input id="' + prefix + 'Title" maxlength="180" value="' + escapeAttr(current.title || "") + '" placeholder="Generated from the first line if empty"></div>' +
-          '<div class="field"><label for="' + prefix + 'Content">Your note</label><textarea class="note-body" id="' + prefix + 'Content" maxlength="250000" placeholder="Write a thought, a point to clarify, or a question you want to keep.">' + escapeHtml(current.content || "") + '</textarea></div>' +
-          '<label class="filter-value" id="' + prefix + 'AttentionField"' + (type === "question" ? " hidden" : "") + '><input id="' + prefix + 'Attention" type="checkbox"' + (type !== "question" && tags.has(NOTE_ATTENTION_TAG) ? " checked" : "") + '><span>Show in Today</span><small>Keep this visible until you deal with it</small></label>' +
-          '<p class="summary" id="' + prefix + 'QuestionTodayHint"' + (type === "question" ? "" : " hidden") + '>Open questions stay in Today until you mark them resolved or archive them.</p>' +
-          (!creating ? '<p class="summary">Analyze note is optional. It asks OneAgent to prepare suggestions in Inbox; saving alone never starts that analysis.</p>' : "") +
-          '<div class="detail-actions">' +
-          '<button class="action" id="cancelManualNote">' + (creating ? "Cancel" : "Close") + '</button>' +
-          statusActions +
-          (!creating && !historical ? '<button class="action" id="curateManualNote">Analyze note</button>' : "") +
-          '<button class="action" id="saveManualNote"' + (canSave ? "" : " disabled") + '>' + (creating ? "Save note" : "Save changes") + '</button>' +
-          '</div></div>';
+        const strict = activeStrictContext();
+        const writable = manualNoteWritableEntities().map((entity) => entity.kind + ":" + entity.id);
+        const canSave = !historical && (!strict || (writable.length > 0 && (creating || writable.includes(manualNoteEntityRef(current)))));
+        return notesPage.editorHtml({ note, detail, prefix: creating ? "newNote" : "editNote", creating, historical, canSave, seed: creating ? noteDraftSeed : undefined });
       }
 
       function renderNoteDetail() { detailWindows.render("notes", renderNoteDetailContent); }
@@ -8920,7 +9141,7 @@ ${VITAMIN_PLAY_TOKENS}
         const note = findManualNote(selectedNoteId);
         statusChip.textContent = note ? manualNoteStatus(note) : "none";
         if (!note) {
-          root.innerHTML = '<p class="summary">Select a note to read or edit it.</p><button class="action" id="emptyAddManualNote">+ Note</button>';
+          root.innerHTML = '<p class="summary">This note is no longer here.</p><button class="action" id="emptyAddManualNote">Write a note</button>';
           root.querySelector("#emptyAddManualNote")?.addEventListener("click", () => openNewManualNote());
           return;
         }
@@ -8963,78 +9184,16 @@ ${VITAMIN_PLAY_TOKENS}
         bindManualNoteEditor({ ...detail, ...note, content: detail.content });
       }
 
-      function manualNoteEditorTags(note, attention, contentType) {
-        const tags = new Set(Array.isArray(note?.tags) ? note.tags : []);
-        if (contentType === "question") {
-          tags.delete(NOTE_ATTENTION_TAG);
-        } else if (attention) {
-          tags.add(NOTE_ATTENTION_TAG);
-        } else {
-          tags.delete(NOTE_ATTENTION_TAG);
-        }
-        if (contentType !== "question") tags.delete(NOTE_RESOLVED_TAG);
-        return [...tags];
-      }
-
       function bindManualNoteEditor(note) {
         const creating = !note;
-        const prefix = creating ? "newNote" : "editNote";
         const editor = document.querySelector("#noteDetail");
         if (editor && !editor.dataset.manualNoteDirtyBound) {
           editor.addEventListener("input", () => { editor.dataset.manualNoteEditorDirty = "true"; });
           editor.addEventListener("change", () => { editor.dataset.manualNoteEditorDirty = "true"; });
           editor.dataset.manualNoteDirtyBound = "true";
         }
-        bindMenus(editor);
-        bindTaskLinkPicker(prefix);
-        const syncTodayControl = () => {
-          const question = document.querySelector("#" + prefix + "Type")?.value === "question";
-          const attentionField = document.querySelector("#" + prefix + "AttentionField");
-          const questionHint = document.querySelector("#" + prefix + "QuestionTodayHint");
-          if (attentionField) attentionField.hidden = question;
-          if (questionHint) questionHint.hidden = !question;
-          if (question) {
-            const checkbox = document.querySelector("#" + prefix + "Attention");
-            if (checkbox) checkbox.checked = false;
-          }
-        };
-        document.querySelectorAll('[data-menu-option="' + prefix + 'Type"]').forEach((option) => {
-          option.addEventListener("click", () => {
-            if (editor) editor.dataset.manualNoteEditorDirty = "true";
-            syncTodayControl();
-          });
-        });
-        syncTodayControl();
-        document.querySelector("#cancelManualNote")?.addEventListener("click", () => {
-          detailWindows.requestClose();
-        });
-        document.querySelector("#saveManualNote")?.addEventListener("click", (event) => {
-          const content = document.querySelector("#" + prefix + "Content")?.value || "";
-          if (!content.trim()) {
-            document.querySelector("#" + prefix + "Content")?.focus();
-            return;
-          }
-          const title = document.querySelector("#" + prefix + "Title")?.value.trim() || deriveCaptureTitle(content);
-          const primary = document.querySelector("#" + prefix + "TaskEntity")?.value || "oneagent:oneagent";
-          const contentType = document.querySelector("#" + prefix + "Type")?.value === "question" ? "question" : "note";
-          const attention = Boolean(document.querySelector("#" + prefix + "Attention")?.checked);
-          const tags = manualNoteEditorTags(note, attention, contentType);
-          submitDetail({
-            type: creating ? "createManualNote" : "updateManualNote",
-            id: note?.id,
-            expectedUpdatedAt: note?.updatedAt,
-            originalPrimary: note ? manualNoteEntityRef(note) : undefined,
-            title,
-            content,
-            contentType,
-            primary,
-            tags
-          });
-        });
-        document.querySelector("#resolveManualNote")?.addEventListener("click", () => vscode?.postMessage({ type: "resolveManualNote", id: note.id, primary: manualNoteEntityRef(note) }));
-        document.querySelector("#archiveManualNote")?.addEventListener("click", () => vscode?.postMessage({ type: "archiveManualNote", id: note.id, primary: manualNoteEntityRef(note) }));
-        document.querySelector("#restoreManualNote")?.addEventListener("click", () => vscode?.postMessage({ type: "restoreManualNote", id: note.id, primary: manualNoteEntityRef(note) }));
-        document.querySelector("#curateManualNote")?.addEventListener("click", () => vscode?.postMessage({ type: "curateManualNote", id: note.id }));
+        notesPage.bindEditor({ root: editor, note, prefix: creating ? "newNote" : "editNote", creating,
+          save: (message) => submitDetail(message), cancel: () => detailWindows.requestClose() });
       }
 
       function ibxHowHidden() { try { return window.localStorage.getItem("oneagent.inbox.howHidden") === "1"; } catch { return false; } }
@@ -9107,7 +9266,7 @@ ${VITAMIN_PLAY_TOKENS}
       }
       function ibxOpen(observation) { return ["captured", "proposed"].includes(String(observation?.validationStatus || "proposed")); }
       function ibxFindObs(id) {
-        for (const detail of state.curationPackages || []) {
+        for (const detail of liveCurationPackageDetails()) {
           const observation = (Array.isArray(detail?.observations) ? detail.observations : []).find((candidate) => candidate.id === id);
           if (observation) return { detail, observation };
         }
@@ -9158,7 +9317,7 @@ ${VITAMIN_PLAY_TOKENS}
         const extra = tag + (all.length ? '<span class="ibx-kinds">' + ibxChips(all) + '</span>' : '') +
           '<span class="ibx-prog"><span class="ibx-bar"><i style="width:' + pct + '%"></i></span>' + (all.length ? decided + ' of ' + all.length + ' decided' : 'Nothing proposed yet') + '</span>';
         const icon = from ? '<span class="pm-col-src ibx-src pm-col-' + escapeAttr(origin.kind) + '">' + (IBX_ICONS[from[1]] || "") + '</span>' : "▤";
-        return ibxListItem("package:" + record.id, icon, capture.title || record.title || source.title || record.id, meta, extra, 'data-open-curation-package="' + escapeAttr(record.id) + '"');
+        return ibxListItem("package:" + record.id, icon, capture.title || record.title || source.title || record.id, meta, extra);
       }
       // What a proposal does to the memory: creates something new, updates something that exists, or links two things.
       // An update must never look like a creation: each family has its sign and its colour everywhere in the Inbox.
@@ -9230,6 +9389,190 @@ ${VITAMIN_PLAY_TOKENS}
       function ibxHelpItem(item) {
         return ibxListItem("item:" + item.id, '<b class="ibx-warn">!</b>', item.title, ["The agent stopped and needs you", ibxDate(item.createdAt)].filter(Boolean).join(" · "), "", 'data-inspect="' + escapeAttr(item.id) + '"');
       }
+      // ---- All documents ----------------------------------------------------------------------------
+      function ibxVer(left, right) {
+        const parts = (value) => String(value || "").split(".").map((part) => Number.parseInt(part, 10) || 0);
+        const a = parts(left), b = parts(right);
+        for (let index = 0; index < Math.max(a.length, b.length); index += 1) if ((a[index] || 0) !== (b[index] || 0)) return (a[index] || 0) - (b[index] || 0);
+        return 0;
+      }
+      function ibxDocsAll() { return Array.isArray(state.documents) ? state.documents : []; }
+      function ibxDocLast(doc) { return (doc.readings || []).filter((reading) => reading.status === "done").at(-1); }
+      function ibxDocOpenReading(doc) { const last = (doc.readings || []).at(-1); return last && (last.status === "requested" || last.status === "reading") ? last : undefined; }
+      function ibxDocAsked(doc) {
+        const at = inboxReadAgainSent.get(doc.id);
+        if (!at) return false;
+        const latest = Date.parse((doc.readings || []).at(-1)?.requestedAt || "") || 0;
+        if (latest >= at - 2000 || Date.now() - at > 10 * 60000) { inboxReadAgainSent.delete(doc.id); return false; }
+        return true;
+      }
+      // Where a document is: being read, not read, failed, with proposals to decide, or decided.
+      function ibxDocState(doc) {
+        const open = ibxDocOpenReading(doc), obs = doc.observations || {};
+        const workOpen = (doc.workItems || []).filter((item) => item.status === "pending").length;
+        const toReview = Number(obs.proposed || 0) + workOpen;
+        if (ibxDocAsked(doc) || (open && open.status === "requested")) {
+          return /conversation agent/i.test(String(doc.curationSummary || "")) ? { key: "reading", label: "With the agent in the chat" } : { key: "reading", label: (doc.readings || []).some((reading) => reading.status === "done") ? "Waiting to be read again" : "Waiting for the agent" };
+        }
+        if (doc.curationStatus === "curating" || (open && open.status === "reading")) return { key: "reading", label: "The agent is reading it" };
+        if (doc.curationStatus === "failed") return { key: "failed", label: "Reading failed" };
+        if (!(doc.readings || []).length && doc.curationStatus !== "curated") return { key: "unread", label: /conversation agent/i.test(String(doc.curationSummary || "")) ? "With the agent in the chat" : "Not read yet" };
+        if (toReview) return { key: "review", label: toReview + " to review" };
+        const kept = Number(obs.accepted || 0) + (doc.workItems || []).filter((item) => item.status === "accepted").length;
+        const refused = Number(obs.rejected || 0) + (doc.workItems || []).filter((item) => item.status === "rejected").length;
+        return { key: "decided", label: kept || refused ? [kept ? kept + " kept" : "", refused ? refused + " refused" : ""].filter(Boolean).join(" · ") : "Nothing proposed" };
+      }
+      function ibxDocSubject(doc) { return doc.primaryEntityKind && doc.primaryEntityId && doc.primaryEntityKind !== "oneagent" ? doc.primaryEntityKind + ":" + doc.primaryEntityId : ""; }
+      function ibxDocShown() {
+        const query = inboxDocQuery.trim().toLowerCase();
+        return ibxDocsAll().filter((doc) => {
+          const archived = doc.status === "archived";
+          if (inboxDocFilter === "archived" ? !archived : archived) return false;
+          if (!["all", "archived"].includes(inboxDocFilter) && ibxDocState(doc).key !== inboxDocFilter) return false;
+          if (inboxDocBefore) { const last = ibxDocLast(doc); if (!last || !last.version || ibxVer(last.version, inboxDocBefore) >= 0) return false; }
+          if (!query) return true;
+          const subject = ibxDocSubject(doc);
+          return [doc.title, ibxDocKind(doc), subject ? ibxEntityName(subject) : "", doc.curationSummary].some((text) => String(text || "").toLowerCase().includes(query));
+        });
+      }
+      function ibxDocDetailFor(doc) {
+        // A document read several times may have several packages (one per version of its text): merged here.
+        const details = liveCurationPackageDetails().filter((detail) => detail?.package && (detail.package.captureId === doc.id || detail.capture?.id === doc.id))
+          .sort((left, right) => (Date.parse(left.package.createdAt || "") || 0) - (Date.parse(right.package.createdAt || "") || 0));
+        if (!details.length) return undefined;
+        const latest = details.at(-1);
+        const seen = new Set();
+        const observations = details.flatMap((detail) => detail.observations || []).filter((observation) => !seen.has(observation.id) && seen.add(observation.id));
+        return { ...latest, capture: { ...(latest.capture || {}), ...doc }, observations };
+      }
+      function ibxDocRow(doc) {
+        const key = "doc:" + doc.id, current = key === inboxPick, st = ibxDocState(doc);
+        const origin = ibxOriginOf(doc), from = origin && IBX_ORIGIN[origin.kind], subject = ibxDocSubject(doc);
+        const meta = [from ? from[0] : ibxDocKind(doc), ibxDate((origin && origin.date) || doc.createdAt), subject ? ibxEntityName(subject) : ""].filter(Boolean).join(" · ");
+        const icon = from ? '<span class="pm-col-src ibx-src pm-col-' + escapeAttr(origin.kind) + '">' + (IBX_ICONS[from[1]] || "") + '</span>' : "▤";
+        const times = (doc.readings || []).filter((reading) => reading.status === "done").length;
+        const check = inboxDocSelecting ? '<input type="checkbox" class="ibx-doc-check" data-vp-native data-ibx-doc-check="' + escapeAttr(doc.id) + '"' + (inboxDocSelected.has(doc.id) ? ' checked' : '') + ' aria-label="Select ' + escapeAttr(doc.title || "this document") + '">' : '';
+        return '<div class="ibx-row ibx-doc-row' + (current ? ' current' : '') + (inboxDocSelecting ? ' selecting' : '') + '">' + check +
+          '<button type="button" class="ibx-it" data-ibx-doc="' + escapeAttr(doc.id) + '" aria-current="' + current + '"><span class="ibx-ic">' + icon + '</span><span class="ibx-t">' + escapeHtml(doc.title || doc.id) + '</span>' +
+          '<span class="ibx-m">' + escapeHtml(meta) + '</span><span class="ibx-doc-st ibx-doc-' + st.key + '">' + escapeHtml(st.label) + (times > 1 ? '<span class="ibx-quiet"> · read ' + times + ' times</span>' : '') + '</span></button></div>';
+      }
+      function ibxDocListHtml() {
+        if (state.documents && !Array.isArray(state.documents)) return '<p class="ibx-empty">The documents could not be read: ' + escapeHtml(state.documents.error || "unknown error") + '</p>';
+        const all = ibxDocsAll(), shown = ibxDocShown();
+        const count = (key) => all.filter((doc) => doc.status !== "archived" && ibxDocState(doc).key === key).length;
+        const filters = [["all", "All", all.filter((doc) => doc.status !== "archived").length], ["review", "To review", count("review")], ["unread", "Not read", count("unread")], ["reading", "Being read", count("reading")], ["decided", "Decided", count("decided")], ["failed", "Failed", count("failed")], ["archived", "Archived", all.filter((doc) => doc.status === "archived").length]]
+          .filter(([id, , n]) => id === "all" || n || id === inboxDocFilter);
+        const versions = [...new Set(all.map((doc) => ibxDocLast(doc)?.version).filter(Boolean))].sort((left, right) => ibxVer(right, left));
+        const tools = '<div class="ibx-doc-tools"><input type="search" class="vp-input ibx-doc-q" data-vp-native data-ibx-doc-q placeholder="Search a document, a product, a kind…" value="' + escapeAttr(inboxDocQuery) + '" aria-label="Search the documents">' +
+          '<div class="ibx-doc-filters" role="group" aria-label="Show">' + filters.map(([id, label, n]) => '<button type="button" class="ibx-tab" aria-pressed="' + (inboxDocFilter === id) + '" data-ibx-doc-filter="' + id + '">' + label + '<b>' + n + '</b></button>').join("") + '</div>' +
+          '<div class="ibx-doc-row2">' + (versions.length > 1 || inboxDocBefore ? '<label class="ibx-doc-before">Last read <select data-vp-native class="ibx-select" data-ibx-doc-before><option value="">with any version</option>' +
+            versions.slice(0, -1).map((version) => '<option value="' + escapeAttr(version) + '"' + (version === inboxDocBefore ? ' selected' : '') + '>before ' + escapeHtml(version) + '</option>').join("") + '</select></label>' : '<span></span>') +
+          '<span class="ibx-row-wrap"><button type="button" class="ibx-linkish" data-help-guide="ingestion">How documents are read</button>' +
+          (all.length ? '<button type="button" class="ibx-linkish" data-ibx-doc-select>' + (inboxDocSelecting ? 'Done selecting' : 'Select several') + '</button>' : '') + '</span></div>' +
+          (inboxDocSelecting ? '<div class="ibx-doc-selbar"><span>' + inboxDocSelected.size + ' selected</span><button type="button" class="ibx-linkish" data-ibx-doc-all>' + (shown.length && shown.every((doc) => inboxDocSelected.has(doc.id)) ? 'Unselect the ' + shown.length + ' shown' : 'Select the ' + shown.length + ' shown') + '</button>' +
+            '<button type="button" class="vp-button vp-button--small" data-ibx-reread-sel' + (inboxDocSelected.size ? '' : ' disabled') + '>Read again…</button></div>' : '') + '</div>';
+        if (!all.length) return tools + '<p class="ibx-empty">No document yet. Give OneAgent meeting notes, a file or a pasted text, or use Collect what’s new: each document shows here with what the agent learned from it.</p>';
+        if (!shown.length) return tools + '<p class="ibx-empty">No document matches.</p>';
+        const groups = [];
+        for (const doc of shown) {
+          const time = Date.parse(doc.createdAt || "");
+          const month = Number.isFinite(time) ? new Date(time).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) : "Undated";
+          if (groups.at(-1)?.month !== month) groups.push({ month, docs: [] });
+          groups.at(-1).docs.push(doc);
+        }
+        return tools + groups.map((group) => '<div class="ibx-g"><span>' + escapeHtml(group.month) + '</span><span>' + group.docs.length + '</span></div>' + group.docs.map(ibxDocRow).join("")).join("");
+      }
+      // Each reading: when, with which version, the instruction given, and what it proposed.
+      function ibxDocReadings(doc) {
+        const readings = doc.readings || [];
+        if (!readings.length) return '';
+        const ends = readings.map((reading) => Date.parse(reading.finishedAt || "") || Infinity);
+        const counts = readings.map(() => ({ total: 0, accepted: 0, rejected: 0 }));
+        const place = (at, status) => {
+          const time = Date.parse(at || "") || 0;
+          let index = ends.findIndex((end) => time <= end + 2000);
+          if (index < 0) index = readings.length - 1;
+          counts[index].total += 1;
+          if (status === "accepted") counts[index].accepted += 1;
+          if (status === "rejected") counts[index].rejected += 1;
+        };
+        for (const entry of doc.observations?.times || []) place(entry.at, entry.status);
+        for (const item of doc.workItems || []) place(item.createdAt, item.status);
+        const rows = readings.map((reading, index) => {
+          const when = ibxDate(reading.finishedAt || reading.requestedAt, true);
+          const c = counts[index];
+          const result = reading.status === "failed" ? 'Failed' + (reading.summary ? ': ' + escapeHtml(reading.summary) : '')
+            : reading.status === "requested" ? 'Waiting for the agent' : reading.status === "reading" ? 'Being read'
+            : c.total ? c.total + ' ' + (c.total === 1 ? 'proposal' : 'proposals') + (c.accepted || c.rejected ? ': ' + [c.accepted ? c.accepted + ' kept' : '', c.rejected ? c.rejected + ' refused' : '', c.total - c.accepted - c.rejected ? (c.total - c.accepted - c.rejected) + ' to review' : ''].filter(Boolean).join(', ') : '') : 'Nothing new proposed';
+          return '<li class="ibx-rd ibx-rd-' + escapeAttr(reading.status) + '"><span class="ibx-rd-dot"></span><div><b>' + (index ? 'Read again' : 'First reading') + '</b> · ' + escapeHtml(when) +
+            (reading.version ? '<span class="ibx-quiet"> · OneAgent ' + escapeHtml(reading.version) + '</span>' : '') +
+            (reading.instruction ? '<blockquote class="ibx-rd-ask">“' + escapeHtml(reading.instruction) + '”</blockquote>' : '') +
+            '<div class="ibx-rd-res">' + result + '</div></div></li>';
+        }).reverse();
+        return '<section class="ibx-sec ibx-rds" aria-label="Readings"><div class="ibx-lbl">Readings · ' + readings.length + '</div><ol class="ibx-rd-list">' + rows.join("") + '</ol></section>';
+      }
+      function ibxReadAgainPanel(ids) {
+        const docs = ids.map((id) => ibxDocsAll().find((doc) => doc.id === id)).filter(Boolean);
+        if (!docs.length) return '';
+        const one = docs.length === 1, last = one ? ibxDocLast(docs[0]) : undefined;
+        const since = one
+          ? (last ? 'Last read ' + ibxDate(last.finishedAt || last.requestedAt, true) + (last.version ? ' with OneAgent ' + last.version : '') + ': the agent also gets what changed in OneAgent since.' : 'It has not been read yet.')
+          : 'Each document is read with what changed in OneAgent since it was last read.';
+        const list = one ? '' : '<ul class="ibx-ra-docs">' + docs.slice(0, 6).map((doc) => '<li>' + escapeHtml(doc.title || doc.id) + '</li>').join("") + (docs.length > 6 ? '<li class="ibx-quiet">and ' + (docs.length - 6) + ' more</li>' : '') + '</ul>';
+        return '<section class="ibx-ra" aria-label="Read again"><div class="ibx-ra-h"><b>' + (one ? 'Read it again' : 'Read ' + docs.length + ' documents again') + '</b><span class="ibx-quiet">' + escapeHtml(since) + '</span></div>' + list +
+          '<label class="ibx-fix-l" for="ibxRaText">What should the agent do differently? <span class="ibx-quiet">Optional</span></label>' +
+          '<textarea id="ibxRaText" class="vp-textarea" data-vp-native rows="3" maxlength="4000" data-ibx-ra-text placeholder="For example: OneAgent can now propose problems and their solutions: look for them, and link the requests to the people who asked.">' + escapeHtml(inboxReadAgain?.instruction || "") + '</textarea>' +
+          '<p class="ibx-hint">It sees what it proposed before and what you decided: it proposes only what is new or better now. What you refused stays refused, unless you ask; what you kept comes back as an update, never twice.</p>' +
+          '<div class="ibx-act"><button type="button" class="vp-button vp-button--small" data-ibx-ra-send>' + (one ? 'Read it again' : 'Read the ' + docs.length + ' again') + '</button><button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-ra-cancel>Cancel</button></div></section>';
+      }
+      function ibxDocDetailHtml() {
+        const back = '<button type="button" class="ibx-back" data-ibx-back>← All documents</button>';
+        if (inboxReadAgain && inboxReadAgain.ids.length > 1) return back + ibxReadAgainPanel(inboxReadAgain.ids);
+        const id = inboxPick && inboxPick.startsWith("doc:") ? inboxPick.slice(4) : "";
+        const doc = ibxDocsAll().find((entry) => entry.id === id);
+        if (!doc) return '<div class="ibx-none"><b>All your documents</b><span>Pick one to see what the agent learned from it, each time it read it, and to read it again.</span></div>';
+        const st = ibxDocState(doc), detail = ibxDocDetailFor(doc), subject = ibxDocSubject(doc);
+        const absolute = typeof doc.path === "string" && (doc.path.startsWith("/") || /^[A-Za-z]:[\\/]/.test(doc.path));
+        const read = (doc.readings || []).some((reading) => reading.status === "done") || doc.curationStatus === "curated";
+        const busy = st.key === "reading" || (inboxReadAgain && inboxReadAgain.ids[0] === doc.id);
+        const readButton = busy ? '' : '<button type="button" class="vp-button vp-button--small" data-ibx-reread="' + escapeAttr(doc.id) + '">' + (read ? '↻ Read again' : 'Read it') + '</button>';
+        const banner = st.key === "reading" ? '<p class="ibx-doc-banner ibx-doc-banner-reading" role="status">' + escapeHtml(st.label) + '. What it proposes shows here and in To decide.</p>'
+          : st.key === "failed" ? '<p class="ibx-doc-banner ibx-doc-banner-failed">The last reading failed' + (doc.curationSummary ? ': ' + escapeHtml(doc.curationSummary) : '') + '. Read it again to try once more.</p>'
+          : st.key === "unread" ? '<p class="ibx-doc-banner">The agent has not read it yet.</p>' : '';
+        const panel = inboxReadAgain && inboxReadAgain.ids[0] === doc.id ? ibxReadAgainPanel([doc.id]) : '';
+        const decidedWork = (doc.workItems || []).filter((item) => item.status !== "pending");
+        const work = decidedWork.length ? '<section class="ibx-sec"><div class="ibx-lbl">Work items it brought · ' + decidedWork.length + '</div><div class="ibx-done-list">' + decidedWork.map((item) => {
+          const ok = item.status === "accepted", word = ibxTypeWord(item.kind);
+          return '<div class="ibx-done"><span class="' + (ok ? 'ibx-ok' : 'ibx-no') + '">' + (ok ? '✓' : '✕') + '</span><span class="ibx-done-t"><b>' + escapeHtml(item.existing ? 'Update of a ' + word : word.charAt(0).toUpperCase() + word.slice(1)) + '</b> · ' + escapeHtml(item.existing ? ibxEntityName(item.existing) : item.label || "") + '</span><span class="ibx-quiet ibx-push">' + (ok ? 'Accepted' : 'Refused') + '</span></div>';
+        }).join("") + '</div></section>' : '';
+        const foot = '<div class="ibx-doc-foot">' + (subject ? '<button type="button" class="ibx-linkish" data-ibx-doc-graph="' + escapeAttr(subject) + '">Show in the graph</button>' : '') +
+          (absolute ? '<button type="button" class="ibx-linkish" data-ibx-open-file="' + escapeAttr(doc.path) + '">Open the file ↗</button>' : '') +
+          (doc.status === "archived" ? '<button type="button" class="ibx-linkish" data-ibx-doc-restore="' + escapeAttr(doc.id) + '">Restore it</button>'
+            : (doc.observations?.total || (doc.workItems || []).length) ? '<button type="button" class="ibx-linkish" data-ibx-doc-archive="' + escapeAttr(doc.id) + '">Archive it</button>'
+            : '<button type="button" class="ibx-linkish ibx-danger" data-ibx-doc-delete="' + escapeAttr(doc.id) + '" data-ibx-doc-title="' + escapeAttr(doc.title || "") + '">Delete it</button>') + '</div>';
+        const meta = '<div class="ibx-meta"><span class="ibx-pill ibx-doc">' + escapeHtml(ibxDocKind(doc)) + '</span><span>' + escapeHtml(ibxDate(ibxOriginOf(doc)?.date || doc.createdAt, true)) + '</span>' + (subject ? ibxPill(subject) : '') + '</div>';
+        if (inboxNotesFor === inboxPick) return back + ibxNotesView(doc.id, doc.title || "", meta, detail ? ibxObservations(detail) : [], doc.path, "← Back");
+        const extra = banner + panel + ibxDocReadings(doc);
+        if (detail) return back + ibxPackageView(detail, { actions: readButton, afterHead: extra }) + work + foot;
+        return back + '<div class="ibx-d-head"><div>' + meta + '<h2>' + escapeHtml(doc.title || doc.id) + '</h2></div><div class="ibx-d-actions">' + readButton +
+          '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-notes="' + escapeAttr(inboxPick) + '">▤ Read the text</button></div></div>' + extra +
+          (ibxNewSubjects(doc.id).length ? '<section class="ibx-wi-sec" aria-label="Work items"><div class="ibx-lbl">Work items from this document · ' + ibxNewSubjects(doc.id).length + '</div>' + ibxNewSubjects(doc.id).map(ibxWorkItemCard).join("") + '</section>' : '') +
+          (Number(doc.observations?.total || 0) ? '<p class="ibx-alldone">It learned ' + doc.observations.total + ' ' + (doc.observations.total === 1 ? 'thing' : 'things') + ' from it: ' + [doc.observations.accepted ? doc.observations.accepted + ' kept' : '', doc.observations.rejected ? doc.observations.rejected + ' refused' : '', doc.observations.proposed ? doc.observations.proposed + ' to review' : ''].filter(Boolean).join(', ') + '.</p>'
+            : read && !banner ? '<p class="ibx-alldone">The agent proposed nothing else from this document.</p>' : '') + work + foot;
+      }
+      function ibxReadAgainSend() {
+        if (!inboxReadAgain || !inboxReadAgain.ids.length) return;
+        const ids = inboxReadAgain.ids.slice(), instruction = String(inboxReadAgain.instruction || "").trim();
+        const now = Date.now();
+        ids.forEach((id) => inboxReadAgainSent.set(id, now));
+        vscode?.postMessage({ type: "readAgain", ids, instruction });
+        inboxReadAgain = undefined;
+        inboxDocSelecting = false;
+        inboxDocSelected.clear();
+        if (ids.length > 1) { inboxPick = "doc:" + ids[0]; inboxPickExplicit = false; }
+        renderInbox();
+      }
+
       function ibxHistoryHtml() {
         const history = state.curationPackageHistory || [], graphHistory = state.graphChangeHistory || [];
         const historyState = state.curationPackageHistoryState || {}, graphHistoryState = state.graphChangeHistoryState || {};
@@ -9239,11 +9582,11 @@ ${VITAMIN_PLAY_TOKENS}
           (graphHistoryState.available === false
             ? '<div class="inbox-problems"><strong>Graph history partially unavailable</strong><span>' + escapeHtml(graphHistoryState.error || "Some reviewed graph transactions could not be loaded.") + '</span></div>'
             : graphHistoryState.partial === true ? '<div class="inbox-problems"><strong>Recent graph history only</strong><span>At least one decision list reached its 50-transaction safety cap.</span></div>' : '');
-        const total = history.length + graphHistory.length;
-        return '<details class="inbox-history ibx-history" id="inboxHistory"' + (inboxHistoryExpanded ? ' open' : '') + '><summary>Already decided · ' + total + '</summary>' +
-          history.map((detail) => renderCurationPackageCard(detail, true)).join("") +
-          graphHistory.map((item) => renderInboxCard(item, true)).join("") +
-          (total ? '' : '<div class="inbox-history-empty">Nothing decided yet.</div>') + notices + '</details>';
+        // What was learned from documents, decided or not, is in All documents; the other decisions stay here.
+        const total = graphHistory.length;
+        return '<p class="ibx-to-docs">' + (history.length ? 'Documents already decided: ' : 'Every document you gave OneAgent: ') + '<button type="button" class="ibx-linkish" data-ibx-view="documents">All documents →</button></p>' +
+          (total || notices ? '<details class="inbox-history ibx-history" id="inboxHistory"' + (inboxHistoryExpanded ? ' open' : '') + '><summary>Already decided · ' + total + ' <span class="ibx-quiet">· changes that come from no document</span></summary>' +
+          graphHistory.map((item) => renderInboxCard(item, true)).join("") + notices + '</details>' : '');
       }
 
       function renderInbox() {
@@ -9280,7 +9623,16 @@ ${VITAMIN_PLAY_TOKENS}
           show.help && groups.help.length && { id: "help", title: "Needs your help", entries: groups.help, keys: groups.help.map((item) => "item:" + item.id), html: () => groups.help.map(ibxHelpItem).join("") }
         ].filter(Boolean).map((section) => ({ ...section, at: latest(section.entries) })).sort((left, right) => right.at - left.at);
         const order = [...sections.flatMap((section) => section.keys), ...(show.auto && inboxAutoOpen ? groups.auto.map((item) => "item:" + item.id) : [])];
-        if (!inboxPick || !order.includes(inboxPick)) {
+        const docMode = inboxMode === "documents";
+        if (docMode) {
+          const shown = ibxDocShown();
+          if (!inboxPick || !inboxPick.startsWith("doc:") || !ibxDocsAll().some((doc) => "doc:" + doc.id === inboxPick)) {
+            inboxPick = shown[0] ? "doc:" + shown[0].id : undefined;
+            inboxPickExplicit = false;
+            inboxNotesFor = undefined;
+            inboxCurrentObs = undefined;
+          }
+        } else if (!inboxPick || !order.includes(inboxPick)) {
           inboxPick = order[0];
           inboxPickExplicit = false;
           inboxNotesFor = undefined;
@@ -9288,20 +9640,24 @@ ${VITAMIN_PLAY_TOKENS}
         }
         ibxRequestDetail(groups);
         const group = (title, n, html, id) => '<div class="ibx-g"' + (id ? ' data-ibx-group="' + id + '"' : '') + '><span>' + escapeHtml(title) + '</span><span>' + n + '</span></div>' + html;
-        let list = sections.map((section) => group(section.title, section.id === "learned" ? groups.learned.length : section.entries.length, section.html(), section.id)).join("");
-        if (show.auto && groups.auto.length) {
+        let list = docMode ? ibxDocListHtml() : sections.map((section) => group(section.title, section.id === "learned" ? groups.learned.length : section.entries.length, section.html(), section.id)).join("");
+        if (!docMode && show.auto && groups.auto.length) {
           list += '<p class="ibx-auto">✓ ' + groups.auto.length + ' ' + (groups.auto.length === 1 ? 'check' : 'checks') + ' done automatically: nothing new to decide. <button type="button" class="ibx-linkish" data-ibx-auto>' + (inboxAutoOpen ? 'Hide them' : 'See them') + '</button></p>' +
             (inboxAutoOpen ? '<div class="ibx-auto-list">' + groups.auto.map(ibxChangeItem).join("") + '<button type="button" class="ibx-linkish" data-ibx-auto-clear>Mark them all as seen</button></div>' : '');
         }
-        if (!counts[inboxTab] && !(show.auto && groups.auto.length)) list += '<p class="ibx-empty">' + (inboxTab === "all" ? 'Nothing waiting for you. When OneAgent reads a document, what it learned shows here.' : 'Nothing here right now.') + '</p>';
-        list += ibxHistoryHtml();
+        if (!docMode && !counts[inboxTab] && !(show.auto && groups.auto.length)) list += '<p class="ibx-empty">' + (inboxTab === "all" ? 'Nothing waiting for you. When OneAgent reads a document, what it learned shows here.' : 'Nothing here right now.') + '</p>';
+        if (!docMode) list += ibxHistoryHtml();
         const tabs = [["all", "All"], ["learned", "Learned"], ["changes", "Changes"], ["help", "Needs you"]];
-        const head = '<header class="ibx-head"><div><h1>Inbox</h1><p>What OneAgent learned from your documents, and what it wants to change, waiting for your OK.</p></div>' +
-          '<div class="ibx-tools"><div class="ibx-tabs" role="group" aria-label="Show">' + tabs.map(([id, label]) =>
-            '<button type="button" class="ibx-tab" aria-pressed="' + (inboxTab === id) + '" data-ibx-tab="' + id + '">' + label + '<b>' + counts[id] + '</b></button>').join("") + '</div>' +
-          (ibxHowHidden() ? '<button type="button" class="ibx-linkish" data-ibx-how="show">How it works</button>' : '') +
+        const docCount = ibxDocsAll().filter((doc) => doc.status !== "archived").length;
+        const modes = '<div class="ibx-modes" role="group" aria-label="Inbox">' +
+          '<button type="button" class="ibx-mode" aria-pressed="' + !docMode + '" data-ibx-view="decide">To decide<b>' + counts.all + '</b></button>' +
+          '<button type="button" class="ibx-mode" aria-pressed="' + docMode + '" data-ibx-view="documents">All documents<b>' + docCount + '</b></button></div>';
+        const head = '<header class="ibx-head"><div><h1>Inbox</h1><p>' + (docMode ? 'Every document you gave OneAgent, what the agent learned from it each time it read it, and what you decided.' : 'What OneAgent learned from your documents, and what it wants to change, waiting for your OK.') + '</p></div>' +
+          '<div class="ibx-tools">' + modes + (docMode ? '' : '<div class="ibx-tabs" role="group" aria-label="Show">' + tabs.map(([id, label]) =>
+            '<button type="button" class="ibx-tab" aria-pressed="' + (inboxTab === id) + '" data-ibx-tab="' + id + '">' + label + '<b>' + counts[id] + '</b></button>').join("") + '</div>') +
+          (ibxHowHidden() && !docMode ? '<button type="button" class="ibx-linkish" data-ibx-how="show">How it works</button>' : '') +
           '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-collect aria-expanded="' + Boolean(inboxCollect) + '">' + (IBX_ICONS.sparkles || "✦") + ' Collect what’s new</button></div></header>';
-        const how = ibxHowHidden() ? '' : '<div class="ibx-how" id="inboxHow">' +
+        const how = ibxHowHidden() || docMode ? '' : '<div class="ibx-how" id="inboxHow">' +
           '<div><span class="ibx-n">1</span><b>You give OneAgent a document</b>Meeting notes, a pasted text, a file or a Google Doc. It is kept as is: nothing is rewritten.</div>' +
           '<div><span class="ibx-n">2</span><b>The agent reads it</b>It proposes what it learned (decisions, insights, requests, tasks, links…), each with the exact sentence it comes from, and where it would go.</div>' +
           '<div><span class="ibx-n">3</span><b>You decide here</b>Accepted, it enriches the entity (a product, a work item…); refused, it stays in the document only. Page edits, new entities and links wait here too.</div>' +
@@ -9322,8 +9678,8 @@ ${VITAMIN_PLAY_TOKENS}
         if (root.offsetHeight) root.style.minHeight = root.offsetHeight + "px";
         window.clearTimeout(inboxHeightTimer);
         inboxHeightTimer = window.setTimeout(() => { root.style.minHeight = ""; }, 1500);
-        root.innerHTML = head + collect + how + '<div class="ibx-split' + (inboxPickExplicit ? ' has-pick' : '') + '"><nav class="ibx-list" aria-label="To review">' + list + '</nav>' +
-          '<section class="ibx-detail" aria-label="Detail">' + ibxDetailHtml(groups) + '</section></div>';
+        root.innerHTML = head + collect + how + '<div class="ibx-split' + (inboxPickExplicit || (docMode && inboxReadAgain && inboxReadAgain.ids.length > 1) ? ' has-pick' : '') + (docMode ? ' ibx-docs' : '') + '"><nav class="ibx-list" aria-label="' + (docMode ? 'Documents' : 'To review') + '">' + list + '</nav>' +
+          '<section class="ibx-detail" aria-label="Detail">' + (docMode ? ibxDocDetailHtml() : ibxDetailHtml(groups)) + '</section></div>';
         scrollers.forEach((element, index) => { if (element.scrollTop !== kept[index]) element.scrollTop = kept[index]; });
         if (inboxScrollTo) {
           const target = root.querySelector(inboxScrollTo);
@@ -9383,14 +9739,14 @@ ${VITAMIN_PLAY_TOKENS}
           (date ? '<span>' + escapeHtml(date) + '</span>' : '') + (people ? '<span>' + escapeHtml(people) + '</span>' : '') + (subject ? ibxPill(subject) : '') + '</div>';
       }
 
-      function ibxPackageView(detail) {
+      function ibxPackageView(detail, options = {}) {
         const record = detail.package, capture = detail.capture || {}, source = detail.source || {};
         const all = ibxObservations(detail), open = all.filter(ibxOpen), decided = all.filter((observation) => !ibxOpen(observation));
         const readOnly = !isCurationPackageLoaded(record.id);
         if (!open.some((observation) => observation.id === inboxCurrentObs && !inboxObsBusy.has(observation.id))) inboxCurrentObs = (open.find((observation) => !inboxObsBusy.has(observation.id)) || open[0])?.id;
         const captureId = capture.id || record.captureId;
         const left = open.filter((observation) => !inboxObsBusy.has(observation.id));
-        const actions = '<div class="ibx-d-actions">' + (captureId ? '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-notes="' + escapeAttr(inboxPick) + '">▤ Read the notes</button>' : '') +
+        const actions = '<div class="ibx-d-actions">' + (options.actions || '') + (captureId ? '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-notes="' + escapeAttr(inboxPick) + '">▤ Read the notes</button>' : '') +
           (left.length && !readOnly ? '<button type="button" class="vp-button vp-button--small" data-ibx-accept-rest="' + escapeAttr(record.id) + '">Accept the ' + left.length + ' left</button>' : '') + '</div>';
         const pct = all.length ? Math.round(decided.length / all.length * 100) : 0;
         const progress = all.length ? '<div class="ibx-bigprog"><b>' + decided.length + ' of ' + all.length + ' decided</b><span class="ibx-bar"><i style="width:' + pct + '%"></i></span><span class="ibx-keys"><kbd>A</kbd> accept · <kbd>C</kbd> correct · <kbd>R</kbd> refuse · <kbd>↓</kbd> next</span></div>' : '';
@@ -9403,13 +9759,13 @@ ${VITAMIN_PLAY_TOKENS}
         const subjects = ibxNewSubjects(captureId);
         const newSubjects = subjects.length ? '<section class="ibx-wi-sec" aria-label="Work items"><div class="ibx-lbl">Work items from this document · ' + subjects.length + '</div>' + subjects.map(ibxWorkItemCard).join("") + '</section>' +
           (open.length ? '<div class="ibx-lbl ibx-feeds">What it learned · ' + open.length + ' <span class="ibx-lbl-q">· feeds these work items or the product</span></div>' : '') : '';
-        return '<div class="ibx-d-head"><div>' + ibxPackageMeta(detail) + '<h2>' + escapeHtml(capture.title || record.title || source.title || record.id) + '</h2></div>' + actions + '</div>' + originRow + newSubjects +
-          (readOnly ? '<div class="inbox-problems"><strong>Read only</strong><span>The detail of this document is no longer loaded: open the full review to see it.</span></div>' : '') +
+        return '<div class="ibx-d-head"><div>' + ibxPackageMeta(detail) + '<h2>' + escapeHtml(capture.title || record.title || source.title || record.id) + '</h2></div>' + actions + '</div>' + (options.afterHead || '') + originRow + newSubjects +
+          (readOnly ? '<div class="inbox-problems"><strong>Read only</strong><span>The detail of this document could not be loaded again: what you see may be out of date, and nothing can be decided on it.</span></div>' : '') +
           (record.summary ? '<p class="ibx-summary">' + escapeHtml(record.summary) + '</p>' : '') + progress +
           (open.length ? open.map((observation) => ibxObsCard(detail, observation, readOnly)).join("") : '<p class="ibx-alldone">' + (all.length ? '✓ Everything from this document is decided.' : 'The agent has not proposed anything from this document yet.') + '</p>') +
-          (decided.length ? '<div class="ibx-done-list">' + decided.map(ibxDoneRow).join("") + '</div>' : '') +
-          (needsList ? ibxEntityDatalist() : '') +
-          '<p class="ibx-more"><button type="button" class="ibx-linkish" data-open-curation-package="' + escapeAttr(record.id) + '">Open the full review ↗</button> to write a wiki page or propose a graph change from what you accepted.</p>';
+          (decided.length ? '<div class="ibx-done-list">' + decided.map((observation) => ibxDoneRow(observation, readOnly)).join("") + '</div>' : '') +
+          ibxUseSection(detail, readOnly) +
+          (needsList || (inboxUse?.pkg === record.id && inboxUse.kind === "wiki") || decided.some((observation) => inboxDoneOpen[observation.id] === "fix") ? ibxEntityDatalist() : '');
       }
 
       function ibxWorkItemCard(item) {
@@ -9435,7 +9791,8 @@ ${VITAMIN_PLAY_TOKENS}
         const busy = inboxObsBusy.get(observation.id);
         const fix = inboxCorrect[observation.id];
         const corrected = (Array.isArray(observation.events) ? observation.events : []).filter((event) => event && event.actor === "agent" && event.action === "edited").at(-1);
-        const was = corrected?.before && typeof corrected.before === "object" ? String(corrected.before.title || "") : "";
+        const revised = typeof meta.revisesObservationId === "string" ? findObservationInCurationState(meta.revisesObservationId)?.observation : undefined;
+        const was = corrected?.before && typeof corrected.before === "object" ? String(corrected.before.title || "") : revised ? String(revised.title || "") : "";
         const confidence = Number(observation.confidence);
         const confText = !Number.isFinite(confidence) ? "" : confidence >= 0.85 ? "clear in the document" : confidence >= 0.6 ? "fairly clear" : "unsure: check it";
         const subject = observation.subjectKind && observation.subjectId ? observation.subjectKind + ":" + observation.subjectId : "";
@@ -9469,12 +9826,12 @@ ${VITAMIN_PLAY_TOKENS}
             '<span class="ibx-hint">' + escapeHtml(hint) + '</span></div>';
         return '<article class="ibx-obs' + (observation.id === inboxCurrentObs ? ' cur' : '') + (corrected ? ' fixed' : '') + (busy ? ' busy' : '') + '" data-ibx-obs="' + id + '">' +
           '<div class="ibx-obs-top"><span class="ibx-k" style="--c:' + kind.color + '"><i></i>' + escapeHtml(kind.label) + '</span>' +
-          (corrected ? '<span class="ibx-k" style="--c:#0ca678"><i></i>Corrected by the agent</span>' : '') +
+          (corrected ? '<span class="ibx-k" style="--c:#0ca678"><i></i>Corrected by the agent</span>' : revised ? '<span class="ibx-k" style="--c:#0ca678"><i></i>Corrects ' + (meta.revisedValidationStatus === "rejected" ? 'a refused' : 'an accepted') + ' one</span>' : '') +
           (confText ? '<span class="ibx-conf">' + escapeHtml(confText) + '</span>' : '') + '</div>' +
           '<div class="ibx-stmt">' + escapeHtml(observation.title || "") + '</div>' +
           (observation.body && observation.body !== observation.title ? '<p class="ibx-body">' + escapeHtml(observation.body) + '</p>' : '') +
           (was && was !== observation.title ? '<div class="ibx-was"><span class="ibx-quiet">Was:</span> <s>' + escapeHtml(was) + '</s></div>' : '') +
-          quote + '<div class="ibx-where">' + where + '</div>' + actions +
+          quote + ibxRelations(observation, readOnly) + '<div class="ibx-where">' + where + '</div>' + actions +
           (fix && !readOnly && !busy ? ibxFixPanel(detail, observation, link) : '') + '</article>';
       }
 
@@ -9505,16 +9862,21 @@ ${VITAMIN_PLAY_TOKENS}
             '</div><div class="ibx-act"><button type="button" class="vp-button vp-button--small" data-ibx-save-accept="' + id + '">Save and accept</button><button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-cancel="' + id + '">Cancel</button>' +
             '<span class="ibx-hint">The type and the direction change above, in the sentence.</span></div></div>';
         }
+        return '<div class="ibx-fix">' + seg + ibxEditFields(observation) +
+          '<div class="ibx-act"><button type="button" class="vp-button vp-button--small" data-ibx-save-accept="' + id + '">Save and accept</button><button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-save="' + id + '">Save</button><button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-cancel="' + id + '">Cancel</button>' +
+          '<span class="ibx-hint">The quote stays the source; your version replaces the agent’s.</span></div></div>';
+      }
+
+      function ibxEditFields(observation) {
+        const id = escapeAttr(observation.id);
         const edit = ibxEdit(observation.id);
         const kinds = Object.keys(IBX_KINDS).filter((key) => key !== "relationship" || edit.kind === key);
         if (!kinds.includes(edit.kind)) kinds.push(edit.kind);
-        return '<div class="ibx-fix">' + seg + '<div class="ibx-edit-grid">' +
+        return '<div class="ibx-edit-grid">' +
           '<label for="ibxKind-' + id + '">It is a</label><select id="ibxKind-' + id + '" data-vp-native class="ibx-select" data-ibx-edit-kind="' + id + '">' + kinds.map((key) => '<option value="' + escapeAttr(key) + '"' + (key === edit.kind ? ' selected' : '') + '>' + escapeHtml(IBX_KINDS[key] ? IBX_KINDS[key][0] : String(key).replace(/_/g, " ")) + '</option>').join("") + '</select>' +
           '<label for="ibxTitle-' + id + '">It says</label><textarea id="ibxTitle-' + id + '" rows="2" maxlength="500" data-ibx-edit-title="' + id + '">' + escapeHtml(edit.title) + '</textarea>' +
           '<label for="ibxBody-' + id + '">Details</label><textarea id="ibxBody-' + id + '" rows="2" maxlength="4000" placeholder="Optional" data-ibx-edit-body="' + id + '">' + escapeHtml(edit.body) + '</textarea>' +
-          '<label for="ibxEntity-' + id + '">Adds to</label><input id="ibxEntity-' + id + '" list="ibxEntities" autocomplete="off" placeholder="Search an entity, or leave empty" data-ibx-edit-entity="' + id + '" value="' + escapeAttr(edit.entityText) + '">' +
-          '</div><div class="ibx-act"><button type="button" class="vp-button vp-button--small" data-ibx-save-accept="' + id + '">Save and accept</button><button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-save="' + id + '">Save</button><button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-cancel="' + id + '">Cancel</button>' +
-          '<span class="ibx-hint">The quote stays the source; your version replaces the agent’s.</span></div></div>';
+          '<label for="ibxEntity-' + id + '">Adds to</label><input id="ibxEntity-' + id + '" list="ibxEntities" autocomplete="off" placeholder="Search an entity, or leave empty" data-ibx-edit-entity="' + id + '" value="' + escapeAttr(edit.entityText) + '">' + '</div>';
       }
 
       function ibxEdit(id) {
@@ -9526,11 +9888,168 @@ ${VITAMIN_PLAY_TOKENS}
         return inboxEdits[id];
       }
 
-      function ibxDoneRow(observation) {
-        const kind = ibxKind(observation), ok = observation.validationStatus === "accepted";
+      function ibxDoneRow(observation, readOnly) {
+        const id = escapeAttr(observation.id), kind = ibxKind(observation), ok = observation.validationStatus === "accepted";
         const subject = observation.subjectKind && observation.subjectId ? ibxEntityName(observation.subjectKind + ":" + observation.subjectId) : "";
         const status = ok ? "Accepted" + (subject ? " · on " + subject : "") : "Refused" + (observation.reviewNote ? " · “" + observation.reviewNote + "”" : " · it stays in the document only");
-        return '<div class="ibx-done" data-ibx-done="' + escapeAttr(observation.id) + '"><span class="' + (ok ? 'ibx-ok' : 'ibx-no') + '">' + (ok ? '✓' : '✕') + '</span><span class="ibx-done-t"><b>' + escapeHtml(kind.label) + '</b> · ' + escapeHtml(observation.title || "") + '</span><span class="ibx-quiet ibx-push">' + escapeHtml(status) + '</span></div>';
+        const open = inboxDoneOpen[observation.id];
+        const meta = observation.metadata && typeof observation.metadata === "object" ? observation.metadata : {};
+        const history = ibxHistoryEvents(observation);
+        // A link or a new entity already changed the memory: it is corrected there, not here.
+        const pending = (ibxFindObs(observation.id)?.detail?.observations || []).some((other) => ibxOpen(other) && other.metadata?.revisesObservationId === observation.id);
+        const canFix = !readOnly && !pending && !ibxLinkOf(observation) && !(meta.newEntity && meta.newEntity.kind);
+        const tools = (history.length ? '<button type="button" class="ibx-linkish" data-ibx-done-history="' + id + '" aria-expanded="' + (open === "history") + '">History</button>' : '') +
+          (canFix ? '<button type="button" class="ibx-linkish" data-ibx-done-fix="' + id + '" aria-expanded="' + (open === "fix") + '">Correct</button>' : '') +
+          (pending ? '<span class="ibx-quiet">Its correction is waiting above</span>' : '');
+        return '<div class="ibx-done' + (open ? ' open' : '') + '" data-ibx-done="' + id + '"><div class="ibx-done-line"><span class="' + (ok ? 'ibx-ok' : 'ibx-no') + '">' + (ok ? '✓' : '✕') + '</span>' +
+          '<span class="ibx-done-t"><b>' + escapeHtml(kind.label) + '</b> · ' + escapeHtml(observation.title || "") + '</span><span class="ibx-quiet ibx-push">' + escapeHtml(status) + '</span>' +
+          (tools ? '<span class="ibx-done-tools">' + tools + '</span>' : '') + '</div>' +
+          ibxRelations(observation, readOnly) +
+          (open === "history" ? ibxHistoryHtmlOf(history) : open === "fix" && canFix ? ibxDoneFix(observation) : '') + '</div>';
+      }
+      // What happened to a piece of information, in words: retries and internal checks are left out.
+      function ibxHistoryEvents(observation) {
+        return (Array.isArray(observation.events) ? observation.events : [])
+          .filter((event) => event && event.action && !(event.action === "evidence_changed" && !/^Evidence link (supports|contradicts) (accepted|rejected)/.test(String(event.reason || ""))))
+          .sort((left, right) => String(left.createdAt || "").localeCompare(String(right.createdAt || "")));
+      }
+      function ibxHistoryHtmlOf(events) {
+        const who = { agent: " by the agent", human: " by you" };
+        const what = { created: "Proposed", edited: "Corrected", accepted: "Accepted", rejected: "Refused", reclassified: "Type changed", merged: "Merged with another one", superseded: "Replaced by a correction" };
+        return '<ol class="ibx-hist">' + events.map((event) => {
+          const link = /^Evidence link (supports|contradicts) (accepted|rejected)/.exec(String(event.reason || ""));
+          const text = link
+            ? (link[1] === "supports" ? (link[2] === "accepted" ? "Confirmed by another document" : "Not the same as in another document") : (link[2] === "accepted" ? "Contradiction with another document confirmed" : "No conflict with another document"))
+            : (what[event.action] || String(event.action).replace(/_/g, " ")) + (who[event.actor] || "");
+          const reason = link ? "" : String(event.reason || "").trim();
+          return '<li><span class="ibx-quiet">' + escapeHtml(ibxDate(event.createdAt, true)) + '</span><span>' + escapeHtml(text) + (reason ? ' <span class="ibx-quiet">· ' + escapeHtml(reason) + '</span>' : '') + '</span></li>';
+        }).join("") + '</ol>';
+      }
+      function ibxDoneFix(observation) {
+        const id = escapeAttr(observation.id), ok = observation.validationStatus === "accepted";
+        return '<div class="ibx-fix">' + ibxEditFields(observation) +
+          '<div class="ibx-act"><button type="button" class="vp-button vp-button--small" data-ibx-done-save="' + id + '">Save the correction</button>' +
+          '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-done-fix="' + id + '">Cancel</button>' +
+          '<span class="ibx-hint">' + (ok ? 'Your version comes back above to accept: once accepted, it replaces this one.' : 'Your version comes back above, to decide again.') + '</span></div></div>';
+      }
+      function ibxSaveCorrection(id) {
+        if (!ibxFindObs(id)) return;
+        const edit = ibxEdit(id), title = String(edit.title || "").trim();
+        if (!title) { ibxInvalid('[data-ibx-edit-title="' + id + '"]', "Write what it says."); return; }
+        const entity = ibxResolveEntity(edit.entityText);
+        if (entity === undefined) { ibxInvalid('[data-ibx-edit-entity="' + id + '"]', "Pick an entity from the list, or leave it empty."); return; }
+        delete inboxDoneOpen[id];
+        delete inboxEdits[id];
+        vscode?.postMessage({ type: "editObservation", id, kind: edit.kind, title, body: String(edit.body || "").trim() || title, subjectEntity: entity, reason: "Corrected in the Inbox" });
+        renderInbox();
+      }
+      // Another document says the same thing, or the opposite. Once both are accepted, the person says if they really match.
+      function ibxRelations(observation, readOnly) {
+        const relations = (Array.isArray(observation.relations) ? observation.relations : []).filter((relation) =>
+          ["supports", "contradicts"].includes(relation.type) && relation.status !== "rejected" &&
+          (relation.sourceObservationId === observation.id || relation.targetObservationId === observation.id));
+        return relations.map((relation) => {
+          const otherId = relation.sourceObservationId === observation.id ? relation.targetObservationId : relation.sourceObservationId;
+          const found = findObservationInCurationState(otherId), other = found?.observation;
+          const doc = found?.detail?.capture?.title || found?.detail?.package?.title || found?.detail?.source?.title || "";
+          const against = relation.type === "contradicts";
+          const text = (against ? "Says the opposite of " : "Also said in ") + (doc ? "“" + doc + "”" : "another document") + (other?.title ? ": " + other.title : "");
+          let end = "";
+          if (relation.status === "accepted") end = '<span class="ibx-quiet">' + (against ? "Contradiction confirmed" : "Confirmed") + '</span>';
+          else if (!readOnly && observation.validationStatus === "accepted") {
+            if (found?.loaded && other?.validationStatus === "accepted") {
+              const attrs = ' data-ibx-rel-from="' + escapeAttr(relation.sourceObservationId) + '" data-ibx-rel-to="' + escapeAttr(relation.targetObservationId) + '" data-ibx-rel-type="' + escapeAttr(relation.type) + '"';
+              end = '<span class="ibx-rel-acts"><button type="button" class="ibx-linkish" data-ibx-rel="accepted"' + attrs + '>' + (against ? "✓ They disagree" : "✓ Same fact") + '</button>' +
+                '<button type="button" class="ibx-linkish" data-ibx-rel="rejected"' + attrs + '>' + (against ? "✕ No conflict" : "✕ Not the same") + '</button></span>';
+            } else if (other && ibxOpen(other)) end = '<span class="ibx-quiet">Decide it in that document to compare them.</span>';
+          }
+          return '<div class="ibx-rel' + (against ? ' against' : '') + '"><span class="ibx-rel-i" aria-hidden="true">' + (against ? "⚠" : "＝") + '</span><span class="ibx-rel-t">' + escapeHtml(text) + '</span>' + end + '</div>';
+        }).join("");
+      }
+
+      // What was accepted, put to use: a page written from it, or a change to the graph. The agent drafts both; nothing changes before the person agrees.
+      function ibxUseCandidates(detail) {
+        const accepted = ibxObservations(detail).filter((observation) => observation.validationStatus === "accepted");
+        const counts = new Map();
+        for (const observation of accepted) {
+          if (!observation.subjectKind || !observation.subjectId) continue;
+          const ref = observation.subjectKind + ":" + observation.subjectId;
+          counts.set(ref, (counts.get(ref) || 0) + 1);
+        }
+        const refs = [...counts.keys()].sort((left, right) => counts.get(right) - counts.get(left));
+        const capture = detail.capture || {};
+        const primary = capture.primaryEntityKind && capture.primaryEntityId ? capture.primaryEntityKind + ":" + capture.primaryEntityId : "";
+        if (primary && !refs.includes(primary)) refs.push(primary);
+        return { accepted, refs };
+      }
+      function ibxUseSection(detail, readOnly) {
+        const pkg = detail.package?.id, { accepted, refs } = ibxUseCandidates(detail);
+        if (readOnly || !pkg || !accepted.length) return '';
+        const open = inboxUse && inboxUse.pkg === pkg ? inboxUse.kind : "";
+        const tip = detail.wikiAssessment?.recommended ? '<p class="ibx-use-tip">✦ Worth a page: several documents or decisions now say things about the same subject.</p>' : '';
+        return '<section class="ibx-use" aria-label="Use what you accepted"><div class="ibx-lbl">Use what you accepted · ' + accepted.length + '</div>' + tip +
+          '<div class="ibx-seg2 ibx-use-acts" role="group" aria-label="Use what you accepted">' +
+          '<button type="button" class="ibx-seg-b" data-ibx-use="wiki" data-ibx-pkg="' + escapeAttr(pkg) + '" aria-pressed="' + (open === "wiki") + '">✎ Write a page from it<small>The agent drafts it, you review it here</small></button>' +
+          '<button type="button" class="ibx-seg-b" data-ibx-use="graph" data-ibx-pkg="' + escapeAttr(pkg) + '" aria-pressed="' + (open === "graph") + '">⇄ Change the graph from it<small>Entities and links, with this document as source</small></button></div>' +
+          (open ? ibxUsePanel(detail, open, refs, accepted) : '') + '</section>';
+      }
+      function ibxUsePanel(detail, kind, refs, accepted) {
+        const key = "use:" + detail.package.id + ":" + kind, ask = inboxCorrect[key], use = inboxUse;
+        const close = (label) => '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-use-close>' + label + '</button>';
+        if (ask?.sent) return '<div class="ibx-fix ibx-sent" role="status">✓ Sent to the agent. ' + (kind === "wiki"
+          ? 'It drafts the page, and the draft comes to your Inbox: you read it, change it, then publish it or not.'
+          : 'It shows you its plan in the chat and changes nothing before you agree.') + '<div class="ibx-act">' + close("Close") + '</div></div>';
+        if (ask?.pending) return '<div class="ibx-fix ibx-sent" role="status">Sending to the agent…</div>';
+        if (ask?.prompt) return '<div class="ibx-fix"><b class="ibx-fix-l">The chat could not be opened: copy this message into it.</b><textarea readonly rows="6" data-ibx-prompt="' + escapeAttr(key) + '">' + escapeHtml(ask.prompt) + '</textarea>' +
+          '<div class="ibx-act"><button type="button" class="vp-button vp-button--small" data-ibx-copy="' + escapeAttr(key) + '">Copy</button>' + close("Close") + '</div></div>';
+        const used = accepted.length === 1 ? "the piece of information you accepted here" : "the " + accepted.length + " pieces of information you accepted here";
+        if (kind === "wiki") {
+          const picked = ibxResolveEntity(use.entityText);
+          const chips = refs.length > 1 ? '<div class="ibx-use-chips"><span class="ibx-quiet">From this document:</span>' + refs.map((ref) =>
+            '<button type="button" class="ibx-chip-b" data-ibx-use-pick="' + escapeAttr(ref) + '" aria-pressed="' + (picked === ref) + '">' + escapeHtml(ibxEntityName(ref)) + '</button>').join("") + '</div>' : '';
+          return '<div class="ibx-fix ibx-use-panel"><div class="ibx-edit-grid"><label for="ibxUseEntity">Page of</label>' +
+            '<input id="ibxUseEntity" list="ibxEntities" autocomplete="off" placeholder="Search an entity" data-ibx-use-entity value="' + escapeAttr(use.entityText || "") + '"></div>' + chips +
+            '<label class="ibx-fix-l" for="ibxUseText">What should the page say, or leave out? <span class="ibx-quiet">Optional</span></label>' +
+            '<textarea id="ibxUseText" rows="3" maxlength="4000" data-ibx-use-text placeholder="For example: a short page for the store teams, with the decisions first.">' + escapeHtml(use.text || "") + '</textarea>' +
+            '<div class="ibx-act"><button type="button" class="vp-button vp-button--small" data-ibx-use-send>Ask the agent to write it</button>' + close("Cancel") +
+            '<span class="ibx-hint">It uses ' + used + ', and keeps what is still right on the current page.</span></div></div>';
+        }
+        return '<div class="ibx-fix ibx-use-panel"><label class="ibx-fix-l" for="ibxUseText">What should change in the graph? <span class="ibx-quiet">Optional: without it, the agent proposes</span></label>' +
+          '<textarea id="ibxUseText" rows="3" maxlength="4000" data-ibx-use-text placeholder="For example: Store pickup becomes a feature of OneFF, and depends on the stock API.">' + escapeHtml(use.text || "") + '</textarea>' +
+          '<div class="ibx-act"><button type="button" class="vp-button vp-button--small" data-ibx-use-send>Ask the agent</button>' + close("Cancel") +
+          '<span class="ibx-hint">It uses ' + used + ', shows you its plan in the chat and changes nothing before you agree.</span></div></div>';
+      }
+      function ibxToggleUse(pkg, kind) {
+        const key = "use:" + pkg + ":" + kind;
+        if (inboxUse && inboxUse.pkg === pkg && inboxUse.kind === kind && !inboxCorrect[key]?.pending) { inboxUse = undefined; delete inboxCorrect[key]; renderInbox(); return; }
+        const detail = findCurationPackage(pkg);
+        const first = detail ? ibxUseCandidates(detail).refs[0] : "";
+        if (inboxUse) delete inboxCorrect["use:" + inboxUse.pkg + ":" + inboxUse.kind];
+        inboxUse = { pkg, kind, entityText: first ? ibxEntityText(first) : "", text: "" };
+        renderInbox();
+        document.querySelector(kind === "wiki" && !first ? "#inbox [data-ibx-use-entity]" : "#inbox [data-ibx-use-text]")?.focus();
+      }
+      function ibxUseSend() {
+        const use = inboxUse, detail = use && findCurationPackage(use.pkg);
+        if (!detail) return;
+        const { accepted } = ibxUseCandidates(detail);
+        const title = detail.capture?.title || detail.package?.title || detail.source?.title || "the document";
+        const lines = accepted.map((observation) => "- " + (observation.title || "") + " (" + ibxKind(observation).label.toLowerCase() +
+          (observation.subjectKind && observation.subjectId ? ", on " + observation.subjectKind + ":" + observation.subjectId : "") + "; observation " + observation.id + ")");
+        const text = String(use.text || "").trim();
+        let prompt;
+        if (use.kind === "wiki") {
+          const entity = ibxResolveEntity(use.entityText);
+          if (!entity) { ibxInvalid("[data-ibx-use-entity]", "Pick the entity the page is about."); return; }
+          prompt = ["In OneAgent, write the wiki page of " + ibxEntityName(entity) + " (" + entity + ") from what I accepted in “" + title + "”.", "Accepted information:", ...lines,
+            text ? "What I want: " + text : "",
+            "First read its current page with get_entity_context and keep what is still right. Then propose the complete page with oneagent_propose_document (title, entity, Markdown): it comes to my Inbox to review. Do not publish it."];
+        } else {
+          prompt = ["In OneAgent, change the memory graph (entities and links) from what I accepted in “" + title + "”.", "Accepted information:", ...lines,
+            text ? "What should change: " + text : "Propose what should change: entities to create or update, links to add or remove.",
+            "Show me the exact plan first, each change with the information behind it, and change nothing before my go-ahead."];
+        }
+        ibxAskAgent("use:" + use.pkg + ":" + use.kind, prompt.filter(Boolean).join("\\n"));
       }
 
       // The document's text, with what was learned highlighted in place.
@@ -9995,7 +10514,8 @@ ${VITAMIN_PLAY_TOKENS}
         ibxBusy(id, accept ? "Accepting…" : "Saving…");
         delete inboxCorrect[id];
         delete inboxEdits[id];
-        vscode?.postMessage({ type: "editObservation", id, kind: edit.kind, title, body: String(edit.body || ""), subjectEntity: entity, reason: "Corrected in the Inbox", ...(accept ? { accept: true } : {}) });
+        // The details hold the statement: left empty, the statement itself stands for them.
+        vscode?.postMessage({ type: "editObservation", id, kind: edit.kind, title, body: String(edit.body || "").trim() || title, subjectEntity: entity, reason: "Corrected in the Inbox", ...(accept ? { accept: true } : {}) });
         renderInbox();
       }
       function ibxSendHelp(id) {
@@ -10159,12 +10679,57 @@ ${VITAMIN_PLAY_TOKENS}
           }
           const button = event.target.closest("button");
           if (!button || !root.contains(button)) {
-            const history = event.target.closest("[data-curation-package-card], [data-inbox-card]");
-            if (history) { if (history.dataset.curationPackageCard) selectCurationPackage(history.dataset.curationPackageCard); else inspectInboxItem(history.dataset.inboxCard); }
+            const history = event.target.closest("[data-inbox-card]");
+            if (history) inspectInboxItem(history.dataset.inboxCard);
             return;
           }
           const data = button.dataset;
           if (data.ibxTab) { inboxTab = data.ibxTab; inboxPick = undefined; renderInbox(); return; }
+          if (data.ibxView) {
+            inboxMode = data.ibxView === "documents" ? "documents" : "decide";
+            try { localStorage.setItem("oneagent.inboxMode", inboxMode); } catch { /* the mode is only remembered when possible */ }
+            inboxPick = undefined; inboxPickExplicit = false; inboxNotesFor = undefined; inboxReadAgain = undefined;
+            renderInbox();
+            return;
+          }
+          if (data.ibxDoc) {
+            if (inboxPick !== "doc:" + data.ibxDoc) { inboxNotesFor = undefined; inboxCurrentObs = undefined; if (inboxReadAgain && inboxReadAgain.ids.length === 1) inboxReadAgain = undefined; }
+            if (inboxReadAgain && inboxReadAgain.ids.length > 1) inboxReadAgain = undefined;
+            inboxPick = "doc:" + data.ibxDoc; inboxPickExplicit = true;
+            renderInbox();
+            return;
+          }
+          if (data.ibxDocFilter) { inboxDocFilter = data.ibxDocFilter; inboxPick = undefined; renderInbox(); return; }
+          if (data.ibxDocSelect !== undefined) { inboxDocSelecting = !inboxDocSelecting; if (!inboxDocSelecting) { inboxDocSelected.clear(); if (inboxReadAgain && inboxReadAgain.ids.length > 1) inboxReadAgain = undefined; } renderInbox(); return; }
+          if (data.ibxDocAll !== undefined) {
+            const shown = ibxDocShown(), all = shown.length && shown.every((doc) => inboxDocSelected.has(doc.id));
+            shown.forEach((doc) => all ? inboxDocSelected.delete(doc.id) : inboxDocSelected.add(doc.id));
+            renderInbox();
+            return;
+          }
+          if (data.ibxRereadSel !== undefined) { if (inboxDocSelected.size) { inboxReadAgain = { ids: [...inboxDocSelected], instruction: inboxReadAgain?.instruction || "" }; inboxPickExplicit = true; renderInbox(); root.querySelector("[data-ibx-ra-text]")?.focus(); } return; }
+          if (data.ibxReread) {
+            const doc = ibxDocsAll().find((entry) => entry.id === data.ibxReread);
+            const read = doc && ((doc.readings || []).some((reading) => reading.status === "done") || doc.curationStatus === "curated");
+            // A document never read is simply read; one already read asks what to do differently.
+            if (!read) { inboxReadAgain = { ids: [data.ibxReread], instruction: "" }; ibxReadAgainSend(); return; }
+            inboxReadAgain = { ids: [data.ibxReread], instruction: "" };
+            renderInbox();
+            root.querySelector("[data-ibx-ra-text]")?.focus();
+            return;
+          }
+          if (data.ibxRaSend !== undefined) { ibxReadAgainSend(); return; }
+          if (data.ibxRaCancel !== undefined) { inboxReadAgain = undefined; renderInbox(); return; }
+          if (data.ibxDocArchive) { vscode?.postMessage({ type: "archiveDocument", id: data.ibxDocArchive }); return; }
+          if (data.ibxDocRestore) { vscode?.postMessage({ type: "restoreDocument", id: data.ibxDocRestore }); return; }
+          if (data.ibxDocDelete) { vscode?.postMessage({ type: "deleteCapture", id: data.ibxDocDelete, title: data.ibxDocTitle }); return; }
+          if (data.ibxDocGraph) {
+            const filterInput = document.querySelector("#filter");
+            if (filterInput) filterInput.value = data.ibxDocGraph.split(":").slice(1).join(":");
+            setActiveView("map");
+            renderGraph();
+            return;
+          }
           if (data.ibxCollect !== undefined) { inboxCollect = inboxCollect ? undefined : ibxCollectOpen(); inboxCollectNotice = ""; renderInbox(); return; }
           if (data.ibxColAbout && inboxCollect) { inboxCollect.about = data.ibxColAbout; inboxCollect.target = ""; ibxCollectReset(inboxCollect); renderInbox(); return; }
           if (data.ibxColSince && inboxCollect) { inboxCollect.since = data.ibxColSince; inboxCollect.text = undefined; renderInbox(); return; }
@@ -10181,7 +10746,7 @@ ${VITAMIN_PLAY_TOKENS}
             renderInbox();
             return;
           }
-          if (data.ibxBack !== undefined) { inboxPickExplicit = false; renderInbox(); return; }
+          if (data.ibxBack !== undefined) { inboxPickExplicit = false; if (inboxReadAgain && inboxReadAgain.ids.length > 1) inboxReadAgain = undefined; renderInbox(); return; }
           if (data.ibxSheet !== undefined) { setActiveView("product"); productPage.openSheet(data.ibxSheet); return; }
           if (data.ibxWtype) { inboxWorkEdits[data.ibxWtype] = { ...(inboxWorkEdits[data.ibxWtype] || {}), kind: data.value }; renderInbox(); return; }
           if (data.ibxCtx) { if (inboxCtxOpen.has(data.ibxCtx)) inboxCtxOpen.delete(data.ibxCtx); else inboxCtxOpen.add(data.ibxCtx); renderInbox(); return; }
@@ -10195,6 +10760,28 @@ ${VITAMIN_PLAY_TOKENS}
           if (data.ibxAccept) { ibxAccept(data.ibxAccept); return; }
           if (data.ibxRefuse) { ibxRefuse(data.ibxRefuse); return; }
           if (data.ibxAcceptRest) { ibxAcceptRest(data.ibxAcceptRest); return; }
+          if (data.ibxUse && data.ibxPkg) { ibxToggleUse(data.ibxPkg, data.ibxUse); return; }
+          if (data.ibxUsePick && inboxUse) { inboxUse.entityText = ibxEntityText(data.ibxUsePick); renderInbox(); return; }
+          if (data.ibxUseClose !== undefined) { if (inboxUse) delete inboxCorrect["use:" + inboxUse.pkg + ":" + inboxUse.kind]; inboxUse = undefined; renderInbox(); return; }
+          if (data.ibxUseSend !== undefined) { ibxUseSend(); return; }
+          if (data.ibxDoneHistory) { inboxDoneOpen[data.ibxDoneHistory] = inboxDoneOpen[data.ibxDoneHistory] === "history" ? undefined : "history"; renderInbox(); return; }
+          if (data.ibxDoneFix) {
+            const id = data.ibxDoneFix, opening = inboxDoneOpen[id] !== "fix";
+            inboxDoneOpen[id] = opening ? "fix" : undefined;
+            delete inboxEdits[id];
+            renderInbox();
+            if (opening) document.querySelector('#inbox [data-ibx-edit-title="' + id + '"]')?.focus();
+            return;
+          }
+          if (data.ibxDoneSave) { ibxSaveCorrection(data.ibxDoneSave); return; }
+          if (data.ibxRel) {
+            const decision = data.ibxRel === "rejected" ? "rejected" : "accepted";
+            button.disabled = true;
+            button.textContent = "Saving…";
+            vscode?.postMessage({ type: "reviewObservationEvidence", sourceObservationId: data.ibxRelFrom, targetObservationId: data.ibxRelTo, relationType: data.ibxRelType, decision,
+              reason: decision === "rejected" ? (data.ibxRelType === "contradicts" ? "No conflict, decided in the Inbox." : "Not the same fact, decided in the Inbox.") : "" });
+            return;
+          }
           if (data.ibxCorrect) { ibxToggleCorrect(data.ibxCorrect); return; }
           if (data.ibxMode && data.ibxFor) { inboxCorrect[data.ibxFor] = { ...(inboxCorrect[data.ibxFor] || {}), mode: data.ibxMode }; renderInbox(); return; }
           if (data.ibxCancel) { delete inboxCorrect[data.ibxCancel]; delete inboxEdits[data.ibxCancel]; delete inboxLinkEdits[data.ibxCancel]; renderInbox(); return; }
@@ -10213,12 +10800,15 @@ ${VITAMIN_PLAY_TOKENS}
           }
           if (data.ibxHelpSend) { ibxSendHelp(data.ibxHelpSend); return; }
           if (data.inspect) { inspectInboxItem(data.inspect); return; }
-          if (data.openCurationPackage) { selectCurationPackage(data.openCurationPackage); return; }
           if (data.quickAccept) { quickInboxDecision("acceptInbox", data.quickAccept); return; }
           if (data.quickReject) { quickInboxDecision("rejectInbox", data.quickReject); return; }
         });
         root.addEventListener("input", (event) => {
           const data = event.target.dataset || {}, value = event.target.value;
+          if (data.ibxDocQ !== undefined) { inboxDocQuery = value; renderInbox(); return; }
+          if (data.ibxRaText !== undefined && inboxReadAgain) inboxReadAgain.instruction = value;
+          if (data.ibxUseEntity !== undefined && inboxUse) inboxUse.entityText = value;
+          if (data.ibxUseText !== undefined && inboxUse) inboxUse.text = value;
           if (data.ibxFixText) inboxCorrect[data.ibxFixText] = { ...(inboxCorrect[data.ibxFixText] || { mode: "agent" }), text: value };
           if (data.ibxEditTitle) ibxEdit(data.ibxEditTitle).title = value;
           if (data.ibxWlabel) {
@@ -10240,6 +10830,8 @@ ${VITAMIN_PLAY_TOKENS}
         });
         root.addEventListener("change", (event) => {
           const data = event.target.dataset || {}, value = event.target.value;
+          if (data.ibxDocCheck) { if (event.target.checked) inboxDocSelected.add(data.ibxDocCheck); else inboxDocSelected.delete(data.ibxDocCheck); renderInbox(); return; }
+          if (data.ibxDocBefore !== undefined) { inboxDocBefore = value; inboxPick = undefined; renderInbox(); return; }
           if (data.ibxFixRemember && inboxCorrect[data.ibxFixRemember]) inboxCorrect[data.ibxFixRemember].remember = event.target.checked;
           if (data.ibxEditKind) ibxEdit(data.ibxEditKind).kind = value;
           if (data.ibxWkind) { inboxWorkEdits[data.ibxWkind] = { ...(inboxWorkEdits[data.ibxWkind] || {}), kind: value }; renderInbox(); }
@@ -10285,23 +10877,6 @@ ${VITAMIN_PLAY_TOKENS}
         else if (key === "r") { event.preventDefault(); ibxRefuse(id); }
         else if (key === "c") { event.preventDefault(); ibxToggleCorrect(id); }
       });
-
-      function renderCurationPackageCard(detail, historical) {
-        const item = detail.package || {};
-        const counts = detail.counts || {};
-        const source = detail.source || {};
-        const capture = detail.capture || {};
-        const pending = Number(counts.proposed || 0) + Number(counts.captured || 0);
-        const progress = Number(counts.accepted || 0) + " accepted · " + Number(counts.rejected || 0) + " refused · " + pending + " to decide";
-        const reviewed = historical ? relativeTime(item.reviewedAt || item.updatedAt) : relativeTime(item.createdAt);
-        const meta = [reviewed ? '<span>' + escapeHtml(historical ? "Reviewed " + reviewed : reviewed) + '</span>' : "", capture.title ? '<span>Capture: ' + escapeHtml(capture.title) + '</span>' : "", source.revision ? '<span>Source revision ' + escapeHtml(source.revision) + '</span>' : "", item.wikiDecision === "suggested" ? '<span>Suggested wiki page</span>' : ""].filter(Boolean).join('<span aria-hidden="true">·</span>');
-        return '<article class="proposal ib-card curation-package-card' + (historical ? " history" : "") + (item.id === selectedCurationPackageId ? " selected" : "") + '" data-curation-package-card="' + escapeAttr(item.id) + '">' +
-          '<div class="ib-main"><div class="ib-top"><span class="badge inbox-kind">Sourced information</span><span class="ib-progress">' + escapeHtml(progress) + '</span></div>' +
-          '<strong class="ib-title">' + escapeHtml(item.title || source.title || item.id) + '</strong>' +
-          (item.summary ? '<p class="ib-body">' + escapeHtml(item.summary) + '</p>' : "") +
-          (meta ? '<div class="ib-meta">' + meta + '</div>' : "") + '</div>' +
-          '<div class="proposal-actions ib-actions"><button type="button" class="ib-open" data-open-curation-package="' + escapeAttr(item.id) + '">' + (historical ? "View" : "Review") + ' →</button></div></article>';
-      }
 
       function relativeTime(iso) {
         const time = Date.parse(iso || "");
@@ -10403,20 +10978,8 @@ ${VITAMIN_PLAY_TOKENS}
 
       function selectInboxItem(id) { inspectInboxItem(id); }
 
-      function selectCurationPackage(id) {
-        if (!inboxReviewWindow.open('package:' + id, { kind: 'package', id })) return;
-        if (selectedCurationPackageId !== id) selectedObservationReviewIds.clear();
-        selectedInboxId = undefined;
-        reviewWindowItemId = undefined;
-        selectedCurationPackageId = id;
-        renderInbox();
-        renderInboxDetail();
-      }
-
       function inspectInboxItem(id) {
         if (!inboxReviewWindow.open('item:' + id, { kind: 'item', id })) return;
-        selectedCurationPackageId = undefined;
-        selectedObservationReviewIds.clear();
         selectedInboxId = id;
         reviewWindowItemId = id;
         pendingInboxDetailId = id;
@@ -10437,8 +11000,6 @@ ${VITAMIN_PLAY_TOKENS}
           if (kind && kind !== proposal.kind) set.kind = kind;
           if (title && title !== proposal.label) set.label = title;
         }
-        selectedCurationPackageId = undefined;
-        selectedObservationReviewIds.clear();
         selectedInboxId = id;
         renderInbox();
         renderInboxDetail();
@@ -10447,8 +11008,6 @@ ${VITAMIN_PLAY_TOKENS}
 
       function rejectInboxItem(id) {
         if (!documentReview.allowAction("rejectInbox", findInboxItem(id))) return;
-        selectedCurationPackageId = undefined;
-        selectedObservationReviewIds.clear();
         selectedInboxId = id;
         renderInbox();
         renderInboxDetail();
@@ -10470,11 +11029,6 @@ ${VITAMIN_PLAY_TOKENS}
       }
 
       function renderInboxDetailContent() {
-        const packageDetail = findCurationPackage(selectedCurationPackageId);
-        if (packageDetail) {
-          renderCurationPackageDetail(packageDetail);
-          return;
-        }
         const item = findInboxItem(selectedInboxId);
         document.querySelector("#inboxDetailStatus").textContent = item ? inboxProposalKind(item, inboxDetailCache[item.id]).label : "";
         if (!item) {
@@ -10524,156 +11078,6 @@ ${VITAMIN_PLAY_TOKENS}
         documentReview.bind(document.querySelector("#inboxDetail"), item);
       }
 
-      function renderCurationPackageDetail(detail) {
-        const packageRecord = detail.package || {};
-        const source = detail.source || {};
-        const capture = detail.capture || {};
-        const observations = Array.isArray(detail.observations) ? detail.observations : [];
-        const loaded = isCurationPackageLoaded(packageRecord.id);
-        const readOnly = !loaded;
-        const activeIds = new Set(observations.filter((item) => ["captured", "proposed", "accepted"].includes(item.validationStatus)).map((item) => item.id));
-        selectedObservationReviewIds = new Set([...selectedObservationReviewIds].filter((id) => activeIds.has(id)));
-        const counts = detail.counts || {};
-        const accepted = observations.filter((item) => item.validationStatus === "accepted");
-        const pending = observations.filter((item) => item.validationStatus === "captured" || item.validationStatus === "proposed");
-        const assessment = detail.wikiAssessment || {};
-        const canEditWiki = loaded && packageRecord.status !== "rejected" && source.status === "indexed";
-        const availability = readOnly
-          ? '<div class="inbox-problems"><strong>Cached package detail</strong><span>This package is no longer returned by the installed history backend. Its last known evidence remains visible, but review, correction and wiki actions are disabled.</span></div>'
-          : '';
-        document.querySelector("#inboxDetailStatus").textContent = packageRecord.status || "pending";
-        document.querySelector("#inboxDetail").innerHTML =
-          '<div class="task-detail" data-curation-package-detail="' + escapeAttr(packageRecord.id) + '">' +
-          '<div class="detail-title"><b>' + escapeHtml(packageRecord.title || source.title || packageRecord.id) + '</b><span class="badge inbox-kind">Sourced information</span></div>' +
-          '<p class="inbox-explainer">When an entity is selected, accepting sourced information enriches that existing entity. Without one, it remains source-backed knowledge. No entity or graph node is created; graph changes are always proposed separately.</p>' +
-          '<p class="summary">The agent extracted reviewable information from one source. Reviewed packages remain available here so their evidence and optional wiki decision stay auditable.</p>' +
-          availability +
-          '<div class="metrics">' +
-          '<div class="metric"><span>Source</span><strong>' + escapeHtml(source.title || packageRecord.sourceId || "-") + '</strong></div>' +
-          '<div class="metric"><span>Revision</span><strong>' + escapeHtml(source.revision || "-") + '</strong></div>' +
-          '<div class="metric"><span>Accepted</span><strong>' + Number(counts.accepted || 0) + '</strong></div>' +
-          '<div class="metric"><span>Pending</span><strong>' + (Number(counts.proposed || 0) + Number(counts.captured || 0)) + '</strong></div>' +
-          '</div>' +
-          (capture.title ? '<div class="field"><label>Capture</label><input readonly value="' + escapeAttr(capture.title) + '"></div>' : '') +
-          (packageRecord.summary ? '<p class="summary">' + escapeHtml(packageRecord.summary) + '</p>' : '') +
-          '<div class="observation-list">' + (observations.length ? observations.map((observation) => renderObservationReview(detail, observation, readOnly)).join("") : '<div class="empty">No sourced information proposed yet.</div>') + '</div>' +
-          (pending.length && !readOnly ? renderCurationBatchReview(packageRecord.id) : '') +
-          renderGraphProposalComposer(packageRecord, accepted, readOnly) +
-          renderPackageWikiDecision(detail, packageRecord, accepted, assessment, canEditWiki, readOnly) +
-          '</div>';
-        bindCurationPackageDetail(detail);
-      }
-
-      function renderObservationReview(detail, observation, readOnly) {
-        const status = String(observation.validationStatus || "proposed");
-        const canSelect = !readOnly && ["captured", "proposed", "accepted"].includes(status);
-        const canEdit = !readOnly && ["captured", "proposed", "accepted"].includes(status);
-        const editDisabled = canEdit ? "" : " disabled";
-        const subject = observation.subjectKind && observation.subjectId ? observation.subjectKind + ":" + observation.subjectId : "";
-        const source = detail.source || {};
-        const citation = 'source:' + observation.sourceId + (source.revision ? '@' + source.revision : '') + (observation.sourceChunkId ? '#' + observation.sourceChunkId : '');
-        const kinds = ["claim", "decision", "question", "task", "risk", "feature_request", "insight", "metric", "relationship"];
-        const kindLabels = {
-          claim: "Factual claim",
-          decision: "Decision",
-          question: "Open question",
-          task: "Action or task",
-          risk: "Risk",
-          feature_request: "Feature request",
-          insight: "Insight",
-          metric: "Quantitative result",
-          relationship: "Relationship"
-        };
-        const kindOptions = kinds.map((kind) => '<option value="' + kind + '"' + (kind === observation.kind ? ' selected' : '') + '>' + escapeHtml(kindLabels[kind] || kind.replaceAll("_", " ")) + '</option>').join("");
-        const relations = (observation.relations || []).filter((relation) =>
-          (relation.sourceObservationId === observation.id || relation.targetObservationId === observation.id) &&
-          ["supports", "contradicts"].includes(relation.type)
-        );
-        const evidence = Array.isArray(observation.evidence) && observation.evidence.length
-          ? observation.evidence
-          : [{ sourceId: observation.sourceId, sourceChunkId: observation.sourceChunkId, excerpt: observation.excerpt, confidence: observation.confidence }];
-        const audit = Array.isArray(observation.events) ? observation.events : [];
-        return '<section class="observation-review ' + escapeAttr(status) + '" data-observation-review="' + escapeAttr(observation.id) + '">' +
-          '<div class="observation-head"><input type="checkbox" data-observation-selected="' + escapeAttr(observation.id) + '"' + (selectedObservationReviewIds.has(observation.id) ? ' checked' : '') + (canSelect ? '' : ' disabled') + ' aria-label="Select observation">' +
-          '<div><strong>' + escapeHtml(observation.title) + '</strong><small>' + escapeHtml(status) + ' · ' + escapeHtml(observation.evidenceStatus || "standalone") + (observation.measurement ? ' · measured' : '') + ' · confidence ' + Math.round(Number(observation.confidence || 0) * 100) + '%</small></div></div>' +
-          '<div class="observation-fields">' +
-          '<div class="field"><label>Title</label><input data-observation-title value="' + escapeAttr(observation.title) + '"' + editDisabled + '></div>' +
-          '<div class="field"><label>Interpretation</label><textarea data-observation-body' + editDisabled + '>' + escapeHtml(observation.body) + '</textarea></div>' +
-          '<div class="field"><label>Information type</label><select data-observation-kind' + editDisabled + '>' + kindOptions + '</select></div>' +
-          '<div class="field"><label>Entity enriched by this information (optional)</label><input data-observation-subject value="' + escapeAttr(subject) + '" placeholder="insight:checkout-speed"' + editDisabled + '><span class="metadata-readonly-note">This attaches sourced information to an existing entity; it does not create one.</span></div>' +
-          '<div class="field"><label>Confidence</label><input data-observation-confidence type="number" min="0" max="1" step="0.05" value="' + escapeAttr(observation.confidence) + '"' + editDisabled + '></div>' +
-          '</div>' +
-          '<div><label class="observation-citation">Exact source evidence · ' + escapeHtml(citation) + '</label>' + evidence.map((item) =>
-            '<blockquote class="observation-quote">“' + escapeHtml(item.excerpt) + '”</blockquote><div class="observation-citation">' + escapeHtml('source:' + item.sourceId + (item.sourceChunkId ? '#' + item.sourceChunkId : '')) + '</div>'
-          ).join("") + '</div>' +
-          renderObservationMetadata(observation.metadata) +
-          (observation.staleSourceRevision ? '<div class="inbox-problems"><strong>Stale source revision</strong><span>This evidence belongs to a superseded revision and cannot be newly accepted.</span></div>' : '') +
-          (observation.reviewNote ? '<p class="summary">Review note: ' + escapeHtml(observation.reviewNote) + '</p>' : '') +
-          (observation.measurement ? '<p class="summary">Measurement: ' + escapeHtml(observation.measurement.note || "Measured") + (observation.measurement.measuredAt ? ' · ' + escapeHtml(observation.measurement.measuredAt) : '') + '</p>' : '') +
-          (relations.length ? '<div class="field"><label>Evidence links to validate</label>' + relations.map((relation) => renderObservationRelation(detail, observation, relation, readOnly)).join("") + '</div>' : '') +
-          (audit.length ? '<details class="field"><summary>Audit trail · ' + audit.length + ' event(s)</summary><textarea readonly>' + escapeHtml(audit.map((event) => [event.createdAt, event.actor, event.action, event.reason].filter(Boolean).join(" · ")).join("\\n")) + '</textarea></details>' : '') +
-          '<div class="field"><label>Reason or measurement note</label><textarea data-observation-reason maxlength="1000" placeholder="Optional for rejection; required for corrections and measurement notes."></textarea></div>' +
-          '<div class="detail-actions">' + (canEdit ? '<button class="action" data-save-observation="' + escapeAttr(observation.id) + '">' + (status === "accepted" ? 'Propose correction' : 'Save edits') + '</button>' : '') +
-          (!readOnly && status !== "accepted" && status !== "superseded" ? '<button class="action" data-accept-observation="' + escapeAttr(observation.id) + '">Accept information</button>' : '') +
-          (!readOnly && status === "accepted" && !observation.measurement ? '<button class="action" data-measure-observation="' + escapeAttr(observation.id) + '">Add measurement note</button>' : '') +
-          (!readOnly && status !== "rejected" && status !== "superseded" ? '<button class="action" data-reject-observation="' + escapeAttr(observation.id) + '">Reject</button>' : '') + '</div>' +
-          '</section>';
-      }
-
-      function renderObservationMetadata(metadata) {
-        if (!metadata || typeof metadata !== "object" || Array.isArray(metadata) || Object.keys(metadata).length === 0) return "";
-        const proposals = [];
-        const remaining = {};
-        for (const [key, value] of Object.entries(metadata)) {
-          if (isObservationProposalKey(key)) proposals.push(...flattenObservationProposalValue(value, key));
-          else remaining[key] = value;
-        }
-        const promotionAvailable = state.curationCapabilities?.graphProposalPromotion === true;
-        const proposalHtml = proposals.length
-          ? '<div class="metadata-proposal-list">' + proposals.map(renderObservationMetadataProposal).join("") + '</div>'
-          : '';
-        const proposalNotice = proposals.length
-          ? '<span class="metadata-readonly-note">Review-only proposal metadata. Nothing is materialized in the graph automatically.' + (promotionAvailable ? ' After accepting the observation, use the graph transaction composer below or ask the agent.' : ' The installed backend exposes no promotion action, so these candidates are intentionally non-actionable here.') + '</span>'
-          : '';
-        const otherHtml = Object.keys(remaining).length
-          ? '<details><summary>Other observation metadata</summary><pre class="metadata-json">' + escapeHtml(JSON.stringify(remaining, null, 2)) + '</pre></details>'
-          : '';
-        return '<section class="observation-metadata"><strong>' + (proposals.length ? 'Proposed entity or relation changes' : 'Observation metadata') + '</strong>' + proposalNotice + proposalHtml + otherHtml + '</section>';
-      }
-
-      function isObservationProposalKey(key) {
-        const normalized = String(key || "").replaceAll("_", "").replaceAll("-", "").toLowerCase();
-        return normalized.includes("propos") || normalized.includes("candidate") || normalized.includes("graphchange") || normalized.includes("unknownentity") || normalized === "entities" || normalized === "relations";
-      }
-
-      function flattenObservationProposalValue(value, path) {
-        if (Array.isArray(value)) return value.flatMap((item, index) => flattenObservationProposalValue(item, path + "[" + index + "]"));
-        if (value && typeof value === "object") {
-          const containers = Object.entries(value).filter(([key]) => ["entity", "entities", "relation", "relations", "change", "changes", "proposal", "proposals"].includes(String(key).toLowerCase()));
-          if (containers.length > 0) {
-            return containers.flatMap(([key, item]) => flattenObservationProposalValue(item, path + "." + key));
-          }
-        }
-        return [{ path, value }];
-      }
-
-      function renderObservationMetadataProposal(proposal) {
-        const value = proposal.value;
-        const path = String(proposal.path || "graph change");
-        const objectValue = value && typeof value === "object" && !Array.isArray(value) ? value : {};
-        const source = metadataEntityRef(objectValue.source || objectValue.from || objectValue.sourceEntity || objectValue.sourceRef);
-        const target = metadataEntityRef(objectValue.target || objectValue.to || objectValue.targetEntity || objectValue.targetRef);
-        const relationType = objectValue.relationType || objectValue.relation || objectValue.predicate || (source && target ? objectValue.type : undefined);
-        const entity = metadataEntityRef(objectValue.entity || objectValue.entityRef || objectValue.ref || objectValue);
-        const relationLike = Boolean(source && target) || path.toLowerCase().includes("relation");
-        const kind = relationLike ? "Relation proposal" : (entity || path.toLowerCase().includes("entit")) ? "Entity proposal" : "Graph change proposal";
-        const summary = relationLike && (source || target)
-          ? [source || "?", relationType ? "--" + relationType + "-->" : "→", target || "?"].join(" ")
-          : entity || (typeof value === "string" ? value : objectValue.label || objectValue.name || objectValue.title || path);
-        return '<div class="metadata-proposal"><strong>' + escapeHtml(kind) + '</strong><span>' + escapeHtml(summary) + '</span><span>Metadata path: ' + escapeHtml(path) + '</span>' +
-          (value && typeof value === "object" ? '<details><summary>Inspect proposed fields</summary><pre class="metadata-json">' + escapeHtml(JSON.stringify(value, null, 2)) + '</pre></details>' : '') + '</div>';
-      }
-
       function metadataEntityRef(value) {
         if (typeof value === "string") return value;
         if (!value || typeof value !== "object" || Array.isArray(value)) return "";
@@ -10681,307 +11085,6 @@ ${VITAMIN_PLAY_TOKENS}
         if (typeof value.entityRef === "string") return value.entityRef;
         if (value.kind && value.id) return String(value.kind) + ":" + String(value.id);
         return String(value.label || value.name || value.id || "");
-      }
-
-      function renderObservationRelation(detail, observation, relation, readOnly) {
-        const outgoing = relation.sourceObservationId === observation.id;
-        const counterpartId = outgoing ? relation.targetObservationId : relation.sourceObservationId;
-        const counterpartContext = findObservationInCurationState(counterpartId);
-        const counterpart = counterpartContext?.observation;
-        const counterpartPackage = counterpartContext?.detail?.package || {};
-        const counterpartSource = counterpartContext?.detail?.source || {};
-        const crossPackage = Boolean(counterpartPackage.id && counterpartPackage.id !== detail.package?.id);
-        const relationLabel = relation.type === "contradicts" ? "Potential contradiction" : "Potential corroboration";
-        const label = relationLabel + (outgoing ? " · points to" : " · comes from");
-        const bothAccepted = observation.validationStatus === "accepted" && counterpart?.validationStatus === "accepted";
-        const canReview = relation.status === "proposed" && !readOnly && counterpartContext?.loaded && bothAccepted;
-        const unavailableReason = !counterpart
-          ? (state.curationPackageHistoryState?.available === false
-              ? "The related observation cannot be loaded because package history is unavailable. Review actions are disabled."
-              : "The related observation is not present in the loaded curation state. Review actions are disabled.")
-          : !counterpartContext.loaded
-            ? "Only a cached copy of the related observation is available. Review actions are disabled."
-            : !bothAccepted
-              ? "Accept both observations before validating this evidence link."
-              : readOnly
-                ? "This package is read-only because its backend detail is unavailable."
-                : "";
-        const counterpartDetail = counterpart
-          ? '<span>' + escapeHtml((counterpart.validationStatus || "unknown") + ' · ' + (counterpart.evidenceStatus || "standalone") + (crossPackage ? ' · package ' + (counterpartPackage.title || counterpartPackage.id) : '')) + '</span>' +
-            (counterpart.excerpt ? '<blockquote class="observation-quote">“' + escapeHtml(counterpart.excerpt) + '”</blockquote>' : '') +
-            '<span class="observation-citation">' + escapeHtml('source:' + (counterpart.sourceId || counterpartPackage.sourceId || "unknown") + (counterpartSource.revision ? '@' + counterpartSource.revision : '') + (counterpart.sourceChunkId ? '#' + counterpart.sourceChunkId : '')) + '</span>'
-          : '';
-        const openCounterpart = crossPackage && counterpartContext?.loaded
-          ? '<button class="action" data-open-evidence-package="' + escapeAttr(counterpartPackage.id) + '">Open related package</button>'
-          : '';
-        const reviewActions = relation.status === "proposed" && canReview
-          ? '<button class="action" data-review-evidence="accepted" data-relation-from="' + escapeAttr(relation.sourceObservationId) + '" data-relation-to="' + escapeAttr(relation.targetObservationId) + '" data-relation-type="' + escapeAttr(relation.type) + '">Accept link</button><button class="action" data-review-evidence="rejected" data-relation-from="' + escapeAttr(relation.sourceObservationId) + '" data-relation-to="' + escapeAttr(relation.targetObservationId) + '" data-relation-type="' + escapeAttr(relation.type) + '">Reject link</button>'
-          : '';
-        return '<div class="observation-relation"><strong>' + escapeHtml(label) + '</strong><span>' + escapeHtml(counterpart?.title || counterpartId) + '</span>' +
-          counterpartDetail +
-          (relation.reason ? '<span>' + escapeHtml(relation.reason) + '</span>' : '') +
-          '<span>Status: ' + escapeHtml(relation.status) + '</span>' +
-          (relation.status === "proposed" && unavailableReason ? '<span class="relation-unavailable">' + escapeHtml(unavailableReason) + '</span>' : '') +
-          (openCounterpart || reviewActions ? '<div class="proposal-actions">' + openCounterpart + reviewActions + '</div>' : '') + '</div>';
-      }
-
-      function renderCurationBatchReview(packageId) {
-        return '<section class="curation-batch"><strong>Batch review</strong><span class="summary"><span data-selected-observation-count>' + selectedObservationReviewIds.size + '</span> information item(s) selected. Accept, reject, or merge only this selection.</span>' +
-          '<div class="field"><label>Batch reason</label><textarea id="curationPackageReviewReason" maxlength="1000" placeholder="Optional for rejection; required for merge."></textarea></div>' +
-          '<div class="detail-actions"><button class="action" data-batch-accept="' + escapeAttr(packageId) + '">Accept selected information</button><button class="action" data-batch-reject="' + escapeAttr(packageId) + '">Reject selected</button><button class="action" data-batch-merge="' + escapeAttr(packageId) + '">Merge selected</button></div></section>';
-      }
-
-      function renderGraphProposalComposer(packageRecord, accepted, readOnly) {
-        if (readOnly || !accepted.length || state.curationCapabilities?.graphProposalPromotion !== true) return "";
-        return '<section class="curation-batch graph-proposal-composer"><strong>Reviewable graph transaction</strong>'
-          + '<span class="summary">Select one or more accepted information items above. Describe why the graph should change, then provide an atomic list of entity or relation operations. This only creates an Inbox proposal; the graph remains unchanged until a separate acceptance.</span>'
-          + '<div class="field"><label>Transaction reason</label><textarea id="graphProposalReason" maxlength="2000" placeholder="Why this accepted information justifies the graph change."></textarea></div>'
-          + '<div class="field"><label>Changes (JSON array)</label><textarea id="graphProposalChanges" spellcheck="false" placeholder=\\'[{"op":"create_entity","entity":{"kind":"feature","id":"checkout","label":"Checkout"}}]\\'></textarea></div>'
-          + '<div class="detail-actions"><button class="action" data-propose-graph-change="' + escapeAttr(packageRecord.id) + '">Create review proposal</button></div></section>';
-      }
-
-      function renderPackageWikiDecision(detail, packageRecord, accepted, assessment, canEdit, readOnly) {
-        const evidenceIds = new Set(packageRecord.wikiEvidenceObservationIds || []);
-        const disabled = canEdit ? '' : ' disabled';
-        const target = packageRecord.wikiTarget || {};
-        const acceptedSubjects = [...new Set(accepted.map(observationSubjectRef).filter(Boolean))];
-        const targetRef = entityRefValue(target.subject) || (acceptedSubjects.length === 1 ? acceptedSubjects[0] : "");
-        const homeRef = entityRefValue(target.home) || (packageRecord.productId ? "product:" + packageRecord.productId : "");
-        const page = String(target.page || "index.md");
-        const productId = String(target.productId || packageRecord.productId || "");
-        const candidates = wikiEvidenceCandidates(detail);
-        const reasonOptions = [
-          ["multi_source_synthesis", "Multi-source synthesis"],
-          ["specification", "Specification"],
-          ["durable_reference", "Durable reference"],
-          ["publication_required", "Publication required"]
-        ].map(([value, label]) => '<option value="' + value + '"' + (value === packageRecord.wikiReason ? ' selected' : '') + '>' + label + '</option>').join("");
-        const assessmentText = assessment.recommended
-          ? 'A durable synthesis may be useful: ' + (assessment.reasons || []).join(" ")
-          : 'No page is required. Keep these findings as observations unless a durable synthesis becomes useful.';
-        const unavailable = !canEdit
-          ? '<span class="metadata-readonly-note">' + (readOnly ? 'Wiki decisions are disabled while only a cached package detail is available.' : 'This reviewed package has no active accepted evidence that can support a new wiki decision.') + '</span>'
-          : '';
-        return '<section class="wiki-decision"><strong>Optional wiki synthesis</strong><p class="summary">' + escapeHtml(assessmentText) + '</p>' + unavailable +
-          '<div class="field"><label>Decision</label><select id="packageWikiDecision"' + disabled + '><option value="not_needed"' + (packageRecord.wikiDecision !== "suggested" ? ' selected' : '') + '>No wiki page needed</option><option value="suggested"' + (packageRecord.wikiDecision === "suggested" ? ' selected' : '') + '>Suggest a wiki page</option></select></div>' +
-          '<div class="field"><label>Documentation reason</label><select id="packageWikiReason"' + disabled + '><option value="">Select a reason</option>' + reasonOptions + '</select></div>' +
-          '<div class="observation-fields">' +
-          '<div class="field"><label>Target entity</label><input id="packageWikiTarget" value="' + escapeAttr(targetRef) + '" placeholder="feature:checkout"' + disabled + '></div>' +
-          '<div class="field"><label>Navigation home</label><input id="packageWikiHome" value="' + escapeAttr(homeRef) + '" placeholder="product:oneff (optional when unambiguous)"' + disabled + '></div>' +
-          '<div class="field"><label>Page</label><input id="packageWikiPage" value="' + escapeAttr(page) + '" placeholder="index.md"' + disabled + '></div>' +
-          '<div class="field"><label>Product id</label><input id="packageWikiProduct" value="' + escapeAttr(productId) + '" placeholder="optional"' + disabled + '></div>' +
-          '</div>' +
-          '<div class="field"><label>Compatible accepted information <span data-wiki-evidence-count></span></label><div class="wiki-evidence-list">' + (candidates.length ? candidates.map((candidate) =>
-            '<label data-wiki-evidence-row><input type="checkbox" data-wiki-evidence="' + escapeAttr(candidate.observation.id) + '" data-wiki-subject="' + escapeAttr(candidate.subject) + '" data-wiki-product="' + escapeAttr(candidate.productId) + '" data-wiki-package="' + escapeAttr(candidate.packageId) + '" data-wiki-locked="' + escapeAttr(canEdit ? "false" : "true") + '"' + (evidenceIds.has(candidate.observation.id) ? ' checked' : '') + disabled + '><span>' + escapeHtml(candidate.observation.title + " · " + candidate.packageTitle) + '</span></label>'
-          ).join("") : '<span class="summary">Accept at least one sourced information item before suggesting a page.</span>') + '</div><span class="metadata-readonly-note">Evidence may come from multiple packages, but every selected item must have the same subject and product. The anchor package must contribute at least one item.</span></div>' +
-          '<div class="detail-actions"><button class="action" data-save-wiki-decision="' + escapeAttr(packageRecord.id) + '"' + disabled + '>Save wiki decision</button></div></section>';
-      }
-
-      function wikiEvidenceCandidates(anchorDetail) {
-        const byId = new Map();
-        for (const detail of liveCurationPackageDetails()) {
-          const packageRecord = detail.package || {};
-          if (detail.source?.status !== "indexed") continue;
-          for (const observation of detail.observations || []) {
-            const subject = observationSubjectRef(observation);
-            if (observation.validationStatus !== "accepted" || observation.staleSourceRevision || !subject) continue;
-            byId.set(observation.id, {
-              observation,
-              subject,
-              productId: String(observation.productId || packageRecord.productId || ""),
-              packageId: packageRecord.id,
-              packageTitle: packageRecord.title || detail.source?.title || packageRecord.id
-            });
-          }
-        }
-        // Cached history may be unavailable; never lose the anchor's live evidence.
-        for (const observation of anchorDetail.observations || []) {
-          const subject = observationSubjectRef(observation);
-          if (observation.validationStatus !== "accepted" || observation.staleSourceRevision || !subject || byId.has(observation.id)) continue;
-          byId.set(observation.id, {
-            observation,
-            subject,
-            productId: String(observation.productId || anchorDetail.package?.productId || ""),
-            packageId: anchorDetail.package?.id || observation.packageId,
-            packageTitle: anchorDetail.package?.title || anchorDetail.source?.title || anchorDetail.package?.id
-          });
-        }
-        return [...byId.values()].sort((left, right) => left.packageTitle.localeCompare(right.packageTitle) || left.observation.title.localeCompare(right.observation.title));
-      }
-
-      function observationSubjectRef(observation) {
-        return observation?.subjectKind && observation?.subjectId ? observation.subjectKind + ":" + observation.subjectId : "";
-      }
-
-      function entityRefValue(ref) {
-        return ref?.kind && ref?.id ? ref.kind + ":" + ref.id : "";
-      }
-
-      function refreshWikiEvidenceCompatibility(root) {
-        const target = String(root.querySelector("#packageWikiTarget")?.value || "").trim();
-        const home = String(root.querySelector("#packageWikiHome")?.value || "").trim();
-        const explicitProduct = String(root.querySelector("#packageWikiProduct")?.value || "").trim();
-        const homeProduct = home.startsWith("product:") ? home.slice("product:".length) : "";
-        const targetProduct = target.startsWith("product:") ? target.slice("product:".length) : "";
-        const productId = explicitProduct || homeProduct || targetProduct;
-        let visible = 0;
-        root.querySelectorAll("[data-wiki-evidence]").forEach((input) => {
-          const sameSubject = Boolean(target) && input.dataset.wikiSubject === target;
-          const sameProduct = String(input.dataset.wikiProduct || "") === productId;
-          const compatible = sameSubject && sameProduct;
-          input.disabled = input.dataset.wikiLocked === "true" || !compatible;
-          input.closest("[data-wiki-evidence-row]").hidden = !compatible;
-          if (!compatible) input.checked = false;
-          if (compatible) visible += 1;
-        });
-        const count = root.querySelector("[data-wiki-evidence-count]");
-        if (count) count.textContent = "· " + visible + " available";
-      }
-
-      function bindCurationPackageDetail(detail) {
-        const root = document.querySelector("#inboxDetail");
-        ["#packageWikiTarget", "#packageWikiHome", "#packageWikiProduct"].forEach((selector) => {
-          root.querySelector(selector)?.addEventListener("input", () => refreshWikiEvidenceCompatibility(root));
-        });
-        refreshWikiEvidenceCompatibility(root);
-        root.querySelectorAll("[data-observation-selected]").forEach((checkbox) => checkbox.addEventListener("change", () => {
-          if (checkbox.checked) selectedObservationReviewIds.add(checkbox.dataset.observationSelected);
-          else selectedObservationReviewIds.delete(checkbox.dataset.observationSelected);
-          const count = root.querySelector("[data-selected-observation-count]");
-          if (count) count.textContent = String(selectedObservationReviewIds.size);
-        }));
-        root.querySelectorAll("[data-save-observation]").forEach((button) => button.addEventListener("click", () => {
-          const card = button.closest("[data-observation-review]");
-          const reason = requiredReviewReason(card.querySelector("[data-observation-reason]"));
-          if (!reason) return;
-          vscode?.postMessage({
-            type: "editObservation",
-            id: button.dataset.saveObservation,
-            title: card.querySelector("[data-observation-title]").value,
-            body: card.querySelector("[data-observation-body]").value,
-            kind: card.querySelector("[data-observation-kind]").value,
-            subjectEntity: card.querySelector("[data-observation-subject]").value.trim(),
-            confidence: Number(card.querySelector("[data-observation-confidence]").value),
-            reason
-          });
-        }));
-        root.querySelectorAll("[data-accept-observation]").forEach((button) => button.addEventListener("click", () => {
-          vscode?.postMessage({ type: "reviewObservation", id: button.dataset.acceptObservation, decision: "accepted" });
-        }));
-        root.querySelectorAll("[data-reject-observation]").forEach((button) => button.addEventListener("click", () => {
-          const card = button.closest("[data-observation-review]");
-          const reason = card.querySelector("[data-observation-reason]").value.trim();
-          vscode?.postMessage({ type: "reviewObservation", id: button.dataset.rejectObservation, decision: "rejected", reason });
-        }));
-        root.querySelectorAll("[data-measure-observation]").forEach((button) => button.addEventListener("click", () => {
-          const card = button.closest("[data-observation-review]");
-          const reason = requiredReviewReason(card.querySelector("[data-observation-reason]"));
-          if (!reason) return;
-          vscode?.postMessage({ type: "measureObservation", id: button.dataset.measureObservation, reason });
-        }));
-        root.querySelectorAll("[data-review-evidence]").forEach((button) => button.addEventListener("click", () => {
-          const card = button.closest("[data-observation-review]");
-          const decision = button.dataset.reviewEvidence;
-          const reason = decision === "rejected" ? requiredReviewReason(card.querySelector("[data-observation-reason]")) : card.querySelector("[data-observation-reason]").value.trim();
-          if (decision === "rejected" && !reason) return;
-          vscode?.postMessage({
-            type: "reviewObservationEvidence",
-            sourceObservationId: button.dataset.relationFrom,
-            targetObservationId: button.dataset.relationTo,
-            relationType: button.dataset.relationType,
-            decision,
-            reason
-          });
-        }));
-        root.querySelector("[data-propose-graph-change]")?.addEventListener("click", (event) => {
-          const evidenceObservationIds = selectedPackageObservationIds(detail, ["accepted"]);
-          const reasonField = root.querySelector("#graphProposalReason");
-          const changesField = root.querySelector("#graphProposalChanges");
-          const reason = requiredReviewReason(reasonField);
-          if (!reason) return;
-          if (evidenceObservationIds.length === 0) {
-            reasonField.setCustomValidity("Select at least one accepted observation above.");
-            reasonField.reportValidity();
-            reasonField.addEventListener("input", () => reasonField.setCustomValidity(""), { once: true });
-            return;
-          }
-          let changes;
-          try {
-            changes = JSON.parse(String(changesField?.value || ""));
-            if (!Array.isArray(changes) || changes.length === 0) throw new Error("empty");
-          } catch {
-            changesField?.setCustomValidity("Provide a non-empty JSON array of graph operations.");
-            changesField?.reportValidity();
-            changesField?.addEventListener("input", () => changesField.setCustomValidity(""), { once: true });
-            return;
-          }
-          vscode?.postMessage({
-            type: "proposeGraphChange",
-            packageId: event.currentTarget.dataset.proposeGraphChange,
-            title: "Graph proposal · " + (detail.package?.title || detail.package?.id || "curation"),
-            reason,
-            evidenceObservationIds,
-            changes
-          });
-        });
-        root.querySelectorAll("[data-open-evidence-package]").forEach((button) => button.addEventListener("click", () => {
-          selectCurationPackage(button.dataset.openEvidencePackage);
-        }));
-        root.querySelector("[data-batch-accept]")?.addEventListener("click", (event) => {
-          const ids = selectedPackageObservationIds(detail, ["captured", "proposed"]);
-          if (!ids.length) return;
-          vscode?.postMessage({ type: "reviewCurationPackage", id: event.currentTarget.dataset.batchAccept, acceptObservationIds: ids });
-        });
-        root.querySelector("[data-batch-reject]")?.addEventListener("click", (event) => {
-          const ids = selectedPackageObservationIds(detail, ["captured", "proposed"]);
-          const reason = root.querySelector("#curationPackageReviewReason").value.trim();
-          if (!ids.length) return;
-          vscode?.postMessage({ type: "reviewCurationPackage", id: event.currentTarget.dataset.batchReject, rejectObservationIds: ids, reason });
-        });
-        root.querySelector("[data-batch-merge]")?.addEventListener("click", () => {
-          const ids = selectedPackageObservationIds(detail);
-          const reason = requiredReviewReason(root.querySelector("#curationPackageReviewReason"));
-          if (ids.length < 2 || !reason) return;
-          vscode?.postMessage({ type: "mergeObservations", ids, reason });
-        });
-        root.querySelector("[data-save-wiki-decision]")?.addEventListener("click", (event) => {
-          const decision = root.querySelector("#packageWikiDecision").value;
-          const reason = root.querySelector("#packageWikiReason").value;
-          const target = root.querySelector("#packageWikiTarget")?.value.trim() || "";
-          const home = root.querySelector("#packageWikiHome")?.value.trim() || "";
-          const page = root.querySelector("#packageWikiPage")?.value.trim() || "index.md";
-          const productId = root.querySelector("#packageWikiProduct")?.value.trim() || "";
-          const evidenceInputs = [...root.querySelectorAll("[data-wiki-evidence]:checked")];
-          const evidenceObservationIds = evidenceInputs.map((input) => input.dataset.wikiEvidence);
-          const evidencePackages = new Set(evidenceInputs.map((input) => input.dataset.wikiPackage));
-          const anchorIncluded = evidenceInputs.some((input) => input.dataset.wikiPackage === detail.package.id);
-          const invalidMultiSource = reason === "multi_source_synthesis" && (evidenceObservationIds.length < 2 || evidencePackages.size < 2);
-          if (decision === "suggested" && (!reason || !target || !evidenceObservationIds.length || !anchorIncluded || invalidMultiSource)) {
-            if (!reason) root.querySelector("#packageWikiReason")?.focus();
-            else if (!target) root.querySelector("#packageWikiTarget")?.focus();
-            else root.querySelector("[data-wiki-evidence]:not([disabled])")?.focus();
-            return;
-          }
-          vscode?.postMessage({ type: "setPackageWikiDecision", id: event.currentTarget.dataset.saveWikiDecision, decision, reason, evidenceObservationIds, target, home, page, productId });
-        });
-      }
-
-      function selectedPackageObservationIds(detail, statuses) {
-        const allowedStatuses = Array.isArray(statuses) ? new Set(statuses) : undefined;
-        const packageIds = new Set((detail.observations || []).filter((item) => !allowedStatuses || allowedStatuses.has(item.validationStatus)).map((item) => item.id));
-        return [...selectedObservationReviewIds].filter((id) => packageIds.has(id));
-      }
-
-      function requiredReviewReason(field) {
-        const value = String(field?.value || "").trim();
-        if (!value) {
-          field?.focus();
-          field?.setCustomValidity("Explain the decision so it remains auditable.");
-          field?.reportValidity();
-          field?.addEventListener("input", () => field.setCustomValidity(""), { once: true });
-          return "";
-        }
-        return value;
       }
 
       // One plain sentence explaining what this proposal kind IS and what
@@ -11254,160 +11357,8 @@ ${VITAMIN_PLAY_TOKENS}
         return String(change.op || "Unknown graph change");
       }
 
-      function todayFinite(value) {
-        return value !== undefined && value !== null && value !== "" && Number.isFinite(Number(value));
-      }
-
-      function todayNumber(value, maximumFractionDigits = 2) {
-        if (!todayFinite(value)) return "—";
-        return Number(value).toLocaleString(undefined, { maximumFractionDigits });
-      }
-
-      function todayProgress(value) {
-        if (!todayFinite(value)) return undefined;
-        return Math.max(0, Math.min(100, Number(value)));
-      }
-
-      function todayProgressLabel(value) {
-        const progress = todayProgress(value);
-        return progress === undefined ? "Not measured" : todayNumber(progress, 0) + "%";
-      }
-
-      function todayGraphButton(ref, label = "Show in graph") {
-        return '<button class="action" data-outcome-graph="' + escapeAttr(ref) + '">' + escapeHtml(label) + '</button>';
-      }
-
-      function renderTodaySparkline(kpi) {
-        const values = (kpi.measurements || [])
-          .map((measurement) => Number(measurement.value))
-          .filter((value) => Number.isFinite(value))
-          .slice(-18);
-        if (!values.length) return '<span class="today-kpi-meta">No measurement yet</span>';
-        const width = 132;
-        const height = 42;
-        const pad = 3;
-        const minimum = Math.min(...values);
-        const maximum = Math.max(...values);
-        const range = maximum - minimum || 1;
-        const points = values.map((value, index) => ({
-          x: values.length === 1 ? width / 2 : pad + index * ((width - pad * 2) / (values.length - 1)),
-          y: height - pad - ((value - minimum) / range) * (height - pad * 2)
-        }));
-        const path = points.map((point, index) => (index ? "L" : "M") + point.x.toFixed(1) + " " + point.y.toFixed(1)).join(" ");
-        const last = points[points.length - 1];
-        return '<svg class="today-sparkline" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="KPI trend over ' + values.length + ' measurements"><path d="' + escapeAttr(path) + '"></path><circle cx="' + last.x.toFixed(1) + '" cy="' + last.y.toFixed(1) + '" r="3"></circle></svg>';
-      }
-
-      function renderTodayKpi(kpi) {
-        const definition = kpi.definition || {};
-        const unit = definition.unit || "";
-        const latest = kpi.latest;
-        const trend = String(kpi.trend || "unknown");
-        const trendSymbol = trend === "improving" ? "↗" : trend === "worsening" ? "↘" : trend === "stable" ? "→" : "·";
-        const target = definition.direction === "range"
-          ? [definition.targetMin, definition.targetMax].filter(todayFinite).map((value) => todayNumber(value)).join("–")
-          : todayFinite(definition.targetValue) ? todayNumber(definition.targetValue) : "";
-        const targetText = target ? "Target " + target + (unit ? " " + unit : "") : "No target";
-        const freshness = !latest ? "No data" : kpi.stale ? "Stale" : "Fresh";
-        const change = todayFinite(kpi.change) ? (Number(kpi.change) > 0 ? "+" : "") + todayNumber(kpi.change) : "";
-        return '<article class="today-kpi">' +
-          '<div class="today-kpi-main"><strong>' + escapeHtml(kpi.label || kpi.id) + '</strong>' +
-          '<div class="today-kpi-value"><b>' + escapeHtml(latest ? todayNumber(latest.value) : "—") + '</b><span>' + escapeHtml(unit) + '</span></div>' +
-          '<div class="today-kpi-meta">' + escapeHtml([targetText, freshness, latest?.measuredAt ? String(latest.measuredAt).slice(0, 10) : "", change ? "Δ " + change : ""].filter(Boolean).join(" · ")) + '</div>' +
-          '<div class="today-card-actions"><button class="action" data-edit-kpi="' + escapeAttr(kpi.id) + '">Edit</button><button class="action" data-record-kpi="' + escapeAttr(kpi.id) + '" data-kpi-label="' + escapeAttr(kpi.label || kpi.id) + '" data-kpi-unit="' + escapeAttr(unit) + '">Add measure</button><button class="action" data-compare-kpi="' + escapeAttr(kpi.id) + '" data-kpi-label="' + escapeAttr(kpi.label || kpi.id) + '">Compare</button><button class="action" data-archive-kpi="' + escapeAttr(kpi.id) + '" data-kpi-label="' + escapeAttr(kpi.label || kpi.id) + '">Archive</button>' + todayGraphButton("kpi:" + kpi.id) + '</div></div>' +
-          '<div class="today-kpi-viz">' + renderTodaySparkline(kpi) + '<span class="today-trend ' + escapeAttr(trend) + '">' + trendSymbol + ' ' + escapeHtml(trend) + '</span></div>' +
-          '</article>';
-      }
-
-      function renderTodayKeyResult(keyResult) {
-        const progress = todayProgress(keyResult.progress);
-        const unit = keyResult.unit || "";
-        const values = [];
-        if (todayFinite(keyResult.currentValue)) values.push("Current " + todayNumber(keyResult.currentValue) + (unit ? " " + unit : ""));
-        if (todayFinite(keyResult.targetValue)) values.push("Target " + todayNumber(keyResult.targetValue) + (unit ? " " + unit : ""));
-        if (!values.length && keyResult.dueDate) values.push("Due " + String(keyResult.dueDate).slice(0, 10));
-        return '<div class="today-kr"><div class="today-kr-head"><strong>' + escapeHtml(keyResult.title || keyResult.id) + '</strong><span>' + escapeHtml(String(keyResult.status || "not_started").replace(/_/g, " ")) + '</span></div>' +
-          '<div class="today-progress"><div class="bar"><span style="width:' + (progress === undefined ? 0 : progress) + '%"></span></div><b>' + escapeHtml(todayProgressLabel(progress)) + '</b></div>' +
-          (values.length ? '<div class="today-kr-values"><span>' + escapeHtml(values.join(" · ")) + '</span>' + (keyResult.kpiId ? '<button class="today-alignment-chip" data-outcome-graph="kpi:' + escapeAttr(keyResult.kpiId) + '">KPI ↗</button>' : "") + '</div>' : "") +
-          '</div>';
-      }
-
-      function renderTodayOkr(okr) {
-        const definition = okr.definition || {};
-        const progress = todayProgress(okr.progress);
-        const status = String(definition.status || "active");
-        const statusClass = okr.atRisk || status === "at_risk" || status === "off_track" ? "risk" : status === "achieved" ? "good" : "";
-        const period = [definition.periodStart ? String(definition.periodStart).slice(0, 10) : "", definition.periodEnd ? String(definition.periodEnd).slice(0, 10) : ""].filter(Boolean).join(" → ");
-        const keyResults = okr.keyResults || definition.keyResults || [];
-        const contributions = okr.contributions || [];
-        const kpis = okr.kpis || [];
-        const contributionHtml = contributions.length
-          ? '<div class="today-alignment-row"><span>Work</span><div class="today-alignment-items">' + contributions.map((contribution) =>
-              '<button class="today-alignment-chip" data-outcome-graph="' + escapeAttr(contribution.work.kind + ":" + contribution.work.id) + '" title="' + escapeAttr(contribution.expectedImpact || "Contributes to this OKR") + '">' + escapeHtml(contribution.work.label || contribution.work.id) + ' · ' + escapeHtml(contribution.work.kind) + '</button>'
-            ).join("") + '</div></div>'
-          : '<div class="today-alignment-row"><span>Work</span><div class="today-alignment-items"><span class="today-alignment-chip">No contribution linked</span></div></div>';
-        const kpiHtml = kpis.length
-          ? '<div class="today-alignment-row"><span>Measures</span><div class="today-alignment-items">' + kpis.map((kpi) =>
-              kpi.lifecycleStatus === "archived"
-                ? '<span class="today-alignment-chip" title="Historical KPI; measurement history is preserved">' + escapeHtml(kpi.label || kpi.id) + ' · archived</span>'
-                : '<button class="today-alignment-chip" data-outcome-graph="kpi:' + escapeAttr(kpi.id) + '">' + escapeHtml(kpi.label || kpi.id) + '</button>'
-            ).join("") + '</div></div>'
-          : '<div class="today-alignment-row"><span>Measures</span><div class="today-alignment-items"><span class="today-alignment-chip">No KPI linked</span></div></div>';
-        return '<article class="today-okr' + (okr.atRisk ? " at-risk" : "") + '">' +
-          '<div class="today-okr-top"><div class="today-okr-title"><strong>' + escapeHtml(okr.label || okr.id) + '</strong><span>' + escapeHtml(okr.objective || period || "Structured OKR") + '</span>' + (okr.objective && period ? '<span>' + escapeHtml(period) + '</span>' : "") + '</div><span class="today-status ' + statusClass + '">' + escapeHtml(status.replace(/_/g, " ")) + '</span></div>' +
-          '<div class="today-progress"><div class="bar"><span style="width:' + (progress === undefined ? 0 : progress) + '%"></span></div><b>' + escapeHtml(todayProgressLabel(progress)) + '</b></div>' +
-          (keyResults.length ? '<div class="today-kr-list">' + keyResults.map(renderTodayKeyResult).join("") + '</div>' : '<div class="today-empty-outcomes">No key result defined.</div>') +
-          '<div class="today-alignment">' + contributionHtml + kpiHtml + '</div>' +
-          ((okr.riskReasons || []).length ? '<p class="today-mission-copy">' + escapeHtml(okr.riskReasons.join(" ")) + '</p>' : "") +
-          '<div class="today-card-actions"><button class="action" data-edit-okr="' + escapeAttr(okr.id) + '">Edit</button><button class="action" data-link-contribution="' + escapeAttr(okr.id) + '">Link work</button>' + todayGraphButton("okr:" + okr.id) + '</div>' +
-          '</article>';
-      }
-
-      function renderTodayMission(mission) {
-        const progress = todayProgress(mission.progress);
-        const okrs = mission.okrs || [];
-        return '<section class="today-mission"><div class="today-mission-head"><div><div class="today-mission-title"><strong>' + escapeHtml(mission.label || mission.id) + '</strong><span>' + okrs.length + ' OKR' + (okrs.length === 1 ? "" : "s") + (mission.atRiskOkrs ? " · " + mission.atRiskOkrs + " at risk" : "") + '</span></div>' +
-          (mission.description ? '<p class="today-mission-copy">' + escapeHtml(mission.description) + '</p>' : "") + '</div><div class="today-outcome-actions"><div class="today-progress-ring"><strong>' + escapeHtml(todayProgressLabel(progress)) + '</strong><span>mission</span></div>' + todayGraphButton("mission:" + mission.id) + '</div></div>' +
-          '<div class="today-okr-grid">' + (okrs.length ? okrs.map(renderTodayOkr).join("") : '<div class="today-empty-outcomes">No OKR linked to this mission yet.</div>') + '</div></section>';
-      }
-
-      function renderTodayOutcomes(today) {
-        const outcomes = today.outcomes;
-        if (!outcomes) return "";
-        const summary = outcomes.summary || {};
-        const missions = outcomes.missions || [];
-        const standalone = outcomes.standaloneOkrs || [];
-        const kpis = outcomes.kpis || [];
-        const alerts = outcomes.alerts || [];
-        const metric = (label, value) => '<div class="metric"><span>' + escapeHtml(label) + '</span><strong>' + escapeHtml(String(value ?? 0)) + '</strong></div>';
-        let html = '<section class="today-outcomes"><div class="today-outcome-head"><div><h2>Mission, OKRs & KPIs</h2><p>Expected contribution and measured outcomes remain distinct; a KPI trend alone does not establish causality.</p></div><div class="today-outcome-actions"><button class="action" id="todayAddOkr">Add OKR</button><button class="action" id="todayAddKpi">Add KPI</button><button class="action" id="todayLinkContribution">Link work</button><button class="action" id="todayAddMeasurement">Add measure</button></div></div>';
-        html += '<div class="today-outcome-metrics">' + metric("Missions", summary.missions) + metric("OKRs", summary.okrs) + metric("At risk", summary.atRiskOkrs) + metric("KPIs", summary.kpis) + metric("Changed", summary.kpisChanged) + metric("Stale", summary.staleKpis) + metric("Work gaps", summary.workWithoutMeasurement) + '</div>';
-        if (missions.length) html += '<div class="today-mission-list">' + missions.map(renderTodayMission).join("") + '</div>';
-        if (standalone.length) html += '<section class="today-mission"><div class="today-mission-head"><div class="today-mission-title"><strong>Standalone OKRs</strong><span>' + standalone.length + ' not linked to a mission</span></div></div><div class="today-okr-grid">' + standalone.map(renderTodayOkr).join("") + '</div></section>';
-        if (!missions.length && !standalone.length) html += '<div class="today-empty-outcomes">No structured OKR yet. Add one when an objective needs explicit steering and measurement.</div>';
-        if (kpis.length) html += '<section class="today-kpi-section"><div class="today-outcome-head"><div><h2>KPI trends</h2><p>Latest values, freshness and direction of travel.</p></div></div><div class="today-kpi-grid">' + kpis.map(renderTodayKpi).join("") + '</div></section>';
-        if (alerts.length) html += '<section class="today-alert-section"><div class="today-outcome-head"><div><h2>Needs attention</h2><p>Structural or measurement gaps detected from validated outcome data.</p></div><span class="chip">' + alerts.length + '</span></div><div class="today-alerts">' + alerts.map((alert) =>
-          '<div class="today-alert ' + escapeAttr(alert.severity || "warning") + '"><i></i><div><strong>' + escapeHtml(alert.entity?.label || alert.kind || "Outcome alert") + '</strong><span>' + escapeHtml(alert.message || "Needs review") + '</span></div>' + (alert.entity ? todayGraphButton(alert.entity.kind + ":" + alert.entity.id, "Inspect") : "") + '</div>'
-        ).join("") + '</div></section>';
-        return html + '</section>';
-      }
-
-      function bindTodayOutcomeActions(root) {
-        root.querySelector("#todayAddOkr")?.addEventListener("click", () => vscode?.postMessage({ type: "createOkr" }));
-        root.querySelector("#todayAddKpi")?.addEventListener("click", () => vscode?.postMessage({ type: "createKpi" }));
-        root.querySelector("#todayLinkContribution")?.addEventListener("click", () => vscode?.postMessage({ type: "linkOutcomeContribution" }));
-        root.querySelector("#todayAddMeasurement")?.addEventListener("click", () => vscode?.postMessage({ type: "recordKpiMeasurement" }));
-        root.querySelectorAll("[data-edit-okr]").forEach((button) => button.addEventListener("click", () => vscode?.postMessage({ type: "editOkr", okrId: button.dataset.editOkr })));
-        root.querySelectorAll("[data-edit-kpi]").forEach((button) => button.addEventListener("click", () => vscode?.postMessage({ type: "editKpi", kpiId: button.dataset.editKpi })));
-        root.querySelectorAll("[data-record-kpi]").forEach((button) => button.addEventListener("click", () => vscode?.postMessage({ type: "recordKpiMeasurement", kpiId: button.dataset.recordKpi, label: button.dataset.kpiLabel, unit: button.dataset.kpiUnit })));
-        root.querySelectorAll("[data-compare-kpi]").forEach((button) => button.addEventListener("click", () => vscode?.postMessage({ type: "compareKpi", kpiId: button.dataset.compareKpi, label: button.dataset.kpiLabel })));
-        root.querySelectorAll("[data-archive-kpi]").forEach((button) => button.addEventListener("click", () => vscode?.postMessage({ type: "archiveKpi", kpiId: button.dataset.archiveKpi, label: button.dataset.kpiLabel })));
-        root.querySelectorAll("[data-link-contribution]").forEach((button) => button.addEventListener("click", () => vscode?.postMessage({ type: "linkOutcomeContribution", okrId: button.dataset.linkContribution })));
-        root.querySelectorAll("[data-outcome-graph]").forEach((button) => button.addEventListener("click", () => focusGraphOnEntity(button.dataset.outcomeGraph)));
-      }
-
-      // Today is drawn by the Product page in "today" mode; it keeps here, folded at the bottom,
-      // the mission with its OKRs and KPIs (a weekly look) and what else waits for a review.
+      // Today is drawn by the Product page in "today" mode; it keeps here, at the bottom, one line
+      // on the mission (its objectives live in My mission) and, folded, what else waits for a review.
       let todayMounted = false;
       function renderToday() {
         if (!todayMounted) { todayMounted = true; todayPage.mount(); return; }
@@ -11428,7 +11379,13 @@ ${VITAMIN_PLAY_TOKENS}
           (notesToRevisit.length ? '<p class="pm-group">Notes to revisit</p><div class="pm-td-also">' + notesToRevisit.map(noteCard).join("") + '</div>' : "") +
           (contradictions.length ? '<p class="pm-group">Contradictions to resolve</p><div class="pm-td-also">' + contradictions.map((item) => plainCard(item.title, ["contradicted", item.subject ? item.subject.kind + ":" + item.subject.id : ""].filter(Boolean).join(" · "))).join("") + '</div>' : "") +
           (views.length ? '<p class="pm-group">Context views to review</p><div class="pm-td-also">' + views.map((item) => plainCard(item.name, String(item.proposedNodes || 0) + " proposed node(s) to review")).join("") + '</div>' : ""));
-        html += fold("mission", "Mission, OKRs and KPIs", today?.outcomes ? [s.atRiskOkrs ? s.atRiskOkrs + " OKRs at risk" : "", s.staleKpis ? s.staleKpis + " KPIs not measured lately" : "", "a weekly look"].filter(Boolean).join(" · ") : "Refresh to load", today ? renderTodayOutcomes(today) : "");
+        const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+        // The same progress as My mission shows: the person's judgement on each objective, apart from measures not taken lately.
+        const okrs = [...(today?.outcomes?.missions || []).flatMap((mission) => mission.okrs || []), ...(today?.outcomes?.standaloneOkrs || [])];
+        const atRisk = okrs.filter((okr) => ["at_risk", "off_track"].includes(okr.definition?.status)).length;
+        const missionCaption = !today?.outcomes ? "Refresh to load" : !s.missions ? "No mission written yet"
+          : [atRisk ? plural(atRisk, "objective") + " at risk" : "", s.staleKpis ? plural(s.staleKpis, "KPI") + " not measured lately" : ""].filter(Boolean).join(" · ") || "Objectives on track";
+        html += '<div class="pm-td-mission"><b>My mission</b><span class="pm-caption">' + escapeHtml(missionCaption) + '</span><button type="button" class="vp-link vp-link--small" data-today-career>' + (today?.outcomes && !s.missions ? "Write it" : "Open My mission") + '</button></div>';
         return html + '</div>';
       }
 
@@ -11438,49 +11395,10 @@ ${VITAMIN_PLAY_TOKENS}
       }
 
       function bindTodayExtra(root) {
-        bindTodayOutcomeActions(root);
+        root.querySelector("[data-today-career]")?.addEventListener("click", () => setActiveView("career"));
         root.querySelectorAll("[data-today-note]").forEach((card) => card.addEventListener("click", () => {
           setActiveView("notes");
           selectManualNote(card.dataset.todayNote);
-        }));
-      }
-
-      function renderSources() {
-        const sources = (state.sources || []).slice(0, 120);
-        const captures = (state.captures || []).slice(0, 120);
-        const capturesHtml = '<div class="title-row"><div><h1>Captures</h1><p>Pasted memory written as Markdown, classified on entities, then ingested.</p></div><div class="proposal-actions"><span class="chip">' + captures.length + ' captures</span><button class="action" data-help-guide="ingestion">How ingestion works</button></div></div><div class="list-grid">' + (captures.length ? captures.map((capture) => {
-          const relatedSummary = (capture.relatedEntities || []).map((related) => related.entityKind + ":" + related.entityId + " (" + related.relationType + ")").join(", ");
-          return '<article class="source-card"><strong>' + escapeHtml(capture.title) + '</strong>' +
-            '<span>' + escapeHtml((capture.contentType || "raw_input") + " · " + capture.primaryEntityKind + ":" + capture.primaryEntityId) + '</span>' +
-            (relatedSummary ? '<span>related: ' + escapeHtml(relatedSummary) + '</span>' : '') +
-            (capture.error ? '<span>ingestion error: ' + escapeHtml(capture.error) + '</span>' : '') +
-            (capture.curationStatus === "failed" && capture.curationSummary ? '<span class="failure-detail">Curation failed: ' + escapeHtml(capture.curationSummary) + '</span>' : '') +
-            ((capture.curationStatus || "pending") === "pending" && capture.curationSummary ? '<span class="pending-detail">' + escapeHtml(capture.curationSummary) + '</span>' : '') +
-            '<div class="proposal-actions"><span class="badge ingestion-' + escapeAttr(capture.ingestionStatus || "not_ingested") + '">' + escapeHtml(capture.ingestionStatus || "not_ingested") + '</span>' +
-            '<span class="badge curation-' + escapeAttr(capture.curationStatus || "pending") + '" title="Agent curation status of this capture">curation: ' + escapeHtml(capture.curationStatus || "pending") + '</span>' +
-            '<span class="badge">' + escapeHtml(capture.status || "captured") + '</span>' +
-            (capture.path ? '<button class="action" data-open-capture="' + escapeAttr(capture.path) + '">Open</button>' : '') +
-            '<button class="action" data-reingest-capture="' + escapeAttr(capture.id) + '">Reingest</button>' +
-            '<button class="action" data-curate-capture="' + escapeAttr(capture.id) + '">Curate</button>' +
-            '<button class="action" data-graph-entity="' + escapeAttr(capture.primaryEntityKind + ":" + capture.primaryEntityId) + '">Show in graph</button>' +
-            (capture.status === "reviewed" ? '' : '<button class="action" data-review-capture="' + escapeAttr(capture.id) + '">Mark reviewed</button>') +
-            '<button class="action danger" data-delete-capture="' + escapeAttr(capture.id) + '" data-delete-capture-title="' + escapeAttr(capture.title) + '" title="Delete this capture, its indexed content and pending reviews">Delete</button>' +
-            '</div></article>';
-        }).join("") : '<div class="empty">No captures yet. Use Capture memory to paste one.</div>') + '</div>';
-        const sourcesHtml = '<div class="title-row"><div><h1>Sources</h1><p>Indexed source files and wiki pages attached to the active scope.</p></div><span class="chip">' + sources.length + ' indexed</span></div><div class="list-grid">' + (sources.length ? sources.map((source) =>
-          '<article class="source-card"><strong>' + escapeHtml(source.title) + '</strong><span>' + escapeHtml((source.sourceType || "source") + " · " + (source.status || "unknown") + " · " + (source.chunkCount || 0) + " chunks") + '</span><span>' + escapeHtml(source.rawPath || source.originUri || source.id) + '</span></article>'
-        ).join("") : '<div class="empty">No indexed sources yet.</div>') + '</div>';
-        document.querySelector("#sources").innerHTML = capturesHtml + sourcesHtml;
-        document.querySelectorAll("[data-reingest-capture]").forEach((button) => button.addEventListener("click", () => vscode?.postMessage({ type: "reingestCapture", id: button.dataset.reingestCapture })));
-        document.querySelectorAll("[data-curate-capture]").forEach((button) => button.addEventListener("click", () => vscode?.postMessage({ type: "curateCapture", id: button.dataset.curateCapture })));
-        document.querySelectorAll("[data-open-capture]").forEach((button) => button.addEventListener("click", () => vscode?.postMessage({ type: "openFile", path: button.dataset.openCapture })));
-        document.querySelectorAll("[data-review-capture]").forEach((button) => button.addEventListener("click", () => vscode?.postMessage({ type: "reviewCapture", id: button.dataset.reviewCapture })));
-        document.querySelectorAll("[data-delete-capture]").forEach((button) => button.addEventListener("click", () => vscode?.postMessage({ type: "deleteCapture", id: button.dataset.deleteCapture, title: button.dataset.deleteCaptureTitle })));
-        document.querySelectorAll("[data-graph-entity]").forEach((button) => button.addEventListener("click", () => {
-          const filterInput = document.querySelector("#filter");
-          if (filterInput) filterInput.value = button.dataset.graphEntity.split(":").slice(1).join(":");
-          setActiveView("map");
-          renderGraph();
         }));
       }
 
@@ -11506,15 +11424,15 @@ ${VITAMIN_PLAY_TOKENS}
           general: "Version, backup of your memory and help.",
           workflows: "The paths each type of work item follows, and what the agent does at every node.",
           studies: "The parts of each study template: the ones you use, in your order, and your own.",
-          taxonomy: "The entity and relation types of your memory.",
-          context: "What the agent may read and change.",
+          taxonomy: "The types of what your memory holds, and of the links between them.",
+          context: "The part of your memory the agent works with, in every chat.",
           system: "Runtime health, storage and scope."
         };
         let body = "";
         if (settingsTab === "general") body = '<div class="list-grid">' + myProductsCard() + cards.version + githubBackupCard() + cards.help + quick + '</div>';
         else if (settingsTab === "taxonomy") body = '<section class="settings-section"><div class="side-head"><h2>Memory types</h2><span class="chip">workspace</span></div><div class="side-body" id="taxonomyBody"></div></section>';
-        else if (settingsTab === "context") body = '<section class="settings-section"><div class="side-head"><h2>Agent context</h2><span class="chip" id="contextScopeStatus">off</span></div><div class="side-body" id="contextScopeBody"></div></section>';
-        else if (settingsTab === "system") body = '<div class="list-grid">' + cards.runtime + cards.storage + cards.scope + cards.graph + '</div>';
+        else if (settingsTab === "context") body = '<section class="settings-section"><div class="side-head"><h2>What the agent sees</h2><span class="chip" id="contextScopeStatus">' + escapeHtml(agentSeesNow().chip) + '</span></div><div class="side-body" id="contextScopeBody"></div></section>';
+        else if (settingsTab === "system") body = '<div class="list-grid">' + cards.runtime + cards.storage + cards.scope + cards.graph + indexedFilesCard() + '</div>';
         document.querySelector("#settings").innerHTML =
           '<div class="title-row"><div><h1>Settings</h1><p>' + escapeHtml(intros[settingsTab]) + '</p></div><button class="action" id="openRuntimeActions">Actions and diagnostics</button></div>' +
           '<div class="vp-tabs settings-tabs"><div class="vp-tabs__list" role="tablist">' + tabs.map(([id, text]) => '<button type="button" class="vp-tabs__trigger" role="tab" data-settings-tab="' + id + '"' + (id === settingsTab ? ' data-selected aria-selected="true"' : ' aria-selected="false"') + '>' + escapeHtml(text) + '</button>').join("") + '</div></div>' +
@@ -11536,6 +11454,15 @@ ${VITAMIN_PLAY_TOKENS}
         renderTaxonomy();
       }
 
+      /** The files and pages OneAgent indexed for search. The documents themselves live in Inbox → All documents. */
+      function indexedFilesCard() {
+        const sources = Array.isArray(state.sources) ? state.sources : [];
+        return '<article class="settings-card indexed-files-card"><strong>Indexed files</strong><span>' + sources.length + (sources.length === 1 ? ' file' : ' files') + ' indexed for search: your documents, wiki pages and source files. Your documents, with what the agent learned from them, are in Inbox → All documents.</span>' +
+          (sources.length ? '<details><summary>' + (sources.length === 1 ? 'See it' : 'See the ' + sources.length + ' files') + '</summary><ul class="indexed-files">' + sources.slice(0, 500).map((source) =>
+            '<li><b>' + escapeHtml(source.title || source.id) + '</b><span>' + escapeHtml([source.sourceType || "source", source.status || "", (source.chunkCount || 0) + " chunks"].filter(Boolean).join(" · ")) + '</span><code>' + escapeHtml(source.rawPath || source.originUri || source.id) + '</code></li>').join("") +
+            (sources.length > 500 ? '<li>and ' + (sources.length - 500) + ' more</li>' : '') + '</ul></details>' : '') + '</article>';
+      }
+
       /** The products of the memory, with the ones you carry (focus level primary) ticked. */
       function myProductsCard() {
         const products = new Map();
@@ -11549,7 +11476,7 @@ ${VITAMIN_PLAY_TOKENS}
         }
         const rows = [...products.entries()].sort((left, right) => Number(right[1].mine) - Number(left[1].mine) || String(left[1].label).localeCompare(String(right[1].label)))
           .map(([ref, product]) => '<label class="my-product"><input type="checkbox" data-my-product="' + escapeAttr(ref) + '" data-label="' + escapeAttr(product.label) + '"' + (product.mine ? " checked" : "") + '><span>' + escapeHtml(product.label) + '</span></label>').join("");
-        return '<article class="settings-card my-products-card"><strong>My products</strong><span>The products you carry. They come first in the Product filters, and Me with Products only shows only them.</span>' +
+        return '<article class="settings-card my-products-card"><strong>My products</strong><span>The products you carry. In Product, Tasks and Notes, filters and groups by product show only them; the rest gathers under Other products. The Memory page is for exploring: it keeps every product, and there Me with Products only shows just yours.</span>' +
           (rows ? '<div class="my-products">' + rows + '</div>' : '<span>No product in the memory yet.</span>') + '</article>';
       }
 
@@ -11581,33 +11508,30 @@ ${VITAMIN_PLAY_TOKENS}
       function taxonomyKindRowHtml(kind, model) {
         const isAliased = Boolean(kind.aliasOf);
         const dotColor = kind.builtin ? (colors[kind.id] || colors.capture) : (kind.color || colors.capture);
-        const badge = kind.core
-          ? '<span class="tax-badge">core</span>'
-          : kind.builtin
-            ? '<span class="tax-badge">built-in</span>'
-            : '<span class="tax-badge custom">custom</span>';
+        const info = kind.builtin ? TAXONOMY_KIND_INFO[kind.id] : undefined;
+        const description = kind.description || info?.[1] || "";
         let actions = "";
         if (isAliased) {
           actions = '<span class="tax-usage">alias → ' + escapeHtml(kind.aliasOf) + '</span>' +
             '<div class="tax-actions"><button class="action" data-tax="unaliasKind" data-id="' + escapeAttr(kind.id) + '" title="Stop redirecting this type">Un-alias</button></div>';
         } else if (kind.core) {
-          actions = '<span class="tax-lock" title="Core type: wired into the pipelines (product scoping, people, workspace config) — can never be merged or deleted.">🔒</span>';
+          actions = '<span class="tax-lock" title="OneAgent relies on this type: it cannot be merged or deleted.">🔒</span>';
         } else if (kind.builtin) {
-          actions = '<div class="tax-actions"><button class="action" data-tax="openMergeKind" data-id="' + escapeAttr(kind.id) + '" title="Merge into another type (this built-in becomes an alias)">⇄ Merge</button></div>';
+          actions = '<div class="tax-actions"><button class="action" data-tax="openMergeKind" data-id="' + escapeAttr(kind.id) + '" title="Move its entities to another type">Merge…</button></div>';
         } else {
           actions = '<div class="tax-actions">' +
             '<button class="action" data-tax="editKind" data-id="' + escapeAttr(kind.id) + '" title="Edit label, color, description">✎</button>' +
-            '<button class="action" data-tax="openMergeKind" data-id="' + escapeAttr(kind.id) + '" title="Merge into another type">⇄ Merge</button>' +
+            '<button class="action" data-tax="openMergeKind" data-id="' + escapeAttr(kind.id) + '" title="Move its entities to another type">Merge…</button>' +
             '<button class="action danger" data-tax="deleteKind" data-id="' + escapeAttr(kind.id) + '" data-count="' + escapeAttr(String(kind.count || 0)) + '" title="' + (kind.count ? "Entities still use this type — opens merge" : "Delete this type") + '">🗑</button>' +
             '</div>';
         }
         return '<div class="tax-row">' +
           '<span class="tax-dot" style="background:' + escapeAttr(dotColor) + '"></span>' +
-          '<div class="tax-main"><div class="tax-title"><b>' + escapeHtml(taxonomyKindLabel(kind)) + '</b><code>' + escapeHtml(kind.id) + '</code></div>' +
-          (kind.description ? '<p class="tax-desc">' + escapeHtml(kind.description) + '</p>' : "") +
+          '<div class="tax-main"><div class="tax-title"><b>' + escapeHtml(info?.[0] || taxonomyKindLabel(kind)) + '</b><code>' + escapeHtml(kind.id) + '</code></div>' +
+          (description ? '<p class="tax-desc">' + escapeHtml(description) + '</p>' : "") +
           '</div>' +
-          '<span class="tax-usage">' + escapeHtml(String(kind.count || 0)) + ' entit' + (kind.count === 1 ? "y" : "ies") + '</span>' +
-          badge + actions +
+          '<span class="tax-usage' + (kind.count ? '' : ' none') + '">' + (kind.count ? escapeHtml(String(kind.count)) + ' entit' + (kind.count === 1 ? "y" : "ies") : 'none yet') + '</span>' +
+          actions +
           '</div>' +
           (taxonomyUi.mergeKindId === kind.id ? taxonomyMergeKindBoxHtml(kind, model) : "");
       }
@@ -11652,18 +11576,53 @@ ${VITAMIN_PLAY_TOKENS}
           '</div>';
       }
 
+      // Settings → Memory types: the built-in types grouped by what they are for, in plain words.
+      const TAXONOMY_KIND_GROUPS = [
+        ["Work items", "What you work on in Product. Each follows its workflow.", ["problem", "feature", "feature_request", "bug", "commitment", "dependency"]],
+        ["Products and organisation", "What your work belongs to, and who you work with.", ["product", "repository", "project", "team", "domain", "subdomain", "person"]],
+        ["Objectives and progress", "What you aim for and how it is measured.", ["mission", "okr", "kpi", "practice"]],
+        ["Knowledge", "What you learn and keep.", ["discovery", "insight", "oneagent"]]
+      ];
+      // Older built-ins: reading a document no longer proposes them. Existing entities keep working.
+      const TAXONOMY_OLDER_KINDS = ["initiative"];
+      const TAXONOMY_KIND_INFO = {
+        problem: ["Problem", "A problem or opportunity in your perimeter: studied, decided, then solved by its solutions."],
+        feature: ["Solution", "A way to solve a problem: planned in a quarter, specified and delivered."],
+        feature_request: ["Request", "An ask from a person or a team, in their words. It informs a problem and is owed an answer."],
+        bug: ["Bug", "Something that does not work as expected, with a severity."],
+        commitment: ["Commitment", "Your part in another team's project, when they count on you."],
+        dependency: ["Dependency", "What another team or person owes you, followed until you receive it."],
+        product: ["Product", "A product you or your teams carry."],
+        repository: ["Repository", "A code repository of a product."],
+        project: ["Project", "A cross-product effort, often another team's, that products and commitments contribute to."],
+        team: ["Team", "A team, with its members and what it owns."],
+        domain: ["Domain", "A business domain that groups subdomains and products."],
+        subdomain: ["Subdomain", "A part of a domain."],
+        person: ["Person", "Someone you work with."],
+        mission: ["Mission", "Your mission and what you are expected to achieve."],
+        okr: ["OKR", "An objective with its key results."],
+        kpi: ["KPI", "A measure followed over time."],
+        practice: ["Practice", "A way of working you or your team apply."],
+        discovery: ["Study", "How you learn on a problem or a solution, from a template."],
+        insight: ["Insight", "A learning or a verbatim worth keeping."],
+        oneagent: ["General", "What fits no other type yet."],
+        initiative: ["Initiative", "A large effort above projects. Reading a document no longer proposes one. Your initiatives keep working; merge them into Project when you are ready."]
+      };
+
       function taxonomyEntityPaneHtml(model) {
         const customs = model.entityKinds.filter((kind) => !kind.builtin);
-        const builtins = model.entityKinds.filter((kind) => kind.builtin);
-        let html = '<div class="tax-banner">🔒 The <b>core</b> types (person, product, team, repository, discovery, oneagent, domain, subdomain) are read-only. Vocabulary built-ins merge by alias; <b>custom</b> types are yours — available immediately in the graph, capture and curation.</div>';
-        html += '<div class="tax-sec-head"><label>Custom · ' + customs.length + '</label><button class="action" data-tax="newKind">+ New entity type</button></div>';
-        if (taxonomyUi.kindFormOpen || taxonomyUi.editKindId) {
-          html += taxonomyKindFormHtml(model);
-        }
-        html += customs.map((kind) => taxonomyKindRowHtml(kind, model)).join("") || (taxonomyUi.kindFormOpen ? "" : '<p class="summary" style="margin:0">No custom types yet. Add one to extend the agent vocabulary.</p>');
-        html += '<div class="tax-sec-head"><label>Built-in · ' + builtins.length + '</label></div>';
-        html += '<p class="tax-relgroup">🔒 core — never mergeable (wired into pipelines) · ⇄ vocabulary — mergeable by alias</p>';
-        html += builtins.map((kind) => taxonomyKindRowHtml(kind, model)).join("");
+        const builtins = new Map(model.entityKinds.filter((kind) => kind.builtin).map((kind) => [kind.id, kind]));
+        const placed = new Set();
+        const section = (title, text, kinds, extra, form) => {
+          const rows = kinds.map((kind) => { placed.add(kind.id); return taxonomyKindRowHtml(kind, model); }).join("");
+          return '<section class="tax-group"><div class="tax-sec-head"><div><h3>' + escapeHtml(title) + ' <span class="tax-count">' + kinds.length + '</span></h3><p>' + escapeHtml(text) + '</p></div>' + (extra || "") + '</div>' + (form || "") + rows + '</section>';
+        };
+        let html = '<p class="tax-intro">Each entity of your memory has a type. The agent uses them to sort what it reads and to know which workflow follows. Built-in types come with OneAgent; you can add your own.</p>';
+        html += TAXONOMY_KIND_GROUPS.map(([title, text, ids]) => section(title, text, ids.map((id) => builtins.get(id)).filter(Boolean))).join("");
+        html += section("Your types", customs.length ? "Types you added. The agent uses their description to know when to use them." : "None yet. Add one when an entity fits none of the types above.", customs,
+          '<button class="action" data-tax="newKind">+ New type</button>', taxonomyUi.kindFormOpen || taxonomyUi.editKindId ? taxonomyKindFormHtml(model) : "");
+        const older = [...TAXONOMY_OLDER_KINDS.map((id) => builtins.get(id)).filter(Boolean), ...[...builtins.values()].filter((kind) => !placed.has(kind.id) && !TAXONOMY_OLDER_KINDS.includes(kind.id))];
+        if (older.length) html += section("Older types", "Kept for the entities that still use them.", older);
         return html;
       }
 
@@ -12037,16 +11996,6 @@ ${VITAMIN_PLAY_TOKENS}
         return TASK_RELATION_TYPES.find((option) => option.value === normalized)?.label || normalized.replace(/_/g, " ");
       }
 
-      function taskLinkSelectorHtml(prefix, links) {
-        const entities = captureEntities();
-        return '<div class="field"><label>Entity links</label></div>' +
-          customMenuHtml(prefix + "TaskRelation", "Relation", TASK_RELATION_TYPES, "concerns") +
-          taskLinkEntityPickerHtml(prefix, entities) +
-          '<div class="detail-actions"><button class="action" id="' + escapeAttr(prefix) + 'AddTaskLink">Add link</button></div>' +
-          '<input type="hidden" id="' + escapeAttr(prefix) + 'TaskLinks" value="' + escapeAttr(taskLinksToText(links || [])) + '">' +
-          '<div class="chips" id="' + escapeAttr(prefix) + 'TaskLinkChips"></div>';
-      }
-
       function taskLinkEntityPickerHtml(prefix, entities) {
         const options = taskLinkEntityOptions(entities);
         const picker = taskLinkPickerStateFor(prefix, options);
@@ -12176,8 +12125,9 @@ ${VITAMIN_PLAY_TOKENS}
         const links = parseTaskLinksText(field.value);
         chips.innerHTML = links.length ? links.map((link, index) => {
           const ref = link.targetKind + ":" + link.targetId;
-          return '<span class="chip">' + escapeHtml(taskRelationLabel(link.relationType) + " -> " + taskEntityLabel(ref)) + ' <button type="button" class="chip-x" data-remove-task-link="' + escapeAttr(fieldId) + ':' + index + '" aria-label="remove">×</button></span>';
-        }).join("") : '<span class="chip">No entity link</span>';
+          const relation = link.relationType && link.relationType !== "concerns" ? '<small>' + escapeHtml(taskRelationLabel(link.relationType)) + '</small>' : "";
+          return '<span class="td-link">' + relation + taskEntityPill(ref) + '<button type="button" class="chip-x" data-remove-task-link="' + escapeAttr(fieldId) + ':' + index + '" aria-label="' + escapeAttr("Remove the link to " + taskEntityName(ref)) + '">×</button></span>';
+        }).join("") : '<span class="td-none">Nothing yet</span>';
         chips.querySelectorAll("[data-remove-task-link]").forEach((button) => {
           button.addEventListener("click", () => {
             const raw = button.dataset.removeTaskLink || "";

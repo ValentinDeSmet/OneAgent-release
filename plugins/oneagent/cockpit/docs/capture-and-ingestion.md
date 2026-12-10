@@ -87,7 +87,7 @@ The capture is written as a Markdown file in the workspace's private OneAgent ar
 
 ### 3. OneAgent indexes the text
 
-The text is divided into useful passages and added to the local SQLite full-text index. The capture then appears in **Sources**.
+The text is divided into useful passages and added to the local SQLite full-text index. The document then appears in **Inbox → All documents**; **Settings → System → Indexed files** lists every indexed file with its status.
 
 Common indexing statuses are:
 
@@ -100,7 +100,7 @@ Common indexing statuses are:
 
 Analysis can identify sourced information such as a decision, risk, question, task, insight, or feature request. Each suggestion keeps an exact excerpt from the capture.
 
-Regular captures may be analyzed automatically when automatic curation is enabled. Manual notes are different: saving a note never analyzes it automatically; use **Analyze note** only when you want suggestions.
+Regular captures may be analyzed automatically when automatic curation is enabled. Manual notes are different: saving a note never analyzes it automatically; select **Give it to the agent** (or **Give N notes to the agent** on the Notes page) when you want suggestions.
 
 If analysis is unavailable, the capture still remains saved. It can be analyzed later.
 
@@ -127,6 +127,8 @@ OneAgent saves the new Markdown and indexes it again. If the body, content type,
 
 ## If processing fails
 
-Do not capture the same material again. Open **Sources**, read the status, fix the reported problem, and use **Reingest**. For several failed captures, use **Settings → Runtime actions → Reingest failed**.
+Do not capture the same material again. Open **Inbox → All documents**, pick the document (the **Failed** chip lists them), read what went wrong, and select **↻ Read again**: it indexes the text again if needed, then the agent reads it. For several failed documents, select them with **Select several** and **Read again…**; **Settings → Runtime actions → Reingest failed** only indexes them again.
+
+A document read before OneAgent could propose something can be read again too, with an instruction: see [All your documents](analyze-and-inbox.md#all-your-documents).
 
 See [Analyze and Inbox](analyze-and-inbox.md) for the review workflow and [Local knowledge and search](local-ai-and-embeddings.md) for indexing.

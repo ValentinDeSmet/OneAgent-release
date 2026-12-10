@@ -20,15 +20,22 @@
     if (["createManualNote", "updateManualNote"].includes(value.type)) window.dispatchEvent(new MessageEvent("message", { data: { type: "manualNoteSaveFailed" } }));
   });
   window.acquireVsCodeApi = () => ({ postMessage: post, getState: () => viewState, setState: (value) => { viewState = value; return value; } });
-  const modal = (title) => {
-    const dialog = element("dialog", undefined, "oneagent-host-dialog");
-    const heading = element("h2", title), content = element("div"), actions = element("div", undefined, "oneagent-host-actions");
+  // The bridge lays its dialogs out itself (data-vp-native): a title, the text, then the buttons on the right.
+  const modal = (title, wide = false) => {
+    const dialog = element("dialog", undefined, "oneagent-host-dialog" + (wide ? " oneagent-host-wide" : ""));
+    dialog.setAttribute("data-vp-native", "");
+    const heading = element("h2", title, "oneagent-host-title vp-subtitle-m"), content = element("div", undefined, "oneagent-host-body"), actions = element("div", undefined, "oneagent-host-actions");
     dialog.setAttribute("aria-label", title);
     dialog.append(heading, content, actions); document.body.append(dialog);
     dialog.addEventListener("close", () => dialog.remove()); dialog.showModal();
     return { dialog, content, actions };
   };
-  const button = (text, action) => { const item = element("button", text); item.type = "button"; item.addEventListener("click", action); return item; };
+  const button = (text, action, kind = "secondary") => {
+    const item = element("button", text, "vp-button vp-button--small" + (kind === "primary" ? "" : " vp-button--" + kind));
+    item.type = "button"; item.addEventListener("click", action); return item;
+  };
+  // One choice of a list: a plain row, not a button pattern.
+  const choiceRow = (text, action) => { const item = element("button", text, "oneagent-host-choice"); item.type = "button"; item.dataset.vp = "1"; item.addEventListener("click", action); return item; };
   async function handle(message) {
     if (!ready) { queued.push(message); return; }
     if (message.type !== "host") { window.dispatchEvent(new MessageEvent("message", { data: message })); return; }
@@ -50,21 +57,25 @@
         input.setAttribute("aria-label", message.title); input.autocomplete = "off";
         form.append(input); content.append(form);
         form.addEventListener("submit", (event) => { event.preventDefault(); void respond(input.value); });
-        actions.append(button("Validate", () => respond(input.value))); input.focus(); input.select();
+        actions.append(button("Cancel", () => respond(null)), button("Validate", () => respond(input.value), "primary")); input.focus(); input.select();
       } else if (message.mode === "multiple") {
         const inputs = message.choices.map((choice, index) => { const label = element("label"), input = element("input"); input.type = "checkbox"; input.checked = message.picked?.includes(index); label.append(input, document.createTextNode(choice)); content.append(label); return input; });
-        actions.append(button("Validate", () => respond(inputs.flatMap((input, index) => input.checked ? [index] : []))));
+        actions.append(button("Cancel", () => respond(null)), button("Validate", () => respond(inputs.flatMap((input, index) => input.checked ? [index] : [])), "primary"));
+      } else if (message.mode === "confirm") {
+        // A question with its answers: Cancel, then the answers, the first one as the main action.
+        actions.append(button("Cancel", () => respond(null)), ...message.choices.map((choice, index) => button(choice, () => respond(index), index === 0 ? "primary" : "secondary")));
       } else {
         const search = element("input"); search.type = "search"; search.placeholder = "Filter the choices…"; search.setAttribute("aria-label", "Filter the choices");
-        const choices = message.choices.map((choice, index) => button(choice, () => respond(index)));
+        const choices = message.choices.map((choice, index) => choiceRow(choice, () => respond(index)));
         if (choices.length > 8) { content.append(search); search.addEventListener("input", () => choices.forEach((item) => { item.hidden = !item.textContent.toLowerCase().includes(search.value.toLowerCase()); })); }
         const list = element("div", undefined, "oneagent-host-choices"); list.append(...choices); content.append(list);
+        actions.append(button("Cancel", () => respond(null)));
       }
-      actions.append(button("Cancel", () => respond(null))); return;
+      return;
     }
     if (message.kind === "dismiss") { dialogs.get(message.id)?.close(); dialogs.delete(message.id); return; }
     if (message.kind === "document") {
-      const { dialog, content, actions } = modal(message.title);
+      const { dialog, content, actions } = modal(message.title, true);
       if (message.html) {
         const frame = element("iframe"); frame.setAttribute("sandbox", ""); frame.title = message.title;
         frame.srcdoc = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">${message.html}`;
@@ -77,7 +88,7 @@
             try { const result = await api("document", { file: message.file, revision: message.revision, content: text.value }); message.revision = result.revision; banner("File saved."); }
             catch (error) { banner(error.message, true); }
             finally { save.disabled = false; }
-          }); actions.append(save);
+          }, "primary"); actions.append(save);
         }
       }
       actions.append(button("Close", () => dialog.close())); return;

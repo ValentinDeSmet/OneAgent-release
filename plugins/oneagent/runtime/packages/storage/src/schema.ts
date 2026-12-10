@@ -521,6 +521,22 @@ CREATE TABLE IF NOT EXISTS captures (
   updated_at TEXT NOT NULL
 );
 
+-- Each time the agent reads a document: asked (with the user's instruction when read again),
+-- read, failed. The version and what changed in OneAgent since the last reading go with it.
+CREATE TABLE IF NOT EXISTS capture_readings (
+  id TEXT PRIMARY KEY,
+  capture_id TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('requested', 'reading', 'done', 'failed')),
+  instruction TEXT,
+  app_version TEXT,
+  since_version TEXT,
+  whats_new TEXT,
+  summary TEXT,
+  requested_at TEXT NOT NULL,
+  finished_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_capture_readings_capture ON capture_readings(capture_id, requested_at);
+
 CREATE TABLE IF NOT EXISTS capture_entities (
   capture_id TEXT NOT NULL,
   entity_kind TEXT NOT NULL,

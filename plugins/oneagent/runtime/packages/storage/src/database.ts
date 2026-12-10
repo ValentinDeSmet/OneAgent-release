@@ -49,6 +49,37 @@ import type {
 import { INITIAL_SCHEMA_SQL } from "./schema.ts";
 import { inboxContextReferenceRows } from "./inbox-context-refs.ts";
 
+export type CaptureReadingStatus = "requested" | "reading" | "done" | "failed";
+export interface CaptureReadingRecord {
+  id: string;
+  captureId: string;
+  status: CaptureReadingStatus;
+  instruction?: string;
+  appVersion?: string;
+  sinceVersion?: string;
+  whatsNew?: string;
+  summary?: string;
+  requestedAt: string;
+  finishedAt?: string;
+}
+interface CaptureReadingRow {
+  id: string; captureId: string; status: CaptureReadingStatus; instruction: string | null; appVersion: string | null;
+  sinceVersion: string | null; whatsNew: string | null; summary: string | null; requestedAt: string; finishedAt: string | null;
+}
+const CAPTURE_READING_SELECT = `SELECT id, capture_id AS captureId, status, instruction, app_version AS appVersion, since_version AS sinceVersion,
+  whats_new AS whatsNew, summary, requested_at AS requestedAt, finished_at AS finishedAt FROM capture_readings`;
+function rowToCaptureReading(row: CaptureReadingRow): CaptureReadingRecord {
+  return {
+    id: row.id, captureId: row.captureId, status: row.status, requestedAt: row.requestedAt,
+    ...(row.instruction ? { instruction: row.instruction } : {}),
+    ...(row.appVersion ? { appVersion: row.appVersion } : {}),
+    ...(row.sinceVersion ? { sinceVersion: row.sinceVersion } : {}),
+    ...(row.whatsNew ? { whatsNew: row.whatsNew } : {}),
+    ...(row.summary ? { summary: row.summary } : {}),
+    ...(row.finishedAt ? { finishedAt: row.finishedAt } : {})
+  };
+}
+
 export interface TaskMetadataRecord {
   taskId: string;
   title?: string;
@@ -1124,7 +1155,8 @@ export class WorkMemoryDatabase {
     const expectedEndpoints: Record<string, { sourceKinds: string[]; targetKind: string }> = {
       has_okr: { sourceKinds: ["mission"], targetKind: "okr" },
       measured_by: { sourceKinds: ["okr"], targetKind: "kpi" },
-      contributes_to: { sourceKinds: ["project", "feature"], targetKind: "okr" }
+      // A work item (problem, solution, study, commitment…) contributes to an objective of the mission.
+      contributes_to: { sourceKinds: ["project", "feature", "problem", "commitment", "dependency", "bug", "feature_request", "discovery"], targetKind: "okr" }
     };
     // Work that takes part in a project or an initiative (a commitment, a product, a team…)
     // contributes_to it too; only the outcome link to an OKR keeps its strict shape.
@@ -1922,6 +1954,43 @@ export class WorkMemoryDatabase {
    * items. Entity relations are NOT touched — they may be evidenced by other
    * captures; callers decide what to do with orphaned provenance.
    */
+  /** The readings of documents, oldest first: all of them, or those of the given documents. */
+  listCaptureReadings(captureIds?: string[]): CaptureReadingRecord[] {
+    if (captureIds && captureIds.length === 0) return [];
+    const rows = (captureIds
+      ? this.db.prepare(`${CAPTURE_READING_SELECT} WHERE capture_id IN (SELECT value FROM json_each(?)) ORDER BY requested_at, rowid`).all(JSON.stringify([...new Set(captureIds)]))
+      : this.db.prepare(`${CAPTURE_READING_SELECT} ORDER BY requested_at, rowid`).all()) as unknown as CaptureReadingRow[];
+    return rows.map(rowToCaptureReading);
+  }
+
+  /** The reading asked or under way for a document, if any. */
+  openCaptureReading(captureId: string): CaptureReadingRecord | undefined {
+    const row = this.db.prepare(`${CAPTURE_READING_SELECT} WHERE capture_id = ? AND status IN ('requested', 'reading') ORDER BY requested_at DESC, rowid DESC LIMIT 1`)
+      .get(captureId) as CaptureReadingRow | undefined;
+    return row ? rowToCaptureReading(row) : undefined;
+  }
+
+  insertCaptureReading(input: Omit<CaptureReadingRecord, "id" | "requestedAt"> & { id?: string; requestedAt?: string }): CaptureReadingRecord {
+    const id = input.id ?? createId("reading");
+    this.db.prepare(`INSERT INTO capture_readings (id, capture_id, status, instruction, app_version, since_version, whats_new, summary, requested_at, finished_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, input.captureId, input.status, input.instruction ?? null, input.appVersion ?? null,
+      input.sinceVersion ?? null, input.whatsNew ?? null, input.summary ?? null, input.requestedAt ?? nowIso(), input.finishedAt ?? null);
+    return rowToCaptureReading(this.db.prepare(`${CAPTURE_READING_SELECT} WHERE id = ?`).get(id) as unknown as CaptureReadingRow);
+  }
+
+  updateCaptureReading(id: string, update: Partial<Omit<CaptureReadingRecord, "id" | "captureId">>): CaptureReadingRecord {
+    const columns: Array<[keyof typeof update, string]> = [["status", "status"], ["instruction", "instruction"], ["appVersion", "app_version"],
+      ["sinceVersion", "since_version"], ["whatsNew", "whats_new"], ["summary", "summary"], ["requestedAt", "requested_at"], ["finishedAt", "finished_at"]];
+    const set = columns.filter(([key]) => update[key] !== undefined);
+    if (set.length) {
+      this.db.prepare(`UPDATE capture_readings SET ${set.map(([, column]) => `${column} = ?`).join(", ")} WHERE id = ?`)
+        .run(...set.map(([key]) => (update[key] === "" ? null : update[key]) as string | null), id);
+    }
+    const row = this.db.prepare(`${CAPTURE_READING_SELECT} WHERE id = ?`).get(id) as CaptureReadingRow | undefined;
+    if (!row) throw new Error(`Reading not found: ${id}`);
+    return rowToCaptureReading(row);
+  }
+
   deleteCapture(captureId: string): { sourceId?: string; inboxCleared: number } {
     const capture = this.getCapture(captureId);
     if (!capture) {
@@ -1968,6 +2037,7 @@ export class WorkMemoryDatabase {
         }
       }
       this.db.prepare("DELETE FROM capture_entities WHERE capture_id = ?").run(captureId);
+      this.db.prepare("DELETE FROM capture_readings WHERE capture_id = ?").run(captureId);
       const pending = this.db.prepare("DELETE FROM memory_inbox WHERE status = 'pending' AND payload_json LIKE ?").run(`%${captureId}%`);
       inboxCleared = Number(pending.changes);
       this.db.prepare("DELETE FROM captures WHERE id = ?").run(captureId);

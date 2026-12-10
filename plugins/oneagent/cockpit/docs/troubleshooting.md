@@ -13,8 +13,8 @@ Start with **OneAgent → Settings → Runtime actions → Diagnose**. If the me
 
 The Markdown original remains available even if indexing fails.
 
-1. Open **Sources** and check its indexing status.
-2. Select **Reingest** on the capture, or use **Settings → Runtime actions → Reingest failed**.
+1. Open **Inbox → All documents** and pick it (**Settings → System → Indexed files** shows the indexing status of every file).
+2. Select **↻ Read again** on the document, or use **Settings → Runtime actions → Reingest failed**.
 3. Run **Diagnose** and inspect **OneAgent Output** if indexing still fails.
 
 Do not create a duplicate just to retry processing. No embedding backend is needed.

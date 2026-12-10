@@ -24,7 +24,7 @@
       "summary": "Understand entities, relationships, and how information is attached to your work.",
       "category": "Organize knowledge",
       "order": 30,
-      "keywords": ["entity", "relation", "graph", "product", "person", "team", "markdown", "open file", "editor"],
+      "keywords": ["entity", "relation", "graph", "product", "person", "team", "markdown", "open file", "editor", "memory types", "entity type", "older types", "merge type"],
       "file": "entities-and-graph.md"
     },
     {
@@ -42,7 +42,7 @@
       "summary": "Choose what the agent should focus on and when that boundary must be enforced.",
       "category": "Agent context",
       "order": 50,
-      "keywords": ["active context", "contexte", "périmètre", "disabled", "guided", "strict", "source access", "boundary"],
+      "keywords": ["active context", "contexte", "périmètre", "disabled", "guided", "strict", "source access", "boundary", "what the agent sees", "my products", "only this", "focus on it", "advanced"],
       "file": "active-context.md"
     },
     {
@@ -57,10 +57,10 @@
     {
       "id": "notes",
       "title": "Notes and questions",
-      "summary": "Keep thoughts and open questions, link them to entities, and find them again.",
+      "summary": "Get a thought out of your head now; the agent reads your notes, proposes what to keep and links them to your work.",
       "category": "Daily work",
       "order": 70,
-      "keywords": ["note", "question", "entity filter", "today", "resolve", "archive", "chat", "/note", "agent"],
+      "keywords": ["note", "question", "quick capture", "@", "link", "give to the agent", "waiting", "inbox", "filed", "today", "answered", "archive", "chat", "/note", "agent"],
       "file": "notes-and-questions.md"
     },
     {
@@ -69,7 +69,7 @@
       "summary": "Plan linked work and use Today to decide what needs attention first.",
       "category": "Daily work",
       "order": 80,
-      "keywords": ["task", "today", "deadline", "blocked", "priority", "priorities", "priorités", "requester", "url", "filter", "sort", "assignee"],
+      "keywords": ["task", "today", "deadline", "blocked", "waiting", "priority", "priorities", "priorités", "requester", "url", "filter", "sort", "assignee", "my week", "work item", "what it is for", "by product", "other products", "task card"],
       "file": "tasks-and-today.md"
     },
     {
@@ -78,7 +78,7 @@
       "summary": "Turn source material into reviewable suggestions without changing trusted memory automatically.",
       "category": "Review",
       "order": 90,
-      "keywords": ["analyze", "inbox", "observation", "accept", "reject", "evidence", "collect", "collecter", "gemini", "meeting notes", "compte rendu", "mail", "chat", "google"],
+      "keywords": ["analyze", "inbox", "observation", "accept", "reject", "evidence", "collect", "collecter", "gemini", "meeting notes", "compte rendu", "mail", "chat", "google", "documents", "all documents", "read again", "relire", "relecture", "reread", "sources", "ingested", "documents ingérés", "wiki page", "write a page", "graph change", "contradiction", "history", "correct"],
       "file": "analyze-and-inbox.md"
     },
     {
@@ -111,10 +111,10 @@
     {
       "id": "mission",
       "title": "My mission, one-to-ones and annual review",
-      "summary": "Define the mission, prepare the one-to-ones and highlight planned and unplanned achievements in the annual review.",
+      "summary": "Write the mission once, follow what your work brings to each objective, prepare and present your one-to-ones from the facts, and write the annual review.",
       "category": "Daily work",
       "order": 75,
-      "keywords": ["mission", "EI", "EID", "EIDD", "entretien", "objectifs", "KPI", "bilan", "hors mission", "performance"],
+      "keywords": ["mission", "EI", "EID", "EIDD", "entretien", "one-to-one", "objectifs", "OKR", "KPI", "key result", "achievement", "réalisations", "bilan", "annual review", "hors mission", "performance"],
       "file": "mission-and-interviews.md"
     },
     {

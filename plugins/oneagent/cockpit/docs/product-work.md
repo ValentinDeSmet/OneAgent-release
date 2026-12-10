@@ -45,6 +45,8 @@ When a problem's linked “requests” came out of a study and nobody asked for 
 
 ## The lists
 
+Filters and groups by product (in All work items, the Board and the Roadmap) show only your products, from **Settings → General → My products**: a work item that belongs only to another team's product shows under **Other products**, and its card still names it. With no product ticked, every product counts.
+
 **All work items** can be grouped **by problem**: each problem leads its group with where it stands and how many of its solutions are delivered, then its solutions; what is not tied to a problem comes last.
 
 ## Tracked in a shared sheet

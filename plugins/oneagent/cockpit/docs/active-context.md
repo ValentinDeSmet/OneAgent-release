@@ -2,7 +2,33 @@
 
 The Active Context tells OneAgent which part of memory matters for agent work. It starts from selected entities, expands through allowed relationships and depth, then applies policies such as dates and source access.
 
-## Create a context
+## Choose what the agent sees
+
+Open **Settings → Agent context**. The first line says what applies right now. Then choose:
+
+- **All of your memory**: every product, work item, note and document;
+- **My products**: the products you ticked in **Settings → General → My products**, with what is linked to them;
+- **A selection**: the products, work items or people you pick. Type a name and choose it in the list, or **Take what the Memory page shows**.
+
+For My products and A selection, choose how the agent uses it:
+
+- **Focus on it**: the agent prefers this part. It may use the rest of your memory, and tells you when it does;
+- **Only this**: the agent cannot read or change anything else. What you ask it to add in the chat stays allowed.
+
+Nothing changes until you select **Apply**; until then the page says that the agent still works as before, and **Cancel changes** goes back. The new choice applies to every chat with the agent, from its next message. **Apply** is your confirmation: OneAgent does not ask again, even when you leave **Only this**.
+
+**Advanced**, folded, holds the rest in plain words:
+
+- **How far around it**: only what you picked, or up to one, two or three links away;
+- **Documents it reads**: the whole text, the relevant passages, their titles only, or no documents. Reading documents again or checking a quote needs the passages or the whole text;
+- **Dates**: only what falls between two dates;
+- **Links it follows**: the families of links that widen the context (structure, work, people, practice and mission);
+- **What it learned from documents**: everything, what you accepted and what waits in the Inbox, or only what you accepted;
+- **When documents disagree**: keep everything, leave out what another document contradicts, or keep only what another document confirms;
+- **When your memory changes**: suggest what to add, follow it on its own, or keep this context as it is;
+- **Size**: **Automatic**, or a limit in tokens. Only the packs prepared for one task are cut to this size; what the agent can read does not change.
+
+## Create a context from the Memory page
 
 1. Open **Memory graph**.
 2. Switch from **Navigate** to **Context**.
@@ -39,7 +65,7 @@ Analysis and evidence review normally need **snippets** or **full**. If a strict
 - **Allowed relations** limits which links may expand the context.
 - **From / To** limits information by date.
 - **Observation validation** and **Evidence status** filter the quality of included knowledge.
-- **Token budget** defaults to **Automatique** (0). A positive **Manuel** value limits a Context Pack, not which documents can be read. Existing positive budgets stay manual.
+- **Context budget** defaults to **Automatic**. A **Manual** value limits a Context Pack, not which documents can be read. Existing positive budgets stay manual.
 - **Refresh policy** controls whether a view is frozen, monitored for suggestions, or dynamically recalculated.
 
 ## The important distinction

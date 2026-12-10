@@ -615,7 +615,6 @@ details.pm-card[open] > summary { margin-bottom: var(--vp-semantic-spacing-2xs);
   .pm-rm-lanehead > span { flex-direction: column; gap: 2px; }
 }
 /* In the Product filter, a line between your products and the others. */
-.pm-fsep { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid var(--vp-semantic-color-border-quiet); }
 
 /* Work item page: header, then the work on the left and its properties on the right. */
 .pm-kicker { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--vp-semantic-color-content-brand); }
@@ -796,6 +795,9 @@ details.pm-card[open] > summary { margin-bottom: var(--vp-semantic-spacing-2xs);
 .pm-td-outcome .pm-td-meta { width: 100%; }
 .pm-td-folds { display: grid; gap: 0; }
 .pm-td-fold > summary { font-size: 14px; }
+/* One line on the mission: its objectives live in My mission. */
+.pm-td-mission { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 12px 0; border-top: 1px solid var(--vp-semantic-color-border-quiet); font-size: 14px; }
+.pm-td-mission .vp-link { margin-inline-start: auto; }
 .pm-td-also { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--vp-semantic-spacing-xs); }
 @container (max-width: 860px) {
   .pm-td-grid { grid-template-columns: minmax(0, 1fr); }
