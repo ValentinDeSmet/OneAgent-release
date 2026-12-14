@@ -3,7 +3,7 @@ import { detectActiveContext, loadConfig, resolveConfigPath } from "../../regist
 import { acquireMemoryLock } from "../../shared/src/index.ts";
 import type { ActiveContext, WorkMemoryConfig } from "../../shared/src/index.ts";
 import { WorkMemoryDatabase } from "../../storage/src/index.ts";
-import { migrateKnowledge, persistEntityPage, syncEntityPages, type KnowledgeMigrationReport } from "../../wiki/src/index.ts";
+import { migrateKnowledge, persistEntityPage, releaseMissingPages, repairMovedReferences, syncEntityPages, type KnowledgeMigrationReport } from "../../wiki/src/index.ts";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -37,7 +37,11 @@ export function createRuntime(options: RuntimeOptions): WorkMemoryRuntime {
     if (options.autoMigrate !== false) knowledgeMigration = ensureMarkdownMigration(config, db, existingDatabase);
     db.setEntityPageWriter((entity, content) => persistEntityPage(config, db, entity, content));
     if (options.syncConfig !== false) db.syncConfig(config);
-    if (options.syncPages !== false) syncEntityPages(config, db);
+    if (options.syncPages !== false) {
+      repairMovedReferences(config, db);
+      syncEntityPages(config, db);
+      releaseMissingPages(config, db);
+    }
   } catch (error) {
     try { db.close(); } finally { release(); }
     throw error;

@@ -8,3 +8,5 @@ export * from "./vector.ts";
 export * from "./context-scope.ts";
 export * from "./memory-lock.ts";
 export * from "./pm-workflows.ts";
+export * from "./references.ts";
+export * from "./work-item.ts";

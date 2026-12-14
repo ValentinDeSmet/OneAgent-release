@@ -868,6 +868,12 @@ Priorities are moving into the Product space (see "Product work"). When the user
 to work on next, read `oneagent_list_work`. When they want their Priorities moved, use
 `oneagent_migrate_priorities`. The tools below stay available for the rows not moved yet.
 
+When they ask how their work items, Inbox or Priorities would be converted or classified with one
+kind of work item, use `oneagent_check_work_item_conversion` (read only, nothing is converted).
+Give the counts in plain words: what converts with certainty, the questions by group, what looks
+like the same subject, and the Priorities rows that would update an item only because they are
+linked to it. Never say that something was converted.
+
 For "Open my OneAgent priorities" (or "Ouvre mes priorités OneAgent"), discover and open the installed
 `oneagent-priorities` canvas with the host's canvas tools. Do not generate a
 second board or store its data in the product repository. If canvas support is

@@ -1,4 +1,4 @@
-import { assertEntityKind, createId, resolveEntityKind, sha256, nowIso } from "../../shared/src/index.ts";
+import { assertEntityKind, createId, observationFingerprint, resolveEntityKind, sha256, nowIso } from "../../shared/src/index.ts";
 import type {
   CaptureRecord,
   CurationPackageRecord,
@@ -1572,17 +1572,6 @@ function findIdempotentProposal(
         candidate.excerpt === match.excerpt
       );
   return legacy ? db.updateObservation(legacy.id, { proposalKey }) : undefined;
-}
-
-function observationFingerprint(kind: ObservationKind, body: string, subject?: EntityRef): string {
-  const normalized = normalizeWhitespace(body)
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/\b(no|not|never|without|isn't|aren't|doesn't|pas|jamais|aucun|aucune|sans|n'est|ne)\b/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-  return sha256(`${kind}|${subject ? `${subject.kind}:${subject.id}` : "global"}|${normalized}`);
 }
 
 function observationPolarity(kind: ObservationKind, body: string): -1 | 0 | 1 {

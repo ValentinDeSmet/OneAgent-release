@@ -84,6 +84,7 @@ import { listPriorityViews, savePriorityView, deletePriorityView } from "../../t
 import { clearCollectPending, collectStatus, normalizeCollectImport, previousImports, readCollections, recordCollection, saveCollectRequest } from "./collect.ts";
 import { listStudyTemplates, savePmWorkflowSettings, saveStudyTemplateSettings } from "./pm-workflows.ts";
 import { WORK_ITEM_PROPOSAL_TYPE, retypedPm, acceptWorkItemProposal, attachTaskToWorkItem, createWorkItem, decideProblem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, proposeWorkItem, recoverWorkItemSources, removePmWorkflow, reorderRoadmap, roadmapCapacity, savePmWorkflow, setRoadmapCapacity, takeOnPreview, updateWorkItemFields } from "./pm-workflows.ts";
+import { workConversionReport } from "./work-conversion.ts";
 import { applySheetUpdates, deleteSharedSheet, discardSheetPlan, ensureSheetReviews, listSharedSheets, planSheetSend, readSharedSheet, recordSheetSend, saveSharedSheet, setSheetRequest, SHEET_REVIEW_TYPE, sharedSheetDetail, sheetLinksByItem, sheetReasons, updateSheetRow } from "./shared-sheets.ts";
 import type { TaskDraft, TaskReadModelItem } from "../../tasks/src/index.ts";
 import {
@@ -101,8 +102,6 @@ import {
   applyGlobalWikiPatch,
   applyWikiPatch,
   ensureWikiScaffold,
-  entityPagePath,
-  entityWikiDir,
   globalWikiRoot,
   lintWiki,
   listEntityWikiPages,
@@ -110,14 +109,15 @@ import {
   listRepositoryWikiPages,
   listWikiPages,
   planWikiLayoutMigration,
-  parseWikiMetadata,
   previewGlobalWikiPatch,
   previewWikiPatch,
   readWikiPage,
+  entityPagesPlace,
+  moveEntityPages,
+  repointWikiPages,
   resolveWikiHome,
   syncEntityWikiToRepo,
   validateWikiPlacement,
-  withWikiMetadata,
   writeEntityWikiPage
 } from "../../wiki/src/index.ts";
 import {
@@ -1112,12 +1112,16 @@ async function workCommand(argv: string[]): Promise<void> {
       const body = input ?? {};
       const matches = body.matches && typeof body.matches === "object" && !Array.isArray(body.matches) ? Object.fromEntries(Object.entries(body.matches as Record<string, unknown>).map(([key, value]) => [key, String(value)])) : undefined;
       result = migratePriorities(runtime.db, { dryRun: hasFlag(argv, "--dry-run"), ...(matches ? { matches } : {}) });
+    } else if (subcommand === "conversion") {
+      // What each item, and everything that waits to become one, is with one kind of work item: reads only.
+      const report = workConversionReport(runtime.db);
+      result = hasFlag(argv, "--summary") ? { readOnly: report.readOnly, summary: report.summary, questions: report.questions } : report;
     } else if (subcommand === "attach-task") {
       result = attachTaskToWorkItem(runtime.db, optionValue(argv, "--task") ?? "", optionValue(argv, "--to") ?? "");
     } else if (subcommand === "capacity") {
       const quarter = optionValue(argv, "--quarter");
       result = quarter ? setRoadmapCapacity(runtime.db, quarter, optionValue(argv, "--points")) : { capacity: roadmapCapacity(runtime.db) };
-    } else throw new Error("Use: pnpm wm work list [--waiting-on me] [--kind k] [--all]|reorder --quarter 2027-Q1 --order a,b|propose --stdin|create --stdin|decide <problem:id> --stdin|migrate-priorities [--dry-run] [--stdin {matches}]|attach-task --task <id> --to <kind:id>|capacity [--quarter 2027-Q1 --points 10|none] [--json].");
+    } else throw new Error("Use: pnpm wm work list [--waiting-on me] [--kind k] [--all]|reorder --quarter 2027-Q1 --order a,b|propose --stdin|create --stdin|decide <problem:id> --stdin|migrate-priorities [--dry-run] [--stdin {matches}]|conversion [--summary]|attach-task --task <id> --to <kind:id>|capacity [--quarter 2027-Q1 --points 10|none] [--json].");
     console.log(JSON.stringify(result, null, hasFlag(argv, "--json") ? 2 : 0));
   } finally {
     runtime.close();
@@ -1175,45 +1179,35 @@ function retypeWorkItem(runtime: ReturnType<typeof createCliRuntime>, from: Enti
   if (kind === from.kind) return from;
   let id = from.id;
   for (let n = 2; runtime.db.getEntity(kind, id); n += 1) id = `${from.id}-${n}`;
-  const oldPage = entityPagePath(runtime.config, runtime.db, from);
   const pm = retypedPm(runtime.db, (existing.metadata?.pm ?? {}) as Record<string, unknown>, kind as "problem");
   const metadata = { ...(existing.metadata ?? {}) } as Record<string, unknown>;
   if (pm) metadata.pm = pm; else delete metadata.pm;
   const into: EntityRef = { kind: kind as EntityRef["kind"], id };
-  runtime.db.upsertEntity({
-    id, kind: into.kind, label: existing.label, description: existing.description, aliases: existing.aliases, status: existing.status,
-    parentId: existing.parentId, ownerIds: existing.ownerIds, contributorIds: existing.contributorIds, tags: existing.tags, focusLevel: existing.focusLevel,
-    metadata
+  return runtime.db.runInImmediateTransaction(() => {
+    runtime.db.upsertEntity({
+      id, kind: into.kind, label: existing.label, description: existing.description, aliases: existing.aliases, status: existing.status,
+      parentId: existing.parentId, ownerIds: existing.ownerIds, contributorIds: existing.contributorIds, tags: existing.tags, focusLevel: existing.focusLevel,
+      metadata
+    });
+    mergeEntityIntoTarget(runtime, from, into, { page: "replace" });
+    // A solution addresses the problems it was attached to (a request was "part of" them).
+    if (into.kind === "feature") {
+      for (const relation of runtime.db.listEntityRelations({ kind: into.kind, id: into.id })) {
+        const outgoing = relation.sourceKind === into.kind && relation.sourceId === into.id;
+        const otherKind = outgoing ? relation.targetKind : relation.sourceKind, otherId = outgoing ? relation.targetId : relation.sourceId;
+        if (otherKind === "problem") runtime.db.upsertEntityRelation({ sourceKind: "feature", sourceId: into.id, targetKind: "problem", targetId: otherId, relationType: "addresses" });
+      }
+    }
+    // A request that turns out to be a bug: who asked it is who reported it.
+    if (into.kind === "bug") {
+      for (const relation of runtime.db.listEntityRelations({ kind: into.kind, id: into.id })) {
+        if (relation.relationType !== "requested_by" || relation.sourceKind !== "bug" || relation.sourceId !== into.id) continue;
+        runtime.db.upsertEntityRelation({ sourceKind: "bug", sourceId: into.id, targetKind: relation.targetKind, targetId: relation.targetId, relationType: "reported_by" });
+        runtime.db.deleteEntityRelation(relation.id);
+      }
+    }
+    return into;
   });
-  mergeEntityIntoTarget(runtime, from, into);
-  // A solution addresses the problems it was attached to (a request was "part of" them).
-  if (into.kind === "feature") {
-    for (const relation of runtime.db.listEntityRelations({ kind: into.kind, id: into.id })) {
-      const outgoing = relation.sourceKind === into.kind && relation.sourceId === into.id;
-      const otherKind = outgoing ? relation.targetKind : relation.sourceKind, otherId = outgoing ? relation.targetId : relation.sourceId;
-      if (otherKind === "problem") runtime.db.upsertEntityRelation({ sourceKind: "feature", sourceId: into.id, targetKind: "problem", targetId: otherId, relationType: "addresses" });
-    }
-  }
-  // A request that turns out to be a bug: who asked it is who reported it.
-  if (into.kind === "bug") {
-    for (const relation of runtime.db.listEntityRelations({ kind: into.kind, id: into.id })) {
-      if (relation.relationType !== "requested_by" || relation.sourceKind !== "bug" || relation.sourceId !== into.id) continue;
-      runtime.db.upsertEntityRelation({ sourceKind: "bug", sourceId: into.id, targetKind: relation.targetKind, targetId: relation.targetId, relationType: "reported_by" });
-      runtime.db.deleteEntityRelation(relation.id);
-    }
-  }
-  // The old page is the item's page: put it back in place of the one generated for the new kind.
-  const newPage = entityPagePath(runtime.config, runtime.db, into);
-  const parsed = path.parse(newPage);
-  const moved = path.join(parsed.dir, `${path.parse(oldPage).name}-merged-from-${from.id}${path.parse(oldPage).ext}`);
-  if (fs.existsSync(moved)) fs.renameSync(moved, newPage);
-  // Priorities rows keep their partner references as text.
-  const oldRef = `${from.kind}:${from.id}`, newRef = `${into.kind}:${into.id}`;
-  for (const task of runtime.db.listTasks()) {
-    const refs = task.tracking?.relatedEntityRefs;
-    if (Array.isArray(refs) && refs.includes(oldRef)) runtime.db.updateTask({ taskId: task.id, tracking: { ...task.tracking, relatedEntityRefs: refs.map((ref) => ref === oldRef ? newRef : ref) } });
-  }
-  return into;
 }
 
 function entityRetypeCommand(argv: string[]): void {
@@ -1233,62 +1227,37 @@ function entityRetypeCommand(argv: string[]): void {
   }
 }
 
-/** Shared merge engine: repoint graph, captures (files included) and wiki from one entity onto another. */
+/**
+ * Shared merge engine: what names an entity follows it onto another one (graph,
+ * captures with their files, accepted facts, Inbox, tasks, sheets, views, pages).
+ * All or nothing: files go back with the database when something fails.
+ * `page: "replace"` when the target is the same item under another type.
+ */
 function mergeEntityIntoTarget(
   runtime: ReturnType<typeof createCliRuntime>,
   from: EntityRef,
-  into: EntityRef
+  into: EntityRef,
+  options: { page?: "replace" | "beside" } = {}
 ): { capturesReassigned: number; relationsRewritten: number; relationsDropped: number; wikiFilesMoved: number } {
-  const affectedCaptures = runtime.db.listCapturesForEntity(from.kind, from.id).map((capture) => capture.id);
-  // Resolve both physical locations before the DB merge removes the source entity
-  // and rewrites the relations used to determine product homes.
-  const fromDir = entityWikiDir(runtime.config, from.kind, from.id, runtime.db);
-  const intoDir = entityWikiDir(runtime.config, into.kind, into.id, runtime.db);
-  const intoHome = resolveWikiHome(runtime.config, runtime.db, into);
-  const result = runtime.db.mergeEntities(from.kind, from.id, into.kind, into.id);
-
-  // Frontmatter files must reflect the re-pointed references.
-  for (const captureId of affectedCaptures) {
-    const capture = runtime.db.getCapture(captureId);
-    if (capture) {
+  const result = runtime.db.runInImmediateTransaction(() => {
+    const affectedCaptures = runtime.db.listCapturesForEntity(from.kind, from.id).map((capture) => capture.id);
+    // Read before the merge removes the source entity and the links that place its pages.
+    const pages = entityPagesPlace(runtime.config, runtime.db, from);
+    const merged = runtime.db.mergeEntities(from.kind, from.id, into.kind, into.id);
+    // Frontmatter files must reflect the re-pointed references.
+    for (const captureId of affectedCaptures) {
+      const capture = runtime.db.getCapture(captureId);
+      if (!capture) continue;
+      const file = capture.path, before = file && fs.existsSync(file) ? fs.readFileSync(file) : undefined;
+      if (file && before) runtime.db.onRollback(() => fs.writeFileSync(file, before));
       rewriteCaptureFile(runtime, capture);
     }
-  }
-
-  // Move the duplicate's wiki slice under the target; the agent consolidates later.
-  let wikiMoved = 0;
-  if (fs.existsSync(fromDir)) {
-    fs.mkdirSync(intoDir, { recursive: true });
-    for (const entry of fs.readdirSync(fromDir, { recursive: true, withFileTypes: true })) {
-      if (!entry.isFile()) {
-        continue;
-      }
-      const absolute = path.join(entry.parentPath ?? entry.path, entry.name);
-      const relative = path.relative(fromDir, absolute);
-      let target = path.join(intoDir, relative);
-      if (fs.existsSync(target)) {
-        const parsed = path.parse(target);
-        target = path.join(parsed.dir, `${parsed.name}-merged-from-${from.id}${parsed.ext}`);
-      }
-      fs.mkdirSync(path.dirname(target), { recursive: true });
-      fs.renameSync(absolute, target);
-      if (/\.(md|markdown)$/i.test(target)) {
-        const content = fs.readFileSync(target, "utf8");
-        const metadata = parseWikiMetadata(content);
-        // The page now belongs to the target: its subject follows, even when the target has no home yet.
-        const home = intoHome.status === "resolved" && intoHome.home ? intoHome.home : metadata?.home;
-        if (home) fs.writeFileSync(target, withWikiMetadata(content, {
-          subject: into,
-          home,
-          related: metadata?.related ?? []
-        }), "utf8");
-      }
-      wikiMoved += 1;
-    }
-    fs.rmSync(fromDir, { recursive: true, force: true });
-  }
-  appendWikiLog(runtime.config, "curate", `merged ${from.kind}:${from.id} into ${into.kind}:${into.id} (${result.relationsRewritten} relations, ${wikiMoved} wiki files)`);
-  return { ...result, wikiFilesMoved: wikiMoved };
+    const wikiFilesMoved = moveEntityPages(runtime.config, runtime.db, pages, into, options.page ?? "beside");
+    repointWikiPages(runtime.config, runtime.db, [{ from, into }]);
+    return { ...merged, wikiFilesMoved };
+  });
+  appendWikiLog(runtime.config, "curate", `merged ${from.kind}:${from.id} into ${into.kind}:${into.id} (${result.relationsRewritten} relations, ${result.wikiFilesMoved} wiki files)`);
+  return result;
 }
 
 function isOrgEntityKind(kind: string): kind is "domain" | "subdomain" | "team" {
@@ -4024,7 +3993,8 @@ function taxonomyCommand(argv: string[]): void {
         // Retyping keeps the id: materialize the target record from the source one
         // (mergeEntities requires an existing target), then let the merge engine
         // repoint relations, captures, aliases and the wiki slice.
-        if (!runtime.db.getEntity(target, entity.id)) {
+        const alone = !runtime.db.getEntity(target, entity.id);
+        if (alone) {
           runtime.db.upsertEntity({
             id: entity.id,
             kind: target,
@@ -4042,7 +4012,7 @@ function taxonomyCommand(argv: string[]): void {
             wikiRoot: entity.wikiRoot
           });
         }
-        const result = mergeEntityIntoTarget(runtime, { kind: from, id: entity.id }, { kind: target, id: entity.id });
+        const result = mergeEntityIntoTarget(runtime, { kind: from, id: entity.id }, { kind: target, id: entity.id }, { page: alone ? "replace" : "beside" });
         totals.capturesReassigned += result.capturesReassigned;
         totals.relationsRewritten += result.relationsRewritten;
         totals.relationsDropped += result.relationsDropped;
@@ -8878,6 +8848,7 @@ Commands:
   pnpm wm work reorder --quarter 2027-Q1|later --order kind:id,kind:id   Order inside a planned quarter (the level is kept)
   pnpm wm work create|propose --stdin --json   Create a work item, or propose it in the Inbox ({kind,label,workflow?,requester?,product?,due?,…})
   pnpm wm work migrate-priorities [--dry-run] --json   Propose every open Priorities subject as a work item in the Inbox
+  pnpm wm work conversion [--summary] --json   What each work item, pending proposal and open Priorities row becomes with one kind of work item (reads only)
   pnpm wm work attach-task --task <id> --to <kind:id> --json   Attach one of your tasks to a work item (its other links stay)
   pnpm wm work capacity [--quarter 2027-Q1 --points 10|none] --json   Your capacity per quarter in effort points (low 1, medium 2, high 3, very high 5)
   pnpm wm entity upsert <id> --kind <kind> [--label <label>] [--description <text>] [--body <Markdown> | --stdin] [--fail-if-exists | --require-existing] [--aliases a,b] [--status active|inactive|candidate|archived] [--parent <id>] [--owners a,b] [--contributors a,b] [--tags a,b]

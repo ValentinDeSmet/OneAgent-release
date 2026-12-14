@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.188
+
+- Copilot 0.6.65 and VS Code 0.1.188: **the GitHub backup works again.** It was refused as soon as the agent had read a document, or as soon as the app had saved one of its recent settings (always since 0.1.187). Check the date of your last backup in Settings, and back up once after the update.
+- **The local backup works after a type change or a merge.** The former page of the item stayed listed and blocked it.
+- **A type change or a merge keeps everything attached.** Shared sheet rows, accepted facts, pending proposals, saved views and the pages that mention the item now follow it, and a restart no longer puts the former workflow back. If something fails on the way, nothing is changed. A memory already affected is repaired once, at the first start.
+- **See what your work items would become with one kind of work item.** Ask the agent to “check the conversion of my work items”: it counts what converts with certainty and what needs a word from you, across your items, the Inbox, the Priorities rows not validated yet and the rows read from shared sheets. It reads only: nothing is converted.
+
 ## 0.1.187
 
 - Copilot 0.6.64 and VS Code 0.1.187: **My mission reads your year first.** Each objective shows its priority and progress, its key results from where they started to their target (a measure older than four weeks says so), the work items that serve it (**Link a work item** finds a problem, solution, study, commitment or dependency in Product; a dependency waiting for two weeks shows as stuck) and its achievements. The mission and an objective are edited in place and saved with **Save**; **Help me word it** proposes a clearer objective and key results.

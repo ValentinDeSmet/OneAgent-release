@@ -7,11 +7,15 @@ import {
   DEFAULT_CONTEXT_PACK_RETENTION_POLICY,
   DEFAULT_ENTITY_ID,
   DEFAULT_ENTITY_LABEL,
+  formerRefs,
   normalizeDiscoveryEntityMetadata,
   normalizePmMetadata,
   nowIso,
+  observationFingerprint,
+  referenceMover,
   resolveEntityKind,
-  resolveRelationType
+  resolveRelationType,
+  type MovedReference
 } from "../../shared/src/index.ts";
 import type {
   CaptureEntityRef,
@@ -1035,18 +1039,93 @@ export class WorkMemoryDatabase {
           aliasPool.add(trimmed);
         }
       }
+      // So do its references: an old one, in a chat or a note, still opens the item.
+      const former = new Set([...formerRefs(into.metadata), ...formerRefs(from.metadata), `${fromKind}:${fromId}`]);
+      former.delete(`${intoKind}:${intoId}`);
       this.upsertEntity({
         id: intoId,
         kind: intoKind,
         aliases: [...aliasPool],
         tags: [...new Set([...(into.tags ?? []), ...(from.tags ?? [])])],
-        description: into.description ?? from.description ?? null
+        description: into.description ?? from.description ?? null,
+        metadata: { ...(into.metadata ?? {}), formerRefs: [...former] }
       });
 
       this.db.prepare("DELETE FROM entities WHERE kind = ? AND id = ?").run(fromKind, fromId);
+      this.repointReferences([{ from: { kind: fromKind, id: fromId }, into: { kind: intoKind, id: intoId } }]);
     }, "immediate");
 
     return { capturesReassigned, relationsRewritten, relationsDropped };
+  }
+
+  /**
+   * The one place that moves what names an entity once it changed type or joined
+   * another one: sources, accepted facts, Inbox proposals, tasks, shared sheets,
+   * saved views and what other entities say. Relations, captures and task links
+   * follow in `mergeEntities`; pages are files and follow in the wiki package.
+   * History keeps its words: past context packs and the events of a fact.
+   */
+  repointReferences(moves: MovedReference[]): void {
+    const mover = referenceMover(moves);
+    this.transaction(() => {
+      for (const { from, into } of moves) {
+        this.db.prepare(`
+          INSERT OR IGNORE INTO source_entities (source_id, entity_kind, entity_id, relation_type, confidence)
+          SELECT source_id, ?, ?, relation_type, confidence FROM source_entities WHERE entity_kind = ? AND entity_id = ?
+        `).run(into.kind, into.id, from.kind, from.id);
+        this.db.prepare("DELETE FROM source_entities WHERE entity_kind = ? AND entity_id = ?").run(from.kind, from.id);
+        const facts = this.db.prepare("SELECT id, kind, body FROM observations WHERE subject_kind = ? AND subject_id = ?")
+          .all(from.kind, from.id) as unknown as Array<{ id: string; kind: string; body: string }>;
+        for (const fact of facts) {
+          this.db.prepare("UPDATE observations SET subject_kind = ?, subject_id = ?, fingerprint = ? WHERE id = ?")
+            .run(into.kind, into.id, observationFingerprint(fact.kind, fact.body, into), fact.id);
+        }
+      }
+      const json = (raw: string | null): Record<string, unknown> | undefined => {
+        if (!raw || !mover.touches(raw)) return undefined;
+        let value: Record<string, unknown>;
+        try { value = JSON.parse(raw) as Record<string, unknown>; } catch { return undefined; }
+        const next = mover.value(value);
+        return next === value ? undefined : next;
+      };
+      const columns: Array<{ table: string; key: string; column: string }> = [
+        { table: "curation_packages", key: "id", column: "wiki_target_json" },
+        { table: "observations", key: "id", column: "metadata_json" },
+        { table: "tasks", key: "id", column: "tracking_json" },
+        { table: "task_links", key: "id", column: "metadata_json" },
+        { table: "entity_relations", key: "id", column: "metadata_json" },
+        { table: "ui_state", key: "key", column: "value_json" },
+        { table: "context_views", key: "id", column: "visual_state_json" },
+        { table: "context_views", key: "id", column: "context_json" }
+      ];
+      for (const { table, key, column } of columns) {
+        const update = this.db.prepare(`UPDATE ${table} SET ${column} = ? WHERE ${key} = ?`);
+        for (const row of this.db.prepare(`SELECT ${key} AS id, ${column} AS raw FROM ${table}`).all() as unknown as Array<{ id: string; raw: string | null }>) {
+          const next = json(row.raw);
+          if (next) update.run(JSON.stringify(next), row.id);
+        }
+      }
+      for (const row of this.db.prepare("SELECT id, payload_json AS raw FROM memory_inbox").all() as unknown as Array<{ id: string; raw: string }>) {
+        const next = json(row.raw);
+        if (!next) continue;
+        this.db.prepare("UPDATE memory_inbox SET payload_json = ? WHERE id = ?").run(JSON.stringify(next), row.id);
+        this.replaceInboxContextReferences(row.id, next);
+      }
+      for (const entity of this.listEntities()) {
+        const description = entity.description ? mover.text(entity.description) : entity.description;
+        const metadata = entity.metadata ? mover.value(entity.metadata) : entity.metadata;
+        if (description !== entity.description || metadata !== entity.metadata) this.upsertEntity({ id: entity.id, kind: entity.kind, description, metadata });
+      }
+    }, "immediate");
+  }
+
+  /** The entity a reference names today: itself, or the one it became. */
+  currentEntityRef(ref: EntityRef): EntityRef {
+    if (this.getEntity(ref.kind, ref.id)) return ref;
+    const old = `${ref.kind}:${ref.id}`;
+    const candidates = this.db.prepare("SELECT * FROM entities WHERE instr(metadata_json, ?) > 0").all(JSON.stringify(old)) as unknown as EntityRow[];
+    const entity = candidates.map(rowToEntity).find((candidate) => formerRefs(candidate.metadata).includes(old));
+    return entity ? { kind: entity.kind, id: entity.id } : ref;
   }
 
   upsertEntityRelation(input: {

@@ -44,7 +44,15 @@ export interface PrivateExportManifest {
 }
 
 const quote = (value: string): string => `"${value.replaceAll('"', '""')}"`;
-const KNOWN_UI_STATE = new Set(["agentContextScope", "activeContextView", "graphViewPresets", "graphFilters", "cockpitTheme", "privateExportCoverage", PRIORITY_VIEWS_UI_KEY, "pmWorkflows"]);
+/**
+ * Everything the app stores outside its tables. A key missing here stops every
+ * GitHub backup: a test reads the code and fails when a new one is not listed.
+ */
+export const KNOWN_UI_STATE = new Set([
+  "agentContextScope", "activeContextView", "graphViewPresets", "graphFilters", "cockpitTheme", "privateExportCoverage", PRIORITY_VIEWS_UI_KEY,
+  "pmWorkflows", "pmWorkflowSettings", "studyTemplateSettings", "pmCapacity", "sharedSheets", "collections",
+  "todayLayout", "tasksBoard", "productBoard", "appVersions"
+]);
 const DERIVED = new Set(["source_chunks_fts", "entities_fts", "observations_fts", "source_chunk_embeddings"]);
 
 /** Prepare a reviewable, structured archive from the coherent local recovery snapshot. */
@@ -201,7 +209,8 @@ function classifySources(tables: Record<string, TableData>, original: PrivateExp
   const externalRevisions = new Set(tables.repository_source_provenance ? rows(tables.repository_source_provenance).filter((item) => repositoryIds.has(item.repository_id)).map((item) => item.source_id) : []);
 
   for (const source of rows(tables.sources)) {
-    const raw = typeof source.raw_path === "string" ? source.raw_path : "";
+    // A document read from a capture keeps its file as the logical key of its revisions, without a raw path.
+    const raw = [source.raw_path, source.logical_key].find((value): value is string => typeof value === "string" && path.isAbsolute(value)) ?? "";
     if (path.isAbsolute(raw) && [original.captures, original.wiki].some((root) => isPathInside(raw, root))) privateSourceIds.push(String(source.id));
     else if (path.isAbsolute(raw) && (externalRevisions.has(source.id) || repositories.some((root) => path.isAbsolute(root) && isPathInside(raw, root)))) externalSourceIds.push(String(source.id));
     else throw new Error(`Source ${source.id} has an unclassified origin. Private export requires explicit source classification; local recovery remains available.`);

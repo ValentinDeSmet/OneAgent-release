@@ -555,7 +555,7 @@ export function decideProblem(db: WorkMemoryDatabase, problemRef: string, raw: u
  */
 export function retypedPm(db: WorkMemoryDatabase, pm: Partial<PmMetadata>, kind: PmWorkItemKind): Record<string, unknown> | undefined {
   const keep: Record<string, unknown> = {};
-  for (const key of ["why", "horizon", "quarter", "level", "rank", "start", "end", "due", "value", "effort"] as const) if (pm[key] !== undefined) keep[key] = pm[key];
+  for (const key of ["why", "horizon", "quarter", "level", "rank", "start", "end", "due", "value", "effort", "source"] as const) if (pm[key] !== undefined) keep[key] = pm[key];
   if (kind === "bug" && pm.severity) keep.severity = pm.severity;
   if (kind === "feature_request") { if (pm.answer) keep.answer = pm.answer; if (pm.route) keep.route = pm.route; }
   if (pm.outcome) keep.outcome = pm.outcome;
@@ -1272,7 +1272,7 @@ function priorityCounts(db: WorkMemoryDatabase, tasks: TaskRecord[], links: Retu
   };
 }
 /** The Inbox id of the proposal that moves a Priorities row (see proposeWorkItem). */
-const priorityProposalId = (taskId: string) => `inbox_work_${normalizeEntityId(`task:${taskId}`).slice(0, 80)}`;
+export const priorityProposalId = (taskId: string) => `inbox_work_${normalizeEntityId(`task:${taskId}`).slice(0, 80)}`;
 
 /**
  * Work items moved from Priorities before they had a source field kept the

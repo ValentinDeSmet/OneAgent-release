@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { ENTITY_KINDS } from "../../shared/src/index.ts";
+import { ENTITY_KINDS, formerRefs } from "../../shared/src/index.ts";
 import type { EntityRef, WorkMemoryConfig } from "../../shared/src/index.ts";
 import type { WorkMemoryDatabase } from "../../storage/src/index.ts";
 import {
@@ -41,6 +41,8 @@ export function lintWiki(config: WorkMemoryConfig, db: WorkMemoryDatabase): Wiki
   const entities = db.listEntities();
   const entityRefs = new Set(entities.map((entity) => `${entity.kind}:${entity.id}`));
   for (const product of config.products ?? []) entityRefs.add(`product:${product.id}`);
+  // The references an item had before still open it.
+  const oldRefs = new Set(entities.flatMap((entity) => formerRefs(entity.metadata)));
 
   // Legacy directories are migration candidates. Keep the old orphan diagnostic as
   // well so deleted/merged entities are not hidden behind a layout warning.
@@ -145,7 +147,7 @@ export function lintWiki(config: WorkMemoryConfig, db: WorkMemoryDatabase): Wiki
     const seen = new Set<string>();
     for (const match of content.matchAll(ENTITY_REF_PATTERN)) {
       const ref = `${match[1]}:${match[2]}`;
-      if (seen.has(ref) || entityRefs.has(ref) || ref === "oneagent:oneagent") continue;
+      if (seen.has(ref) || entityRefs.has(ref) || oldRefs.has(ref) || ref === "oneagent:oneagent") continue;
       seen.add(ref);
       findings.push({
         rule: "broken_reference",

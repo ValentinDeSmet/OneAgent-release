@@ -77,7 +77,7 @@ export function persistEntityPage(
   const home = homeResolution.status === "resolved" && homeResolution.home ? homeResolution.home : ref;
   const initialBody = `# ${entity.label}\n\n${entity.description ?? ""}`.trimEnd() + "\n";
   const base = content === undefined ? previous ?? initialBody : content;
-  const existingRelated = previous ? parseWikiMetadata(previous)?.related ?? [] : [];
+  const existingRelated = parseWikiMetadata(base)?.related ?? (previous ? parseWikiMetadata(previous)?.related : undefined) ?? [];
   const next = withEntityPageFields(withWikiMetadata(base, { subject: ref, home, related: existingRelated }), entity);
   const normalized = next.endsWith("\n") ? next : `${next}\n`;
   const changed = normalized !== previous || previousPath !== filePath;
