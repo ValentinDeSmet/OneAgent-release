@@ -71,7 +71,7 @@ Clicking a node opens its details in the **right column**: where it is inside (w
 
 Clicking a **line** opens it in the column and keeps it **highlighted** in the graph (the other lines step back) until you close it. The column shows its two ends, one chip per type of link (click one to keep only those links), then each link as a card: who carries it, its type (editable), the other end, and where folded entities live.
 
-**Filters** lists the types by level, from the coarsest to the most detailed: 1 · Organization, 2 · Products, 3 · Features, 4 · Work items, 5 · Discovery & evidence, then Goals & steering and Follow-up; **all · none** turns a whole level on or off. A level is not a container: a request can sit in a feature or directly in its product, and when Features is off it moves up to its product.
+**Filters** lists the types by level, from the coarsest to the most detailed: 1 · Organization, 2 · Products, 3 · Work items, 4 · Discovery & evidence, then Goals & steering and Follow-up; **all · none** turns a whole level on or off. A sub-item sits inside its work item, and a work item inside its product.
 
 In **Filters**, below the types, the **Containment** section has three switches: fold entities inside what holds them (off shows everything at the same level, as before), bring shared entities out, and group lines. A hidden type is **see-through**: what it holds moves up, so **Products only** shows the products straight at the top level. A saved view keeps the level it was saved at, the switches and the filters; going inside or up does not mark it as edited.
 

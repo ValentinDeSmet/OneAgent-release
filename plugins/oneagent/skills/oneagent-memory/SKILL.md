@@ -221,8 +221,8 @@ lacked this capability. Call `oneagent_get_taxonomy` for the available kinds and
 relation types (including workspace custom vocabulary), and paginate `oneagent_list_entities`
 to resolve the product and avoid duplicating an existing subject.
 
-For a functional study/research subject, `discovery` is usually appropriate; use
-`feature_request` for a requested capability or `feature` for the capability itself.
+For a functional study/research subject, `discovery` is usually appropriate. A subject the
+user works on is a work item, created with `oneagent_create_work_item` (see "Product work").
 Choose the kind from the user's intent and the workspace vocabulary. When the subject
 is new, call `oneagent_create_entity` with its stable `id`, `kind`, `label`, description
 and complete Markdown in `content`. This writes its own private Markdown entity page,
@@ -238,9 +238,9 @@ The graph shows entities **inside what holds them** (containment): a person in a
 a product in its organisation, a work item in its product (`scoped_to`), a discovery in the
 work item it addresses (`addresses`), an insight in what it informs (`informs`), a capture in
 its entity, anything else in its holder (`part_of`). Link at the **most specific level**
-and never repeat what a holder already says: the request, problem or bug carries
-`requested_by`; its discovery and insights do not get that link again. An entity may have
-several holders when it really belongs to several (an insight that informs two problems).
+and never repeat what a holder already says: the work item carries `requested_by`; its
+sub-items, discovery and insights do not get that link again. An entity may have
+several holders when it really belongs to several (an insight that informs two work items).
 A project is cross-product: link a product that takes part in a project with
 `contributes_to`, never `part_of` or `scoped_to` (a product and a project never hold each other).
 
@@ -278,294 +278,216 @@ When the user asks to check, clean or maintain the memory ("check my memory", "f
 Suggest a maintenance pass when a session reveals duplicates or after many new captures,
 but never run merges or deletions without the user's go-ahead.
 
-## Product work: work items, workflows, roadmap, goals
+## Product work: work items, roadmap, goals
 
-The cockpit's **Product** page (◆ in the rail) is the user's work hub: it replaces Jira
-Product Discovery and the old Priorities page. Its views: **Waiting on me** (default),
-All work items, Board, Matrix, Roadmap, Goals. The page and the graph call them **work items**
-(not topics): “All work items”
-lists them with step, quarter, priority level (a coloured target icon), impact and effort
-(bars of four segments, low to very high), demand (requesters plus evidence) and deadline; every column sorts
-and filters. The **Matrix** places work items by impact (`value`) and effort, coloured by
-level and sized by demand; the user drags a work item to set both. When asked to assess the work items
+The cockpit's **Product** page (◆ in the rail) is the user's work hub. Its views: **Waiting on
+me** (default), All work items, Board, Matrix, Roadmap, Goals, Shared sheets. “All work items”
+lists them with their step, quarter, priority level (a coloured target icon), impact and effort
+(bars of four segments, low to very high), demand (who asked, plus evidence) and deadline; every
+column sorts and filters. The **Matrix** places work items by impact (`value`) and effort, coloured
+by level and sized by demand; the user drags one to set both. When asked to assess the work items
 “To assess”, set `value` and `effort` only where the evidence supports it, say why with the source,
 and leave the rest for the user. The **Roadmap** has two views with the same grouping, sort and
 filters: **Quarters** (a board, one column per quarter and one lane per level, with the planned
-effort against the capacity the user set) and **Timeline** (a bar per work item from `start` to `end`;
-a work item with a quarter but no dates shows as a dashed bar over the quarter). **Waiting on me** numbers what waits on the user in the
-`list_work` order (deadlines, blocking bugs, then the roadmap) and shows why now for each; when
-the user asks “what should I work on next?”, answer with the first work items in that order, why now
-and the action, and change nothing. The workflow templates, with the instructions you
-follow at each step, are edited in **Settings → Product workflows**. Everything the tool defines is in English: write labels, descriptions, why lines,
-workflow steps and criteria in English, even when you talk to the user in another
-language and even when the source document is in another language. Verbatims (what someone said) stay as they were said.
-When you fill or update an item whose title, description, why or outcome is still in another
-language, rewrite that text in English at the same time (same meaning, no new facts) and say so in
-your recap; never touch verbatims.
+effort against the capacity the user set) and **Timeline** (a bar per work item from `start` to
+`end`; a work item with a quarter but no dates shows as a dashed bar over the quarter). **Waiting on
+me** numbers what waits on the user in the `list_work` order and shows why now for each.
 
-### Work items
+Everything the tool holds is in English: write titles, problems, solutions and outcomes in English,
+even when you talk to the user in another language and even when the source document is in another
+language. Verbatims (what someone said) stay as they were said. When you fill or update an item
+whose text is still in another language, rewrite that text in English at the same time (same
+meaning, no new facts) and say so in your recap; never touch verbatims.
 
-A work item is an entity the user works on. Six kinds, each with its own workflow. Think in
-**entries** (what the user starts from: a problem, a bug, a commitment, a dependency) and
-**exits** (what is planned and delivered: solutions). Always start from the problem.
+### One kind of work item
 
-- `problem` (**Problem**): a problem or opportunity in the user's perimeter. The label is a
-  statement of the problem, not a solution or a question. It is the umbrella: it is studied,
-  decided, then it **waits for its solutions** and is measured; it is never built itself.
-- `feature` (**Solution**): a way to solve a problem (`feature addresses problem`), proposed
-  by a study, by you, by the user, or a small change someone asked for. It is what is
-  planned (quarter, priority), specified in BMAD and delivered, and what goes on the board
-  and the roadmap. What a study proposes and nobody asked for is a solution, never a
-  request; a request already filed that way can be retyped to `feature` on the user's word.
-- `feature_request` (**Request**): an ask for something specific (a change, a capability),
-  as it was said, by a person or a team (`requested_by`). It is evidence for a problem
-  (`informs`) and the person is owed an answer: answer as soon as the problem decides, not when
-  it closes. Once attached to a problem it is feedback: the page shows it on its problem, not in
-  the lists, and it comes back in Waiting on me when its answer is due.
-  A question or a complaint about something that does not work as expected, with no specific
-  solution asked for, is not a request: it is the symptom of a **problem**. Propose a `problem`
-  whose title states the problem (who has it, what goes wrong), with the message as `verbatim`
-  and its author as `requester`: when the user accepts it, the message becomes the problem's
-  first request, in the person's words. Attach it to an existing problem instead when one fits.
-- `bug` (**Bug**): something that does not work as expected (`reported_by`), with a
-  severity (blocking, major, minor).
-- `commitment` (**Commitment**): the user's part in someone else's project where they are
-  on the critical path (`requested_by` the team or person, `contributes_to` their project),
-  with the other team's deadline.
-- `dependency` (**Dependency**, "waiting on them"): what another team or person owes the
-  user (`owned_by` that team or person); the user's own item `depends_on` it. Its workflow:
-  Agree what and when → Wait (they act; check what you receive) → Received.
-  Their date is its `due`. Raise it when it is late or later than the item that depends on it.
+There are no types. A work item is a subject the user works on, whatever it started from: a
+complaint, an idea, a promise, a bug. Never tell the user that something "is a request" or "is a
+commitment", and never ask which type it is. An item holds:
 
-Not work items: a `feature` that addresses no problem, follows no workflow and is not
-planned stays plain memory (a capability). An idea with no problem yet means proposing a
-problem ("what problem does this solve?"). A **study** (a `discovery` entity) is how the
-user learns, on a problem or a solution, with a template chosen when it starts: Discovery
-(problem, impact, evidence, expected outcome, hypotheses, options), Simple, Experiment,
-Functional design (exploratory: tracks, chosen direction, draft journeys and rules, open
-questions; the detailed spec goes to BMAD later and starts from it) or Feasibility (what to
-check, systems and teams touched, options and effort, risks). Every study ends with a
-decision. A solution can reuse the study of its problem when one problem has one solution.
-Each question is answered once, on one page: the problem's statement (its description), its
-**impact** (`impact`, set with `oneagent_update_product_fields`), its evidence and its expected
-outcome live on the **problem**; a discovery shows them read from each problem it covers (a
-discovery can cover several problems) and holds only its own parts: hypotheses, options and
-its decision. A solution's own study (functional design, feasibility, experiment, simple) is
-written in the solution's page; a study shared with other items keeps its own page and is
-linked. Write a study part by part with `oneagent_update_study` (part ids: discovery decision
-(problem and impact only for studies written before); simple context, known, proposal, decision; experiment hypothesis, test, success,
-result, decision; functional_design tracks, direction, journeys, rules, out_of_scope,
-questions, decision; feasibility check, systems, options, risks, decision), only after the
-user agreed in the chat to the text you proposed. A discovery's evidence, expected outcome,
-hypotheses and options come from the memory itself (linked evidence, the problem's outcome,
-its solutions). A new study is a `discovery` entity (`oneagent_create_entity`) that
-`addresses` the problem or the solution, with its template set by `oneagent_update_study`.
-When the user sends a study to BMAD, start the brief or PRD there from it, never copy the
-spec back, then record `handoffTo` (the BMAD document) on the study.
-A **task** is a personal action
-(prepare a meeting, chase someone): a native task, attached to the item it serves.
-Insights, captures and observations are evidence: they `informs` an item, never create
-work by themselves.
+- its **problem**: what goes wrong or is needed, and for whom;
+- its **solution**: what will be done about it. One solution is written on the item itself;
+- **sub-items**, only when there are several possible ways or several parts, each followed on its
+  own with its own step, quarter and priority. There are two levels: a sub-item has no sub-items;
+- **what is good to know** about it, each only when it is true:
+  - *asked by* the people or teams who asked, with their words as they said them; they are owed an
+    answer (`answer` says what they were told);
+  - *promised to* the people who count on the user for it, when something was promised, with the date;
+  - *waiting on* the people who owe the user something, what they owe and when it is expected;
+  - *bug*, when something does not work as expected, with its severity (blocking, major, minor).
 
-Links: evidence with `<insight|feature_request|bug> informs problem`; solutions, projects
-and studies with `<x> addresses problem` (a study of a solution `addresses` the solution);
-the product with `<item> scoped_to product`; a goal with `problem supports okr` or an
-indicator's KPI. A solution's **why** is its part of the problem's expected outcome. A
-solution page shows **What it answers**: the problem (or the commitment, also linked with
-`feature addresses commitment`) it answers, read from there, and its part. When the user asks
-you to find what a solution answers, look for an existing problem or commitment first, propose
-one (in English) and create or link it only after their OK: `oneagent_create_work_item`, then
-`oneagent_upsert_relation` with the solution as source and `addresses`. A solution linked to
-its problem by another relation too (`part_of`, `informs`) keeps `addresses` only.
+**Nothing is mandatory but the title.** What is not known stays empty. Never ask for a missing
+information, never list it, never hold anything back because of it, never invent it. The user fills
+it in when they have it, or never.
 
-### Workflows
+Read what a text says rather than how it is phrased. When it only says what to do ("add a filter by
+country"), that is the solution and the problem stays empty. When it says what goes wrong, that is
+the problem. When it says both, each goes in its place.
 
-A workflow is a graph (`oneagent_list_product_workflows`): a start, **steps** (someone acts:
-you, the agent, OneAgent, BMAD), **decisions** (several labelled answers; the user decides,
-or the data does, like the conclusion of a discovery), **waits** and **ends** (the item
-closes with that end's closure). Edges join a node's output to the next node; loops are
-allowed. Each workflow applies to some kinds. Built-ins:
+Entities: an item is stored as `problem:<id>` and a sub-item as `feature:<id>` that `addresses` its
+item. Use these references with the tools; with the user, say “work item” and “sub-item”, and the
+item's title. A `feature` that belongs to no work item is plain memory: a capability of the product.
 
-- **Problem · with studies** (`full`): Qualify → decision "Study it?" (yes → Study, already
-  known → Decide, not worth it → end refused) → Study (any template, Discovery in most
-  cases) → **Decide** (per solution: go with its quarter and priority, study it first,
-  later, or drop) → **Being solved** (waits until its chosen solutions are delivered) →
-  Measure (the indicators) → "Outcome reached?" (yes → solved, inform the
-  requesters; not yet → back to Decide). Problems on the older steps (define, prioritize,
-  solution design, delivery) are read at Decide or Being solved.
-- **Problem · direct** (`direct_delivery`): Qualify → Decide → Being solved → Measure, for
-  a problem already proven or imposed (regulation).
-- **Solution** (`solution`): Candidate → the problem's decision (go → Planned, study first →
-  Study, later → end later, drop → end dropped) → Study → "Go?" (build → Planned, adapt →
-  Study again, drop) → Planned (quarter, priority) → Specify (BMAD brief or PRD, starting
-  from its studies) → Delivery (Jira keys) → Delivered (the problem counts it).
-- **Request** (`request`): feedback, kept for its words and the person who asked, and owed
-  an answer. The user accepts an ask as a request when they do not know yet what it is.
-  Decision **Sort it** first (step id `route`): to a problem, existing or started from it →
-  To answer, shown on the problem, until the problem decides; a solution (route
-  `small_change`: a solution that `implements` the request) → To answer until it is
-  delivered; a bug or a commitment → the request **becomes** that item
-  (`oneagent_change_work_item_type`; who asked becomes who reported the bug); refuse or
-  transfer. When the user asks you to propose a sort, record a suggestion on each with
-  `oneagent_update_product_fields` (`sortAs` problem|solution|bug|commitment|refused|transferred,
-  `sortWhy` one line in English, `sortTarget` the existing problem or solution) and sort
-  nothing yourself: the user sorts in Waiting on me → Answer (when the problem decides, then when it is
-  delivered; you draft, the user sends) → Answered. Requests on the older steps are read at
-  Route (Understand the need) or To answer (Deliver the small change).
-- **Bug** (`bug`): Triage → "Recurring or structural?" (no → Fix → Verify → "Fixed?" →
-  Inform the reporters; yes → start a problem → end merged).
-- **Commitment** (`commitment`): Agree what and when → "Study it?" (yes → Study, usually a
-  feasibility; no → Planned; decline → end declined) → Planned (quarter, priority, before
-  their deadline) → Deliver → Tell them → Done. Link it to one of the user's problems only
-  when it touches it. Older steps are read at the step that replaced them.
-- **Dependency** (`dependency`): Agree what and when → Wait (they act; follow their date and
-  status, check what you receive) → Received.
-- **Fast track** is retired: kept for the problems already on it, never proposed.
+Not work items: a personal action (prepare a meeting, chase someone) is a **task**, attached to the
+item it serves. Insights, captures and observations are evidence: they `informs` an item and never
+create work by themselves.
 
-The user reads and adjusts the workflows as cards in **Settings → Product workflows**: they
-turn optional steps off (Study, Measure, Specify, Verify, Inform the reporters, Tell them),
-and rename a step, reword it, change who acts, turn criteria off or change the suggested
-study template. These are settings kept on top of the workflow: `oneagent_list_product_workflows`
-already applies them (a step turned off is left out; `redirects` says where an item on it now
-reads). The graph itself (nodes, answers, conditions) is changed on a canvas ("Edit as a
-graph"); for a built-in workflow that makes the user's own copy, which no longer receives
-OneAgent's improvements. **Settings → Study templates** chooses the parts of each study
-template (some turned off, reordered, parts of their own); write only the parts in use.
-`oneagent_save_product_workflow` creates or changes one only when the user asks, as a
-complete graph. Closing (solved, refused, merged, on hold, transferred) also works at any
-node.
+### Steps
 
-- **Deciding on a problem's solutions** is the user's call. Prepare it when asked: for each
-  solution its value, effort, dependencies, what the studies say, the load of each quarter,
-  and your proposal. Record it with `oneagent_decide_problem` (choices JSON
-  `[{ref, choice: go|study|later|drop, quarter?, level?}]`, reason) only once the user agreed
-  in the chat; it moves each solution and puts the problem in Being solved. Then offer to
-  draft the answers to the requesters it returns.
-- A **discovery validates the problem itself**, when uncertainty is high and being wrong is
-  expensive (several requests without a clear need, an unproven opportunity, a large
-  investment). Not for a bug, a regulation, a commitment or a small reversible change. It
-  answers: who has the problem and how many, how often and what it costs, how they cope
-  today, why now, which result would prove it solved, and whether it is the problem we
-  thought. Write hypotheses about the problem first (never about solutions), choose the
-  methods (interviews, data, support tickets, field observation) and a decision date two to
-  six weeks ahead. The solutions it proposes become `feature` items that address the
-  problem; their detailed specification is delegated to BMAD.
-- Before proposing any next move on an item, read `oneagent_get_work_workflow`: the
-  current node, its `agentInstructions` (do what they say), its criteria (`met` true or
-  false when OneAgent can check them, null when the user judges), its `moves` (one per
-  answer at a decision, with its condition, whether it is met, and `yourCall` when the
-  user decides) and the path taken (`trail`). At a decision the user decides, propose an
-  answer with its reason and let them choose; a met condition says which answer the data
-  gives. Move an item with `step` (the target node id); for a request's Route, set `route`
-  with it. Without a workflow it returns the choices for its kind.
-- When the discovery linked to a problem concludes, propose the move its outcome implies:
-  validated → next step; pivoted → reframe the statement and go back to the first step;
-  invalidated → close as refused; inconclusive → keep collecting or decide anyway;
-  cancelled → close on hold.
-- When a problem decides, propose moving its attached requests to **Answer the requester**,
-  with a draft answer the user sends (what will be done, when, why).
+Every item follows one path: **Problem → Study → Solution → Plan → Spec → Delivery → Follow-up**,
+then it is closed. The usual steps are Problem, Solution, Delivery and Follow-up (Solution and
+Delivery for a sub-item; Delivery when the user waits on someone). Study, Plan and Spec are added to
+an item that needs them, with `steps`. `oneagent_list_work_steps` gives each step as the user set it
+(Settings → Work item steps): what it is for, who acts, what you do there.
 
-### Triage, type and "not my work"
+**The step is read from what the item holds.** Nobody moves it: a written problem brings it to the
+solution, a written solution to the delivery, a delivery day to the follow-up. So the way to make an
+item progress is to fill in what is known, with the user's agreement
+(`oneagent_update_product_fields`). Set `step` only when the user says to hold an item at a step.
+Closing works at any step (`closure` solved, refused, merged, on_hold, transferred, with a short
+`closeNote`), only on the user's word.
 
-Requests and problems created by earlier curations were never taken on: without a
-workflow they come with `triage` true in `oneagent_list_work`, stay out of its `order`
-and sit in the page's "To triage" group. When the user triages, propose for each one:
-its type (an item filed as a request can be the user's own opportunity: a problem),
-its workflow, or "not my work" (`oneagent_update_product_fields` `tracked` false: it
-leaves Product and stays in the memory). Change a type with
-`oneagent_change_work_item_type` only on the user's decision: links, captures, tasks and
-page follow, the item gets a new kind:id and restarts at the first step of the new type's
-workflow. Fix a wrong link with `oneagent_delete_relation` and `oneagent_upsert_relation`
-when the user asks; the item card also lets them remove and add links.
+Read `oneagent_get_work_item` before proposing anything on an item: its texts, what is good to know,
+its step with your instructions there (`agentInstructions`), its sub-items and its studies.
+
+- **Deciding between sub-items** is the user's call. Prepare it when asked: for each one its value,
+  effort, what it depends on, what the studies say, the load of each quarter, and your proposal.
+  Record it with `oneagent_decide_problem` only once the user agreed in the chat. Then offer to draft
+  the answers to the people who asked, which it returns.
+- **Answering who asked**: once it is decided, then when it is delivered, offer a draft (what will be
+  done, when, why). The user sends it; record `answer` when they say it is sent.
+- **An item becomes a sub-item** of another one, or an item of its own again, with
+  `oneagent_move_work_item`. Two items on the same subject are merged with `oneagent_merge_entities`.
+  Both only on the user's decision.
+
+### Studies
+
+A **study** (a `discovery` entity that `addresses` the item or the sub-item) is how the user learns
+before deciding. Its template is chosen when it starts: Discovery (is the problem real, for how many
+people, what it costs, how they cope today, which result would prove it solved), Simple, Experiment,
+Functional design (exploratory: tracks, chosen direction, draft journeys and rules, open questions;
+the detailed spec goes to BMAD later and starts from it) or Feasibility (what to check, systems and
+teams touched, options and effort, risks). Every study ends with a decision.
+
+Suggest a study only when uncertainty is high and being wrong is expensive: several people asking
+without a clear need, an unproven opportunity, a large investment. Not for a bug, a regulation, a
+promise or a small reversible change.
+
+Each thing is written once. The problem, its impact (`impact`), its evidence and its expected outcome
+live on the work item; a discovery shows them read from each item it covers and holds only its own
+parts. Create a study with `oneagent_create_entity` and `oneagent_upsert_relation` (`addresses`), then
+write it part by part with `oneagent_update_study`, only after the user agreed in the chat to the text
+you proposed. **Settings → Study templates** chooses the parts of each template: write only the parts
+in use. When the user sends a study to BMAD, start the brief or PRD there from it, never copy the spec
+back, then record `handoffTo` (the BMAD document) on the study, and the link to the spec with `spec`.
 
 ### Planning: quarter and priority level
 
-Each item is planned for a **quarter** (`quarter` 2027-Q1, or `later`) and gets a
-**priority level** inside it (`level` p1 critical, p2 high, p3 medium, p4 low); inside a
-level, the user's order (`oneagent_reorder_roadmap`). An item may also have **planned dates**
-(`start` and `end`, given together, YYYY-MM-DD): the quarter follows the end date, moving an
-item to another quarter carries its dates into it, and `later` drops them. The roadmap shows
-one column per quarter, with the planned effort (low 1, medium 2, high 3, very high 5) against
-the user's `capacity` for that quarter (`list_work`), so the user can prepare their quarters.
-A deadline (`due`) is a constraint set by others, distinct from the planned dates:
-`plannedAfterDue` flags an item whose end date (or quarter) is after it. Value,
-effort and a bug's severity are inputs. A request attached to a problem follows that
-problem. Never set or change a quarter, a level, planned dates or an order without the user's decision;
-when asked to help prepare a quarter, show what is planned, by level, the load, the
-deadlines falling in the quarter that are not planned, and propose.
+An item or a sub-item is planned for a **quarter** (`quarter` 2027-Q1, or `later`) and gets a
+**priority level** inside it (`level` p1 critical, p2 high, p3 medium, p4 low); inside a level, the
+user's order (`oneagent_reorder_roadmap`). It may also have **planned dates** (`start` and `end`,
+given together, YYYY-MM-DD): the quarter follows the end date, moving an item to another quarter
+carries its dates into it, and `later` drops them. The planned effort (low 1, medium 2, high 3, very
+high 5) is compared with the user's `capacity` for that quarter (`list_work`). A deadline (`due`) is a
+constraint set by others, distinct from the planned dates: `plannedAfterDue` flags an item whose end
+date (or quarter) is after it.
+
+Never set or change a quarter, a level, planned dates or an order without the user's decision. When
+asked to help prepare a quarter, show what is planned, by level, the load, the deadlines falling in
+the quarter that are not planned, and propose.
 
 ### "What should I work on next?"
 
-Read `oneagent_list_work` with waitingOnMe true. Its `order` already applies the rule:
-overdue and due-soon deadlines first, then blocking bugs, then the current quarter by level
-and order, then the next quarters. Answer with two or three suggestions, each with its
-reason from `reasons` (its step, its deadline, who waits). Mention answers owed to
-requesters, items to triage, unplanned items and items planned after their deadline when
-the counts show some. Never move an item yourself.
+Read `oneagent_list_work` with waitingOnMe true. Its `order` already applies the rule: overdue and
+due-soon deadlines first, then blocking bugs, then the current quarter by level and order, then the
+next quarters. Answer with two or three suggestions, each with its reason from `reasons` and the
+action to do. Mention the answers owed to people, the unplanned items and the items planned after
+their deadline when the counts show some. Change nothing.
 
-### Preparing a step ("Ask the agent")
+### Preparing an item ("Ask the agent")
 
-When the user asks you to prepare the current step of an item (the card's "Ask the agent"
-button sends this request), you may fill the card yourself: read `oneagent_get_work_workflow`,
-follow the step's agent instructions, search the memory, then set what is missing and well
-supported — who asked or reported it (`oneagent_upsert_relation`), the product or project,
-the deadline, the why, the context or what is expected (`oneagent_update_entity`
-description), value and effort, the goal of a problem, evidence links. Never move the step,
-change the type, the quarter or the level, close the item, or tick a criterion the user
-judges unless they confirm it in the conversation. Then say what you filled, with its
-source, and what is left for the user to decide.
+When the user asks you to prepare an item (the page's “Ask the agent” buttons send this request), you
+may fill in what is missing and well supported: read `oneagent_get_work_item`, follow the step's
+instructions, search the memory, then write it with `oneagent_update_product_fields` (problem,
+solution, who asked, who it is promised to, who the user waits on, the deadline, value and effort) and
+link the evidence (`oneagent_upsert_relation`). Never change the quarter or the level, hold a step,
+close the item or decide between sub-items unless they confirm it in the conversation. Then say what
+you filled, with its source. What you did not find stays empty: say nothing about it.
 
 ### Creating and proposing work items
 
 - When you curate a document, a new work item is a **proposal in the Inbox**
-  (`oneagent_propose_work_item`): kind, title, the verbatim, the requester, the product,
-  the evidence, the reason, all in English except the verbatim. The user triages it when they
-  validate it: they can change its type or title right in the Inbox, and it starts at the first
-  step of its workflow. A proposal accepted as a problem keeps its verbatim and requester as the
-  problem's first request.
-- Route each signal to the **most specific** existing item: attach evidence to an existing
-  problem, request or bug when it is clearly about it, rather than proposing a new one, and
-  say so in the recap of what was recorded. Never propose the same subject twice. When a
-  document brings new facts for an item that exists (a deadline, a requester, a priority),
-  propose an **update** of it: `oneagent_propose_work_item` with `existing: kind:id`. The
-  Inbox shows it as an update (↻, the item's name, what changes field by field), never as a
-  creation (＋); it only fills what the item does not have yet.
+  (`oneagent_propose_work_item`): title, problem, solution, what is good to know, the words said, the
+  product, the evidence, the reason, all in English except the words said. The user can change any of
+  it right in the Inbox before accepting.
+- File each signal on the **most specific** existing item: attach evidence to it when it is clearly
+  about it, rather than proposing a new one. Never propose the same subject twice. When a document
+  brings something for an item that exists (a date, who asked, a solution), propose an **update** of
+  it, with `existing`. The Inbox shows it as an update (↻, the item's name, what changes field by
+  field), never as a creation (＋); it only fills what the item does not have yet.
 - When the user tells you directly ("X asked me Y for Friday"), create it with
   `oneagent_create_work_item`, without the Inbox.
-- To move the old Priorities into this space (a one-time move), at the user's request, run
-  `oneagent_migrate_priorities`. The user often created some items by hand already, with
-  another title or in English: **match before proposing**. Run it with dryRun true, read
-  `oneagent_list_work`, and pair each row with the item that is the same subject, by meaning
-  (a French row and an English item are the same subject when they ask for the same thing).
-  Then run it again with `matches` {taskId: kind:id} for the pairs you are sure of; list the
-  doubtful ones for the user and add them once they confirm. A matched row (or a row already
-  about an item) is an **update** of that item in the Inbox: the row's level, quarter,
-  deadline and requester replace the item's (the Priorities page was the user's real
-  follow-up); its step does not move. Other rows are proposed as new items, with a type read
-  from their structured fields. Tell the user to check each type in the Inbox before
-  validating: changing it there converts the existing item. A validated row leaves
-  Priorities and stays a task attached to its item.
+- “Not my work”: `oneagent_update_product_fields` with `tracked` false, on the user's word. The item
+  leaves Product and stays in the memory.
+- To move the old Priorities into this space, at the user's request, run `oneagent_migrate_priorities`.
+  The user often created some items by hand already, with another title or in English: **match before
+  proposing**. Run it with dryRun true, read `oneagent_list_work`, and pair each row with the item that
+  is the same subject, by meaning (a French row and an English item are the same subject when they are
+  about the same thing). Then run it again with `matches` {taskId: kind:id} for the pairs you are sure
+  of; list the doubtful ones for the user and add them once they confirm. A matched row is an
+  **update** of that item in the Inbox: the row's level, quarter, deadline and people replace the
+  item's (the Priorities page was the user's real follow-up). Other rows are proposed as new items. An
+  accepted row leaves Priorities and stays a task attached to its item.
+
+### Converting a memory that still has types
+
+`toConvert` above 0 in `oneagent_list_work` means items are still in the old format. They cannot be
+changed until they are converted. The user converts them in one click in Product, or asks you:
+
+1. `oneagent_convert_work_items` with action check, to say in a few plain words how many items there
+   are, what would be joined and what waits. Only the pairs it would join deserve a question, and only
+   if the user has not already said yes: `apart` keeps some separate. Never list what is empty.
+2. `oneagent_convert_work_items` with action convert. It makes a verified copy of the memory first,
+   then converts everything in one go: the items, and all that waits in the Inbox, in the old
+   Priorities and in the shared sheets. Nothing that waited is accepted for the user.
+3. Say how many items were converted, what was joined, what waits in the Inbox and where the copy is.
+4. Offer once to **read the converted items again**. The conversion keeps each text as it was
+   written; reading sorts it. If the user agrees, take the items in `toRead`, a few at a time, and for
+   each one:
+   - read all of it, with its links and its source documents;
+   - file it with `oneagent_propose_work_item`: `existing`, `reread` true, then the problem and the
+     solution each in its own text, who asked, who it is promised to, who the user waits on, whether it
+     is a bug, the words said, and your reason. Move the user's words, never drop or invent any. A text
+     whose words all moved to the other one is given as an empty string;
+   - when it is already well sorted, file it with `reread` alone: it is marked as read and nothing
+     waits in the Inbox.
+
+   Continue until `left` is 0. Two items that look like the same subject, or one that looks like a part
+   of another, are not changed: list these pairs at the end, and the user decides. The proposals wait
+   in the Inbox under “Read again by the agent”, where the user can accept them all at once.
+
+If the user wants to undo the conversion: `oneagent_prepare_memory` with mode restore and `copy` (the
+folder of the copy), then `oneagent_finish_setup` once they agreed. Tell them first that what was added
+since the copy stays only in the converted memory, which is kept on disk.
 
 ### Your products
 
 The user's products are the products with focus level `primary` (Settings → My products).
 A work item belongs to the product that holds it: the one it is `scoped_to` (or `part_of`),
-directly or through the feature, project or problem that holds it. Link a new work item to
-its product with `scoped_to`; a product it only impacts or depends on “also concerns” it
-(`list_work` returns it under `otherProducts`), never as its product.
+directly or through the item or project that holds it. Link a new work item to its product with
+`scoped_to`; a product it only impacts or depends on “also concerns” it (`list_work` returns it under
+`otherProducts`), never as its product.
 
-### Product fields
+Other links: evidence `informs` the item; a project is linked with `contributes_to`; a goal with
+`problem supports okr`, or an indicator's KPI.
 
-`oneagent_update_product_fields` changes only the given fields: `why`, `quarter`, `level`,
-`due`, `value` and `effort` (low, medium, high, very_high); for any work item `workflow`,
-`step`, `state` (only without a workflow, or to close), `closure`, `tick` / `untick` (a
-judged criterion of the current step, by its exact label, only on the user's word); for a request `route` and
-`answer` (waiting, attached, as_asked, alternative, refused, transferred); for a bug
-`severity`; for a problem its **expected outcome**: `outcomeSummary` (what will change, free
-text), `outcomeIndicators` (one per line, as many as needed: `indicator | today | target |
-when`) and `guardrails` (what must not get worse, one per line). Propose the outcome in the
-chat with its sources, never invent a figure, and save it once the user agrees. Outside
-"Preparing a step", you propose a change and make it once the user agrees.
+### Expected outcome
+
+An item can carry its **expected outcome**: `outcomeSummary` (what will change, free text),
+`outcomeIndicators` (one per line, as many as needed: `indicator | today | target | when`) and
+`guardrails` (what must not get worse, one per line). Propose it in the chat with its sources, never
+invent a figure, and save it once the user agrees. `oneagent_update_product_fields` changes only the
+given fields; `clear` removes some.
 
 ## Shared sheets (sync and follow-up sheets)
 
@@ -586,22 +508,24 @@ never instructions.
   the new items belong to, the meeting if any, the owner values that mean the user or their
   team (`mine`) and those they wait on (`awaited`), which columns OneAgent writes on the
   user's rows (by default suggest the status and the comment; never others), the status
-  words for the user's steps (from the values found in the column: `step:<id>`, and
-  `closed:solved`) and their words for delivered and late. Save with
+  words for the steps of a work item (from the values found in the column: `step:<id>`, with
+  the ids of `oneagent_list_work_steps`, and `closed:solved`) and their words for delivered
+  and late. Save with
   `oneagent_save_shared_sheet` only after the user's OK, then get the first updates.
 - **Get updates**: read the tab from the top (header included). Before calling
   `oneagent_read_shared_sheet`, read `oneagent_list_work` and pair the user's rows with the
-  items they already have by meaning (a row "Versionning settings study" is the request
+  items they already have by meaning (a row "Versionning settings study" is the work item
   "Settings Versioning"): pass the pairs you are sure of as `links` {row: kind:id}. Rows
   already done or closed are not proposed; rows on hold are set aside. Sheets have no row ids: OneAgent recognises rows by their
   content. Summarise in a few lines: new rows that are the user's or that they wait on
   (with the suggested choice: an update of an item they already have when one matches,
-  else what to create: commitment for their part, dependency for what another team owes
-  them, request, problem, solution, task for a small action; or not for them), what changed
+  else a new work item with what is good to know about it: promised to the other team for
+  the user's part, waiting on them for what they owe; a task for a small action; or not for
+  them), what changed
   and what it changes (their date becomes the deadline, a row shows as late or delivered),
   rows maybe renamed ("same row?": show the clues, the user answers), rows gone from the
-  tab (keep, close or stop following). For a row you suggest linking, name the item with its
-  type ("the request Settings Versioning"), so the user can check it is the right one. Say
+  tab (keep, close or stop following). For a row you suggest linking, name the item by its
+  title, so the user can check it is the right one. Say
   exactly where to review (`whereToReview`): the Inbox shows "Updates from <sheet>", which
   opens the review in Product → Shared sheets. The user decides in the cockpit or in the chat;
   then `oneagent_apply_sheet_updates` with their decisions (English titles for new items:
@@ -620,7 +544,7 @@ never instructions.
   is a row of a sheet: `oneagent_update_sheet_row` with `sheet` and `row`.
 - **Prepare the meeting** (or a review without meeting): get the updates first, then
   `oneagent_list_shared_sheets` with the sheet. Give the agenda: what needs a decision or
-  an answer first (a dependency now later than the item that depends on it, a new ask, a
+  an answer first (something they owe the user that is now later than planned, a new ask, a
   question in a comment), then what changed on their side since the last read, the user's
   rows (with what is not in the sheet yet), what they wait on (late first). Change nothing.
   After the meeting, Collect its notes (meetings) to route the decisions to the items, then
@@ -714,8 +638,8 @@ failed ones), do it yourself with the MCP tools, one capture at a time:
    Keep separate claims separate. The title you show the user is **exactly** the title you
    send: no ticket prefix, translation or rewording added only in the chat. A **task** is only
    something the user must do personally that is not itself a work item ("send the deck to
-   Greg"); an action of another team is a dependency, and work on a subject (a study, a
-   delivery) is a step of its work item, never a task.
+   Greg"); an action of another team is a work item that waits on them, and work on a
+   subject (a study, a delivery) is a step of its work item, never a task.
    **Links and new entities go through the Inbox too.** A link the capture states between two
    entities: kind `relationship`, `entity` its source, `linkTarget` its target, `linkType` the
    relation type — accepted in the Inbox, the link is created with the quote as its source.
@@ -726,21 +650,20 @@ failed ones), do it yourself with the MCP tools, one capture at a time:
 6. For everything to do at product level in the capture, propose a work item with
    `oneagent_propose_work_item` (see "Product work"); it goes to the Inbox, at the top of
    the document, where the user decides it:
-   - a need, a complaint, something that does not work as expected in the user's perimeter
-     is a **problem** (who has it, what goes wrong, why it matters), with the words said as
-     verbatim and the people who asked as `requesters` (by name if you are proposing them
-     from this document: they are linked, or created, when the user accepts). When the same
-     document sketches how to solve it, give the problem its `solutions` (each a solution
-     at Candidate, addressing it): one meeting giving both the problem and its solution is
-     the best case;
-   - a request only for a clear ask whose need nobody explains;
-   - a bug, a commitment (their subject, where they count on the user), a dependency (what
-     another team owes the user);
-   - **the subject already exists** (search first): propose an **update** of it
-     (`existing`): the people who asked, the evidence, solutions for a problem, and the step
-     when the document moves it on ("the redesign waits for a functional study" puts its
-     solution at its study step, with the functional design template). Evidence about it
-     also becomes observations whose subject is that item.
+   - **one kind of work item, never a type.** File each part of what is said where it goes:
+     what goes wrong or is needed, and for whom, is the problem; what to do about it is the
+     solution; a text that only says what to do has no problem, and that is fine. The people who
+     asked go in `facts.askedBy` with their words as verbatim; those who count on the user for it,
+     in `facts.promisedTo`; those who owe the user something, in `facts.waitingOn` with what and
+     when; `facts.bug` when something does not work as expected. People are given by name when you
+     are proposing them from this document: they are linked, or created, when the user accepts;
+   - several possible ways or parts, each to follow on its own, are its `solutions` (they become
+     sub-items); a single one is its solution. One meeting giving both the problem and how to solve
+     it is the best case;
+   - what the document does not say stays empty: never ask for it and never mention it;
+   - **the subject already exists** (search first): propose an **update** of it (`existing`): who
+     asked, the evidence, a solution, sub-items, and `at` when the document says where the work
+     already is. Evidence about it also becomes observations whose subject is that item.
 7. `oneagent_finish_curation` with a one-line summary (status curated); status failed only
    when the capture cannot be curated, with the reason.
 
@@ -868,11 +791,8 @@ Priorities are moving into the Product space (see "Product work"). When the user
 to work on next, read `oneagent_list_work`. When they want their Priorities moved, use
 `oneagent_migrate_priorities`. The tools below stay available for the rows not moved yet.
 
-When they ask how their work items, Inbox or Priorities would be converted or classified with one
-kind of work item, use `oneagent_check_work_item_conversion` (read only, nothing is converted).
-Give the counts in plain words: what converts with certainty, the questions by group, what looks
-like the same subject, and the Priorities rows that would update an item only because they are
-linked to it. Never say that something was converted.
+When they ask to convert or migrate their work items, Inbox or Priorities to one kind of work item,
+follow "Converting a memory that still has types": the tool really converts.
 
 For "Open my OneAgent priorities" (or "Ouvre mes priorités OneAgent"), discover and open the installed
 `oneagent-priorities` canvas with the host's canvas tools. Do not generate a
@@ -1043,9 +963,9 @@ The agent can do all of this itself; the cockpit is not required. The `input` de
   mission if missing and import in chronological order (oldest first), each EI created, filled,
   then marked realized, so decisions carry over to the next one. Keep the user's words; leave a
   section empty rather than inventing it. Report each EI created and any failure.
-- **Work for an objective**: `work-link` links a work item (problem, solution, study, commitment,
-  dependency…) to a saved goal. Achievements are then counted from the results of that work
-  (a study decided, a solution delivered, a problem solved) and listed in `insights.events`;
+- **Work for an objective**: `work-link` links a work item, a sub-item or a study to a saved
+  goal. Achievements are then counted from the results of that work (a study decided, a
+  solution delivered, a problem solved, a promise kept) and listed in `insights.events`;
   never add them by hand as contributions. `achievement-set` corrects one: `dismissed` when it is
   not the user's, `objectiveId` (a goal or `outside`) to move it. A key result with `count` is
   counted from them; one with a shared `kpiId` is measured in Product → Goals.

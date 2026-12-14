@@ -83,8 +83,10 @@ import { listPriorityTasks, attachPriorityTask, detachPriorityTask, savePriority
 import { listPriorityViews, savePriorityView, deletePriorityView } from "../../tasks/src/priority-views.ts";
 import { clearCollectPending, collectStatus, normalizeCollectImport, previousImports, readCollections, recordCollection, saveCollectRequest } from "./collect.ts";
 import { listStudyTemplates, savePmWorkflowSettings, saveStudyTemplateSettings } from "./pm-workflows.ts";
-import { WORK_ITEM_PROPOSAL_TYPE, retypedPm, acceptWorkItemProposal, attachTaskToWorkItem, createWorkItem, decideProblem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, proposeWorkItem, recoverWorkItemSources, removePmWorkflow, reorderRoadmap, roadmapCapacity, savePmWorkflow, setRoadmapCapacity, takeOnPreview, updateWorkItemFields } from "./pm-workflows.ts";
+import { WORK_ITEM_PROPOSAL_TYPE, acceptWorkItemProposal, attachTaskToWorkItem, createWorkItem, decideProblem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, pointWorkItemProposal, proposeReread, proposeWorkItem, recoverWorkItemSources, removePmWorkflow, reorderRoadmap, roadmapCapacity, savePmWorkflow, setRoadmapCapacity, takeOnPreview, updateWorkItemFields, withWorkItemProposal } from "./pm-workflows.ts";
 import { workConversionReport } from "./work-conversion.ts";
+import { convertWork, moveWorkItem } from "./work-convert.ts";
+import { leftToConvert, localDay, settleWorkItems } from "./work-items.ts";
 import { applySheetUpdates, deleteSharedSheet, discardSheetPlan, ensureSheetReviews, listSharedSheets, planSheetSend, readSharedSheet, recordSheetSend, saveSharedSheet, setSheetRequest, SHEET_REVIEW_TYPE, sharedSheetDetail, sheetLinksByItem, sheetReasons, updateSheetRow } from "./shared-sheets.ts";
 import type { TaskDraft, TaskReadModelItem } from "../../tasks/src/index.ts";
 import {
@@ -160,7 +162,9 @@ import {
   sanitizeRelationForResolvedContext,
   sha256,
   isPmWorkItemKind,
-  PM_WORK_ITEM_KINDS
+  PM_WORK_ITEM_KINDS,
+  FORMER_KIND_MESSAGE,
+  isFormerWorkKind
 } from "../../shared/src/index.ts";
 import type {
   AgentContextScope,
@@ -225,7 +229,8 @@ try {
 
 async function main(argv: string[]): Promise<void> {
   const command = argv[0] ?? "help";
-  const unbound = ["help", "--help", "-h", "init", "daemon", "memory"].includes(command);
+  // The conversion backs the memory up first, which needs it alone: it takes the lock itself, like the memory commands.
+  const unbound = ["help", "--help", "-h", "init", "daemon", "memory"].includes(command) || (command === "work" && argv[1] === "convert");
   if (unbound) return executeCommand(argv);
   // Cover config/file edits that happen before a runtime is opened as well.
   const rest = argv.slice(1);
@@ -1073,6 +1078,7 @@ async function importCollectedDocument(runtime: ReturnType<typeof createCliRunti
  */
 async function workCommand(argv: string[]): Promise<void> {
   const [subcommand = "list"] = positionalValues(argv);
+  if (subcommand === "convert") { workConvertCommand(argv); return; }
   const input = subcommand === "propose" || subcommand === "create" || subcommand === "decide" || (subcommand === "migrate-priorities" && hasFlag(argv, "--stdin")) ? await readJsonStdin<Record<string, unknown>>() : undefined;
   const runtime = createCliRuntime(argv);
   try {
@@ -1081,6 +1087,8 @@ async function workCommand(argv: string[]): Promise<void> {
       // Items moved from Priorities kept their origin as text: it becomes their source link, once.
       try { recoverWorkItemSources(runtime.db); } catch { /* reading still works */ }
       const day = optionValue(argv, "--today");
+      // A study started, a link added or a part delivered elsewhere moves the step it reads at.
+      try { settleWorkItems(runtime.db, day); } catch { /* reading still works */ }
       const sheets = sheetLinksByItem(runtime.db, day);
       result = listWork(runtime.db, {
         waitingOnMe: optionValue(argv, "--waiting-on") === "me" || hasFlag(argv, "--waiting-on-me"),
@@ -1089,7 +1097,7 @@ async function workCommand(argv: string[]): Promise<void> {
         today: day,
         extras: (item) => {
           const links = sheets.get(`${item.kind}:${item.id}`);
-          return links?.length ? { fields: { sheets: links }, reasons: sheetReasons(links, item.kind) } : undefined;
+          return links?.length ? { fields: { sheets: links }, reasons: sheetReasons(links) } : undefined;
         }
       });
     } else if (subcommand === "reorder") {
@@ -1097,8 +1105,13 @@ async function workCommand(argv: string[]): Promise<void> {
       const order = parseList(optionValue(argv, "--order")) ?? [];
       result = reorderRoadmap(runtime.db, quarter, order);
     } else if (subcommand === "propose") {
-      const proposed = proposeWorkItem(runtime.db, input);
-      result = { inboxId: proposed.item.id, created: proposed.created, title: proposed.item.title };
+      if (input?.reread === true) {
+        const read = proposeReread(runtime.db, input);
+        result = "unchanged" in read ? { ...read, note: "Read: nothing to sort in it, so nothing waits in the Inbox." } : { inboxId: read.item.id, created: read.created, title: read.item.title, left: read.left };
+      } else {
+        const proposed = proposeWorkItem(runtime.db, input);
+        result = { inboxId: proposed.item.id, created: proposed.created, title: proposed.item.title };
+      }
     } else if (subcommand === "create") {
       const created = createWorkItem(runtime.db, input);
       result = { item: created.item };
@@ -1115,13 +1128,23 @@ async function workCommand(argv: string[]): Promise<void> {
     } else if (subcommand === "conversion") {
       // What each item, and everything that waits to become one, is with one kind of work item: reads only.
       const report = workConversionReport(runtime.db);
-      result = hasFlag(argv, "--summary") ? { readOnly: report.readOnly, summary: report.summary, questions: report.questions } : report;
+      result = hasFlag(argv, "--summary") ? { readOnly: report.readOnly, summary: report.summary } : report;
+    } else if (subcommand === "move") {
+      // A sub-item of another item, or an item of its own again.
+      const ref = positionalValues(argv)[1] ?? "", of = optionValue(argv, "--part-of");
+      if (!ref || (!of && !hasFlag(argv, "--alone"))) throw new Error("Usage: pnpm wm work move <kind:id> --part-of <problem:id>|--alone.");
+      result = moveWorkItem({ db: runtime.db, day: localDay(), merge: (from, into, page) => { mergeEntityIntoTarget(runtime, from, into, { page }); } }, ref, of ?? null);
+    } else if (subcommand === "point") {
+      // A proposal waiting in the Inbox, about an item the user already has, or a new item again.
+      const id = positionalValues(argv)[1] ?? "", existing = optionValue(argv, "--existing");
+      if (!id || (!existing && !hasFlag(argv, "--new"))) throw new Error("Usage: pnpm wm work point <inbox-id> --existing <kind:id>|--new.");
+      result = pointWorkItemProposal(runtime.db, requireInboxItem(runtime.db.getInboxItem(id), id), existing);
     } else if (subcommand === "attach-task") {
       result = attachTaskToWorkItem(runtime.db, optionValue(argv, "--task") ?? "", optionValue(argv, "--to") ?? "");
     } else if (subcommand === "capacity") {
       const quarter = optionValue(argv, "--quarter");
       result = quarter ? setRoadmapCapacity(runtime.db, quarter, optionValue(argv, "--points")) : { capacity: roadmapCapacity(runtime.db) };
-    } else throw new Error("Use: pnpm wm work list [--waiting-on me] [--kind k] [--all]|reorder --quarter 2027-Q1 --order a,b|propose --stdin|create --stdin|decide <problem:id> --stdin|migrate-priorities [--dry-run] [--stdin {matches}]|conversion [--summary]|attach-task --task <id> --to <kind:id>|capacity [--quarter 2027-Q1 --points 10|none] [--json].");
+    } else throw new Error("Use: pnpm wm work list [--waiting-on me] [--kind k] [--all]|reorder --quarter 2027-Q1 --order a,b|propose --stdin|create --stdin|decide <problem:id> --stdin|migrate-priorities [--dry-run] [--stdin {matches}]|conversion [--summary]|convert [--apart <kind:id,…>] [--backup <new-directory>]|move <kind:id> --part-of <problem:id>|--alone|point <inbox-id> --existing <kind:id>|--new|attach-task --task <id> --to <kind:id>|capacity [--quarter 2027-Q1 --points 10|none] [--json].");
     console.log(JSON.stringify(result, null, hasFlag(argv, "--json") ? 2 : 0));
   } finally {
     runtime.close();
@@ -1166,65 +1189,24 @@ function entityMergeCommand(argv: string[]): void {
 }
 
 /**
- * Change the type of a work item (problem, request, bug, commitment). The item
- * is recreated under its new kind and the old one is merged into it, so its
- * links, captures, tasks and page follow; it starts at the first step of the
- * new type's default workflow.
+ * The conversion to one kind of work item: a verified backup beside the memory,
+ * then everything in one transaction. Without the backup, nothing is converted.
  */
-function retypeWorkItem(runtime: ReturnType<typeof createCliRuntime>, from: EntityRef, kind: string): EntityRef {
-  const workKinds = ["problem", "feature_request", "bug", "commitment", "dependency", "feature"];
-  if (!workKinds.includes(from.kind) || !workKinds.includes(kind)) throw new Error("Only a problem, a solution, a request, a bug, a commitment or a dependency changes type, into one of these.");
-  const existing = runtime.db.getEntity(from.kind, from.id);
-  if (!existing) throw new Error(`Entity does not exist: ${from.kind}:${from.id}`);
-  if (kind === from.kind) return from;
-  let id = from.id;
-  for (let n = 2; runtime.db.getEntity(kind, id); n += 1) id = `${from.id}-${n}`;
-  const pm = retypedPm(runtime.db, (existing.metadata?.pm ?? {}) as Record<string, unknown>, kind as "problem");
-  const metadata = { ...(existing.metadata ?? {}) } as Record<string, unknown>;
-  if (pm) metadata.pm = pm; else delete metadata.pm;
-  const into: EntityRef = { kind: kind as EntityRef["kind"], id };
-  return runtime.db.runInImmediateTransaction(() => {
-    runtime.db.upsertEntity({
-      id, kind: into.kind, label: existing.label, description: existing.description, aliases: existing.aliases, status: existing.status,
-      parentId: existing.parentId, ownerIds: existing.ownerIds, contributorIds: existing.contributorIds, tags: existing.tags, focusLevel: existing.focusLevel,
-      metadata
-    });
-    mergeEntityIntoTarget(runtime, from, into, { page: "replace" });
-    // A solution addresses the problems it was attached to (a request was "part of" them).
-    if (into.kind === "feature") {
-      for (const relation of runtime.db.listEntityRelations({ kind: into.kind, id: into.id })) {
-        const outgoing = relation.sourceKind === into.kind && relation.sourceId === into.id;
-        const otherKind = outgoing ? relation.targetKind : relation.sourceKind, otherId = outgoing ? relation.targetId : relation.sourceId;
-        if (otherKind === "problem") runtime.db.upsertEntityRelation({ sourceKind: "feature", sourceId: into.id, targetKind: "problem", targetId: otherId, relationType: "addresses" });
-      }
-    }
-    // A request that turns out to be a bug: who asked it is who reported it.
-    if (into.kind === "bug") {
-      for (const relation of runtime.db.listEntityRelations({ kind: into.kind, id: into.id })) {
-        if (relation.relationType !== "requested_by" || relation.sourceKind !== "bug" || relation.sourceId !== into.id) continue;
-        runtime.db.upsertEntityRelation({ sourceKind: "bug", sourceId: into.id, targetKind: relation.targetKind, targetId: relation.targetId, relationType: "reported_by" });
-        runtime.db.deleteEntityRelation(relation.id);
-      }
-    }
-    return into;
-  });
-}
-
-function entityRetypeCommand(argv: string[]): void {
-  const ref = positionalValues(argv)[1];
-  const kind = optionValue(argv, "--kind");
-  if (!ref || !kind) throw new Error("Usage: pnpm wm entity retype <kind:id> --kind problem|feature|feature_request|bug|commitment|dependency [--json].");
+function workConvertCommand(argv: string[]): void {
+  const configPath = requireConfigPath(argv), day = optionValue(argv, "--today") ?? localDay();
+  // A first start repairs what an older version left behind, which would refuse the backup.
+  const first = createCliRuntime(argv), root = first.config.workspaceRoot;
+  let left: string[];
+  try { left = leftToConvert(first.db); } finally { first.close(); }
+  if (!left.length) { console.log(JSON.stringify({ converted: [], joined: [], alreadyDone: true }, null, 2)); return; }
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
+  const backup = path.resolve(optionValue(argv, "--backup") ?? `${root}-backup-${stamp}`);
+  const files = backupMemory(configPath, backup).files.length;
   const runtime = createCliRuntime(argv);
   try {
-    const from = parseEntityRef(ref);
-    const contextScope = activeResolvedContextScope(runtime, argv);
-    if (!hasFlag(argv, "--allow-boundary-change")) assertEntityMutationInsideStrictScope(runtime, contextScope, from);
-    const into = retypeWorkItem(runtime, from, kind);
-    const item = `${into.kind}:${into.id}`;
-    console.log(hasFlag(argv, "--json") ? JSON.stringify({ from: `${from.kind}:${from.id}`, item }, null, 2) : `Changed ${from.kind}:${from.id} into ${item}.`);
-  } finally {
-    runtime.close();
-  }
+    const result = convertWork({ db: runtime.db, day, merge: (from, into, page) => { mergeEntityIntoTarget(runtime, from, into, { page }); } }, { apart: parseList(optionValue(argv, "--apart")) ?? [] });
+    console.log(JSON.stringify({ ...result, backup: { path: backup, files, verified: true } }, null, 2));
+  } finally { runtime.close(); }
 }
 
 /**
@@ -1294,11 +1276,6 @@ async function entityCommand(argv: string[]): Promise<void> {
 
   if (subcommand === "discovery") {
     entityDiscoveryCommand(argv);
-    return;
-  }
-
-  if (subcommand === "retype") {
-    entityRetypeCommand(argv);
     return;
   }
 
@@ -1384,6 +1361,7 @@ async function entityCommand(argv: string[]): Promise<void> {
       throw new Error("Invalid --focus-level. Use primary, supporting or informational.");
     }
     const existing = runtime.db.getEntity(kind, entityId);
+    if (!existing && isFormerWorkKind(kind)) throw new Error(FORMER_KIND_MESSAGE);
     if (hasFlag(argv, "--fail-if-exists") && existing) throw new Error(`Entity already exists: ${kind}:${entityId}`);
     if (hasFlag(argv, "--require-existing") && !existing) throw new Error(`Entity does not exist: ${kind}:${entityId}`);
     const contextScope = activeResolvedContextScope(runtime, argv);
@@ -3414,7 +3392,6 @@ function previousProposals(runtime: ReturnType<typeof createCliRuntime>, capture
     .map((item) => {
       const proposal = (item.payload as { proposal?: Record<string, unknown> }).proposal ?? {};
       return {
-        kind: proposal.kind,
         label: proposal.label,
         ...(proposal.existing ? { updates: proposal.existing } : {}),
         decision: decision(item.status),
@@ -3514,7 +3491,7 @@ function captureDocumentsCommand(argv: string[]): void {
         const proposal = (item.payload as { proposal?: Record<string, unknown> })?.proposal ?? {};
         const captureId = typeof proposal.captureId === "string" ? proposal.captureId : "";
         if (!captureId) continue;
-        workItems.set(captureId, [...(workItems.get(captureId) ?? []), { id: item.id, status: item.status, kind: proposal.kind, label: proposal.label, existing: proposal.existing, createdAt: item.createdAt, updatedAt: item.updatedAt }]);
+        workItems.set(captureId, [...(workItems.get(captureId) ?? []), { id: item.id, status: item.status, label: proposal.label, existing: proposal.existing, createdAt: item.createdAt, updatedAt: item.updatedAt }]);
       }
     }
     const documents = captures
@@ -4213,7 +4190,8 @@ function buildTaxonomyModel(runtime: ReturnType<typeof createCliRuntime>): Taxon
 
   return {
     entityKinds: [
-      ...ENTITY_KINDS.map((kind) => ({
+      // The kinds work items had before are listed only while something still has one.
+      ...ENTITY_KINDS.filter((kind) => !isFormerWorkKind(kind) || entityCounts.has(kind)).map((kind) => ({
         id: kind as string,
         label: kind as string,
         builtin: true,
@@ -6314,8 +6292,8 @@ function inboxListCommand(argv: string[]): void {
             .map((item) => {
               if (item.type !== WORK_ITEM_PROPOSAL_TYPE || item.status !== "pending") return item;
               try {
-                const takeOn = takeOnPreview(runtime.db, item.payload?.proposal as Record<string, unknown> | undefined);
-                return takeOn ? { ...item, takeOn } : item;
+                const shown = withWorkItemProposal(runtime.db, item), takeOn = takeOnPreview(runtime.db, shown.payload.proposal as Record<string, unknown> | undefined);
+                return takeOn ? { ...shown, takeOn } : shown;
               } catch { return item; }
             });
       if (hasFlag(argv, "--json")) {
@@ -6355,8 +6333,9 @@ function inboxPreviewCommand(argv: string[]): void {
       throw new Error("Inbox preview is disabled by the active strict sourceAccess=none policy.");
     }
     if (item.type === WORK_ITEM_PROPOSAL_TYPE) {
-      const output = { item, preview: { action: "create", proposal: item.payload.proposal ?? {} } };
-      console.log(hasFlag(argv, "--json") ? JSON.stringify(output, null, 2) : `${id}: create ${String((item.payload.proposal as Record<string, unknown> | undefined)?.kind ?? "work item")}`);
+      const shown = withWorkItemProposal(runtime.db, item), proposal = shown.payload.proposal as Record<string, unknown>;
+      const output = { item: shown, preview: { action: proposal.existing ? "replace" : "create", proposal } };
+      console.log(hasFlag(argv, "--json") ? JSON.stringify(output, null, 2) : `${id}: ${proposal.existing ? `update ${proposal.existing}` : "create a work item"}`);
       return;
     }
     if (item.type === "graph_change_proposal") {
@@ -6478,9 +6457,7 @@ async function inboxAcceptCommand(argv: string[]): Promise<void> {
       const raw = optionValue(argv, "--set");
       const overrides = raw === undefined ? {} : parseJsonOption(raw);
       if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) throw new Error("--set must be a JSON object.");
-      const output = acceptWorkItemProposal(runtime.db, item, overrides as Record<string, unknown>, {
-        retype: (ref, kind) => { const into = retypeWorkItem(runtime, parseEntityRef(ref), kind); return `${into.kind}:${into.id}`; }
-      });
+      const output = acceptWorkItemProposal(runtime.db, item, overrides as Record<string, unknown>);
       console.log(hasFlag(argv, "--json") ? JSON.stringify(output, null, 2) : `Accepted ${id}: created ${output.created}.`);
       return;
     }
@@ -8839,16 +8816,18 @@ Commands:
   pnpm wm tasks create <title> [--product <id>] [--body <text>] [--status pending|open|in_progress|blocked|ready|done] [--priority low|medium|high|critical] [--assignee me|agent] [--deadline YYYY-MM-DD] [--notes <text>] [--json]
   pnpm wm tasks update <task-id> [--title <text>] [--body <text>] [--status pending|open|in_progress|blocked|ready|done] [--priority low|medium|high|critical] [--assignee me|agent] [--deadline YYYY-MM-DD|none] [--notes <text>] [--json]
   pnpm wm entities [--json]
-  pnpm wm entity pm <kind:id> --set <json>   Product fields: why, quarter, level, start/end (planned dates, the quarter follows the end), due, answer (feature_request), state/closure/value/effort/outcome (problem)
-  pnpm wm entity pm problem:<id> --set '{"workflow":"full"}'   Choose a workflow (starts at its first step); {"step":"define"} moves the step, the state follows
+  pnpm wm entity pm <kind:id> --set <json>   Product fields: why (the solution of a work item), facts {promisedTo, waitingOn, bug}, askedBy, steps, quarter, level, start/end (planned dates, the quarter follows the end), due, value, effort, outcome
+  pnpm wm entity pm problem:<id> --set '{"step":"delivery"}'   Hold an item at a step (it follows what the item holds otherwise); {"step":"closed"} closes it
   pnpm wm workflow list|get <id>|save --stdin|delete <id>|reset <id>|status <kind:id>   Product workflow templates and where a work item stands
-  pnpm wm entity retype <kind:id> --kind problem|feature_request|bug|commitment   Change the type of a work item; links, captures, tasks and page follow
+  pnpm wm work move <kind:id> --part-of <problem:id>|--alone   Make an item a part of another one, or an item of its own; links, captures, tasks and page follow
+  pnpm wm work point <inbox-id> --existing <kind:id>|--new   Make a proposal of the Inbox about an item you have, or a new item again
   pnpm wm entity discovery <discovery:id> --set '{"phase":"collecting","hypotheses":[{"statement":"…"}]}'   Phase, outcome, dates and hypotheses of a discovery
-  pnpm wm work list [--waiting-on me] [--kind problem|feature_request|bug|commitment] [--all] --json   Work items: step, next actor, roadmap position, deadline
+  pnpm wm work list [--waiting-on me] [--all] --json   Work items: step, next actor, roadmap position, deadline
   pnpm wm work reorder --quarter 2027-Q1|later --order kind:id,kind:id   Order inside a planned quarter (the level is kept)
-  pnpm wm work create|propose --stdin --json   Create a work item, or propose it in the Inbox ({kind,label,workflow?,requester?,product?,due?,…})
+  pnpm wm work create|propose --stdin --json   Create a work item, or propose it in the Inbox ({label,problem?,solution?,partOf?,facts?,product?,due?,…})
   pnpm wm work migrate-priorities [--dry-run] --json   Propose every open Priorities subject as a work item in the Inbox
   pnpm wm work conversion [--summary] --json   What each work item, pending proposal and open Priorities row becomes with one kind of work item (reads only)
+  pnpm wm work convert [--apart <kind:id,…>] [--backup <new-directory>] --json   Convert every work item, and everything that waits to become one, after a verified backup
   pnpm wm work attach-task --task <id> --to <kind:id> --json   Attach one of your tasks to a work item (its other links stay)
   pnpm wm work capacity [--quarter 2027-Q1 --points 10|none] --json   Your capacity per quarter in effort points (low 1, medium 2, high 3, very high 5)
   pnpm wm entity upsert <id> --kind <kind> [--label <label>] [--description <text>] [--body <Markdown> | --stdin] [--fail-if-exists | --require-existing] [--aliases a,b] [--status active|inactive|candidate|archived] [--parent <id>] [--owners a,b] [--contributors a,b] [--tags a,b]

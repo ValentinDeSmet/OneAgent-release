@@ -1,6 +1,6 @@
 /**
  * Graph containment: entities live inside the ones that hold them (a person in a team, a product in
- * its organisation, a subject in its product, a discovery in its subject, an insight in what it
+ * its organisation, a work item in its product, its sub-items and studies in it, an insight in what it
  * informs, a capture in its entity). The graph shows one level at a time: what sits directly inside
  * the current entity, or the top level. Deeper entities fold into the visible entity that holds them,
  * which shows their number; an entity held by two or more visible entities comes out between them;
@@ -10,7 +10,8 @@
  */
 function createGraphContainment() {
   const ORG = new Set(["domain", "subdomain", "team"]);
-  const SUBJECTS = ["problem", "feature_request", "bug", "commitment", "dependency"];
+  // Work items and their sub-items.
+  const SUBJECTS = ["problem", "feature"];
   // Kinds that stay at the top level when nothing holds them; the others wait in "To sort".
   const TOP_KINDS = new Set(["domain", "subdomain", "team", "product", "project", "initiative", "mission", "okr", "kpi", "practice", "oneagent", "repository", "group"]);
   const TO_SORT = "containment:to-sort";
@@ -18,9 +19,8 @@ function createGraphContainment() {
   // Which kinds may hold which, for "Also inside…" (and the relation it writes).
   const PARENT_KINDS = {
     subdomain: ["domain"], team: ["domain", "subdomain"], product: ["domain", "subdomain", "team"], person: ["team"],
-    feature: ["product"], repository: ["product"], project: ["domain", "subdomain", "team", "product"], initiative: ["domain", "subdomain", "product"],
-    problem: ["product"], feature_request: ["product"], bug: ["product"], commitment: ["product", "project"], dependency: ["product", "project"],
-    discovery: SUBJECTS, insight: SUBJECTS.concat(["discovery", "product", "feature"]), okr: ["mission"], kpi: ["okr"]
+    feature: ["problem"], repository: ["product"], project: ["domain", "subdomain", "team", "product"], initiative: ["domain", "subdomain", "product"],
+    problem: ["product", "project"], discovery: SUBJECTS, insight: SUBJECTS.concat(["discovery", "product"]), okr: ["mission"], kpi: ["okr"]
   };
 
   // From the coarsest to the most detailed. An entity can only be held by a coarser one. Products
@@ -30,7 +30,7 @@ function createGraphContainment() {
   const RANK = {
     domain: 1, subdomain: 2, team: 3, person: 3.5, oneagent: 3.5, group: 0,
     mission: 4, product: 4, repository: 5, project: 4, initiative: 4, practice: 4.5, okr: 5, kpi: 5.5,
-    feature: 6, problem: 7, feature_request: 7, bug: 7, commitment: 7, dependency: 7, discovery: 8, insight: 9
+    problem: 6, feature: 7, discovery: 8, insight: 9
   };
   const rank = (type) => (type in RANK ? RANK[type] : 10);
 
@@ -53,7 +53,7 @@ function createGraphContainment() {
       // a product holds its repositories (its code, and its BMAD specification repository).
       case "owns": return owning(st, tt) ? [s, t] : undefined;
       case "owned_by": return owning(tt, st) ? [t, s] : undefined;
-      case "addresses": return st === "discovery" ? [t, s] : undefined;
+      case "addresses": return st === "discovery" || st === "feature" ? [t, s] : undefined;
       case "informs": return st === "insight" ? [t, s] : undefined;
       case "captures": return !edge.meta || edge.meta.origin !== "capture_related_entity" ? [s, t] : undefined;
       case "measured_by": return st === "okr" && tt === "kpi" ? [s, t] : undefined;
@@ -84,6 +84,11 @@ function createGraphContainment() {
     for (const node of graph.nodes || []) {
       if (!ORG.has(typeOf(node.id)) || !Array.isArray(node.meta && node.meta.members)) continue;
       for (const member of node.meta.members) add(node.id, "entity:person:" + String(member).replace(/^person:/, ""));
+    }
+    // A sub-item keeps its product as a link, but its place is in its work item.
+    for (const node of graph.nodes || []) {
+      const ups = typeOf(node.id) === "feature" ? parents.get(node.id) || [] : [];
+      if (ups.some((id) => typeOf(id) === "problem")) for (const id of [...ups]) if (typeOf(id) === "product") remove(id, node.id);
     }
     const mark = new Map();
     const visit = (id) => {
@@ -253,9 +258,9 @@ function createGraphContainment() {
 
   /** The relation that puts child inside parent when the user adds a holder. */
   function relationFor(childType, parentType) {
-    if (childType === "discovery") return "addresses";
+    if (childType === "discovery" || (childType === "feature" && parentType === "problem")) return "addresses";
     if (childType === "insight") return "informs";
-    if (SUBJECTS.includes(childType) && parentType === "product") return "scoped_to";
+    if (SUBJECTS.includes(childType)) return "scoped_to";
     return "part_of";
   }
 

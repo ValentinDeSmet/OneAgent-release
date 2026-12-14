@@ -765,6 +765,13 @@ ${VITAMIN_PLAY_TOKENS}
       #inbox .ibx-lbl { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
       #inbox .ibx-lbl-q { text-transform: none; letter-spacing: 0; font-weight: 400; }
       #inbox .ibx-types { display: flex; flex-wrap: wrap; gap: 6px; }
+      #inbox .ibx-dot { display: inline-block; width: 8px; height: 8px; margin-inline-end: 6px; border-radius: 50%; background: var(--c); }
+      #inbox .vp-chip[aria-pressed="false"] > .ibx-dot { opacity: .35; }
+      #inbox .ibx-who { display: inline-flex; align-items: center; gap: 6px; color: var(--vp-semantic-color-content-quiet); font-size: 12.5px; }
+      #inbox .ibx-who input { width: 190px; }
+      #inbox .ibx-steps { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+      #inbox .ibx-steps .vp-chip[aria-pressed="true"] { border-color: var(--vp-semantic-color-border-brand); background: var(--vp-semantic-color-background-alternative); font-weight: 600; }
+      #inbox .ibx-steps-why { flex-basis: 100%; color: var(--vp-semantic-color-content-quiet); font-size: 12px; font-weight: 400; }
       #inbox .ibx-types .vp-chip[aria-pressed="true"] { border-color: var(--vp-semantic-color-border-brand); background: var(--vp-semantic-color-background-alternative); font-weight: 600; }
       #inbox .ibx-thint { margin: 0; color: var(--muted); font-size: 12.5px; }
       #inbox .ibx-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--vp-semantic-color-border-quiet); border-radius: 12px; overflow: hidden; }
@@ -1764,7 +1771,7 @@ ${VITAMIN_PLAY_TOKENS}
           <button data-view="today" title="Today">★</button>
           <button class="active" data-view="map" title="Memory · graph and list">⌘</button>
           <button data-view="priorities" title="Priorities" aria-label="Priorities">!</button>
-          <button data-view="product" title="Product · problems, workflows, roadmap, requests" aria-label="Product">◆</button>
+          <button data-view="product" title="Product · work items, roadmap, shared sheets" aria-label="Product">◆</button>
           <button data-view="career" title="My mission · one-to-ones and review" aria-label="My mission">◎</button>
           <button data-view="tasks" title="Tasks">✓</button>
           <button data-view="notes" title="Notes">✎</button>
@@ -1991,6 +1998,9 @@ ${VITAMIN_PLAY_TOKENS}
       let inboxHeightTimer, inboxScrollTo;
       // The type and title chosen in the Inbox for a proposed work item, sent when it is accepted.
       const inboxWorkEdits = {};
+      // The proposal being added to an item you have ({ id, query }), and the ones asked for: id → item, or "" for a new one.
+      let inboxPointing;
+      const inboxPointed = new Map();
       const inboxCtxOpen = new Set();
       const inboxCaptureText = {};
       const inboxCorrect = {};
@@ -2016,7 +2026,7 @@ ${VITAMIN_PLAY_TOKENS}
         ["chat", "Chat", "message", "direct messages and mentions", "Chat (direct messages and mentions)", "Chat"],
         ["drive", "Drive", "file", "", "Drive", "Drive"]
       ];
-      const IBX_WORK_KINDS = ["problem", "feature", "feature_request", "bug", "commitment", "dependency"];
+      const IBX_WORK_KINDS = ["problem", "feature"];
       const IBX_COLLECT_STALE_MS = 6 * 3600e3;
 
       let pendingInboxDetailId = undefined;
@@ -2064,8 +2074,8 @@ ${VITAMIN_PLAY_TOKENS}
       // One shape per family of types, the same everywhere; colours come from the design tokens.
       const DEFAULT_GRAPH_SHAPES = {
         domain: "hexagon", subdomain: "hexagon", team: "octagon", oneagent: "octagon", person: "circle",
-        product: "square", feature: "square", repository: "square", project: "square", initiative: "square", task: "square",
-        problem: "diamond", feature_request: "diamond", bug: "diamond", commitment: "diamond", dependency: "diamond",
+        product: "square", repository: "square", project: "square", initiative: "square", task: "square",
+        problem: "diamond", feature: "diamond",
         discovery: "triangle", insight: "star", concept: "star", mission: "pentagon", okr: "pentagon", kpi: "pentagon", practice: "pentagon"
       };
       const GRAPH_SHAPE_CHOICES = ["circle", "square", "diamond", "hexagon", "octagon", "triangle", "pentagon", "star"];
@@ -2075,9 +2085,9 @@ ${VITAMIN_PLAY_TOKENS}
          graph canvas each time the theme changes. */
       const THEMES = { light: { mode: "light" }, dark: { mode: "dark" } };
       let colors = {};
-      const BASE_RAW_TYPE_ORDER = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "problem", "bug", "commitment", "dependency", "practice", "mission", "okr", "kpi", "person", "oneagent", "capture", "insight", "concept", "decision", "question", "risk", "task", "source"];
-      const BASE_TYPE_ORDER = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "problem", "bug", "commitment", "dependency", "practice", "mission", "okr", "kpi", "person", "oneagent", "insight", "concept", "decision", "question", "risk", "task", "source"];
-      const BASE_ENTITY_NODE_KINDS = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "feature", "feature_request", "problem", "bug", "commitment", "dependency", "practice", "mission", "okr", "kpi", "insight", "person", "oneagent"];
+      const BASE_RAW_TYPE_ORDER = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "problem", "feature", "practice", "mission", "okr", "kpi", "person", "oneagent", "capture", "insight", "concept", "decision", "question", "risk", "task", "source"];
+      const BASE_TYPE_ORDER = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "problem", "feature", "practice", "mission", "okr", "kpi", "person", "oneagent", "insight", "concept", "decision", "question", "risk", "task", "source"];
+      const BASE_ENTITY_NODE_KINDS = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "problem", "feature", "practice", "mission", "okr", "kpi", "insight", "person", "oneagent"];
       let rawTypeOrder = BASE_RAW_TYPE_ORDER.slice();
       let typeOrder = BASE_TYPE_ORDER.slice();
       let ENTITY_NODE_KINDS = BASE_ENTITY_NODE_KINDS.slice();
@@ -2223,7 +2233,8 @@ ${VITAMIN_PLAY_TOKENS}
       renderContextScopePanel();
 
       function graphViewTypeForType(type) {
-        return type === "capture" ? "source" : type;
+        // Items not converted yet show as the one kind of work item.
+        return type === "capture" ? "source" : ["feature_request", "bug", "commitment", "dependency"].includes(type) ? "problem" : type;
       }
 
       function graphViewType(node) {
@@ -2776,7 +2787,7 @@ ${VITAMIN_PLAY_TOKENS}
         openNode: id => { const node = (state.graph?.nodes || []).find(candidate => candidate.id === id); if (node) selectNode(node, { restore: true }); },
         openTask: id => { setActiveView("tasks"); if (activeCockpitView === "tasks") openTaskDetail(id); },
         openWorkflows: id => { settingsTab = "workflows"; setActiveView("settings"); workflowsPage.showSection("workflows"); workflowsPage.mount(); workflowsPage.openWorkflow(id); },
-        openView: view => { if (view === "inbox:priorities") openInboxAt("priorities"); else setActiveView(view); },
+        openView: view => { if (view.startsWith("inbox:")) openInboxAt(view.slice(6)); else setActiveView(view); },
         icons: ${JSON.stringify(PRODUCT_PAGE_ICONS).replace(/</g, "\\u003c")} });
       // Today: the same page, as the PM's day; a work item opens in Product.
       const todayPage = (${createProductPage.toString()})({ document, rootSelector: "#today", mode: "today",
@@ -2784,10 +2795,10 @@ ${VITAMIN_PLAY_TOKENS}
         openNode: id => { const node = (state.graph?.nodes || []).find(candidate => candidate.id === id); if (node) selectNode(node, { restore: true }); },
         openTask: id => { setActiveView("tasks"); if (activeCockpitView === "tasks") openTaskDetail(id); },
         openProduct: ref => { setActiveView("product"); productPage.open(ref); },
-        openView: view => { if (["mine", "list", "board", "matrix", "roadmap", "goals", "sheets"].includes(view)) { setActiveView("product"); productPage.showView(view); } else if (view === "inbox:priorities") openInboxAt("priorities"); else setActiveView(view); },
+        openView: view => { if (["mine", "list", "board", "matrix", "roadmap", "goals", "sheets"].includes(view)) { setActiveView("product"); productPage.showView(view); } else if (view.startsWith("inbox:")) openInboxAt(view.slice(6)); else setActiveView(view); },
         extraHtml: folds => todayExtraHtml(folds), afterRender: root => bindTodayExtra(root), scopeLabel: () => todayScopeLabel(),
         icons: ${JSON.stringify(PRODUCT_PAGE_ICONS).replace(/</g, "\\u003c")} });
-      // Settings → Product workflows: the same page, reduced to the workflow templates.
+      // Settings → Work item steps: the same page, reduced to its settings.
       const workflowsPage = (${createProductPage.toString()})({ document, rootSelector: "#workflowSettings", mode: "workflows",
         postMessage: message => vscode?.postMessage(message), getState: () => state, refOf: node => node.id.startsWith("capture:") ? node.id : entityRefForNode(node),
         openNode: () => undefined, icons: ${JSON.stringify(PRODUCT_PAGE_ICONS).replace(/</g, "\\u003c")} });
@@ -3494,7 +3505,7 @@ ${VITAMIN_PLAY_TOKENS}
 
       function containmentKindLabel(type, count) {
         if (count !== 1) return typeLabel(type).toLowerCase();
-        const singular = { person: "person", feature_request: "request", source: "source", repository: "repository", discovery: "discovery", capture: "capture", group: "group" };
+        const singular = { person: "person", problem: "work item", feature: "sub-item", source: "source", repository: "repository", discovery: "discovery", capture: "capture", group: "group" };
         return singular[type] || String(type || "item").replace(/_/g, " ");
       }
 
@@ -4149,12 +4160,8 @@ ${VITAMIN_PLAY_TOKENS}
           project: "Projects",
           discovery: "Discoveries",
           initiative: "Initiatives",
-          feature: "Features",
-          feature_request: "Feature requests",
-          problem: "Problems",
-          bug: "Bugs",
-          commitment: "Commitments",
-          dependency: "Dependencies",
+          problem: "Work items",
+          feature: "Sub-items",
           practice: "Practices",
           mission: "Missions",
           okr: "OKRs",
@@ -5680,33 +5687,29 @@ ${VITAMIN_PLAY_TOKENS}
       // Entity card (prototypes/ui-proposals.html, screen 3): one structure for
       // every kind (header, Summary, Links, Activity, Document, counters) and a
       // block specific to the kind at the top of the synthesis.
-      const CARD_KIND_LABELS = { domain: "Domain", subdomain: "Subdomain", team: "Team", person: "Person", product: "Product", repository: "Repository", project: "Project", discovery: "Discovery", initiative: "Initiative", feature: "Feature", feature_request: "Request", problem: "Problem", bug: "Bug", commitment: "Commitment", dependency: "Dependency", practice: "Practice", mission: "Mission", okr: "OKR", kpi: "KPI", insight: "Insight", oneagent: "OneAgent" };
+      const CARD_KIND_LABELS = { domain: "Domain", subdomain: "Subdomain", team: "Team", person: "Person", product: "Product", repository: "Repository", project: "Project", discovery: "Discovery", initiative: "Initiative", problem: "Work item", feature: "Sub-item", practice: "Practice", mission: "Mission", okr: "OKR", kpi: "KPI", insight: "Insight", oneagent: "OneAgent" };
       const CARD_STATUS_LABELS = { active: "Active", inactive: "Inactive", candidate: "To validate", archived: "Archived" };
       const CARD_BLOCKS = {
         domain: [["Organization", ["subdomain", "team"]], ["Products", ["product"]]],
         subdomain: [["Teams", ["team"]], ["Products", ["product"]]],
-        team: [["Owns", ["product", "project", "feature", "initiative", "repository"]], ["Members", ["person"]]],
-        person: [["Teams", ["team", "subdomain", "domain"]], ["Subjects", ["product", "project", "feature", "initiative", "okr", "mission", "discovery"]]],
-        product: [["Team", ["team"]], ["Repositories", ["repository"]], ["Features", ["feature"]], ["Projects", ["project", "initiative"]], ["Requests", ["feature_request"]]],
-        repository: [["Product", ["product"]], ["Features", ["feature"]]],
-        project: [["Team", ["team"]], ["Concerns", ["product", "feature", "feature_request"]], ["People", ["person"]]],
+        team: [["Owns", ["product", "project", "problem", "feature", "initiative", "repository"]], ["Members", ["person"]]],
+        person: [["Teams", ["team", "subdomain", "domain"]], ["Subjects", ["product", "project", "problem", "feature", "initiative", "okr", "mission", "discovery"]]],
+        product: [["Team", ["team"]], ["Repositories", ["repository"]], ["Work items", ["problem"]], ["Projects", ["project", "initiative"]]],
+        repository: [["Product", ["product"]], ["Work items", ["problem", "feature"]]],
+        project: [["Team", ["team"]], ["Concerns", ["product", "problem", "feature"]], ["People", ["person"]]],
         initiative: [["Projects", ["project"]], ["Objectives", ["okr", "kpi", "mission"]]],
-        feature: [["Product", ["product"]], ["Requests handled", ["feature_request"]], ["Project", ["project", "initiative"]]],
-        feature_request: [["Product", ["product"]], ["Requested by", ["person", "team"]], ["Problem", ["problem"]], ["Handled by", ["feature", "project"]]],
-        problem: [["Product", ["product"]], ["Evidence", ["insight", "feature_request", "bug"]], ["Solutions", ["feature", "project", "initiative"]], ["Discovery", ["discovery"]], ["Goal", ["kpi", "okr"]]],
-        bug: [["Product", ["product"]], ["Reported by", ["person", "team"]], ["Problem", ["problem"]]],
-        commitment: [["Requested by", ["person", "team"]], ["Contributes to", ["project", "initiative"]], ["Product", ["product"]]],
-        dependency: [["Owed by", ["person", "team"]], ["Product", ["product"]]],
+        problem: [["Product", ["product"]], ["Asked by", ["person", "team"], ["requested_by", "reported_by"]], ["Sub-items", ["feature"]], ["Study", ["discovery"]], ["Evidence", ["insight"]], ["Project", ["project", "initiative"]], ["Goal", ["kpi", "okr"]]],
+        feature: [["Part of", ["problem"]], ["Product", ["product"]], ["Study", ["discovery"]], ["Project", ["project", "initiative"]]],
         mission: [["KPI", ["kpi"]]],
         okr: [["Mission", ["mission"]], ["KPI", ["kpi"]]],
-        kpi: [["Measures", ["okr", "product", "project", "feature"]]],
+        kpi: [["Measures", ["okr", "product", "project", "problem", "feature"]]],
         practice: [["Applied by", ["team", "product", "project", "person"]]],
-        insight: [["Informs", ["product", "feature", "feature_request"]], ["Reported by", ["person"]]],
+        insight: [["Informs", ["product", "problem", "feature"]], ["Reported by", ["person"]]],
         oneagent: []
       };
       const CARD_RELATIONS = { part_of: ["Part of", "Contains"], contains: ["Contains", "Part of"], owns: ["Owns", "Owned by"], owned_by: ["Owned by", "Owns"], depends_on: ["Depends on", "Required by"], related_to: ["Related to", "Related to"], measured_by: ["Measured by", "Measures"], contributes_to: ["Contributes to", "Contributions"], implements: ["Implements", "Implemented by"], requested_by: ["Requested by", "Requested"], reported_by: ["Reported by", "Reported"], scoped_to: ["Attached to", "Groups"], has_okr: ["OKR", "OKR of"], has_repository: ["Repositories", "Repository of"], supports: ["Supports", "Supported by"], blocks: ["Blocks", "Blocked by"], impacts: ["Impacts", "Impacted by"], drives: ["Drives", "Driven by"], informs: ["Informs", "Informed by"], informs_mission: ["Informs the mission", "Informed by"], owner: ["Responsible for", "Responsible"], manager: ["Manages", "Manager"], reviewer: ["Reviews", "Reviewers"], stakeholder_of: ["Stakeholder of", "Stakeholders"], contributor_to: ["Contributes to", "Contributors"], expert_on: ["Expert on", "Experts"], contact_for: ["Contact for", "Contacts"], decision_maker_for: ["Decides for", "Decision makers"], validates: ["Validates", "Validated by"], supersedes: ["Supersedes", "Superseded by"], addresses: ["Addresses", "Solutions"], applies_practice: ["Applies", "Applied by"], tracks_progress_for: ["Tracks", "Tracked by"], discussed_in: ["Discussed in", "Discusses"], subject: ["Subject of", "Subject"] };
       const NL = String.fromCharCode(10);
-      const cardKindLabel = (kind) => CARD_KIND_LABELS[kind] || (customEntityKinds().find((entry) => entry.id === kind) || {}).label || String(kind || "").replace(/_/g, " ");
+      const cardKindLabel = (kind) => CARD_KIND_LABELS[kind] || CARD_KIND_LABELS[graphViewTypeForType(kind)] || (customEntityKinds().find((entry) => entry.id === kind) || {}).label || String(kind || "").replace(/_/g, " ");
       const cardDate = (value) => { const date = value ? new Date(String(value).length === 10 ? value + "T00:00:00" : value) : null; return date && !isNaN(date) ? date.toLocaleDateString("en-GB") : ""; };
       const cardNumber = (value) => typeof value === "number" && isFinite(value) ? (Math.round(value * 100) / 100).toLocaleString("en-GB") : "";
 
@@ -5864,9 +5867,9 @@ ${VITAMIN_PLAY_TOKENS}
         if (kind === "okr") html += cardKeyResultsHtml(ctx);
         if (kind === "kpi") html += cardKpiHtml(ctx);
         if (kind === "mission") html += cardMissionHtml(ctx);
-        if (["feature_request", "feature", "project", "discovery", "insight", "initiative"].includes(kind)) html += cardNeedHtml(wikiPages);
-        for (const [title, kinds] of CARD_BLOCKS[kind] || []) {
-          const entries = related.filter((entry) => kinds.includes(entry.kind) && !used.has(entry.kind + ":" + entry.id));
+        if (["problem", "feature", "project", "discovery", "insight", "initiative"].includes(graphViewTypeForType(kind))) html += cardNeedHtml(wikiPages);
+        for (const [title, kinds, relations] of CARD_BLOCKS[graphViewTypeForType(kind)] || []) {
+          const entries = related.filter((entry) => kinds.includes(graphViewTypeForType(entry.kind)) && (!relations || relations.includes(entry.relation)) && !used.has(entry.kind + ":" + entry.id));
           if (!entries.length) continue;
           entries.forEach((entry) => used.add(entry.kind + ":" + entry.id));
           html += '<div class="ec-sec"><p class="ep-sec-title">' + escapeHtml(title) + ' · ' + entries.length + '</p>' + cardChips(entries, 10) + '</div>';
@@ -5977,7 +5980,7 @@ ${VITAMIN_PLAY_TOKENS}
         else if (ui.tab === "activity") html += cardActivityHtml(ref, ctx);
         else html += cardSynthesisHtml(ref, ctx, wikiPages);
         html += '</div>';
-        html += '<div class="ec-foot"><span>' + (s.relatedEntities || 0) + ' liens</span><span>' + (s.observations || 0) + ' observations</span><span>' + (s.captures || 0) + ' captures</span>' + (s.tasks ? '<span>' + s.tasks + ' tasks</span>' : "") + '</div>';
+        html += '<div class="ec-foot"><span>' + (s.relatedEntities || 0) + ' links</span><span>' + (s.observations || 0) + ' observations</span><span>' + (s.captures || 0) + ' captures</span>' + (s.tasks ? '<span>' + s.tasks + ' tasks</span>' : "") + '</div>';
         html += '</div>';
         return html;
       }
@@ -6053,7 +6056,7 @@ ${VITAMIN_PLAY_TOKENS}
         html += discoveryEntitiesSectionHtml("Products", discovery.products);
         html += discoveryEntitiesSectionHtml("Projects", discovery.projects);
         html += discoveryEntitiesSectionHtml("Insights", discovery.insights);
-        html += discoveryEntitiesSectionHtml("Feature requests", discovery.featureRequests);
+        html += discoveryEntitiesSectionHtml("Work items", discovery.workItems);
         html += discoveryEntitiesSectionHtml("Participants & contributors", discovery.people);
         if ((ctx.entity.ownerIds || []).length || (ctx.entity.contributorIds || []).length) {
           html += '<div class="ep-sec"><p class="ep-sec-title">Ownership</p><p class="summary" style="margin:0">' +
@@ -6144,7 +6147,7 @@ ${VITAMIN_PLAY_TOKENS}
       // "this entity · link · other entity", ⇄ to swap the direction.
       const LINK_VERBS = { part_of: "is part of", contains: "contains", owns: "owns", owned_by: "is owned by", scoped_to: "is attached to", depends_on: "depends on", related_to: "is related to", contributor_to: "is a member of", manager: "manages", contact_for: "is the contact for", requested_by: "is requested by", reported_by: "is reported by", informs: "informs", informs_mission: "informs the mission", contributes_to: "contributes to", drives: "drives", supports: "supports", blocks: "blocks", impacts: "impacts", implements: "implements", owner: "is responsible for", expert_on: "is an expert on", stakeholder_of: "is a stakeholder of", decision_maker_for: "decides for", reviewer: "reviews", has_okr: "has the OKR", has_repository: "has the repository", measured_by: "is measured by", validates: "validates", supersedes: "supersedes", applies_practice: "applies", tracks_progress_for: "tracks", discussed_in: "is discussed in", development_area: "has the development area", subject: "has the subject" };
       const linkVerb = (type) => LINK_VERBS[type] || String(type || "").replace(/_/g, " ");
-      const LINK_WORK_KINDS = ["project", "feature", "initiative", "discovery"];
+      const LINK_WORK_KINDS = ["project", "problem", "feature", "initiative", "discovery"];
 
       /** Usual links between two kinds, from this entity's point of view: [label, predicate, this entity is the source]. */
       function usualLinks(selfKind, targetKind) {
@@ -6152,24 +6155,22 @@ ${VITAMIN_PLAY_TOKENS}
         const add = (label, type, out) => { if (!links.some((link) => link[1] === type && link[2] === out)) links.push([label, type, out]); };
         if (["domain", "subdomain"].includes(selfKind) && ["subdomain", "team", "product"].includes(targetKind)) add("contains", "contains", true);
         if (["domain", "subdomain"].includes(targetKind)) add("is part of", "part_of", true);
+        if (["person", "team"].includes(targetKind) && ["problem", "feature"].includes(selfKind)) add("asked by", "requested_by", true);
+        if (["person", "team"].includes(selfKind) && ["problem", "feature"].includes(targetKind)) add("asked for", "requested_by", false);
         if (targetKind === "person") {
           if (selfKind === "team") { add("has the member", "contributor_to", false); add("has the manager", "manager", false); }
-          if (selfKind === "feature_request") add("requested by", "requested_by", true);
           if (selfKind === "insight") add("reported by", "reported_by", true);
           add("has the owner", "owner", false); add("has the contact", "contact_for", false);
         }
         if (selfKind === "person") {
           if (targetKind === "team") { add("member of", "contributor_to", true); add("manages", "manager", true); }
-          if (targetKind === "feature_request") add("requested", "requested_by", false);
           add("responsible for", "owner", true); add("contributes to", "contributor_to", true); add("expert on", "expert_on", true);
         }
         if (targetKind === "team" && ["product", "repository", ...LINK_WORK_KINDS].includes(selfKind)) add("owned by", "owns", false);
-        if (selfKind === "team" && ["product", "repository", ...LINK_WORK_KINDS, "feature_request"].includes(targetKind)) add(targetKind === "product" ? "owns" : "owns", "owns", true);
-        if (targetKind === "product" && ["feature", "repository"].includes(selfKind)) add("is part of", "part_of", true);
-        if (selfKind === "product" && ["feature", "repository"].includes(targetKind)) add("contains", "contains", true);
+        if (selfKind === "team" && ["product", "repository", ...LINK_WORK_KINDS].includes(targetKind)) add("owns", "owns", true);
+        if (targetKind === "product" && selfKind === "repository") add("is part of", "part_of", true);
+        if (selfKind === "product" && targetKind === "repository") add("contains", "contains", true);
         if (LINK_WORK_KINDS.includes(selfKind) && ["product", "team", "project", "initiative"].includes(targetKind)) add("attached to", "scoped_to", true);
-        if (selfKind === "feature" && targetKind === "feature_request") add("implements", "implements", true);
-        if (selfKind === "feature_request" && targetKind === "feature") add("handled by", "implements", false);
         if (selfKind === "mission" && targetKind === "okr") add("has the OKR", "has_okr", true);
         if (selfKind === "okr" && targetKind === "mission") add("OKR of", "has_okr", false);
         if (targetKind === "kpi") add("measured by", "measured_by", true);
@@ -6238,8 +6239,7 @@ ${VITAMIN_PLAY_TOKENS}
               '<p class="ec-note">No entity matches.</p>') +
             (list.length > 40 ? '<p class="ec-note">… ' + (list.length - 40) + ' more: refine the search</p>' : "") + '</div></div>';
         } else if (!link.type || link.relOpen) {
-          const article = ["person", "feature", "feature_request", "discovery", "initiative", "mission", "practice"].includes(target.kind) ? "a " : "a ";
-          html += '<div class="lk-relpicker"><p class="ep-sec-title">Usual links with ' + escapeHtml(article + cardKindLabel(target.kind).toLowerCase()) + '</p><div class="lk-relchips">' +
+          html += '<div class="lk-relpicker"><p class="ep-sec-title">Usual links with ' + escapeHtml("a " + cardKindLabel(target.kind).toLowerCase()) + '</p><div class="lk-relchips">' +
             usual.map(([label, type, out]) => '<button type="button" class="lk-relchip' + (link.type === type && link.out === out ? " on" : "") + '" data-lk-type="' + escapeAttr(type) + '" data-lk-out="' + out + '">' + escapeHtml(label) + '</button>').join("") + '</div>' +
             '<details class="lk-more"' + (link.type && !usual.some((entry) => entry[1] === link.type) ? " open" : "") + '><summary>Other link type</summary>' + allLinksHtml + '</details></div>';
         }
@@ -6759,23 +6759,22 @@ ${VITAMIN_PLAY_TOKENS}
       // groups, types and values; presets; types as chips grouped by family,
       // with › to pick values; relations and focus folded away.
       // Types by level, from the coarsest to the most detailed. A level is not a container: a hidden
-      // level is see-through, so a request inside a feature moves up to its product when Features is off.
+      // level is see-through, so a sub-item moves up to its product when Work items is off.
       const FILTER_GROUPS = [
         ["1 · Organization", ["domain", "subdomain", "team", "person", "oneagent"]],
         ["2 · Products", ["product", "repository", "project"]],
-        ["3 · Features", ["feature"]],
-        ["4 · Work items", ["problem", "feature_request", "bug", "commitment", "dependency"]],
-        ["5 · Discovery & evidence", ["discovery", "insight"]],
+        ["3 · Work items", ["problem", "feature"]],
+        ["4 · Discovery & evidence", ["discovery", "insight"]],
         ["Goals & steering", ["initiative", "okr", "kpi", "mission", "practice"]],
         ["Follow-up", null]
       ];
       // The presets keep their own type lists, whatever the grouping above.
       const FILTER_PRESET_TYPES = {
         org: ["domain", "subdomain", "team", "person", "oneagent"],
-        product: ["product", "repository", "feature", "feature_request", "problem", "bug", "commitment", "dependency", "project", "discovery"],
+        product: ["product", "repository", "problem", "feature", "project", "discovery"],
         steer: ["initiative", "okr", "kpi", "mission", "practice"]
       };
-      const FILTER_TYPE_LABELS = { domain: "Domains", subdomain: "Subdomains", team: "Teams", person: "People", oneagent: "OneAgent", product: "Products", repository: "Repositories", feature: "Features", feature_request: "Requests", problem: "Problems", bug: "Bugs", commitment: "Commitments", dependency: "Dependencies", project: "Projects", discovery: "Discoveries", initiative: "Initiatives", okr: "OKRs", kpi: "KPIs", mission: "Missions", practice: "Practices", insight: "Insights", concept: "Concepts", decision: "Decisions", question: "Questions", risk: "Risks", task: "Tasks", source: "Sources and captures" };
+      const FILTER_TYPE_LABELS = { domain: "Domains", subdomain: "Subdomains", team: "Teams", person: "People", oneagent: "OneAgent", product: "Products", repository: "Repositories", problem: "Work items", feature: "Sub-items", project: "Projects", discovery: "Discoveries", initiative: "Initiatives", okr: "OKRs", kpi: "KPIs", mission: "Missions", practice: "Practices", insight: "Insights", concept: "Concepts", decision: "Decisions", question: "Questions", risk: "Risks", task: "Tasks", source: "Sources and captures" };
       const QUIET_FILTER_TYPES = ["source", "question", "concept", "discovery"];
       let graphFilterQuery = "";
       let graphFilterValuesType = "";
@@ -8532,10 +8531,10 @@ ${VITAMIN_PLAY_TOKENS}
         return n < 0 ? "late" : n === 0 ? "today" : n <= toSunday ? "week" : n <= toSunday + 7 ? "next" : "later";
       }
       // What a task is for: a work item or a study first, then any entity but a source.
-      const TASK_FOR_FIRST = ["problem", "feature", "feature_request", "bug", "commitment", "dependency", "discovery"];
+      const TASK_FOR_FIRST = ["problem", "feature", "discovery"];
       function taskMainRef(task) {
         const refs = taskEntityRefs(task);
-        return refs.find((ref) => TASK_FOR_FIRST.includes(ref.split(":")[0])) || refs.find((ref) => !ref.startsWith("source:")) || refs[0];
+        return refs.find((ref) => TASK_FOR_FIRST.includes(graphViewTypeForType(ref.split(":")[0]))) || refs.find((ref) => !ref.startsWith("source:")) || refs[0];
       }
       // A task's product: one it is linked to, else the product of the work item it serves (once the work list is read).
       // Only your products (Settings → My products) make a group: the others gather under Other products.
@@ -8565,8 +8564,8 @@ ${VITAMIN_PLAY_TOKENS}
         const graphNode = (state.graph?.nodes || []).find((node) => entityRefForNode(node) === ref || node.id === ref);
         return graphNode?.label || id;
       }
-      const TASK_FOR_KINDS = { problem: "the problem", feature: "the solution", feature_request: "the request", bug: "the bug", commitment: "the commitment", dependency: "the dependency", discovery: "the study", product: "the product", person: "", team: "the team", project: "the project", okr: "the OKR", mission: "your mission" };
-      // A work item's current step, once the Product workflows are read.
+      const TASK_FOR_KINDS = { problem: "the work item", feature: "the sub-item", discovery: "the study", product: "the product", person: "", team: "the team", project: "the project", okr: "the OKR", mission: "your mission" };
+      // A work item's current step, once its steps are read.
       function taskForStep(ref) {
         // The entity list holds every entity; the graph only the level the Memory page shows.
         const [kind, ...rest] = String(ref).split(":"), id = rest.join(":");
@@ -8580,7 +8579,7 @@ ${VITAMIN_PLAY_TOKENS}
       }
       function taskEntityPill(ref) {
         const kind = ref.split(":")[0], name = taskEntityName(ref), step = taskForStep(ref);
-        const what = TASK_FOR_KINDS[kind] ?? ("the " + kind.replace(/_/g, " "));
+        const what = TASK_FOR_KINDS[graphViewTypeForType(kind)] ?? ("the " + kind.replace(/_/g, " "));
         const title = "For " + (what ? what + " “" + name + "”" : name) + (step ? ", at the step “" + step + "”" : "");
         return '<span class="bv-ent" title="' + escapeAttr(title) + '">' + graphTypeIcon(graphViewTypeForType(kind)) + '<span>' + escapeHtml(name) + '</span>' + (step ? '<span class="bv-step">· ' + escapeHtml(step) + '</span>' : '') + '</span>';
       }
@@ -8723,14 +8722,14 @@ ${VITAMIN_PLAY_TOKENS}
         if (ask.sent) return '<p class="summary" role="status">' + escapeHtml(sentText) + '</p>';
         return '<p class="summary" role="status">The chat could not be opened. Paste this into it:</p><textarea class="task-ask-copy" readonly rows="4">' + escapeHtml(ask.prompt || "") + '</textarea>';
       }
-      const TASK_WORK_ITEM_RULE = "A task is an action someone does. A work item is something followed in Product: a problem, a solution, a request, a bug, a commitment or a dependency.";
+      const TASK_WORK_ITEM_RULE = "A task is an action someone does. A work item is something you follow in Product until it is done: a problem to solve, what someone asked, what you promised, what you wait for, a bug.";
       function taskWorkItemPrompt(task) {
         return "In OneAgent, the task “" + task.title + "” (task id " + task.id + ") may really be a work item rather than an action. " + TASK_WORK_ITEM_RULE +
-          " Read the task and what it is linked to, then ask me one short question: which kind it should be and why, or say it is a real task. On my yes, create the work item in English with the task's description and its links (product, people, other items), then archive the task and tell me what you did. Change nothing before my answer.";
+          " Read the task and what it is linked to, then ask me one short question: whether it should be one and why, or say it is a real task. On my yes, create the work item in English with the task's description, its links (product, people, other items) and what is good to know (asked by, promised to, waiting on, bug), then archive the task and tell me what you did. Change nothing before my answer.";
       }
       function tasksWorkItemsPrompt() {
         return "In OneAgent, go through my open tasks and find the ones that are really work items rather than actions. " + TASK_WORK_ITEM_RULE +
-          " Take them one at a time: for each, ask me one short question (the kind it should be and why). On my yes, create the work item in English with the task's description and its links, archive the task, then go on to the next one. On my no, leave it as a task. Change nothing before my answer, and stop when I say so.";
+          " Take them one at a time: for each, ask me one short question (whether it should be one and why). On my yes, create the work item in English with the task's description, its links and what is good to know (asked by, promised to, waiting on, bug), archive the task, then go on to the next one. On my no, leave it as a task. Change nothing before my answer, and stop when I say so.";
       }
       function taskWorkItemHtml(task) {
         if (task.status === "archived") return "";
@@ -9073,10 +9072,9 @@ ${VITAMIN_PLAY_TOKENS}
         return { family: subject ? "update" : "", title: String(observation?.title || ""), what: kind.label.toLowerCase(), meta: subject ? "Adds to " + ibxEntityName(subject) : "Stays with the note" };
       }
       function notesProposalSummary(proposal) {
-        const word = ibxTypeWord(proposal.kind);
         return proposal.existing
-          ? { family: "update", title: ibxEntityName(proposal.existing), what: "update of a " + word, meta: "A work item from this note" }
-          : { family: "create", title: String(proposal.label || ""), what: "new " + word, meta: "A work item from this note" };
+          ? { family: "update", title: ibxEntityName(proposal.existing), what: "update of a work item", meta: "From this note" }
+          : { family: "create", title: String(proposal.label || ""), what: "new work item", meta: "From this note" };
       }
       // Opens the Inbox on what a note brought, when something is left to decide.
       function openInboxForNote(captureId) {
@@ -9349,42 +9347,42 @@ ${VITAMIN_PLAY_TOKENS}
         return "✎";
       }
       const ibxFromPriorities = (item) => item?.payload?.proposalKind === "work_item" && Boolean(item.payload.proposal?.sourceTaskId);
+      // What the agent sorted in an item it read again after the conversion.
+      const ibxReread = (item) => item?.payload?.proposalKind === "work_item" && item.payload.proposal?.reread === true;
       function ibxChangeItem(item) {
         const payload = item.payload || {};
         if (ibxFromPriorities(item)) {
           const proposal = payload.proposal || {}, edit = inboxWorkEdits[item.id] || {};
-          const kind = (WORK_ITEM_TYPES.find(([id]) => id === (edit.kind || proposal.kind)) || [])[1] || "Work item";
           const takeOn = item.takeOn, changed = (takeOn?.changes || []).filter((change) => change.action !== "keep").length;
-          const meta = [proposal.existing ? "Updates this " + kind.toLowerCase() + (changed ? " · " + changed + " " + ibxPlural("change", changed) : "") : "New " + kind.toLowerCase(), proposal.level ? String(proposal.level).toUpperCase() : "", proposal.due ? "due " + proposal.due : ""].filter(Boolean).join(" · ");
-          return ibxListItem("item:" + item.id, ibxChangeIcon(item), proposal.existing ? (takeOn?.item?.label || proposal.label || item.title) : edit.label || proposal.label || item.title, meta, "", 'data-inspect="' + escapeAttr(item.id) + '"', ibxFamily(item));
+          const meta = [proposal.existing ? "Updates this work item" + (changed ? " · " + changed + " " + ibxPlural("change", changed) : "") : "New work item", proposal.level ? String(proposal.level).toUpperCase() : "", proposal.due ? "due " + proposal.due : ""].filter(Boolean).join(" · ");
+          return ibxListItem("item:" + item.id, ibxChangeIcon(item), proposal.existing ? (takeOn?.item?.label || proposal.label || item.title) : edit.label || proposal.label || item.title, meta, proposal.existing ? "" : ibxFactKinds(item), 'data-inspect="' + escapeAttr(item.id) + '"', ibxFamily(item));
         }
         if (item.type === "sheet_review") {
           const n = Number(payload.toReview || 0);
           return ibxListItem("item:" + item.id, ibxChangeIcon(item), item.title, ["Shared sheet", n ? n + " to review" : "", ibxDate(item.createdAt)].filter(Boolean).join(" · "), "", "", "update");
         }
         const where = payload.targetPath || (typeof payload.primaryEntity === "string" && payload.primaryEntity ? ibxEntityName(payload.primaryEntity) : "") || inboxCaptureLabel(item);
-        const triage = ibxWorkSet(item), retyped = ibxWorkRetyped(item);
-        const title = triage ? "New " + (retyped || ((WORK_ITEM_TYPES.find(([value]) => value === payload.proposal?.kind) || [])[1] || "work item").toLowerCase()) + ": " + (triage.label || payload.proposal?.label || "") : item.title;
-        const target = payload.proposal?.existing ? (item.takeOn?.item?.label || ibxEntityName(payload.proposal.existing)) : "";
-        return ibxListItem("item:" + item.id, ibxChangeIcon(item), target || title, [retyped ? (target ? "Update · becomes a " + retyped : "New " + retyped) : inboxProposalKind(item).label, target ? "" : where, ibxDate(item.createdAt)].filter(Boolean).join(" · "), "", 'data-inspect="' + escapeAttr(item.id) + '"', ibxFamily(item));
+        const work = payload.proposalKind === "work_item", proposal = payload.proposal || {};
+        const title = !work ? item.title : proposal.existing ? item.takeOn?.item?.label || ibxEntityName(proposal.existing) : (inboxWorkEdits[item.id] || {}).label || proposal.label || item.title;
+        return ibxListItem("item:" + item.id, ibxChangeIcon(item), title, [inboxProposalKind(item).label, work && proposal.existing ? "" : where, ibxDate(item.createdAt)].filter(Boolean).join(" · "), work && !proposal.existing ? ibxFactKinds(item) : "", 'data-inspect="' + escapeAttr(item.id) + '"', ibxFamily(item));
       }
       // Opens the Inbox on a group: the Product page's banner sends to the rows moved from Priorities.
       function openInboxAt(group) {
         inboxTab = "all";
-        if (group === "priorities") {
-          const first = ibxGroups().changes.find(ibxFromPriorities);
+        if (group) {
+          const first = ibxGroups().changes.find(group === "reread" ? ibxReread : ibxFromPriorities);
           if (first) { inboxPick = "item:" + first.id; inboxPickExplicit = false; }
-          inboxScrollTo = '[data-ibx-group="priorities"]';
+          inboxScrollTo = '[data-ibx-group="' + group + '"]';
         }
         setActiveView("inbox");
         renderInbox();
       }
       // A work item proposed from a document, right under it: what the document is mainly for.
       function ibxSubjectItem(item) {
-        const proposal = item.payload?.proposal || {}, family = ibxFamily(item), word = ibxTypeWord(proposal.kind);
+        const proposal = item.payload?.proposal || {}, family = ibxFamily(item);
         const solutions = Array.isArray(proposal.solutions) ? proposal.solutions.length : 0;
-        const meta = [family === "update" ? "Update of a " + word : "New " + word, solutions ? solutions + " " + (solutions === 1 ? "solution" : "solutions") : "", "work item from this document"].filter(Boolean).join(" · ");
-        return '<div class="ibx-nested">' + ibxListItem("item:" + item.id, IBX_FAMILY[family || "create"][0], family === "update" ? (item.takeOn?.item?.label || ibxEntityName(proposal.existing)) : proposal.label || item.title, meta, "", 'data-inspect="' + escapeAttr(item.id) + '"', family || "create") + '</div>';
+        const meta = [family === "update" ? "Update of a work item" : "New work item", solutions ? solutions + " " + (solutions === 1 ? "solution" : "solutions") : "", "from this document"].filter(Boolean).join(" · ");
+        return '<div class="ibx-nested">' + ibxListItem("item:" + item.id, IBX_FAMILY[family || "create"][0], family === "update" ? (item.takeOn?.item?.label || ibxEntityName(proposal.existing)) : (inboxWorkEdits[item.id] || {}).label || proposal.label || item.title, meta, family === "update" ? "" : ibxFactKinds(item), 'data-inspect="' + escapeAttr(item.id) + '"', family || "create") + '</div>';
       }
       function ibxHelpItem(item) {
         return ibxListItem("item:" + item.id, '<b class="ibx-warn">!</b>', item.title, ["The agent stopped and needs you", ibxDate(item.createdAt)].filter(Boolean).join(" · "), "", 'data-inspect="' + escapeAttr(item.id) + '"');
@@ -9542,8 +9540,8 @@ ${VITAMIN_PLAY_TOKENS}
         const panel = inboxReadAgain && inboxReadAgain.ids[0] === doc.id ? ibxReadAgainPanel([doc.id]) : '';
         const decidedWork = (doc.workItems || []).filter((item) => item.status !== "pending");
         const work = decidedWork.length ? '<section class="ibx-sec"><div class="ibx-lbl">Work items it brought · ' + decidedWork.length + '</div><div class="ibx-done-list">' + decidedWork.map((item) => {
-          const ok = item.status === "accepted", word = ibxTypeWord(item.kind);
-          return '<div class="ibx-done"><span class="' + (ok ? 'ibx-ok' : 'ibx-no') + '">' + (ok ? '✓' : '✕') + '</span><span class="ibx-done-t"><b>' + escapeHtml(item.existing ? 'Update of a ' + word : word.charAt(0).toUpperCase() + word.slice(1)) + '</b> · ' + escapeHtml(item.existing ? ibxEntityName(item.existing) : item.label || "") + '</span><span class="ibx-quiet ibx-push">' + (ok ? 'Accepted' : 'Refused') + '</span></div>';
+          const ok = item.status === "accepted";
+          return '<div class="ibx-done"><span class="' + (ok ? 'ibx-ok' : 'ibx-no') + '">' + (ok ? '✓' : '✕') + '</span><span class="ibx-done-t"><b>' + (item.existing ? 'Update of a work item' : 'New work item') + '</b> · ' + escapeHtml(item.existing ? ibxEntityName(item.existing) : item.label || "") + '</span><span class="ibx-quiet ibx-push">' + (ok ? 'Accepted' : 'Refused') + '</span></div>';
         }).join("") + '</div></section>' : '';
         const foot = '<div class="ibx-doc-foot">' + (subject ? '<button type="button" class="ibx-linkish" data-ibx-doc-graph="' + escapeAttr(subject) + '">Show in the graph</button>' : '') +
           (absolute ? '<button type="button" class="ibx-linkish" data-ibx-open-file="' + escapeAttr(doc.path) + '">Open the file ↗</button>' : '') +
@@ -9594,6 +9592,7 @@ ${VITAMIN_PLAY_TOKENS}
         if (!root) return;
         const pendingIds = new Set((state.inbox || []).filter((item) => item.status === "pending").map((item) => item.id));
         for (const id of [...inboxQuickBusy.keys()]) if (!pendingIds.has(id)) inboxQuickBusy.delete(id);
+        for (const [id, target] of [...inboxPointed]) if (!pendingIds.has(id) || String(findInboxItem(id)?.payload?.proposal?.existing || "") === target) { inboxPointed.delete(id); inboxQuickBusy.delete(id); }
         for (const [id, busy] of [...inboxObsBusy.entries()]) {
           const found = ibxFindObs(id);
           if (!found || !ibxOpen(found.observation) || (busy.updatedAt && found.observation.updatedAt !== busy.updatedAt)) inboxObsBusy.delete(id);
@@ -9608,14 +9607,17 @@ ${VITAMIN_PLAY_TOKENS}
         const moved = groups.changes.filter((item) => !nestedIds.has(item.id) && ibxFromPriorities(item));
         // Updates read from a shared sheet wait together: each opens its review in Product → Shared sheets.
         const sheetReviews = groups.changes.filter((item) => item.type === "sheet_review");
-        const looseChanges = groups.changes.filter((item) => !nestedIds.has(item.id) && !ibxFromPriorities(item) && item.type !== "sheet_review");
+        const reread = groups.changes.filter((item) => !nestedIds.has(item.id) && ibxReread(item));
+        const looseChanges = groups.changes.filter((item) => !nestedIds.has(item.id) && !ibxFromPriorities(item) && !ibxReread(item) && item.type !== "sheet_review");
         // Each category keeps its rows newest first; the category changed last comes first.
         const changedAt = (entry) => Math.max(Date.parse(entry?.package?.updatedAt || entry?.package?.createdAt || "") || 0, Date.parse(entry?.updatedAt || "") || 0, Date.parse(entry?.createdAt || "") || 0);
         const latest = (entries) => entries.reduce((max, entry) => Math.max(max, changedAt(entry)), 0);
         const sections = [
           show.changes && sheetReviews.length && { id: "sheets", title: "From your shared sheets", entries: sheetReviews, keys: sheetReviews.map((item) => "item:" + item.id), html: () => sheetReviews.map(ibxChangeItem).join("") },
           show.changes && moved.length && { id: "priorities", title: "Moved from Priorities", entries: moved, keys: moved.map((item) => "item:" + item.id),
-            html: () => '<p class="ibx-g-note">Check the type of each, then accept: it becomes a work item and leaves Priorities. ' + IBX_FAMILY.update[0] + ' updates an item that already exists, ' + IBX_FAMILY.create[0] + ' creates one.</p>' + moved.map(ibxChangeItem).join("") },
+            html: () => '<p class="ibx-g-note">Accept the ones you want to follow: each becomes a work item and leaves Priorities. ' + IBX_FAMILY.update[0] + ' updates an item that already exists, ' + IBX_FAMILY.create[0] + ' creates one. <button type="button" class="ibx-linkish" data-ibx-all="priorities">' + (moved.length === 1 ? 'Accept it' : 'Accept the ' + moved.length) + '</button></p>' + moved.map(ibxChangeItem).join("") },
+          show.changes && reread.length && { id: "reread", title: "Read again by the agent", entries: reread, keys: reread.map((item) => "item:" + item.id),
+            html: () => '<p class="ibx-g-note">Your work items, each with its texts sorted into problem and solution and the people it names. Open one to see what it replaces. <button type="button" class="ibx-linkish" data-ibx-all="reread">' + (reread.length === 1 ? 'Accept it' : 'Accept the ' + reread.length) + '</button></p>' + reread.map(ibxChangeItem).join("") },
           show.learned && groups.learned.length && { id: "learned", title: "Learned from your documents", entries: [...groups.learned, ...groups.learned.flatMap(nestedOf)],
             keys: groups.learned.flatMap((detail) => ["package:" + detail.package.id, ...nestedOf(detail).map((item) => "item:" + item.id)]),
             html: () => groups.learned.map((detail) => ibxPackageItem(detail) + nestedOf(detail).map(ibxSubjectItem).join("")).join("") },
@@ -9769,12 +9771,11 @@ ${VITAMIN_PLAY_TOKENS}
       }
 
       function ibxWorkItemCard(item) {
-        const proposal = item.payload?.proposal || {}, family = ibxFamily(item) || "create", id = escapeAttr(item.id), word = ibxTypeWord(proposal.kind);
+        const proposal = item.payload?.proposal || {}, family = ibxFamily(item) || "create", id = escapeAttr(item.id), known = ibxFactsOf(item);
         const busy = inboxQuickBusy.get(item.id), solutions = Array.isArray(proposal.solutions) ? proposal.solutions : [];
         const title = family === "update" ? (item.takeOn?.item?.label || ibxEntityName(proposal.existing)) : proposal.label || item.title || "";
-        const askers = ibxAskers(proposal);
-        const facts = [solutions.length ? (solutions.length === 1 ? "1 solution: " : solutions.length + " solutions: ") + solutions.map((solution) => solution.label).join(", ") : "", askers.length ? "asked by " + askers.map((asker) => asker.name).join(", ") : "", proposal.product ? ibxEntityName(proposal.product) : ""].filter(Boolean);
-        return '<div class="ibx-wi-card">' + ibxFamTag(family, (family === "update" ? "Update of a " : "New ") + word) +
+        const facts = [solutions.length ? (solutions.length === 1 ? "1 solution: " : solutions.length + " solutions: ") + solutions.map((solution) => solution.label).join(", ") : "", ...IBX_FACTS.filter(([key]) => known[key]).map(([key]) => ibxFactText(key, known[key])), proposal.product ? ibxEntityName(proposal.product) : ""].filter(Boolean);
+        return '<div class="ibx-wi-card">' + ibxFamTag(family, family === "update" ? "Update of a work item" : "New work item") +
           '<div class="ibx-wi-b"><b>' + escapeHtml(title) + '</b>' + (facts.length ? '<span class="ibx-said">' + escapeHtml(facts.join(" · ")) + '</span>' : '') + '</div>' +
           '<div class="ibx-wi-act">' + (busy ? '<span class="ibx-busy" role="status">' + escapeHtml(busy) + '</span>' : '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-pick="item:' + id + '">Review →</button>') + '</div></div>';
       }
@@ -10120,18 +10121,33 @@ ${VITAMIN_PLAY_TOKENS}
           (absolute ? '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-open-file="' + escapeAttr(path) + '">↗ Open the file</button>' : '') + '</div></div>' + body;
       }
 
-      // A proposed work item, new or an update of one you have: what it is, where it goes,
-      // its context, and what accepting does. An update shows the item and what changes on it.
-      const IBX_TYPE_HINT = {
-        problem: "Something in your perimeter that does not work or could be better, and needs a choice. It starts at Qualify.",
-        feature: "A way to solve a problem. It starts as a Candidate.",
-        feature_request: "Someone asks for something specific; you sort out what it is later. It starts at Sort it.",
-        bug: "Something broken. It starts at Triage.",
-        commitment: "Your part in someone else's project, where you are on the critical path. It starts at Agree what and when.",
-        dependency: "What another team or person owes you. It starts at Agree what and when."
-      };
-      const ibxTypeName = (value) => (WORK_ITEM_TYPES.find(([key]) => key === value) || [])[1] || "Work item";
-      const ibxTypeWord = (value) => ibxTypeName(value).toLowerCase().replace(" / opportunity", "");
+      // A proposed work item, new or an update of one you have: what it says, what is good to know,
+      // where it goes and what accepting does. An update shows the item and what changes on it.
+      // Several facts can be true at once, and none is fine.
+      const IBX_FACTS = [["askedBy", "Asked by", "#7a5af8"], ["promisedTo", "Promised to", "#1971c2"], ["waitingOn", "Waiting on", "#f08c00"], ["bug", "Bug", "#e03131"]];
+      const IBX_STEPS = [["problem", "Problem"], ["study", "Study"], ["solution", "Solution"], ["plan", "Plan"], ["spec", "Spec"], ["delivery", "Delivery"], ["follow_up", "Follow-up"]];
+      const ibxWho = (key, fact) => key === "bug" || !fact ? [] : key === "waitingOn" ? fact.who || [] : fact;
+      const ibxWhoName = (value) => parseEntityRefString(String(value || "")) ? ibxEntityName(value) : String(value || "");
+      function ibxKnownFacts(proposal) {
+        const facts = { ...(proposal.facts || {}) };
+        if (!(facts.askedBy || []).length && proposal.requesterText) facts.askedBy = [proposal.requesterText];
+        return facts;
+      }
+      // What the proposal says, with what was changed here.
+      function ibxFactsOf(item) {
+        const known = ibxKnownFacts(item.payload?.proposal || {}), edit = (inboxWorkEdits[item.id] || {}).facts || {};
+        return Object.fromEntries(IBX_FACTS.map(([key]) => [key, key in edit ? edit[key] : known[key]]).filter(([, fact]) => fact));
+      }
+      const ibxFactText = (key, fact) => { const label = IBX_FACTS.find(([id]) => id === key)[1]; return key === "bug" ? label : label + " " + (ibxWho(key, fact).map(ibxWhoName).filter(Boolean).join(", ") || "someone"); };
+      function ibxFactKinds(item) {
+        const facts = ibxFactsOf(item), on = IBX_FACTS.filter(([key]) => facts[key]);
+        return on.length ? '<span class="ibx-kinds">' + on.map(([key, , color]) => '<span class="ibx-k" style="--c:' + color + '"><i></i>' + escapeHtml(ibxFactText(key, facts[key])) + '</span>').join("") + '</span>' : '';
+      }
+      function ibxStepsOf(item) {
+        const proposal = item.payload?.proposal || {}, edit = inboxWorkEdits[item.id] || {};
+        const steps = edit.steps || (proposal.steps && proposal.steps.length ? proposal.steps : proposal.partOf ? ["solution", "delivery"] : ["problem", "solution", "delivery", "follow_up"]);
+        return IBX_STEPS.map(([key]) => key).filter((key) => steps.includes(key) || (!edit.steps && key === proposal.at));
+      }
       // The text of a proposal: its paragraphs, the links it gives, and its next action apart.
       function ibxContextParts(text) {
         const parts = { body: [], links: [], next: [] };
@@ -10167,16 +10183,42 @@ ${VITAMIN_PLAY_TOKENS}
           return site + (last && !/^\\d+$/.test(last) && last.length < 90 && !/^(edit|view)$/.test(last) ? " · " + last : "");
         } catch { return url; }
       }
-      function ibxTypeChips(item, chosen, note, label) {
-        const id = escapeAttr(item.id), pending = item.status === "pending";
-        return '<div class="ibx-sec"><span class="ibx-lbl">' + escapeHtml(label || "What is it?") + '</span><div class="ibx-types" role="group" aria-label="Type">' +
-          WORK_ITEM_TYPES.map(([value, text]) => '<button type="button" class="vp-chip vp-chip--small" data-ibx-wtype="' + id + '" data-value="' + escapeAttr(value) + '" aria-pressed="' + (value === chosen) + '"' + (pending ? '' : ' disabled') + '>' + escapeHtml(text) + '</button>').join("") +
-          '</div><span class="ibx-thint">' + escapeHtml(IBX_TYPE_HINT[chosen] || "") + '</span>' + (note ? '<p class="ibx-thint" data-ibx-wnote="' + id + '">' + note + '</p>' : '') + '</div>';
+      function ibxFactChips(item) {
+        const id = escapeAttr(item.id), proposal = item.payload?.proposal || {}, known = ibxKnownFacts(proposal), facts = ibxFactsOf(item), pending = item.status === "pending";
+        const who = (key) => ibxWho(key, facts[key]).map(ibxWhoName).filter(Boolean).join(", ");
+        const chips = IBX_FACTS.map(([key, , color]) => '<button type="button" class="vp-chip vp-chip--small" data-ibx-fact="' + id + '" data-key="' + key + '" aria-pressed="' + Boolean(facts[key]) + '"' + (pending ? '' : ' disabled') + '><i class="ibx-dot" style="--c:' + color + '"></i>' + escapeHtml(ibxFactText(key, facts[key] || known[key] || (key === "waitingOn" ? {} : []))) + '</button>').join("");
+        // A fact added here can name someone, or stay as it is.
+        const names = IBX_FACTS.filter(([key]) => key !== "bug" && facts[key] && !ibxWho(key, known[key]).length).map(([key, label]) =>
+          '<label class="ibx-who"><span>' + escapeHtml(label) + '</span><input type="text" class="vp-input vp-input--small" data-vp-native list="ibxPeople" data-ibx-fwho="' + id + ':' + key + '" value="' + escapeAttr(who(key)) + '" placeholder="Name, optional"' + (pending ? '' : ' readonly') + '></label>').join("");
+        const expected = facts.waitingOn && facts.waitingOn.due ? ", expected " + facts.waitingOn.due : "";
+        const said = [facts.askedBy ? (who("askedBy") || "Who asked") + (ibxWho("askedBy", facts.askedBy).length > 1 ? " get" : " gets") + " an answer when it is decided." : "", facts.promisedTo ? "It shows in Promised, with its date." : "",
+          facts.waitingOn ? "It comes back to you when " + (who("waitingOn") || "they") + " answers, or is late" + expected + "." : "", facts.bug ? "It shows with the bugs." : ""].filter(Boolean);
+        return '<div class="ibx-sec"><span class="ibx-lbl">Good to know <span class="ibx-lbl-q">· optional, several can be true</span></span><div class="ibx-types" role="group" aria-label="Good to know">' + chips + '</div>' +
+          (names ? '<div class="ibx-row-wrap">' + names + '</div><datalist id="ibxPeople">' + (state.entities || []).filter((entity) => ["person", "team"].includes(entity.kind)).map((entity) => '<option value="' + escapeAttr(entity.label || entity.id) + '"></option>').join("") + '</datalist>' : '') +
+          '<span class="ibx-thint">' + escapeHtml(said.join(" ") || "Nothing special: you can create it like this, and add it later.") + '</span></div>';
       }
-      function ibxAskers(proposal) {
-        const parsed = (value) => parseEntityRefString(String(value || ""));
-        const named = (Array.isArray(proposal.requesters) ? proposal.requesters : []).map((value) => parsed(value) ? { ref: value, name: ibxEntityName(value) } : { name: String(value), known: (state.entities || []).some((entity) => ["person", "team"].includes(entity.kind) && String(entity.label || "").toLowerCase() === String(value).toLowerCase()) });
-        return [...(proposal.requester ? [{ ref: proposal.requester, name: ibxEntityName(proposal.requester) }] : []), ...named, ...(!proposal.requester && !named.length && proposal.requesterText ? [{ name: proposal.requesterText, text: true }] : [])];
+      function ibxStepsHtml(item) {
+        const id = escapeAttr(item.id), proposal = item.payload?.proposal || {}, steps = ibxStepsOf(item), edit = inboxWorkEdits[item.id] || {}, pending = item.status === "pending";
+        const name = (key) => (IBX_STEPS.find(([step]) => step === key) || [])[1] || "";
+        return '<span class="ibx-steps">' + (edit.stepsOpen && pending
+          ? IBX_STEPS.map(([key, label]) => '<button type="button" class="vp-chip vp-chip--small" data-ibx-step="' + id + '" data-key="' + key + '" aria-pressed="' + steps.includes(key) + '">' + label + '</button>').join("")
+          : '<b>' + steps.map(name).join(" → ") + '</b>') +
+          (pending ? ' <button type="button" class="ibx-linkish" data-ibx-steps="' + id + '" aria-expanded="' + Boolean(edit.stepsOpen) + '">' + (edit.stepsOpen ? "Finished" : "Change") + '</button>' : '') +
+          (!edit.stepsOpen && !edit.steps && (proposal.stepsWhy || proposal.at) ? '<span class="ibx-steps-why">' + escapeHtml([proposal.at ? "Now at " + name(proposal.at) + "." : "", proposal.stepsWhy || ""].filter(Boolean).join(" ")) + '</span>' : '') + '</span>';
+      }
+      // Already followed? The proposal becomes an update of that item, and shows what changes on it first.
+      const ibxWords = (text) => new Set(normalizeFilterText(text).split(/[^a-z0-9]+/).filter((word) => word.length > 3));
+      function ibxAlready(item) {
+        if (item.status !== "pending") return "";
+        const id = escapeAttr(item.id), open = inboxPointing && inboxPointing.id === item.id;
+        if (!open) return '<div class="ibx-sec"><span class="ibx-lbl">Already in your items?</span><div class="ibx-row-wrap"><button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-already="' + id + '">↻ Add it to one I have</button><span class="ibx-thint">You see what changes on it before you accept.</span></div></div>';
+        const words = ibxWords((inboxWorkEdits[item.id] || {}).label ?? item.payload?.proposal?.label), query = inboxPointing.query.trim().toLowerCase();
+        const near = (entity) => [...ibxWords(entity.label)].filter((word) => words.has(word)).length;
+        const items = (state.entities || []).filter((entity) => ["problem", "feature"].includes(entity.kind) && entity.status !== "archived" && (!query || String(entity.label || entity.id).toLowerCase().includes(query)))
+          .map((entity) => ({ entity, score: near(entity) })).sort((left, right) => right.score - left.score || String(left.entity.label).localeCompare(String(right.entity.label)));
+        return '<div class="ibx-sec"><span class="ibx-lbl">Already in your items?</span><input type="search" class="vp-input vp-input--small" data-vp-native data-ibx-already-q="' + id + '" value="' + escapeAttr(inboxPointing.query) + '" placeholder="Search your work items…" aria-label="Search your work items">' +
+          '<div class="ibx-row-wrap">' + (items.slice(0, 8).map(({ entity }) => '<button type="button" class="ibx-chip-b" data-ibx-into="' + id + '" data-ref="' + escapeAttr(entity.kind + ":" + entity.id) + '">' + escapeHtml(entity.label || entity.id) + '</button>').join("") || '<span class="ibx-thint">No work item with this name.</span>') +
+          '<button type="button" class="ibx-linkish" data-ibx-already="">Cancel</button></div></div>';
       }
       const ibxFact = (label, html, empty) => '<div class="ibx-fact"><span class="ibx-fk">' + escapeHtml(label) + '</span><span class="ibx-fv' + (html ? '' : ' ibx-fv-empty') + '">' + (html || escapeHtml(empty || "—")) + '</span></div>';
       const ibxRefName = (ref) => graphTypeIcon(graphViewTypeForType(String(ref).split(":")[0])) + escapeHtml(ibxEntityName(ref));
@@ -10188,89 +10230,84 @@ ${VITAMIN_PLAY_TOKENS}
           '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-inspect="' + id + '">Review in full ↗</button></div>';
         return '<div class="ibx-d-head ibx-d-head-wk"><div class="ibx-meta">' + tag + '<span>' + escapeHtml([origin, date].filter(Boolean).join(" · ")) + '</span></div>' + actions + '</div>';
       }
-      function ibxContextHtml(item, proposal) {
-        const parts = ibxContextParts(proposal.description), open = inboxCtxOpen.has(item.id);
-        const asker = proposal.requester ? ibxEntityName(proposal.requester) : proposal.requesterText || "";
+      // One text of the proposal, as it was written: the problem (with the words of who asked), or the solution.
+      function ibxTextHtml(item, key, label, text, verbatim) {
+        const proposal = item.payload?.proposal || {}, parts = ibxContextParts(text), open = inboxCtxOpen.has(item.id + ":" + key);
+        if (!parts.body.length && !parts.links.length && !parts.next.length && !verbatim) return "";
+        const asker = ibxWho("askedBy", ibxKnownFacts(proposal).askedBy).map(ibxWhoName).join(", ");
         const long = parts.body.join(" ").length > 360 || parts.body.length > 2;
-        const from = proposal.sourceTaskId ? "from the Priorities row, kept as written" : proposal.captureId ? "from the document, kept as written" : "";
-        if (!parts.body.length && !parts.links.length && !parts.next.length && !proposal.verbatim) return "";
-        return '<div class="ibx-sec"><span class="ibx-lbl">Context' + (from ? ' <span class="ibx-lbl-q">· ' + escapeHtml(from) + '</span>' : '') + '</span>' +
-          (proposal.verbatim ? '<blockquote class="ibx-quote" style="--c:#7a5af8">“' + escapeHtml(proposal.verbatim) + '”<small>As it was said' + (asker ? ' · ' + escapeHtml(asker) : '') + '</small></blockquote>' : '') +
-          (parts.body.length ? '<div class="ibx-ctx' + (long && !open ? ' ibx-ctx-clamped' : '') + '">' + parts.body.map(ibxParagraphHtml).join("") + '</div>' + (long ? '<div><button type="button" class="ibx-linkish" data-ibx-ctx="' + escapeAttr(item.id) + '">' + (open ? 'Show less' : 'Show all') + '</button></div>' : '') : '') +
+        const from = proposal.sourceTaskId ? "from the Priorities row, kept as written" : proposal.captureId ? "from the document" : "";
+        return '<div class="ibx-sec"><span class="ibx-lbl">' + escapeHtml(label) + (from ? ' <span class="ibx-lbl-q">· ' + escapeHtml(from) + '</span>' : '') + '</span>' +
+          (verbatim ? '<blockquote class="ibx-quote" style="--c:#7a5af8">“' + escapeHtml(verbatim) + '”<small>As it was said' + (asker ? ' · ' + escapeHtml(asker) : '') + '</small></blockquote>' : '') +
+          (parts.body.length ? '<div class="ibx-ctx' + (long && !open ? ' ibx-ctx-clamped' : '') + '">' + parts.body.map(ibxParagraphHtml).join("") + '</div>' + (long ? '<div><button type="button" class="ibx-linkish" data-ibx-ctx="' + escapeAttr(item.id + ":" + key) + '">' + (open ? 'Show less' : 'Show all') + '</button></div>' : '') : '') +
           (parts.links.length ? '<div class="ibx-links">' + parts.links.map((url) => '<button type="button" class="vp-chip vp-chip--small" data-ibx-external="' + escapeAttr(url) + '" title="' + escapeAttr(url) + '">' + escapeHtml(ibxLinkName(url)) + ' ↗</button>').join("") + '</div>' : '') +
           parts.next.map((text) => '<div class="ibx-next"><b>Next action</b><span>' + escapeHtml(text) + '</span></div>').join("") + '</div>';
       }
       function ibxWorkView(item) {
-        const payload = item.payload || {}, proposal = payload.proposal || {}, edit = inboxWorkEdits[item.id] || {}, id = escapeAttr(item.id);
-        const chosen = edit.kind || proposal.kind, word = ibxTypeWord(chosen), reason = String(proposal.reason || "");
-        const takeOn = proposal.existing ? item.takeOn : undefined;
-        const askers = ibxAskers(proposal), asker = askers.map((entry) => entry.name).join(", ");
-        const solutions = Array.isArray(proposal.solutions) ? proposal.solutions : [], solutionsOff = new Set(edit.solutionsOff || []);
-        const keptSolutions = solutions.filter((_, index) => !solutionsOff.has(index));
-        const projects = (Array.isArray(proposal.relations) ? proposal.relations : []).filter((relation) => /^(project|initiative):/.test(String(relation.target || ""))).map((relation) => relation.target);
+        const payload = item.payload || {}, proposal = payload.proposal || {}, edit = inboxWorkEdits[item.id] || {}, id = escapeAttr(item.id), reason = String(proposal.reason || "");
+        const origin = proposal.sourceTaskId ? "From the old Priorities page" : proposal.reread ? "Read again by the agent" : proposal.captureId ? "From a document" : "Proposed by the agent";
         if (proposal.existing) {
           // ↻ An update of an item you have.
-          const target = (takeOn && takeOn.item) || { ref: proposal.existing, kind: proposal.kind, label: ibxEntityName(proposal.existing) };
-          const origin = proposal.sourceTaskId ? (/^The agent matched/.test(reason) ? "Matched by the agent with a Priorities row" : "From the old Priorities page") : proposal.captureId ? "From a document" : "Proposed by the agent";
+          const takeOn = item.takeOn || {}, changes = takeOn.changes || [], target = takeOn.item || { ref: proposal.existing, label: ibxEntityName(proposal.existing) };
+          const matched = /^The agent matched/.test(reason), moves = changes.some((change) => change.field === "step");
           const IBX_STICKER = { fill: ["added", "positive"], replace: ["replaces", "info"], add: ["added", "positive"], keep: ["yours stays", "quiet"] };
-          const rows = ((takeOn && takeOn.changes) || []).map((change) => {
+          const rows = changes.map((change) => {
             const [text, tone] = change.field === "tasks" ? ["attached", "positive"] : IBX_STICKER[change.action] || [change.action, "quiet"];
             return '<div class="ibx-ch' + (change.action === "keep" ? ' ibx-ch-keep' : '') + '"><span class="ibx-ch-k">' + escapeHtml(change.label) + '</span><span class="ibx-ch-v">' + (change.from ? '<del>' + escapeHtml(change.from) + '</del> → ' : change.action === "fill" ? '<span class="ibx-quiet">none</span> → ' : '') + '<ins>' + escapeHtml(change.to) + '</ins></span><span class="vp-sticker vp-sticker--small vp-sticker--' + tone + '">' + escapeHtml(text) + '</span></div>';
           }).join("");
-          const retyped = chosen !== proposal.kind;
-          const changes = rows
-            ? '<div class="ibx-changes">' + rows + '<div class="ibx-ch ibx-ch-keep"><span class="ibx-ch-k">' + (retyped ? 'Title, step' : 'Title, type, step') + '</span><span class="ibx-ch-v">stay as they are</span><span class="vp-sticker vp-sticker--small vp-sticker--quiet">unchanged</span></div></div>'
+          const shown = rows
+            ? '<div class="ibx-changes">' + rows + '<div class="ibx-ch ibx-ch-keep"><span class="ibx-ch-k">' + (moves ? 'Title' : 'Title, step') + '</span><span class="ibx-ch-v">' + (moves ? 'stays as it is' : 'stay as they are') + '</span><span class="vp-sticker vp-sticker--small vp-sticker--quiet">unchanged</span></div></div>'
             : '<p class="ibx-thint">Nothing changes on it: it already has all of this. Accepting only records the proposal as handled.</p>';
-          const why = takeOn && takeOn.replaces ? "From the old Priorities page, your real follow-up: its values replace the item’s." : ((takeOn && takeOn.changes) || []).some((change) => change.action === "keep") ? "What the item already has stays: only empty fields are filled." : "";
-          return ibxWorkHead(item, ibxFamTag("update", "Update of a " + ibxTypeWord(proposal.kind)), origin, "✓ Update the " + (retyped ? ibxTypeWord(proposal.kind) + ", as a " + word : ibxTypeWord(proposal.kind))) +
+          const why = proposal.reread ? "The agent sorted what was already written on it. What it replaces is crossed out." : takeOn.replaces ? "From the old Priorities page, your real follow-up: its values replace the item’s." : changes.some((change) => change.action === "keep") ? "What the item already has stays: only empty fields are filled." : "";
+          return ibxWorkHead(item, ibxFamTag("update", "Update of a work item"), proposal.sourceTaskId && matched ? "Matched by the agent with a Priorities row" : origin, "✓ Update the work item") +
             '<div class="ibx-wk">' +
             '<div class="ibx-title"><div class="ibx-title-h">' + escapeHtml(target.label || "") + ' <button type="button" class="ibx-linkish" data-ibx-open-item="' + escapeAttr(target.ref || proposal.existing) + '">Open it ↗</button></div>' +
-              '<span class="ibx-said">' + escapeHtml([ibxTypeName(target.kind || proposal.kind), target.products && target.products.length ? "in " + target.products.join(", ") : "", target.step ? "at " + target.step : "", "its step does not move"].filter(Boolean).join(" · ")) + '</span></div>' +
-            (reason ? '<div class="ibx-sec"><span class="ibx-lbl">' + (/^The agent matched/.test(reason) ? 'Why the agent thinks it is the same' : 'Why it is this item') + '</span><div class="ibx-card">' + escapeHtml(reason) + '</div></div>' : '') +
-            '<div class="ibx-sec"><span class="ibx-lbl">What changes on it</span>' + changes + (why ? '<span class="ibx-thint">' + escapeHtml(why) + '</span>' : '') + '</div>' +
-            ibxTypeChips(item, chosen, retyped ? 'Accepted, the item becomes a ' + escapeHtml(word) + ' and starts at the first step of its workflow.' : '', "Its type") +
-            (proposal.sourceTaskId && item.status === "pending" ? '<div class="ibx-sec"><span class="ibx-lbl">Not the same after all?</span><div class="ibx-row-wrap"><button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-asnew="' + id + '">＋ Create it as a new ' + escapeHtml(ibxTypeWord(proposal.kind)) + '</button><span class="ibx-thint">or ask the agent to match the row with another item.</span></div></div>' : '') +
+              '<span class="ibx-said">' + escapeHtml([target.products && target.products.length ? "In " + target.products.join(", ") : "", target.step ? "at " + target.step : "", moves ? "" : "its step does not move"].filter(Boolean).join(" · ")) + '</span></div>' +
+            (reason ? '<div class="ibx-sec"><span class="ibx-lbl">' + (matched ? 'Why the agent thinks it is the same' : proposal.reread ? 'Why' : 'Why it is this item') + '</span><div class="ibx-card">' + escapeHtml(reason) + '</div></div>' : '') +
+            '<div class="ibx-sec"><span class="ibx-lbl">What changes on it</span>' + shown + (why ? '<span class="ibx-thint">' + escapeHtml(why) + '</span>' : '') + '</div>' +
+            (item.status === "pending" && !proposal.reread ? '<div class="ibx-sec"><span class="ibx-lbl">Not the same after all?</span><div class="ibx-row-wrap"><button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-asnew="' + id + '">＋ Make it a new work item</button><span class="ibx-thint">It keeps everything the agent found, and you check it before you create it.</span></div></div>' : '') +
             '</div>';
         }
         // ＋ A new item.
-        const label = edit.label ?? proposal.label ?? item.title ?? "";
-        const origin = proposal.sourceTaskId ? "From the old Priorities page" : proposal.captureId ? "From a document" : "Proposed by the agent";
-        const note = chosen === "problem" && proposal.kind !== "problem" && proposal.verbatim && asker
-          ? 'As a problem, the message stays attached to it as its first request from ' + escapeHtml(asker) + ', in their words, and gets an answer when the problem is decided. Write the title as the problem, not the question.'
-          : chosen === "problem" && proposal.kind !== "problem" && (asker || proposal.description)
-          ? 'As a problem, its text becomes the problem’s context' + (asker ? ' and ' + escapeHtml(asker) + ' stays on it as who asked' : '') + '. Write the title as the problem (who has it, what goes wrong), not as what to build.'
-          : '';
+        const label = edit.label ?? proposal.label ?? item.title ?? "", facts = ibxFactsOf(item);
+        const solutions = Array.isArray(proposal.solutions) ? proposal.solutions : [], solutionsOff = new Set(edit.solutionsOff || []), keptSolutions = solutions.filter((_, index) => !solutionsOff.has(index));
+        const linked = (Array.isArray(proposal.relations) ? proposal.relations : []).map((relation) => relation.target).filter((ref) => /^(project|initiative):/.test(String(ref || "")));
         const level = proposal.level ? String(proposal.level).toUpperCase() : "";
         const due = proposal.due ? escapeHtml(proposal.due) + (/^\\d{4}-Q\\d$/.test(String(proposal.due)) ? ' <span class="ibx-fk">approximate</span>' : '') : "";
-        const facts = '<div class="ibx-facts">' +
+        const where = '<div class="ibx-facts">' +
           ibxFact("Product", proposal.product ? ibxRefName(proposal.product) : "", "None") +
-          ibxFact(chosen === "commitment" ? "Part of the project" : "Linked to", projects.map(ibxRefName).join(", "), "Nothing yet") +
-          ibxFact(chosen === "dependency" ? "Owed by" : chosen === "bug" ? "Reported by" : "Asked by", askers.map((entry) => '<span class="ibx-asker">' + (entry.ref ? ibxRefName(entry.ref) : escapeHtml(entry.name)) + (!entry.ref && !entry.text && !entry.known ? '<span class="ibx-fk">new person</span>' : '') + '</span>').join(""), "Nobody yet") +
+          (proposal.partOf ? ibxFact("Part of", ibxRefName(proposal.partOf)) : ibxFact("Linked to", linked.map(ibxRefName).join(", "), "Nothing yet")) +
+          ibxFact("Steps", ibxStepsHtml(item)) +
           ibxFact("Planned", proposal.quarter ? escapeHtml(proposal.quarter) : "", "Not planned") +
-          ibxFact(chosen === "bug" && proposal.severity ? "Severity" : "Priority", chosen === "bug" && proposal.severity ? escapeHtml(proposal.severity) : level ? '<span class="vp-sticker vp-sticker--small vp-sticker--neutral">' + escapeHtml(level) + '</span>' : "", "Not set") +
+          ibxFact("Priority", level || proposal.severity ? (level ? '<span class="vp-sticker vp-sticker--small vp-sticker--neutral">' + escapeHtml(level) + '</span>' : '') + (proposal.severity ? ' <span class="ibx-fk">' + escapeHtml(proposal.severity) + '</span>' : '') : "", "Not set") +
           ibxFact("Deadline", due, "None") + '</div>';
-        const productName = proposal.product ? ibxEntityName(proposal.product) : "";
-        const next = ibxContextParts(proposal.description).next.length;
+        // Names nobody in the memory has yet: they are created with it.
+        const people = new Set((state.entities || []).filter((entity) => ["person", "team"].includes(entity.kind)).map((entity) => String(entity.label || entity.id).toLowerCase()));
+        const unknown = [...new Set(IBX_FACTS.flatMap(([key]) => ibxWho(key, facts[key])).filter((value) => value !== proposal.requesterText && !parseEntityRefString(String(value)) && !people.has(String(value).toLowerCase())))];
+        const next = ibxContextParts(proposal.problem).next.length;
         const bullets = [
-          'A ' + escapeHtml(word) + ' <b>' + escapeHtml(label || "…") + '</b> at its first step' + (productName ? ', in ' + escapeHtml(productName) : '') + '.',
+          'A work item <b>' + escapeHtml(label || "…") + '</b>' + (proposal.partOf ? ', a part of ' + escapeHtml(ibxEntityName(proposal.partOf)) : '') + (proposal.product ? ', in ' + escapeHtml(ibxEntityName(proposal.product)) : '') + '.',
           proposal.quarter && level ? 'Planned in ' + escapeHtml(proposal.quarter) + ' with priority ' + escapeHtml(level) + '.' : level ? 'Priority ' + escapeHtml(level) + ', not planned in a quarter yet.' : proposal.quarter ? 'Planned in ' + escapeHtml(proposal.quarter) + '.' : '',
-          projects.length ? (chosen === "commitment" ? 'It contributes to ' : 'It is linked to ') + projects.map((ref) => escapeHtml(ibxEntityName(ref))).join(", ") + '.' : '',
-          note ? '' : asker ? escapeHtml(asker) + (chosen === "dependency" ? ' stays on it as who owes it.' : askers.length > 1 ? ' stay on it as who asked.' : ' stays on it as who asked.') + (askers.some((entry) => !entry.ref && !entry.text && !entry.known) ? ' People not in your memory yet are created.' : '') : '',
-          chosen === "problem" && proposal.kind === "problem" && proposal.verbatim && askers.length ? 'Their words stay with it as its first request, answered when the problem is decided.' : '',
-          chosen === "problem" && keptSolutions.length ? (keptSolutions.length === 1 ? 'Its solution ' : 'Its ' + keptSolutions.length + ' solutions ') + keptSolutions.map((solution) => '<b>' + escapeHtml(solution.label) + '</b>').join(", ") + (keptSolutions.length === 1 ? ' is' : ' are') + ' created at Candidate, addressing it.' : '',
+          linked.length ? 'It is linked to ' + linked.map((ref) => escapeHtml(ibxEntityName(ref))).join(", ") + '.' : '',
+          'It moves from step to step on its own, as it is filled in. You can add or leave out a step at any time.',
+          proposal.verbatim ? 'Their words stay on it.' : '',
+          unknown.length ? escapeHtml(unknown.join(", ")) + (unknown.length === 1 ? ' is' : ' are') + ' added to your people.' : '',
+          keptSolutions.length === 1 && !proposal.solution ? 'Its solution <b>' + escapeHtml(keptSolutions[0].label) + '</b> is written on it.' : keptSolutions.length ? (keptSolutions.length === 1 ? 'Its solution ' : 'Its ' + keptSolutions.length + ' solutions ') + keptSolutions.map((solution) => '<b>' + escapeHtml(solution.label) + '</b>').join(", ") + (keptSolutions.length === 1 ? ' is' : ' are') + ' added as ' + (keptSolutions.length === 1 ? 'a sub-item' : 'sub-items, to choose from') + '.' : '',
           proposal.sourceTaskId ? 'The row leaves Priorities and stays attached as a task' + (next ? ', with its next action' : '') + '.' : '',
           proposal.captureId ? 'It stays linked to the document it comes from.' : ''
         ].filter(Boolean);
-        const solutionsHtml = chosen === "problem" && solutions.length ? '<div class="ibx-sec"><span class="ibx-lbl">Solutions it brings · ' + solutions.length + '</span><div class="ibx-sols">' + solutions.map((solution, index) => '<label class="ibx-sol"><input type="checkbox" data-ibx-sol="' + id + '" data-index="' + index + '"' + (solutionsOff.has(index) ? '' : ' checked') + (item.status === "pending" ? '' : ' disabled') + '><span class="ibx-sol-t"><b>' + escapeHtml(solution.label) + '</b>' + (solution.description ? '<span class="ibx-said">' + escapeHtml(solution.description) + '</span>' : '') + '</span><span class="ibx-fam-tag ibx-fam-create">＋ Solution · Candidate</span></label>').join("") + '</div><span class="ibx-thint">Untick a solution you do not want created with it.</span></div>' : '';
-        return ibxWorkHead(item, ibxFamTag("create", "New " + word), origin, "✓ Create the " + word + (chosen === "problem" && keptSolutions.length ? " and " + (keptSolutions.length === 1 ? "its solution" : "its " + keptSolutions.length + " solutions") : "")) +
+        const solutionsHtml = solutions.length ? '<div class="ibx-sec"><span class="ibx-lbl">Solutions it brings · ' + solutions.length + '</span><div class="ibx-sols">' + solutions.map((solution, index) => '<label class="ibx-sol"><input type="checkbox" data-ibx-sol="' + id + '" data-index="' + index + '"' + (solutionsOff.has(index) ? '' : ' checked') + (item.status === "pending" ? '' : ' disabled') + '><span class="ibx-sol-t"><b>' + escapeHtml(solution.label) + '</b>' + (solution.description ? '<span class="ibx-said">' + escapeHtml(solution.description) + '</span>' : '') + '</span><span class="ibx-fam-tag ibx-fam-create">＋ Solution</span></label>').join("") + '</div><span class="ibx-thint">Untick a solution you do not want created with it.</span></div>' : '';
+        return ibxWorkHead(item, ibxFamTag("create", "New work item"), origin, "✓ Create the work item" + (keptSolutions.length ? " and " + (keptSolutions.length === 1 ? "its solution" : "its " + keptSolutions.length + " solutions") : "")) +
           '<div class="ibx-wk">' +
           '<div class="ibx-title"><textarea class="ibx-title-in" data-vp-native rows="1" id="ibxWiLabel-' + id + '" maxlength="300" data-ibx-wlabel="' + id + '" aria-label="Title"' + (item.status === "pending" ? '' : ' readonly') + '>' + escapeHtml(label) + '</textarea>' +
             (proposal.sourceTaskId ? '<span class="ibx-said">As written in Priorities: <b>“' + escapeHtml(proposal.rowTitle || proposal.label || "") + '”</b> · titles are in English: change it here before creating.</span>' : '<span class="ibx-said">Change the title here before creating.</span>') + '</div>' +
-          ibxTypeChips(item, chosen, note) +
-          '<div class="ibx-sec"><span class="ibx-lbl">Where it goes</span>' + facts + '</div>' +
+          ibxFactChips(item) +
+          '<div class="ibx-sec"><span class="ibx-lbl">Where it goes</span>' + where + '</div>' +
+          ibxTextHtml(item, "problem", "Problem", proposal.problem, proposal.verbatim) +
+          ibxTextHtml(item, "solution", "Solution", proposal.solution) +
           solutionsHtml +
-          ibxContextHtml(item, proposal) +
           '<div class="ibx-accept"><b>When you create it</b><ul>' + bullets.map((text) => '<li>' + text + '</li>').join("") + '</ul></div>' +
+          ibxAlready(item) +
           '</div>';
       }
       // ▦ Updates read from a shared sheet: what the read found, decided in its review (Product → Shared sheets).
@@ -10281,7 +10318,7 @@ ${VITAMIN_PLAY_TOKENS}
         const list = (values, more) => values.map((value) => escapeHtml(value)).join(", ") + (more > 0 ? ", …" : "");
         let rows = "";
         if (found) {
-          if (found.links.length) rows += row("update", '<b>' + plural(found.links.length + (found.moreLinks || 0), 'row is an item you already have', 'rows are items you already have') + '</b><ul class="ibx-srl">' + found.links.map((link) => '<li>' + escapeHtml(link.title) + ' <span class="ibx-quiet">→</span> ' + escapeHtml(ibxTypeName(link.item.kind)) + ' · <b>' + escapeHtml(link.item.label) + '</b></li>').join("") + (found.moreLinks ? '<li class="ibx-quiet">and ' + found.moreLinks + ' more</li>' : '') + '</ul>', "check them");
+          if (found.links.length) rows += row("update", '<b>' + plural(found.links.length + (found.moreLinks || 0), 'row is an item you already have', 'rows are items you already have') + '</b><ul class="ibx-srl">' + found.links.map((link) => '<li>' + escapeHtml(link.title) + ' <span class="ibx-quiet">→</span> ' + '<b>' + escapeHtml(link.item.label) + '</b></li>').join("") + (found.moreLinks ? '<li class="ibx-quiet">and ' + found.moreLinks + ' more</li>' : '') + '</ul>', "check them");
           if (found.mine.count) rows += row("create", '<b>' + plural(found.mine.count, 'new row for you', 'new rows for you') + '</b> · ' + list(found.mine.titles, found.mine.count - found.mine.titles.length), "to create");
           if (found.awaited.count) rows += row("create", '<b>' + plural(found.awaited.count, 'row you wait on', 'rows you wait on') + '</b>' + (found.awaited.owners.length ? ' · from ' + list(found.awaited.owners, 0) : ''), "waiting on them");
           if (found.changed.count) rows += row("update", '<b>' + plural(found.changed.count, 'row changed', 'rows changed') + '</b> · ' + list(found.changed.titles, found.changed.count - found.changed.titles.length), "dates, status");
@@ -10312,18 +10349,15 @@ ${VITAMIN_PLAY_TOKENS}
         const primary = typeof payload.primaryEntity === "string" && payload.primaryEntity ? payload.primaryEntity : "";
         if (item.type === "sheet_review") return ibxSheetView(item);
         if (payload.proposalKind === "work_item") return ibxWorkView(item);
-        const retyped = ibxWorkRetyped(item), family = ibxFamily(item);
-        const meta = '<div class="ibx-meta">' + (family ? ibxFamTag(family, retyped ? (family === "update" ? "Update · becomes a " + retyped : "New " + retyped) : kind.label) : '<span class="ibx-pill ibx-doc">' + escapeHtml(kind.label) + '</span>') + (date ? '<span>' + escapeHtml(date) + '</span>' : '') + (primary ? ibxPill(primary) : '') + '</div>';
+        const family = ibxFamily(item);
+        const meta = '<div class="ibx-meta">' + (family ? ibxFamTag(family, kind.label) : '<span class="ibx-pill ibx-doc">' + escapeHtml(kind.label) + '</span>') + (date ? '<span>' + escapeHtml(date) + '</span>' : '') + (primary ? ibxPill(primary) : '') + '</div>';
         const actions = '<div class="ibx-d-actions">' + (busy ? '<span class="ibx-busy" role="status">' + escapeHtml(busy) + '</span>' :
-          (quick.accept ? '<button type="button" class="vp-button vp-button--small" data-quick-accept="' + id + '">' + (page || payload.proposalKind === "graph_change" ? "✓ Apply" : automatic ? "✓ Mark as seen" : ibxWorkRetyped(item) ? "✓ Accept as " + ibxWorkRetyped(item) : "✓ Accept") + '</button>' : '') +
+          (quick.accept ? '<button type="button" class="vp-button vp-button--small" data-quick-accept="' + id + '">' + (page || payload.proposalKind === "graph_change" ? "✓ Apply" : automatic ? "✓ Mark as seen" : "✓ Accept") + '</button>' : '') +
           (quick.reject && !automatic ? '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-quick-reject="' + id + '"' + (quick.rejectNeedsReason ? ' title="A reason is required: the full review opens"' : '') + '>✕ Refuse</button>' : '') +
           (quick.dismiss ? '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-quick-reject="' + id + '">Dismiss</button>' : '')) +
           '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-inspect="' + id + '">Review in full ↗</button></div>';
-        const body = payload.proposalKind === "work_item" ? String(payload.proposal?.reason || "") : inboxDisplayBody(item);
-        const triage = ibxWorkSet(item);
-        const existing = payload.proposalKind === "work_item" && payload.proposal?.existing ? (item.takeOn?.item?.label || ibxEntityName(payload.proposal.existing)) : "";
-        const heading = existing ? "Update: " + existing : triage ? "New " + (retyped || ((WORK_ITEM_TYPES.find(([value]) => value === payload.proposal?.kind) || [])[1] || "work item").toLowerCase()) + ": " + (triage.label || payload.proposal?.label || "") : item.title || "";
-        return '<div class="ibx-d-head"><div>' + meta + '<h2>' + escapeHtml(heading) + '</h2></div>' + actions + '</div>' +
+        const body = inboxDisplayBody(item);
+        return '<div class="ibx-d-head"><div>' + meta + '<h2>' + escapeHtml(item.title || "") + '</h2></div>' + actions + '</div>' +
           (automatic ? '<p class="ibx-summary">The agent checked this document on its own: nothing new needs your decision.</p>' : '') +
           (body ? '<p class="ibx-why">' + escapeHtml(body) + '</p>' : '') + ibxChangeContent(item);
       }
@@ -10748,9 +10782,24 @@ ${VITAMIN_PLAY_TOKENS}
           }
           if (data.ibxBack !== undefined) { inboxPickExplicit = false; if (inboxReadAgain && inboxReadAgain.ids.length > 1) inboxReadAgain = undefined; renderInbox(); return; }
           if (data.ibxSheet !== undefined) { setActiveView("product"); productPage.openSheet(data.ibxSheet); return; }
-          if (data.ibxWtype) { inboxWorkEdits[data.ibxWtype] = { ...(inboxWorkEdits[data.ibxWtype] || {}), kind: data.value }; renderInbox(); return; }
+          if (data.ibxFact) {
+            const id = data.ibxFact, key = data.key, item = findInboxItem(id), known = ibxKnownFacts(item?.payload?.proposal || {})[key], edits = { ...((inboxWorkEdits[id] || {}).facts || {}) };
+            if (ibxFactsOf(item)[key]) { if (known) edits[key] = false; else delete edits[key]; }
+            else if (known) delete edits[key]; else edits[key] = key === "bug" ? true : key === "waitingOn" ? { who: [] } : [];
+            ibxWorkEdit(id, { facts: edits }); renderInbox(); return;
+          }
+          if (data.ibxSteps) { ibxWorkEdit(data.ibxSteps, { stepsOpen: !(inboxWorkEdits[data.ibxSteps] || {}).stepsOpen }); renderInbox(); return; }
+          if (data.ibxStep) {
+            const steps = ibxStepsOf(findInboxItem(data.ibxStep)), next = steps.includes(data.key) ? steps.filter((key) => key !== data.key) : [...steps, data.key];
+            // An item always keeps one step.
+            if (next.length) ibxWorkEdit(data.ibxStep, { steps: IBX_STEPS.map(([key]) => key).filter((key) => next.includes(key)) });
+            renderInbox(); return;
+          }
+          if (data.ibxAlready !== undefined) { inboxPointing = data.ibxAlready ? { id: data.ibxAlready, query: "" } : undefined; renderInbox(); if (inboxPointing) root.querySelector("[data-ibx-already-q]")?.focus?.(); return; }
+          if (data.ibxInto) { ibxPoint(data.ibxInto, data.ref); return; }
+          if (data.ibxAll) { ibxAcceptAll(ibxGroups().changes.filter(data.ibxAll === "reread" ? ibxReread : ibxFromPriorities)); return; }
           if (data.ibxCtx) { if (inboxCtxOpen.has(data.ibxCtx)) inboxCtxOpen.delete(data.ibxCtx); else inboxCtxOpen.add(data.ibxCtx); renderInbox(); return; }
-          if (data.ibxAsnew) { inboxWorkEdits[data.ibxAsnew] = { ...(inboxWorkEdits[data.ibxAsnew] || {}), asNew: true }; quickInboxDecision("acceptInbox", data.ibxAsnew); return; }
+          if (data.ibxAsnew) { ibxPoint(data.ibxAsnew, ""); return; }
           if (data.ibxOpenItem) { setActiveView("product"); productPage.open(data.ibxOpenItem); return; }
           if (data.ibxAuto !== undefined) { inboxAutoOpen = !inboxAutoOpen; renderInbox(); return; }
           if (data.ibxAutoClear !== undefined) { ibxGroups().auto.forEach((item) => quickInboxDecision("acceptInbox", item.id)); return; }
@@ -10814,8 +10863,13 @@ ${VITAMIN_PLAY_TOKENS}
           if (data.ibxWlabel) {
             const line = String(value).replace(/[\\r\\n]+/g, " ");
             if (line !== value) event.target.value = line;
-            inboxWorkEdits[data.ibxWlabel] = { ...(inboxWorkEdits[data.ibxWlabel] || {}), label: line };
+            ibxWorkEdit(data.ibxWlabel, { label: line });
           }
+          if (data.ibxFwho) {
+            const at = data.ibxFwho.lastIndexOf(":"), id = data.ibxFwho.slice(0, at), key = data.ibxFwho.slice(at + 1), who = String(value).split(",").map((name) => name.trim()).filter(Boolean);
+            ibxWorkEdit(id, { facts: { ...((inboxWorkEdits[id] || {}).facts || {}), [key]: key === "waitingOn" ? { who } : who } });
+          }
+          if (data.ibxAlreadyQ && inboxPointing) { inboxPointing.query = value; renderInbox(); return; }
           if (data.ibxEditBody) ibxEdit(data.ibxEditBody).body = value;
           if (data.ibxEditEntity) ibxEdit(data.ibxEditEntity).entityText = value;
           if (data.ibxLinkSource) inboxLinkEdits[data.ibxLinkSource] = { ...(inboxLinkEdits[data.ibxLinkSource] || {}), sourceText: value };
@@ -10834,11 +10888,11 @@ ${VITAMIN_PLAY_TOKENS}
           if (data.ibxDocBefore !== undefined) { inboxDocBefore = value; inboxPick = undefined; renderInbox(); return; }
           if (data.ibxFixRemember && inboxCorrect[data.ibxFixRemember]) inboxCorrect[data.ibxFixRemember].remember = event.target.checked;
           if (data.ibxEditKind) ibxEdit(data.ibxEditKind).kind = value;
-          if (data.ibxWkind) { inboxWorkEdits[data.ibxWkind] = { ...(inboxWorkEdits[data.ibxWkind] || {}), kind: value }; renderInbox(); }
+          if (data.ibxFwho) renderInbox();
           if (data.ibxSol) {
             const edit = inboxWorkEdits[data.ibxSol] || {}, off = new Set(edit.solutionsOff || []), index = Number(data.index);
             if (event.target.checked) off.delete(index); else off.add(index);
-            inboxWorkEdits[data.ibxSol] = { ...edit, solutionsOff: [...off].sort((left, right) => left - right) };
+            ibxWorkEdit(data.ibxSol, { solutionsOff: [...off].sort((left, right) => left - right) });
             renderInbox();
           }
           if (data.ibxLinktype) inboxLinkEdits[data.ibxLinktype] = { ...(inboxLinkEdits[data.ibxLinktype] || {}), type: value };
@@ -10961,19 +11015,41 @@ ${VITAMIN_PLAY_TOKENS}
         window.setTimeout(() => { if (inboxQuickBusy.delete(id)) renderInbox(); }, 20000);
       }
 
-      /** The triage made in the Inbox for a proposed work item: only what differs from the proposal. */
+      const ibxWorkEdit = (id, change) => { inboxWorkEdits[id] = { ...(inboxWorkEdits[id] || {}), ...change }; };
+      /** What the reader changed on a proposed work item: only what differs from the proposal. */
       function ibxWorkSet(item) {
-        if (item?.payload?.proposalKind !== "work_item") return undefined;
-        const proposal = item.payload.proposal || {}, edit = inboxWorkEdits[item.id] || {}, set = {};
-        if (edit.kind && edit.kind !== proposal.kind) set.kind = edit.kind;
-        if (edit.asNew && proposal.existing) set.asNew = true;
+        const proposal = item?.payload?.proposal || {}, edit = inboxWorkEdits[item?.id] || {}, set = {};
+        if (item?.payload?.proposalKind !== "work_item" || proposal.existing) return undefined;
+        if (Object.keys(edit.facts || {}).length) {
+          const facts = ibxFactsOf(item);
+          // A name only written on a row stays written: it never becomes a person by itself.
+          if ("askedBy" in edit.facts) { if (proposal.requesterText) set.requesterText = null; }
+          else if ((proposal.facts?.askedBy || []).length) facts.askedBy = proposal.facts.askedBy; else delete facts.askedBy;
+          set.facts = facts;
+        }
+        if (edit.steps) set.steps = edit.steps.slice();
         if (Array.isArray(edit.solutionsOff) && edit.solutionsOff.length) set.solutionsOff = edit.solutionsOff.slice();
-        if (edit.label !== undefined && !proposal.existing && edit.label.trim() !== String(proposal.label || "")) set.label = edit.label.trim();
+        if (edit.label !== undefined && edit.label.trim() !== String(proposal.label || "")) set.label = edit.label.trim();
         return Object.keys(set).length ? set : undefined;
       }
-      function ibxWorkRetyped(item) {
-        const kind = ibxWorkSet(item)?.kind;
-        return kind ? ((WORK_ITEM_TYPES.find(([value]) => value === kind) || [])[1] || "").toLowerCase().replace(" / opportunity", "") : "";
+      /** Makes the proposal about an item you have, or a new item again (""): the engine says what changes on it. */
+      function ibxPoint(id, existing) {
+        inboxPointing = undefined;
+        inboxPointed.set(id, existing);
+        inboxQuickBusy.set(id, existing ? "Reading what changes on it…" : "Making it a new work item…");
+        delete inboxWorkEdits[id];
+        renderInbox();
+        vscode?.postMessage({ type: "pointInbox", id, existing });
+        window.setTimeout(() => { if (inboxPointed.delete(id)) { inboxQuickBusy.delete(id); renderInbox(); } }, 20000);
+      }
+      /** Accepts several work items at once, each with what was changed on it here. */
+      function ibxAcceptAll(items) {
+        const chosen = items.filter((item) => !inboxQuickBusy.has(item.id));
+        if (!chosen.length) return;
+        chosen.forEach((item) => inboxQuickBusy.set(item.id, "Applying…"));
+        renderInbox();
+        vscode?.postMessage({ type: "acceptInboxItems", items: chosen.map((item) => { const set = ibxWorkSet(item); return { id: item.id, ...(set && set.label !== "" ? { set } : {}) }; }) });
+        window.setTimeout(() => { if (chosen.filter((item) => inboxQuickBusy.delete(item.id)).length) renderInbox(); }, 60000);
       }
 
       function selectInboxItem(id) { inspectInboxItem(id); }
@@ -10991,19 +11067,17 @@ ${VITAMIN_PLAY_TOKENS}
       function runInboxAction(type, id) {
         const item = findInboxItem(id);
         if (!documentReview.allowAction(type, item)) return;
-        // A work item is triaged when it is validated: the reviewer's type and title win.
+        // A work item is created with what the reader changed on it: the title typed here wins.
         let set;
         if (type === "acceptInbox" && item?.payload?.proposalKind === "work_item") {
-          const proposal = item.payload.proposal || {};
-          const kind = document.querySelector("#workItemKind")?.value, title = String(document.querySelector("#workItemLabel")?.value || "").trim();
-          set = {};
-          if (kind && kind !== proposal.kind) set.kind = kind;
-          if (title && title !== proposal.label) set.label = title;
+          const title = String(document.querySelector("#workItemLabel")?.value || "").trim();
+          if (title && !item.payload.proposal?.existing && title !== item.payload.proposal?.label) ibxWorkEdit(id, { label: title });
+          set = ibxWorkSet(item);
         }
         selectedInboxId = id;
         renderInbox();
         renderInboxDetail();
-        vscode?.postMessage({ type, id, revision: documentReview.revision(item), ...(set && Object.keys(set).length ? { set } : {}) });
+        vscode?.postMessage({ type, id, revision: documentReview.revision(item), ...(set ? { set } : {}) });
       }
 
       function rejectInboxItem(id) {
@@ -11092,7 +11166,7 @@ ${VITAMIN_PLAY_TOKENS}
       function inboxKindExplainer(payload) {
         const kind = String(payload?.proposalKind || "");
         if (kind === "work_item") {
-          return "The agent found something to work on in a document. Check its type and title, change them if needed, then validate: the item starts at the first step of its workflow in Product. Changing the type starts it with that type's own workflow; you can choose another workflow later in Product.";
+          return "Something to follow in Product. Check its title, change it if needed, then accept. It moves from step to step on its own, as it is filled in.";
         }
         if (kind === "curation_review") {
           const violations = Array.isArray(payload.violations) ? payload.violations : [];
@@ -11135,18 +11209,20 @@ ${VITAMIN_PLAY_TOKENS}
         if (documentContent !== null) return documentContent;
         const payload = item?.payload || {};
         if (payload.proposalKind === "work_item") {
-          const proposal = payload.proposal || {}, pending = item.status === "pending";
+          const proposal = payload.proposal || {}, pending = item.status === "pending", known = ibxFactsOf(item);
           const facts = [
-            ["Existing item", proposal.existing ? inboxEntityRefLabel(proposal.existing) + " — taken on, not duplicated" : ""],
-            ["Workflow", proposal.workflow], ["Planned", proposal.quarter], ["Priority level", proposal.level ? String(proposal.level).toUpperCase() : ""], ["Deadline", proposal.due], ["Severity", proposal.severity],
-            ["Asked by", proposal.requester ? inboxEntityRefLabel(proposal.requester) : proposal.requesterText], ["Product", proposal.product ? inboxEntityRefLabel(proposal.product) : ""],
+            ["Updates", proposal.existing ? inboxEntityRefLabel(proposal.existing) : ""],
+            ["Good to know", IBX_FACTS.filter(([key]) => known[key]).map(([key]) => ibxFactText(key, known[key])).join(", ")],
+            ["Part of", proposal.partOf ? inboxEntityRefLabel(proposal.partOf) : ""], ["Product", proposal.product ? inboxEntityRefLabel(proposal.product) : ""],
+            ["Steps", proposal.existing ? "" : ibxStepsOf(item).map((key) => IBX_STEPS.find(([step]) => step === key)[1]).join(" → ")],
+            ["Planned", proposal.quarter], ["Priority", proposal.level ? String(proposal.level).toUpperCase() : ""], ["Severity", proposal.severity], ["Deadline", proposal.due],
             ["Evidence", Array.isArray(proposal.evidence) && proposal.evidence.length ? proposal.evidence.map(inboxEntityRefLabel).join(", ") : ""],
             ["From Priorities", proposal.sourceTaskId ? "yes: the row leaves Priorities and stays a task attached to the item" : ""]
           ].filter(([, value]) => value);
-          return '<div class="field"><label for="workItemKind">Type</label><select id="workItemKind"' + (pending ? "" : " disabled") + '>' + WORK_ITEM_TYPES.map(([id, text]) => '<option value="' + escapeAttr(id) + '"' + (id === (inboxWorkEdits[item.id]?.kind || proposal.kind) ? " selected" : "") + '>' + escapeHtml(text) + '</option>').join("") + '</select></div>' +
-            '<div class="field"><label for="workItemLabel">Title</label><input id="workItemLabel" maxlength="300" value="' + escapeAttr(inboxWorkEdits[item.id]?.label ?? proposal.label ?? "") + '"' + (pending && !proposal.existing ? "" : " readonly") + '></div>' +
-            (proposal.verbatim ? '<div class="field"><label>As it was said</label><textarea readonly>' + escapeHtml(proposal.verbatim) + '</textarea></div>' : '') +
-            (proposal.description ? '<div class="field"><label>Context</label><textarea readonly>' + escapeHtml(proposal.description) + '</textarea></div>' : '') +
+          const text = (label, value) => value ? '<div class="field"><label>' + label + '</label><textarea readonly>' + escapeHtml(value) + '</textarea></div>' : '';
+          return '<div class="field"><label for="workItemLabel">Title</label><input id="workItemLabel" maxlength="300" value="' + escapeAttr(inboxWorkEdits[item.id]?.label ?? proposal.label ?? "") + '"' + (pending && !proposal.existing ? "" : " readonly") + '></div>' +
+            text("As it was said", proposal.verbatim) + text("Problem", proposal.problem) + text("Solution", proposal.solution) +
+            text("Solutions", (proposal.solutions || []).map((solution) => solution.label + (solution.description ? ": " + solution.description : "")).join("\\n\\n")) +
             (facts.length ? '<div class="metrics">' + facts.map(([name, value]) => '<div class="metric"><span>' + escapeHtml(name) + '</span><strong>' + escapeHtml(String(value)) + '</strong></div>').join("") + '</div>' : '');
         }
         if (payload.proposalKind === "graph_change") {
@@ -11284,15 +11360,14 @@ ${VITAMIN_PLAY_TOKENS}
         return html;
       }
 
-      const WORK_ITEM_TYPES = [["problem", "Problem / opportunity"], ["feature", "Solution"], ["feature_request", "Request"], ["bug", "Bug"], ["commitment", "Commitment"], ["dependency", "Dependency"]];
       function inboxProposalKind(item, detail) {
         const payload = item?.payload || {};
         const proposalKind = String(payload.proposalKind || "");
         const previewAction = String(detail?.preview?.action || item?.previewAction || "");
         if (proposalKind === "graph_change") return { label: "Graph change", className: "link" };
         if (proposalKind === "work_item") return payload.proposal?.existing
-          ? { label: "Update of a " + (WORK_ITEM_TYPES.find(([id]) => id === payload.proposal?.kind)?.[1] || "work item").toLowerCase(), className: "update" }
-          : { label: "New " + (WORK_ITEM_TYPES.find(([id]) => id === payload.proposal?.kind)?.[1] || "work item").toLowerCase(), className: "create" };
+          ? { label: "Update of a work item", className: "update" }
+          : { label: "New work item", className: "create" };
         if (item?.type === "sheet_review") return { label: "Updates from a shared sheet", className: "update" };
         if (proposalKind === "entity_created") return { label: "Entity creation", className: "create" };
         if (proposalKind === "relation_created") return { label: "Link creation", className: "link" };
@@ -11408,8 +11483,8 @@ ${VITAMIN_PLAY_TOKENS}
         const diagnostics = state.diagnostics || {};
         const counts = diagnostics.counts || {};
         const version = state.extensionVersion || "unknown";
-        // One section at a time: General, Product workflows, Memory types, Agent context, System.
-        const tabs = [["general", "General"], ["workflows", "Product workflows"], ["studies", "Study templates"], ["taxonomy", "Memory types"], ["context", "Agent context"], ["system", "System"]];
+        // One section at a time: General, Work item steps, Memory types, Agent context, System.
+        const tabs = [["general", "General"], ["workflows", "Work item steps"], ["studies", "Study templates"], ["taxonomy", "Memory types"], ["context", "Agent context"], ["system", "System"]];
         if (!tabs.some(([id]) => id === settingsTab)) settingsTab = "general";
         const cards = {
           version: '<article class="settings-card"><strong>Version</strong><span>OneAgent ' + escapeHtml(version) + '</span><span>Installed extension package</span><div class="proposal-actions"><button class="action" data-setting-action="checkForUpdates">Check for updates</button></div></article>',
@@ -11422,7 +11497,7 @@ ${VITAMIN_PLAY_TOKENS}
         const quick = '<article class="settings-card"><strong>Quick actions</strong><span>Common actions — use Actions and diagnostics for the complete set</span><div class="proposal-actions"><button class="action" data-setting-action="upsertEntity">Add entity</button><button class="action" data-setting-action="showCaptureForm">Capture memory</button><button class="action" data-setting-action="refresh">Refresh</button></div></article>';
         const intros = {
           general: "Version, backup of your memory and help.",
-          workflows: "The paths each type of work item follows, and what the agent does at every node.",
+          workflows: "The steps a work item goes through, and what the agent does at each.",
           studies: "The parts of each study template: the ones you use, in your order, and your own.",
           taxonomy: "The types of what your memory holds, and of the links between them.",
           context: "The part of your memory the agent works with, in every chat.",
@@ -11438,7 +11513,7 @@ ${VITAMIN_PLAY_TOKENS}
           '<div class="vp-tabs settings-tabs"><div class="vp-tabs__list" role="tablist">' + tabs.map(([id, text]) => '<button type="button" class="vp-tabs__trigger" role="tab" data-settings-tab="' + id + '"' + (id === settingsTab ? ' data-selected aria-selected="true"' : ' aria-selected="false"') + '>' + escapeHtml(text) + '</button>').join("") + '</div></div>' +
           body;
         const workflowsWrap = document.querySelector("#workflowSettingsWrap");
-        // Product workflows and study templates share one page, the Product page reduced to its settings.
+        // Work item steps and study templates share one page, the Product page reduced to its settings.
         if (workflowsWrap) workflowsWrap.hidden = settingsTab !== "workflows" && settingsTab !== "studies";
         document.querySelectorAll("[data-settings-tab]").forEach((button) => button.addEventListener("click", () => {
           settingsTab = button.dataset.settingsTab;
@@ -11578,7 +11653,7 @@ ${VITAMIN_PLAY_TOKENS}
 
       // Settings → Memory types: the built-in types grouped by what they are for, in plain words.
       const TAXONOMY_KIND_GROUPS = [
-        ["Work items", "What you work on in Product. Each follows its workflow.", ["problem", "feature", "feature_request", "bug", "commitment", "dependency"]],
+        ["Work items", "What you follow in Product. Each moves from step to step on its own, as it is filled in.", ["problem", "feature"]],
         ["Products and organisation", "What your work belongs to, and who you work with.", ["product", "repository", "project", "team", "domain", "subdomain", "person"]],
         ["Objectives and progress", "What you aim for and how it is measured.", ["mission", "okr", "kpi", "practice"]],
         ["Knowledge", "What you learn and keep.", ["discovery", "insight", "oneagent"]]
@@ -11586,15 +11661,11 @@ ${VITAMIN_PLAY_TOKENS}
       // Older built-ins: reading a document no longer proposes them. Existing entities keep working.
       const TAXONOMY_OLDER_KINDS = ["initiative"];
       const TAXONOMY_KIND_INFO = {
-        problem: ["Problem", "A problem or opportunity in your perimeter: studied, decided, then solved by its solutions."],
-        feature: ["Solution", "A way to solve a problem: planned in a quarter, specified and delivered."],
-        feature_request: ["Request", "An ask from a person or a team, in their words. It informs a problem and is owed an answer."],
-        bug: ["Bug", "Something that does not work as expected, with a severity."],
-        commitment: ["Commitment", "Your part in another team's project, when they count on you."],
-        dependency: ["Dependency", "What another team or person owes you, followed until you receive it."],
+        problem: ["Work item", "Something you follow until it is done: its problem, its solution, and what is good to know, such as who asked or who you wait for."],
+        feature: ["Sub-item", "A part of a work item, with its own solution and its own delivery."],
         product: ["Product", "A product you or your teams carry."],
         repository: ["Repository", "A code repository of a product."],
-        project: ["Project", "A cross-product effort, often another team's, that products and commitments contribute to."],
+        project: ["Project", "A cross-product effort, often another team's, that products and work items contribute to."],
         team: ["Team", "A team, with its members and what it owns."],
         domain: ["Domain", "A business domain that groups subdomains and products."],
         subdomain: ["Subdomain", "A part of a domain."],
@@ -11617,7 +11688,7 @@ ${VITAMIN_PLAY_TOKENS}
           const rows = kinds.map((kind) => { placed.add(kind.id); return taxonomyKindRowHtml(kind, model); }).join("");
           return '<section class="tax-group"><div class="tax-sec-head"><div><h3>' + escapeHtml(title) + ' <span class="tax-count">' + kinds.length + '</span></h3><p>' + escapeHtml(text) + '</p></div>' + (extra || "") + '</div>' + (form || "") + rows + '</section>';
         };
-        let html = '<p class="tax-intro">Each entity of your memory has a type. The agent uses them to sort what it reads and to know which workflow follows. Built-in types come with OneAgent; you can add your own.</p>';
+        let html = '<p class="tax-intro">Each entity of your memory has a type. The agent uses them to sort what it reads. Built-in types come with OneAgent; you can add your own.</p>';
         html += TAXONOMY_KIND_GROUPS.map(([title, text, ids]) => section(title, text, ids.map((id) => builtins.get(id)).filter(Boolean))).join("");
         html += section("Your types", customs.length ? "Types you added. The agent uses their description to know when to use them." : "None yet. Add one when an entity fits none of the types above.", customs,
           '<button class="action" data-tax="newKind">+ New type</button>', taxonomyUi.kindFormOpen || taxonomyUi.editKindId ? taxonomyKindFormHtml(model) : "");
@@ -12382,9 +12453,9 @@ ${VITAMIN_PLAY_TOKENS}
       // The memory list reads the graph: the same Filters as the graph, and for each row where it
       // lives, what holds it, its status, its people and its links. Computed once per graph.
       const LIST_LEVELS = [["org", "1 · Organization", ["domain", "subdomain", "team", "person", "oneagent"]], ["prod", "2 · Products", ["product", "repository", "project"]],
-        ["work", "3–4 · Features and work items", ["feature", "problem", "feature_request", "bug", "commitment", "dependency"]], ["disc", "5 · Discovery & evidence", ["discovery", "insight"]],
+        ["work", "3 · Work items", ["problem", "feature"]], ["disc", "4 · Discovery & evidence", ["discovery", "insight"]],
         ["goals", "Goals & steering", ["initiative", "okr", "kpi", "mission", "practice"]], ["docs", "Documents & follow-up", null]];
-      const LIST_STATES = { to_qualify: ["To qualify", "quiet"], qualifying: ["Qualifying", "warn"], discovery: ["Discovery", "info"], defined: ["Defined", "info"], solution_design: ["Solution design", "info"], delivery: ["In delivery", "info"], measuring: ["Measuring", "ok"], closed: ["Closed", "quiet"] };
+      const LIST_STATES = { to_qualify: ["Problem", "warn"], qualifying: ["Problem", "warn"], discovery: ["Study", "info"], defined: ["Solution", "info"], planned: ["Plan", "info"], solution_design: ["Spec", "info"], delivery: ["Delivery", "info"], measuring: ["Follow-up", "ok"], closed: ["Closed", "quiet"] };
       const LIST_PHASES = { framing: "Framing", planning: "Planning", collecting: "Collecting", synthesizing: "Synthesizing", concluded: "Concluded" };
       const LIST_LEVELS_PM = { low: "Low", medium: "Medium", high: "High", very_high: "Very high" };
       const LIST_DOC_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 1.5h5.2L12.5 4.8V14.5H4z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M9 1.8V5h3.2" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';

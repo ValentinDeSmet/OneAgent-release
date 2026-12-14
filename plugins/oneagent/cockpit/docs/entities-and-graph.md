@@ -67,7 +67,7 @@ The **Filters** button opens and closes a drawer to the right of the graph (Esca
 All cards share the same structure:
 
 - **Header**: type, status, title, full description and key facts (attachment “BCP › Platform”, period, owner). The icons edit the card, center the graph, show the perimeter, open the Markdown page; **⋯** offers the workspace, a note or a capture.
-- **Summary**: first the block specific to the type (an OKR's key results with their progress, a KPI's latest measurement, a mission's OKRs, a request's need taken from its page, what a team owns and its members, a product's repositories and features, a discovery's cycle…), otherwise an excerpt of the page; then **Related to**, grouped by relation direction, each entity opening its own card; then **To do**, **Points of attention** and **Latest decisions**.
+- **Summary**: first the block specific to the type (an OKR's key results with their progress, a KPI's latest measurement, a mission's OKRs, what a team owns and its members, a product's repositories and features, a discovery's cycle…), otherwise an excerpt of the page; then **Related to**, grouped by relation direction, each entity opening its own card; then **To do**, **Points of attention** and **Latest decisions**.
 - **Links**: grouped by direction (Part of, Owns, Contributors…), each name opening its card, deletion on hover. **＋ Add a link** fills in like a sentence: “this entity · link · other entity”. Search the entity (by name or attachment, filter by type, suggestions first), choose one of the usual links between the two types (or “Other link type”), **⇄** reverses the direction. The summary reads as a sentence and flags a link that already exists. **Create and add another** chains them; a link draft never prevents closing.
 - **Activity** (observations and captures) and **Document** (the Markdown page, without its technical header).
 - The counts (links, observations, captures, tasks) at the bottom of the card.
@@ -95,7 +95,7 @@ The graph helps you navigate knowledge. To save a reusable visual arrangement, u
 
 **Settings → Memory types** lists the types of what your memory holds, grouped by what they are for:
 
-- **Work items**: Problem, Solution, Request, Bug, Commitment and Dependency, the kinds you follow in Product, each with its workflow;
+- **Work items**: Work item and Sub-item, what you follow in Product;
 - **Products and organisation**: Product, Repository, Project, Team, Domain, Subdomain and Person;
 - **Objectives and progress**: Mission, OKR, KPI and Practice;
 - **Knowledge**: Study, Insight, and General for what fits no other type yet;

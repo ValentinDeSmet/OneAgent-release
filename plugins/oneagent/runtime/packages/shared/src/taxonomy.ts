@@ -165,6 +165,10 @@ export type PmLevel = (typeof PM_LEVELS)[number];
  */
 export const PM_WORK_ITEM_KINDS = ["problem", "feature_request", "bug", "commitment", "dependency", "feature"] as const;
 export type PmWorkItemKind = (typeof PM_WORK_ITEM_KINDS)[number];
+/** What used to be a type and is now a fact of the one kind of work item: read for the conversion, never created. */
+export const PM_FORMER_KINDS = ["feature_request", "bug", "commitment", "dependency"] as const;
+export const isFormerWorkKind = (kind: unknown): boolean => (PM_FORMER_KINDS as readonly unknown[]).includes(kind);
+export const FORMER_KIND_MESSAGE = "There is one kind of work item: create it as a work item (propose_work_item, or work create) and say who asked, who it is promised to, who it waits on or that it is a bug as facts.";
 /** What the decision on a problem says about one of its solutions: do it, study it first, later, or drop it. */
 export const PM_SOLUTION_CHOICES = ["go", "study", "later", "drop"] as const;
 export type PmSolutionChoice = (typeof PM_SOLUTION_CHOICES)[number];
@@ -304,7 +308,39 @@ export interface PmMetadata {
   impact?: string;
   /** Request only: the agent's suggestion for sorting it. */
   sortHint?: PmSortHint;
+  /** Good to know: several can be true at once, none is needed. Who asked is a link (requested_by), with `answer`. */
+  facts?: PmFacts;
+  /** The steps this item needs, when they are not the usual ones. */
+  steps?: string[];
+  /** The step it had reached before its conversion: the reading never sends it back before it. */
+  floor?: string;
+  /** The step the user set by hand, and the one that was read then: it holds until the reading changes. */
+  pin?: { step: string; seen: string };
+  /** Steps the user added behind where it is: to do, until their content is there. */
+  todo?: string[];
+  /** The day the work started and the day it was delivered. */
+  started?: string;
+  delivered?: string;
+  /** Where its spec is: a BMAD document or any link. */
+  spec?: string;
+  /** Why it was closed, in a sentence. */
+  closeNote?: string;
+  /** What happened on it and no date says elsewhere: something received, a promise made. */
+  history?: PmEvent[];
+  /** What people asked, in their words, once their request joined this item. */
+  asked?: PmAsked[];
+  /** What it was before there was one kind of work item. */
+  converted?: PmConverted;
 }
+
+export interface PmFacts {
+  promisedTo?: { who: string[] };
+  waitingOn?: { who: string[]; what?: string; due?: string };
+  bug?: true;
+}
+export interface PmEvent { at: string; title: string; kind?: string }
+export interface PmAsked { label: string; words?: string; who?: string[]; at?: string }
+export interface PmConverted { at: string; kind: string; id: string; step?: string; state?: string; /** The day the agent read it again and found nothing to sort, or the user accepted what it proposed. */ readAt?: string }
 
 export interface CustomEntityKindConfig {
   id: string;
@@ -803,6 +839,73 @@ function pmDecision(value: unknown): PmDecision | undefined {
   return { at, ...(reason ? { reason } : {}) };
 }
 
+const PM_REF = /^[a-z][a-z0-9_]*:[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+/** People or teams, as kind:id. Nobody is fine: a missing information is never an error. */
+function pmWho(value: unknown, field: string): string[] {
+  if (value === undefined || value === null || value === "") return [];
+  if (!Array.isArray(value) || value.some((ref) => typeof ref !== "string" || !PM_REF.test(ref))) throw new Error(`Product field ${field} must be a list of kind:id.`);
+  return [...new Set(value as string[])];
+}
+
+function pmObject(value: unknown, field: string): Record<string, unknown> | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "object" || Array.isArray(value)) throw new Error(`Product field ${field} must be an object.`);
+  return value as Record<string, unknown>;
+}
+
+function pmFacts(value: unknown): PmFacts | undefined {
+  const raw = pmObject(value, "facts");
+  if (!raw) return undefined;
+  for (const key of Object.keys(raw)) if (!["promisedTo", "waitingOn", "bug"].includes(key)) throw new Error(`Unknown fact: ${key}. Allowed: promisedTo, waitingOn, bug (who asked is a requested_by link).`);
+  const promised = pmObject(raw.promisedTo, "facts.promisedTo"), waiting = pmObject(raw.waitingOn, "facts.waitingOn");
+  const due = pmText(waiting?.due, "facts.waitingOn.due"), what = pmText(waiting?.what, "facts.waitingOn.what");
+  if (due && !pmDueKind(due)) throw new Error("Product field facts.waitingOn.due must be a day (YYYY-MM-DD) or a quarter (YYYY-Qn).");
+  const facts: PmFacts = {
+    ...(promised ? { promisedTo: { who: pmWho(promised.who, "facts.promisedTo.who") } } : {}),
+    ...(waiting ? { waitingOn: { who: pmWho(waiting.who, "facts.waitingOn.who"), ...(what ? { what } : {}), ...(due ? { due } : {}) } } : {}),
+    ...(raw.bug === true || raw.bug === "true" ? { bug: true as const } : {})
+  };
+  return Object.keys(facts).length ? facts : undefined;
+}
+
+function pmAsked(value: unknown): PmAsked[] | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (!Array.isArray(value)) throw new Error("Product field asked must be a list.");
+  const list = value.map((entry, index): PmAsked => {
+    const raw = pmObject(entry, `asked[${index}]`) ?? {}, label = pmText(raw.label, `asked[${index}].label`);
+    if (!label) throw new Error(`What was asked (${index + 1}) needs a label.`);
+    const words = pmText(raw.words, `asked[${index}].words`, 20000), who = pmWho(raw.who, `asked[${index}].who`), at = pmDay(raw.at, `asked[${index}].at`);
+    return { label, ...(words ? { words } : {}), ...(who.length ? { who } : {}), ...(at ? { at } : {}) };
+  });
+  return list.length ? list : undefined;
+}
+
+function pmHistory(value: unknown): PmEvent[] | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (!Array.isArray(value)) throw new Error("Product field history must be a list.");
+  const list = value.map((entry, index): PmEvent => {
+    const raw = pmObject(entry, `history[${index}]`) ?? {}, at = pmDay(raw.at, `history[${index}].at`), title = pmText(raw.title, `history[${index}].title`), kind = pmId(raw.kind, `history[${index}].kind`);
+    if (!at || !title) throw new Error(`Event ${index + 1} needs its day and title.`);
+    return { at, title, ...(kind ? { kind } : {}) };
+  });
+  return list.length ? list : undefined;
+}
+
+function pmPin(value: unknown): PmMetadata["pin"] {
+  const raw = pmObject(value, "pin"), step = pmId(raw?.step, "pin.step"), seen = pmId(raw?.seen, "pin.seen");
+  return step && seen ? { step, seen } : undefined;
+}
+
+function pmConverted(value: unknown): PmConverted | undefined {
+  const raw = pmObject(value, "converted");
+  if (!raw) return undefined;
+  const at = pmDay(raw.at, "converted.at"), kind = pmId(raw.kind, "converted.kind"), id = pmText(raw.id, "converted.id");
+  if (!at || !kind || !id) throw new Error("Product field converted needs its day, kind and id.");
+  const step = pmId(raw.step, "converted.step"), state = pmChoice(raw.state, "converted.state", PM_PROBLEM_STATES), readAt = pmDay(raw.readAt, "converted.readAt");
+  return { at, kind, id, ...(step ? { step } : {}), ...(state ? { state } : {}), ...(readAt ? { readAt } : {}) };
+}
+
 export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== "object" || Array.isArray(value)) throw new Error("Product metadata (pm) must be an object.");
@@ -859,7 +962,8 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
     outcome = Object.keys(next).length ? next : undefined;
   }
   const fields = {
-    why: pmText(input.why, "why"),
+    // The solution of a work item is written here: as long as its problem can be.
+    why: pmText(input.why, "why", 20000),
     horizon: pmChoice(input.horizon, "horizon", PM_HORIZONS),
     answer: pmChoice(input.answer, "answer", PM_REQUEST_ANSWERS),
     state,
@@ -886,7 +990,19 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
     choiceAt: pmDay(input.choiceAt, "choiceAt"),
     decision: pmDecision(input.decision),
     impact: pmText(input.impact, "impact", 4000),
-    sortHint: pmSortHint(input.sortHint)
+    sortHint: pmSortHint(input.sortHint),
+    facts: pmFacts(input.facts),
+    steps: pmTrail(input.steps),
+    floor: pmId(input.floor, "floor"),
+    todo: pmTrail(input.todo),
+    pin: pmPin(input.pin),
+    started: pmDay(input.started, "started"),
+    delivered: pmDay(input.delivered, "delivered"),
+    spec: pmText(input.spec, "spec"),
+    closeNote: pmText(input.closeNote, "closeNote"),
+    history: pmHistory(input.history),
+    asked: pmAsked(input.asked),
+    converted: pmConverted(input.converted)
   };
   if (input.tracked !== undefined && input.tracked !== null && input.tracked !== "" && ![true, false, "true", "false"].includes(input.tracked as never)) throw new Error("Product field tracked must be true or false.");
   if (fields.step && !fields.workflow) throw new Error("A workflow step needs its workflow.");

@@ -1,10 +1,12 @@
 import {
+  FORMER_KIND_MESSAGE,
   assertEntityKind,
   assertRelationType,
   createStableId,
   isBuiltinEntityKind,
   isEntityFocusLevel,
   isEntityStatus,
+  isFormerWorkKind,
   normalizeEntityId,
   nowIso,
   resolveEntityKind,
@@ -60,6 +62,7 @@ export function proposeGraphChange(
   const evidence = requireAcceptedEvidence(db, input.evidenceObservationIds);
   const changes = normalizeGraphChanges(input.changes);
   if (changes.length === 0) throw new Error("At least one graph change is required.");
+  if (changes.some((change) => change.op === "create_entity" && isFormerWorkKind(change.entity.kind))) throw new Error(FORMER_KIND_MESSAGE);
   inspectGraphChangeBoundary(db, changes, boundary);
   const evidenceObservationIds = evidence.map((item) => item.id).sort();
   const proposalKey = createStableId("gcpkey", [stableJson({ schemaVersion: 1, reason, changes, evidenceObservationIds })]);
@@ -306,6 +309,8 @@ function previewChanges(
   for (const [index, change] of payload.changes.entries()) {
     const conflicts: string[] = [];
     if (change.op === "create_entity") {
+      // Proposed before there was one kind of work item: the conversion rewrites it.
+      if (isFormerWorkKind(change.entity.kind)) conflicts.push("Convert the work items first: this proposal was written in their old format.");
       const key = entityKey(change.entity);
       const before = entities.get(key);
       const after = entityAfter(before, change.entity, proposalId, payload.evidenceObservationIds);

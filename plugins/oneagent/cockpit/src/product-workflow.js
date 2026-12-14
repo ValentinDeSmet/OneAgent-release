@@ -1,22 +1,18 @@
-// Host side of the Product page: work items (problems, requests, bugs,
-// commitments), their workflows, the roadmap, discoveries and the move of the
-// Priorities rows. Every write goes through the memory CLI so the same
+// Host side of the Product page: the work items and their steps, the roadmap,
+// the studies, the conversion of older items and the move of the Priorities rows. Every write goes through the memory CLI so the same
 // validation applies to the cockpit, the Copilot agent and the command line.
 
-const OPERATIONS = ["work", "retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "workflows", "save-workflow", "delete-workflow", "reset-workflow", "migrate-priorities", "attach-task", "capacity", "sheets", "sheet", "sheet-save", "sheet-delete", "sheet-apply", "sheet-row", "sheet-request", "sheet-discard", "workflow-settings", "study-template"];
+const OPERATIONS = ["work", "conversion", "convert", "move", "set-fields", "create-item", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "workflows", "migrate-priorities", "attach-task", "capacity", "sheets", "sheet", "sheet-save", "sheet-delete", "sheet-apply", "sheet-row", "sheet-request", "sheet-discard", "workflow-settings", "study-template"];
 /** Operations that change entities or relations: the cockpit state is refreshed after them. */
-const GRAPH_OPERATIONS = new Set(["retype", "describe", "set-fields", "create-item", "create-problem", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "migrate-priorities", "attach-task", "sheet-apply", "sheet-row"]);
+const GRAPH_OPERATIONS = new Set(["convert", "move", "set-fields", "create-item", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "migrate-priorities", "attach-task", "sheet-apply", "sheet-row"]);
 /** Operations that only read. */
-const READ_OPERATIONS = new Set(["work", "workflows", "sheets", "sheet"]);
+const READ_OPERATIONS = new Set(["work", "conversion", "workflows", "sheets", "sheet"]);
 const SHEET_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const sheetId = (value) => { const text = String(value || ""); if (!SHEET_ID.test(text)) throw new Error("Invalid shared sheet."); return text; };
 const LINK_TYPES = new Set(["informs", "addresses", "measured_by", "requested_by", "reported_by", "owned_by", "depends_on", "scoped_to", "related_to", "implements", "contributes_to", "supports"]);
 const REF = /^[a-z][a-z0-9_-]*:[A-Za-z0-9][A-Za-z0-9._-]*$/;
-const WORKFLOW_ID = /^[a-z][a-z0-9_-]{0,63}$/;
-const KINDS = new Set(["problem", "feature", "feature_request", "bug", "commitment", "dependency"]);
 /** Study templates: a study is a discovery entity that carries the template it was started with. */
 const STUDY_TEMPLATES = new Set(["simple", "discovery", "experiment", "functional_design", "feasibility"]);
-const HORIZONS = new Set(["now", "next", "later"]);
 
 function slug(value, fallback = "problem") {
   return String(value || "")
@@ -28,12 +24,6 @@ function slug(value, fallback = "problem") {
 function ref(value, name = "ref") {
   const text = String(value || "").trim();
   if (!REF.test(text)) throw new Error(`Invalid reference for ${name}: ${text || "empty"}.`);
-  return text;
-}
-
-function workflowId(value) {
-  const text = String(value || "").trim();
-  if (!WORKFLOW_ID.test(text)) throw new Error(`Invalid workflow id: ${text || "empty"}.`);
   return text;
 }
 
@@ -55,48 +45,34 @@ async function link(cli, source, target, type) {
   await cli.run(["relation", "upsert", "--source", source, "--target", target, "--type", type]);
 }
 
-/** A work item definition from the page, checked before it reaches the CLI. */
+/** A work item from the page, checked before it reaches the CLI. Only its title is needed. */
 function itemDefinition(input) {
-  const kind = String(input.kind || "");
-  if (!KINDS.has(kind)) throw new Error("Choose the type: problem, solution, request, bug, commitment or dependency.");
   const label = String(input.label || "").trim();
   if (!label) throw new Error("Give the item a title.");
-  const definition = { kind, label };
-  for (const key of ["description", "verbatim", "why", "due", "severity", "requesterText"]) {
+  const definition = { label };
+  for (const key of ["problem", "solution", "due"]) {
     const value = String(input[key] || "").trim();
     if (value) definition[key] = value;
   }
-  if (input.workflow) definition.workflow = workflowId(input.workflow);
-  if (input.horizon) {
-    if (!HORIZONS.has(input.horizon)) throw new Error("Horizon must be now, next or later.");
-    definition.horizon = input.horizon;
-  }
-  if (input.requester) definition.requester = ref(input.requester, "requester");
-  if (input.product) definition.product = ref(input.product, "product");
-  if (Array.isArray(input.evidence) && input.evidence.length) definition.evidence = input.evidence.map((value) => ref(value, "evidence"));
-  if (Array.isArray(input.relations) && input.relations.length) {
-    definition.relations = input.relations.map((entry) => {
-      if (!LINK_TYPES.has(String(entry?.type || ""))) throw new Error(`Link type not supported here: ${entry?.type}.`);
-      return { type: entry.type, target: ref(entry.target, "target") };
-    });
-  }
+  for (const key of ["partOf", "product"]) if (input[key]) definition[key] = ref(input[key], key);
   return definition;
 }
 
 /**
  * Run one Product page operation and return what the page needs to confirm it.
  * - work {}: the work items read model (every item, closed included)
- * - retype { ref, kind }: change the type of a work item; returns its new ref as item
- * - set-fields { ref, change }: merge metadata.pm (null removes a field; workflow/step move an item)
- * - create-item { kind, label, description?, workflow?, requester?, product?, due?, severity?, horizon?, evidence?, relations? }
- * - create-problem: create-item with kind problem (kept for older pages)
+ * - conversion {}: what the conversion of the older items would do (read only)
+ * - convert { apart? }: a verified backup, then every older item and everything that waits, converted
+ * - move { ref, partOf? }: an item becomes a part of another one or, without partOf, an item of its own; returns its ref as item
+ * - set-fields { ref, change }: change an item: label, problem, solution, facts, steps, step… (null empties a field)
+ * - create-item { label, problem?, solution?, partOf?, product?, due? }
  * - reorder { quarter, order: [ref] }: plan items in a quarter (or later) in this order
- * - describe { ref, description }: the context, or what is expected, of an item
  * - set-discovery { ref, change }: phase, outcome, dates, hypotheses of a discovery
- * - create-discovery { label, problem, template? }: a study that addresses the problem or the solution
- * - decide { ref, choices: [{ ref, choice, quarter?, level? }], reason? }: the decision on a problem's solutions
+ * - create-discovery { label, problem, template? }: a study of an item or of a sub-item
+ * - decide { ref, choices: [{ ref, choice, quarter?, level? }], reason? }: the decision on an item's sub-items
  * - link / unlink { source, target, type }
- * - workflows {} / save-workflow { definition } / delete-workflow { id } / reset-workflow { id }
+ * - workflows {}: the steps of a work item, and the study templates
+ * - workflow-settings { id, settings } / study-template { id, settings }: the user's settings on them (null resets)
  * - migrate-priorities { dryRun? }: propose every open Priorities subject in the Inbox
  * - attach-task { taskId, ref }: attach one of the user's tasks to a work item
  * - capacity { quarter, points }: the user's capacity for a quarter in effort points (null removes it)
@@ -110,6 +86,12 @@ function itemDefinition(input) {
 async function runProductOperation(cli, operation, input = {}) {
   if (!OPERATIONS.includes(operation)) throw new Error("Unknown action on the Product page.");
   if (operation === "work") return cli.json(["work", "list", "--all", "--json"]);
+  if (operation === "conversion") return cli.json(["work", "conversion", "--json"]);
+  if (operation === "convert") {
+    const apart = (Array.isArray(input.apart) ? input.apart : []).map((value) => ref(value, "apart"));
+    return JSON.parse(await cli.run(["work", "convert", ...(apart.length ? ["--apart", apart.join(",")] : []), "--json"], { logOutput: false }));
+  }
+  if (operation === "move") return cli.json(["work", "move", ref(input.ref), ...(input.partOf ? ["--part-of", ref(input.partOf, "partOf")] : ["--alone"]), "--json"]);
   if (operation === "sheets") return cli.json(["sheets", "list", "--json"]);
   if (operation === "sheet") return cli.json(["sheets", "show", sheetId(input.id), "--json"]);
   if (operation === "sheet-delete") return cli.json(["sheets", "delete", sheetId(input.id), "--json"]);
@@ -121,23 +103,16 @@ async function runProductOperation(cli, operation, input = {}) {
     const command = { "sheet-save": "save", "sheet-apply": "apply", "sheet-row": "row", "sheet-request": "request", "sheet-discard": "discard" }[operation];
     return JSON.parse(await cli.run(["sheets", command, "--stdin", "--json"], { input: JSON.stringify(body), logOutput: false }));
   }
-  if (operation === "workflows") return { workflows: await cli.json(["workflow", "list", "--json"]), studyTemplates: await cli.json(["workflow", "templates", "--json"]).catch(() => []) };
+  if (operation === "workflows") return { workflows: (await cli.json(["workflow", "list", "--json"])).filter((workflow) => workflow.id === "path"), studyTemplates: await cli.json(["workflow", "templates", "--json"]).catch(() => []) };
   if (operation === "workflow-settings" || operation === "study-template") {
     // The user's settings on top of a workflow, or their choice of parts for a study template; null resets them.
-    const id = operation === "workflow-settings" ? workflowId(input.id) : String(input.id || "");
+    const id = String(input.id || "");
+    if (operation === "workflow-settings" && id !== "path") throw new Error("Unknown workflow.");
     if (operation === "study-template" && !STUDY_TEMPLATES.has(id)) throw new Error("Unknown study template.");
     const settings = input.settings === null ? null : input.settings && typeof input.settings === "object" && !Array.isArray(input.settings) ? input.settings : undefined;
     if (settings === undefined) throw new Error("Missing settings.");
     const command = operation === "workflow-settings" ? "settings" : "template";
     return JSON.parse(await cli.run(["workflow", command, id, ...(settings === null ? ["--reset"] : ["--set", JSON.stringify(settings)]), "--json"], { logOutput: false }));
-  }
-  if (operation === "save-workflow") {
-    const definition = input.definition && typeof input.definition === "object" && !Array.isArray(input.definition) ? input.definition : undefined;
-    if (!definition) throw new Error("Missing workflow definition.");
-    return JSON.parse(await cli.run(["workflow", "save", "--stdin", "--json"], { input: JSON.stringify(definition), logOutput: false }));
-  }
-  if (operation === "delete-workflow" || operation === "reset-workflow") {
-    return JSON.parse(await cli.run(["workflow", operation === "delete-workflow" ? "delete" : "reset", workflowId(input.id), "--json"], { logOutput: false }));
   }
   if (operation === "migrate-priorities") {
     return JSON.parse(await cli.run(["work", "migrate-priorities", "--json", ...(input.dryRun ? ["--dry-run"] : [])], { logOutput: false }));
@@ -154,11 +129,6 @@ async function runProductOperation(cli, operation, input = {}) {
     if (points !== "none" && (!Number.isInteger(points) || points < 1 || points > 1000)) throw new Error("Give the capacity as a whole number of effort points, from 1 to 1000.");
     return cli.json(["work", "capacity", "--quarter", quarter, "--points", String(points), "--json"]);
   }
-  if (operation === "retype") {
-    if (!KINDS.has(String(input.kind || ""))) throw new Error("Choose the type: problem, solution, request, bug, commitment or dependency.");
-    const result = JSON.parse(await cli.run(["entity", "retype", ref(input.ref), "--kind", input.kind, "--json"], { logOutput: false }));
-    return { item: result.item };
-  }
   if (operation === "set-fields" || operation === "set-discovery") {
     const target = ref(input.ref);
     const change = input.change && typeof input.change === "object" && !Array.isArray(input.change) ? input.change : undefined;
@@ -172,29 +142,9 @@ async function runProductOperation(cli, operation, input = {}) {
     if (!order.length) throw new Error("Nothing to reorder.");
     return cli.json(["work", "reorder", "--quarter", quarter, "--order", order.join(","), "--json"]);
   }
-  if (operation === "describe") {
-    const [kind, ...rest] = ref(input.ref).split(":");
-    const description = String(input.description ?? "").trim();
-    if (description.length > 4000) throw new Error("The text is too long (4000 characters max).");
-    await cli.run(["entity", "upsert", rest.join(":"), "--kind", kind, "--description", description]);
-    return { described: `${kind}:${rest.join(":")}` };
-  }
-  if (operation === "create-item" || operation === "create-problem") {
-    const definition = itemDefinition(operation === "create-problem" ? { ...input, kind: "problem" } : input);
-    // Callers link through "@new": evidence informs the new item, a solution addresses it, and
-    // the new item's own links go into its definition.
-    const towards = [];
-    for (const entry of Array.isArray(input.links) ? input.links : []) {
-      const type = String(entry.type || "informs");
-      if (entry.target === "@new" && type === "informs") (definition.evidence ||= []).push(ref(entry.source, "source"));
-      else if (entry.target === "@new") {
-        if (!LINK_TYPES.has(type)) throw new Error(`Link type not supported here: ${type}.`);
-        towards.push({ source: ref(entry.source, "source"), type });
-      } else if (entry.source === "@new") (definition.relations ||= []).push({ type, target: ref(entry.target, "target") });
-    }
-    const created = JSON.parse(await cli.run(["work", "create", "--stdin", "--json"], { input: JSON.stringify(definition), logOutput: false }));
-    for (const entry of towards) await link(cli, entry.source, created.item, entry.type);
-    return { item: created.item, ...(definition.kind === "problem" ? { problem: created.item } : {}) };
+  if (operation === "create-item") {
+    const created = JSON.parse(await cli.run(["work", "create", "--stdin", "--json"], { input: JSON.stringify(itemDefinition(input)), logOutput: false }));
+    return { item: created.item };
   }
   if (operation === "create-discovery") {
     const label = String(input.label || "").trim();
@@ -216,7 +166,7 @@ async function runProductOperation(cli, operation, input = {}) {
       ...(entry?.quarter ? { quarter: String(entry.quarter) } : {}),
       ...(entry?.level ? { level: String(entry.level) } : {})
     }));
-    if (!choices.length) throw new Error("Choose go, study first, later or drop for at least one solution.");
+    if (!choices.length) throw new Error("Choose go, study first, later or drop for at least one sub-item.");
     const reason = String(input.reason || "").trim().slice(0, 2000);
     return JSON.parse(await cli.run(["work", "decide", problem, "--stdin", "--json"], { input: JSON.stringify({ choices, ...(reason ? { reason } : {}) }), logOutput: false }));
   }
@@ -239,4 +189,10 @@ const productOperationChangesGraph = (operation) => GRAPH_OPERATIONS.has(operati
 
 const productOperationReadsOnly = (operation) => READ_OPERATIONS.has(operation);
 
-module.exports = { runProductOperation, productOperationChangesGraph, productOperationReadsOnly, PRODUCT_OPERATIONS: OPERATIONS, productProblemSlug: slug };
+/** What the reader changed on a proposed work item before accepting it. */
+function workProposalSet(set) {
+  const kept = set && typeof set === "object" && !Array.isArray(set) ? Object.fromEntries(Object.entries(set).filter(([key]) => ["label", "facts", "steps", "solutionsOff", "requesterText"].includes(key))) : {};
+  return Object.keys(kept).length ? ["--set", JSON.stringify(kept)] : [];
+}
+
+module.exports = { runProductOperation, productOperationChangesGraph, productOperationReadsOnly, workProposalSet, PRODUCT_OPERATIONS: OPERATIONS };

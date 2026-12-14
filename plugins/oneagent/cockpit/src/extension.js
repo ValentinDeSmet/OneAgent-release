@@ -1296,7 +1296,7 @@ async function useFixtureConfig(cli) {
 }
 
 // `initiative` remains readable for legacy workspaces, but new work is always a project.
-const ENTITY_KINDS = ["oneagent", "domain", "subdomain", "team", "product", "repository", "project", "discovery", "feature", "feature_request", "problem", "bug", "commitment", "dependency", "practice", "mission", "insight", "person"];
+const ENTITY_KINDS = ["oneagent", "domain", "subdomain", "team", "product", "repository", "project", "discovery", "problem", "feature", "practice", "mission", "insight", "person"];
 const ORG_ENTITY_KINDS = new Set(["domain", "subdomain", "team"]);
 const OUTCOME_ENTITY_KINDS = new Set(["okr", "kpi"]);
 const ENTITY_STATUSES = ["active", "inactive", "candidate", "archived"];
@@ -3144,15 +3144,34 @@ async function handleCockpitMessage(cli, webview, message) {
     if (message.type === "acceptInbox") {
       const review = await confirmInboxAcceptance(cli, message.id, "Proposal", message.revision);
       if (!review.confirmed) return;
-      const args = ["inbox", "accept", message.id, "--context-scope", "active"];
-      // A work item proposal is triaged at validation: the reviewer's type or title.
-      if (review.item.type === "work_item_proposal" && message.set && typeof message.set === "object" && !Array.isArray(message.set)) {
-        const set = Object.fromEntries(Object.entries(message.set).filter(([key, value]) => ["kind", "label"].includes(key) && typeof value === "string" && value.trim()));
-        if (Object.keys(set).length) args.push("--set", JSON.stringify(set));
-      }
+      const args = ["inbox", "accept", message.id, "--context-scope", "active"], { workProposalSet } = require("./product-workflow.js");
+      if (review.item.type === "work_item_proposal") args.push(...workProposalSet(message.set));
       if (review.item.revision) args.push("--revision", review.item.revision);
       if (review.allowBoundaryChange === true) args.push("--allow-boundary-change");
       await cli.run(args);
+      await postCockpitState(cli, webview);
+    }
+    if (message.type === "acceptInboxItems") {
+      // Several proposed work items at once: one that fails never holds the others back.
+      const failed = [], { workProposalSet } = require("./product-workflow.js");
+      let accepted = 0;
+      const chosen = (Array.isArray(message.items) ? message.items : []).filter((item) => typeof item?.id === "string");
+      for (const item of chosen) {
+        try {
+          const review = await confirmInboxAcceptance(cli, item.id, "Proposal");
+          if (!review.confirmed) continue;
+          if (review.item.type !== "work_item_proposal") throw new Error("Only work items are accepted together.");
+          await cli.run(["inbox", "accept", item.id, "--context-scope", "active", ...workProposalSet(item.set)], { logOutput: false });
+          accepted += 1;
+        } catch (error) { failed.push(error instanceof Error ? error.message : String(error)); }
+      }
+      await postCockpitState(cli, webview);
+      await postOperation(webview, failed.length ? "error" : "success", failed.length
+        ? `${accepted} of ${chosen.length} work items were accepted. ${[...new Set(failed)].join(" ")}`
+        : `${accepted} work ${accepted === 1 ? "item" : "items"} accepted.`);
+    }
+    if (message.type === "pointInbox") {
+      await cli.json(["work", "point", String(message.id || ""), ...(message.existing ? ["--existing", String(message.existing)] : ["--new"]), "--json"]);
       await postCockpitState(cli, webview);
     }
     if (message.type === "rejectInbox") {
@@ -3775,7 +3794,7 @@ async function loadNoteProposals(cli) {
     const inbox = await cli.json(["inbox", "--json", "--scope", "portfolio", "--context-scope", "active"]);
     return (Array.isArray(inbox) ? inbox : [])
       .filter((item) => item?.status === "pending" && item.payload?.proposalKind === "work_item" && item.payload?.proposal?.captureId)
-      .map((item) => ({ id: item.id, captureId: item.payload.proposal.captureId, kind: item.payload.proposal.kind, label: item.payload.proposal.label, existing: item.payload.proposal.existing }));
+      .map((item) => ({ id: item.id, captureId: item.payload.proposal.captureId, label: item.payload.proposal.label, existing: item.payload.proposal.existing }));
   } catch (error) {
     cli.output?.appendLine?.(`Notes: the Inbox proposals could not be read: ${error instanceof Error ? error.message : String(error)}`);
     return [];
@@ -4961,78 +4980,70 @@ async function askAgentToPrepareStep(cli, input) {
   } else if (input.next === true) {
     // Waiting on me: what to take first.
     prompt = "What should I work on next in OneAgent? Read oneagent_list_work (what waits on me) and keep its order: deadlines first, then blocking bugs, then the roadmap by quarter and priority level. " +
-      "Tell me the first three topics to take, each with why now and the action to do (decide, prepare the step, move on, answer the requester). Do not change anything.";
-  } else if (Array.isArray(input.sort)) {
-    // Waiting on me: the requests to sort, each with the agent's suggestion.
-    const requests = input.sort.slice(0, 30).map((item) => ({ ref: String(item?.ref || "").trim(), label: String(item?.label || "").replace(/\s+/g, " ").trim().slice(0, 140) })).filter((item) => REF.test(item.ref));
-    if (!requests.length) throw new Error("No request to sort.");
-    prompt = `Propose how to sort these requests in OneAgent: ${requests.map((item) => `“${item.label || item.ref}” (${item.ref})`).join(", ")}. ` +
-      "For each, read its words, who asked and its source (oneagent_get_work_workflow, oneagent_get_entity_context), look for an existing problem or solution it belongs to (oneagent_list_work), and decide what it is: " +
-      "a problem (a need with no solution decided: an existing one to attach it to, or a new one), a solution (a precise thing to build), a bug (something that does not work), a commitment (someone else's project where I have a part), or refuse or transfer it. " +
-      "Record each suggestion with oneagent_update_product_fields (sortAs, sortWhy: one line in English, sortTarget: the existing problem or solution when there is one). " +
-      "This only records suggestions: do not sort, retype or link anything yourself; I sort them in Waiting on me. Then tell me in a few lines what you suggested and why.";
+      "Tell me the first three topics to take, each with why now and the action to do (decide, fill what is missing, answer who asked, call who you wait for). Do not change anything.";
+  } else if (input.reread === true) {
+    // After the conversion: the texts of each item, sorted by the agent.
+    prompt = "Read my converted work items again in OneAgent and sort what is written on each. Take the ones in toRead (oneagent_list_work), a few at a time.\n" +
+      "For each, read all of it with its links and source documents (oneagent_get_work_item, oneagent_get_entity_context), then file it with oneagent_propose_work_item: existing, reread true, its problem and its solution each in its own text, who asked, who it is promised to, who I wait for, whether it is a bug, the words people said, and your reason. " +
+      "Move my words, never drop or invent any. When an item is already well sorted, file it with reread alone: it is only marked as read. What you do not find stays empty: do not ask me about it and do not list it.\n" +
+      "When two items look like the same subject, or one is a part of another, do not change them: list these pairs at the end and I decide. Continue until toRead is empty, then tell me how many wait in the Inbox under “Read again by the agent”.";
   } else if (Array.isArray(input.assess)) {
-    // The matrix: topics without impact or effort.
+    // The matrix: work items without value or effort.
     const topics = input.assess.slice(0, 12).map((topic) => ({ ref: String(topic?.ref || "").trim(), label: String(topic?.label || "").replace(/\s+/g, " ").trim().slice(0, 140) })).filter((topic) => REF.test(topic.ref));
-    if (!topics.length) throw new Error("No topic to assess.");
-    prompt = `Assess the impact and the effort of these topics in OneAgent: ${topics.map((topic) => `“${topic.label || topic.ref}” (${topic.ref})`).join(", ")}. ` +
-      "For each, read its context, links and evidence (oneagent_get_work_workflow). When the evidence supports it, set value (the impact) and effort with oneagent_update_product_fields (low, medium, high or very_high) and tell me why, with the source. " +
-      "Leave a topic unset when you cannot judge it and tell me what you would need. Do not change the step, the type, the quarter or the priority level.";
+    if (!topics.length) throw new Error("No work item to assess.");
+    prompt = `Assess the impact and the effort of these work items in OneAgent: ${topics.map((topic) => `“${topic.label || topic.ref}” (${topic.ref})`).join(", ")}. ` +
+      "For each, read its context, links and evidence (oneagent_get_work_item). When the evidence supports it, set value (the impact) and effort with oneagent_update_product_fields (low, medium, high or very_high) and tell me why, with the source. " +
+      "Leave one unset when you cannot judge it and tell me what you would need. Do not change its step, its quarter or its priority level.";
   } else {
     const ref = String(input.ref || "").trim();
     if (!REF.test(ref)) throw new Error("Invalid item reference.");
     const status = await cli.json(["workflow", "status", ref, "--json"]);
-    const step = status?.position?.step?.label;
-    const named = `the ${String(status?.kind || "item").replace("feature_request", "request").replace(/^feature$/, "solution")} “${status?.label || ref}” (${ref}) in OneAgent`;
+    const step = status?.step?.label;
+    const named = `the ${status?.part ? "sub-item" : "work item"} “${status?.label || ref}” (${ref}) in OneAgent`;
     // Everything the agent saves in OneAgent is in English; what people said stays as they said it.
     const english = " Write what you save in English, even when the sources are in another language; keep quotes as they were said. If a field you update is still in another language, rewrite it in English and tell me.";
     if (input.purpose === "parent") {
-      prompt = `Find what ${named} answers: the problem it solves, or the commitment (someone else's project) that asks for it.\n` +
-        "1. Read the solution, its links, its documents and its Jira ticket (oneagent_get_work_workflow, oneagent_get_entity_context).\n" +
-        "2. Look for an existing problem or commitment it answers (oneagent_list_work, oneagent_search_memory). If one fits, propose to link it and say why.\n" +
-        "3. Otherwise propose ONE new item: a problem (a title that states the problem, who has it and what happens, its impact, the evidence you found, the expected outcome), " +
-        "or a commitment if it is someone else's project (whose project, what they expect, their deadline).\n" +
-        `Show me your proposal and wait for my OK before creating or linking anything. Once I agree, create it with oneagent_create_work_item (the problem's impact and outcome with oneagent_update_product_fields) and link ${ref} to it with oneagent_upsert_relation (source ${ref}, relation addresses).` + english;
+      prompt = `Find which work item ${named} is a part of.\n` +
+        "1. Read it, its links and its documents (oneagent_get_work_item, oneagent_get_entity_context).\n" +
+        "2. Look for the larger item it belongs to (oneagent_list_work, oneagent_search_memory). If one fits, propose it and say why.\n" +
+        "3. Otherwise propose ONE new work item: its title, the problem it solves, who has it, and the evidence you found.\n" +
+        `Show me your proposal and wait for my OK before you create or change anything. Once I agree, create the item if it is new (oneagent_create_work_item), then make ${ref} a part of it with oneagent_move_work_item (partOf).` + english;
     } else if (input.purpose === "part") {
-      prompt = `Propose the part of ${named} in the expected outcome of the problem it answers: what this solution changes, in one or two sentences, and which indicator of the problem it moves. ` +
-        "Read oneagent_get_work_workflow, the problem's expected outcome and the solution's documents; never invent a figure. Do not save it: show it to me with its source first; once I agree, save it as the solution's why with oneagent_update_product_fields." + english;
+      prompt = `Propose the part of ${named} in the expected outcome of the work item it belongs to: what it changes, in one or two sentences, and which indicator it moves. ` +
+        "Read oneagent_get_work_item, the expected outcome of the main item and the documents of this part; never invent a figure. Do not save it: show it to me with its source first; once I agree, save it as its why with oneagent_update_product_fields." + english;
     } else if (input.purpose === "impact") {
-      prompt = `Propose the impact of ${named}: what it costs, for whom, with figures, from its context, its evidence, its requests and its studies (oneagent_get_work_workflow); never invent a figure. ` +
-        "Do not save it: show it to me with its sources first; once I agree, save it with oneagent_update_product_fields (impact)." + english;
+      prompt = `Propose the impact of ${named}: what it costs, for whom, with figures, from its context, its evidence, what people asked and its studies (oneagent_get_work_item); never invent a figure. ` +
+        "Do not save it: show it to me with its sources first; once I agree, add it to its problem with oneagent_update_product_fields (problem), keeping what is already written." + english;
     } else if (input.purpose === "why") {
-      prompt = `Propose the “why” of ${named} in one sentence: the problem or need it answers, from its description, its evidence and its source documents (oneagent_get_work_workflow). ` +
+      prompt = `Propose the problem ${named} answers, in one or two sentences: what goes wrong and for whom, from its texts, its evidence and its source documents (oneagent_get_work_item). ` +
         "Do not save it: show it to me with its source first." + english;
     } else if (input.purpose === "outcome") {
       prompt = `Propose the expected outcome of ${named}: what will change once it is solved (a few sentences), the indicators that will show it, each with today's value, the target and when to measure it (as many as needed), and what must not get worse. ` +
-        "Read oneagent_get_work_workflow, its studies, its evidence and the KPIs it could feed; never invent a figure. Show it to me with your sources first; once I agree, save it with oneagent_update_product_fields (outcomeSummary, outcomeIndicators one per line “indicator | today | target | when”, guardrails)." + english;
+        "Read oneagent_get_work_item, its studies, its evidence and the KPIs it could feed; never invent a figure. Show it to me with your sources first; once I agree, save it with oneagent_update_product_fields (outcomeSummary, outcomeIndicators one per line “indicator | today | target | when”, guardrails)." + english;
     } else if (input.purpose === "decide") {
-      prompt = `Prepare the decision on ${named}: for each of its solutions, its value, effort, dependencies and what the studies say, what is already planned in each quarter, and your proposal (go with a quarter and a priority, study it first, later or drop) with its reason. ` +
-        "Read oneagent_get_work_workflow, the solutions, the studies and oneagent_list_work. Do not record it: I decide, in the chat or on the page. Once I agree in the chat, record it with oneagent_decide_problem.";
+      prompt = `Prepare the decision on ${named}: for each of its sub-items, its value, effort, what it waits on and what the studies say, what is already planned in each quarter, and your proposal (go with a quarter and a priority, study it first, later or drop) with its reason. ` +
+        "Read oneagent_get_work_item, its sub-items, its studies and oneagent_list_work. Do not record it: I decide, in the chat or on the page. Once I agree in the chat, record it with oneagent_decide_problem.";
     } else if (input.purpose === "study") {
       const study = String(input.study || ""), part = String(input.part || "");
       if (!/^discovery:[A-Za-z0-9][A-Za-z0-9._-]*$/.test(study) || !/^[a-z][a-z0-9_]{0,40}$/.test(part)) throw new Error("Invalid study part.");
       const text = (value, max) => String(value || "").replace(/\s+/g, " ").trim().slice(0, max);
       prompt = `Draft the part “${text(input.partLabel, 80) || part}” of the study “${text(input.studyLabel, 200) || study}” (${study}) about ${named}: ${text(input.hint, 200)} ` +
-        `Read the study (oneagent_get_entity_context ${study}), oneagent_get_work_workflow and its evidence; never invent a figure. Show it to me with its sources; once I agree, save it with oneagent_update_study (entity ${study}, part ${part}).` + english;
+        `Read the study (oneagent_get_entity_context ${study}), oneagent_get_work_item and its evidence; never invent a figure. Show it to me with its sources; once I agree, save it with oneagent_update_study (entity ${study}, part ${part}).` + english;
     } else if (input.purpose === "bmad") {
       const study = String(input.study || "");
       if (!/^discovery:[A-Za-z0-9][A-Za-z0-9._-]*$/.test(study)) throw new Error("Invalid study.");
       const studyLabel = String(input.studyLabel || "").replace(/\s+/g, " ").trim().slice(0, 200) || study;
-      prompt = `Hand the study “${studyLabel}” (${study}) of ${named} to BMAD: start the BMAD brief or PRD in the product's specs repository with its BMAD skills, from this study, the problem it solves, its expected outcome and its evidence (read them with oneagent_get_entity_context and oneagent_get_work_workflow). ` +
-        "Show me your plan first. Never copy the spec back into OneAgent. Once the BMAD document exists, record the handoff with oneagent_update_study (handoffTo: the document's path) and link the document to this solution.";
-    } else if (input.purpose === "answers") {
-      prompt = `Draft the answers to the people who asked through the requests of ${named}: for each person, in their language and in a few lines, what was decided, which solution answers their need and when, and why. ` +
-        "Read oneagent_get_work_workflow, the decision, the solutions and each request's words. Do not send anything: I send them myself, then record each answer on its request.";
-    } else if (input.purpose === "answer") {
-      prompt = `Draft the answer to the people who asked for ${named}: what was decided and why, what happens next and when, in their language and in a few lines. ` +
-        "Read oneagent_get_work_workflow, its route and its evidence. Do not send it and do not change anything: I send it myself, then record the answer.";
+      prompt = `Hand the study “${studyLabel}” (${study}) of ${named} to BMAD: start the BMAD brief or PRD in the product's specs repository with its BMAD skills, from this study, its work item, the expected outcome and the evidence (read them with oneagent_get_entity_context and oneagent_get_work_item). ` +
+        "Show me your plan first. Never copy the spec back into OneAgent. Once the BMAD document exists, record the handoff with oneagent_update_study (handoffTo: the document's path) and keep the link to the document on the work item (oneagent_update_product_fields, spec).";
+    } else if (input.purpose === "answers" || input.purpose === "answer") {
+      prompt = `Draft the answer to the people who asked for ${named}: for each person, in their language and in a few lines, what was decided and why, what happens next and when. ` +
+        "Read oneagent_get_work_item: the decision, its sub-items, its evidence and their own words. Do not send it and do not change anything: I send it myself, then record the answer.";
     } else if (input.purpose === "summary") {
-      prompt = `Summarise ${named}: what is asked, by whom, where it comes from, what is still unknown, and what you would do next. Read oneagent_get_work_workflow and its evidence. Do not change anything.`;
+      prompt = `Summarise ${named}: the problem, the solution, who asked, who waits for it, what is still unknown, and what you would do next. Read oneagent_get_work_item and its evidence. Do not change anything.`;
     } else {
-      prompt = (step ? `Prepare the step “${step}” of ` : "Help me triage ") + named + ". " +
-        (step ? "" : "Tell me which type and which workflow fit, and why. ") +
-        "Read oneagent_get_work_workflow and follow the step's agent instructions. Fill what is missing and well supported yourself (who asked, product or project, deadline, why, what is expected, value, effort, evidence), " +
-        "without moving the step, changing the type, the quarter or the priority level, and without ticking a criterion I judge. Then tell me what you filled, with its source, and what I still have to decide." + english;
+      prompt = (step ? `Help me with the step “${step}” of ` : "Help me move forward on ") + named + ". " +
+        "Read oneagent_get_work_item and follow the step's agent instructions. Fill what is well supported yourself (its problem, its solution, who asked, who it is promised to, who it waits on, product or project, value, effort, evidence), " +
+        "without holding a step, changing the quarter or the priority level. Nothing is mandatory: leave empty what you do not find, and do not list it. Then tell me what you filled, with its source, and what I have to decide." + english;
     }
   }
   // The page shows the message first: the user edits it, then sends their own text.

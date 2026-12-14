@@ -23,26 +23,16 @@ export interface WorkFacts {
 }
 export type WorkFact = keyof WorkFacts;
 
-/** What the rule cannot know from the old type: the question to settle. */
-export const CONVERSION_DOUBTS = {
-  promised_to_whom: "It was a commitment, and nobody is linked to it: was it promised to someone?",
-  promised_or_asked: "It was a commitment with no deadline: was it promised, or only asked for?",
-  asked_by_whom: "It was a request, and nobody is linked to it: who asked?",
-  waiting_on_whom: "It was a dependency, and nobody is linked to it: who is it expected from?",
-  no_text: "Nothing is written about it yet."
-} as const;
-export type ConversionDoubt = keyof typeof CONVERSION_DOUBTS;
-
 /** Today's item, as the conversion needs it: read from the memory, or from a proposal in the Inbox. */
 export interface OldWorkItem {
   kind: PmWorkItemKind;
-  /** The type was a default, chosen by no one (a row moved from Priorities): it proves nothing. */
+  /** The type was a default, chosen by no one (a row moved from Priorities, or a sheet row with no date): it proves nothing. */
   typeIsDefault?: boolean;
   description?: string;
   pm: Partial<PmMetadata>;
   /** Who asked, reported or owes it. */
   who: string[];
-  /** A solution attached to a problem. */
+  /** The problem it is a part of: a solution, or a request nobody asked (one of the ways to solve it). */
   partOf?: string;
   studies?: Array<{ concluded: boolean }>;
   /** A request that waits for its problem is where the problem is. */
@@ -58,7 +48,6 @@ export interface ConvertedWorkItem {
   steps: WorkStep[];
   /** Where it is today: the reading never sends it back before this step. */
   from: WorkStep | "closed" | "new";
-  doubts: ConversionDoubt[];
 }
 
 const STEP_OF_STATE: Record<PmProblemState, ConvertedWorkItem["from"]> = {
@@ -68,30 +57,29 @@ const STEP_OF_STATE: Record<PmProblemState, ConvertedWorkItem["from"]> = {
 /** Types whose own text says what is done, and whose "why" says the problem. */
 const TEXT_IS_SOLUTION: ReadonlySet<PmWorkItemKind> = new Set(["feature", "commitment", "dependency"]);
 
-/** One old item in the new format. Nothing is dropped: what has no certain answer is a doubt, never a guess. */
+/**
+ * One old item in the new format. Nothing it holds is dropped, and nothing it lacks is asked: only the title
+ * is needed, and what the old item does not say (who asked, promised to whom, by when) stays empty.
+ */
 export function convertWorkItem(item: OldWorkItem): ConvertedWorkItem {
   const { pm, who } = item, text = item.description?.trim() || undefined, why = pm.why?.trim() || undefined;
   const join = (...parts: Array<string | undefined>) => parts.filter(Boolean).join("\n\n") || undefined;
-  const asSolution = TEXT_IS_SOLUTION.has(item.kind);
+  const asSolution = !item.typeIsDefault && TEXT_IS_SOLUTION.has(item.kind) || (item.kind === "feature_request" && Boolean(item.partOf));
   const problem = join(asSolution ? why : text, asSolution ? undefined : why, pm.impact?.trim());
   const solution = asSolution ? text : undefined;
-  const facts: WorkFacts = {}, doubts: ConversionDoubt[] = [];
+  const facts: WorkFacts = {};
   const due = pm.due ? { due: pm.due } : {};
   if (item.typeIsDefault) {
     // Who asked is written on the row; that it was promised is not.
     if (who.length) facts.askedBy = { who, answered: false };
   } else if (item.kind === "commitment") {
     if (who.length) facts.promisedTo = { who, ...due };
-    if (!who.length) doubts.push("promised_to_whom"); else if (!pm.due) doubts.push("promised_or_asked");
   } else if (item.kind === "dependency") {
     facts.waitingOn = { who, ...due };
-    if (!who.length) doubts.push("waiting_on_whom");
   } else {
     if (who.length) facts.askedBy = { who, answered: Boolean(pm.answer && pm.answer !== "waiting") || pm.state === "closed" };
-    else if (item.kind === "feature_request") doubts.push("asked_by_whom");
     if (item.kind === "bug") facts.bug = pm.severity ? { severity: pm.severity } : {};
   }
-  if (!problem && !solution) doubts.push("no_text");
 
   const state = item.problemState ?? pm.state ?? "to_qualify", from = STEP_OF_STATE[state];
   const usual = item.kind === "dependency" ? WAITED_STEPS : item.partOf ? SUB_ITEM_STEPS : USUAL_STEPS;
@@ -99,11 +87,78 @@ export function convertWorkItem(item: OldWorkItem): ConvertedWorkItem {
   const kept = new Set<WorkStep>();
   // The step it is at, what is left of the usual ones after it, and what it holds already.
   for (const step of usual) if (WORK_STEPS.indexOf(step) >= at && from !== "closed") kept.add(step);
-  if (at >= 0) kept.add(WORK_STEPS[at]);
+  // Nothing to write first for what others owe, nor on a part: its problem is on its item.
+  if (at >= 0 && (from !== "problem" || usual.includes("problem"))) kept.add(WORK_STEPS[at]);
   if (problem && !item.partOf) kept.add("problem");
   if (solution) kept.add("solution");
   if (item.studies?.length) kept.add("study");
   if (pm.quarter && pm.quarter !== "later") kept.add("plan");
   const ownDue = pm.due && !facts.promisedTo && !facts.waitingOn ? { due: pm.due } : {};
-  return { ...(problem ? { problem } : {}), ...(solution ? { solution } : {}), facts, ...ownDue, steps: WORK_STEPS.filter((step) => kept.has(step)), from, doubts };
+  return { ...(problem ? { problem } : {}), ...(solution ? { solution } : {}), facts, ...ownDue, steps: WORK_STEPS.filter((step) => kept.has(step)), from };
+}
+
+/** What an item holds, as the reading needs it. */
+export interface WorkContent {
+  pm: Partial<PmMetadata>;
+  /** A part of a larger item: its problem and its follow-up are on that item. */
+  sub?: boolean;
+  problem?: boolean;
+  solution?: boolean;
+  /** Its parts, with what was decided for each. */
+  parts?: Array<{ choice?: string; state?: string }>;
+  studies?: Array<{ concluded: boolean }>;
+}
+export interface WorkReading {
+  /** The steps it needs: the ones chosen, and any other already done. */
+  steps: WorkStep[];
+  step: WorkStep | "open" | "closed";
+  state: PmProblemState;
+  done: WorkStep[];
+  /** The steps behind it, filled in or not. */
+  trail: WorkStep[];
+  /** Steps added behind where it is, with nothing in them yet. */
+  todo: WorkStep[];
+  /** The user set the step by hand, and nothing changed since. */
+  pinned: boolean;
+  read: WorkStep | "open" | "closed";
+}
+
+export const STATE_OF_STEP: Record<WorkStep | "open" | "closed", PmProblemState> = {
+  problem: "qualifying", study: "discovery", solution: "defined", plan: "planned", spec: "solution_design",
+  delivery: "delivery", follow_up: "measuring", open: "measuring", closed: "closed"
+};
+const isStep = (value: unknown): value is WorkStep => (WORK_STEPS as readonly unknown[]).includes(value);
+
+/**
+ * Where an item is, read from what it holds: nobody moves it from step to step.
+ * The first step with nothing in it, after the furthest one that is done. A
+ * missing information never holds it back: what is behind stays behind, empty.
+ */
+export function readWorkItem(item: WorkContent): WorkReading {
+  const { pm, sub = false, parts = [], studies = [] } = item, at = (step: WorkStep) => WORK_STEPS.indexOf(step);
+  const running = studies.some((study) => !study.concluded), kept = parts.filter((part) => part.choice !== "drop" && part.choice !== "later");
+  const is: Record<WorkStep, boolean> = {
+    problem: sub || Boolean(item.problem),
+    study: studies.length > 0 && !running,
+    solution: sub ? pm.choice === "go" : parts.length ? Boolean(pm.decision?.at) : Boolean(item.solution),
+    plan: Boolean(pm.quarter && pm.quarter !== "later"),
+    spec: Boolean(pm.spec),
+    delivery: kept.length ? kept.every((part) => part.state === "closed") : Boolean(pm.delivered),
+    follow_up: false
+  };
+  const own = new Set<WorkStep>(pm.steps?.filter(isStep).length ? pm.steps.filter(isStep) : pm.facts?.waitingOn && !item.problem && !sub ? WAITED_STEPS : sub ? SUB_ITEM_STEPS : USUAL_STEPS);
+  if (running) own.add("study");
+  const floor = isStep(pm.floor) ? at(pm.floor) : -1;
+  if (isStep(pm.floor)) own.add(pm.floor);
+  const done = WORK_STEPS.filter((step) => is[step] && !(sub && step === "problem"));
+  for (const step of done) own.add(step);
+  const steps = WORK_STEPS.filter((step) => own.has(step)), todo = steps.filter((step) => pm.todo?.includes(step) && !is[step]);
+  if (pm.state === "closed") return { steps, step: "closed", state: "closed", done, trail: steps, todo, pinned: false, read: "closed" };
+  // A quarter alone does not prove that what comes before it is done.
+  const last = Math.max(floor - 1, pm.started ? at("spec") : -1, ...done.filter((step) => step !== "plan").map(at));
+  const read = (running ? "study" : todo.at(0) ?? steps.find((step) => at(step) > last && !is[step])) ?? "open";
+  const pinned = Boolean(pm.pin && pm.pin.seen === read && pm.pin.step !== read && isStep(pm.pin.step) && own.has(pm.pin.step));
+  const step = pinned ? pm.pin!.step as WorkStep : read;
+  const trail = steps.filter((other) => other !== step && !todo.includes(other) && (step === "open" || at(other) < at(step) || at(other) <= last || is[other]));
+  return { steps, step, state: STATE_OF_STEP[step], done, trail, todo, pinned, read };
 }

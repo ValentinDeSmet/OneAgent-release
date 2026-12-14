@@ -191,6 +191,11 @@ export async function restoreMemoryFromGitHub(repository: string, destination: s
   return JSON.parse(await runCliRequest(path.dirname(destination), ["memory", "github-restore", "--repo", repository, "--to", destination, "--json"]));
 }
 
+/** Restore a local copy (the one made before a conversion) into a new folder; the memory in use is not touched. */
+export async function restoreMemoryFromCopy(copy: string, destination: string): Promise<{ configPath: string; root: string }> {
+  return JSON.parse(await runCliRequest(path.dirname(destination), ["memory", "restore", "--from", copy, "--to", destination, "--json"]));
+}
+
 /** Initialize only a directory reserved by the onboarding service, using the shared CLI. */
 export async function initializeMemory(directory: string): Promise<void> {
   await runCliRequest(directory, ["init"]);

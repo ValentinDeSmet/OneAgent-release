@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.189
+
+- Copilot 0.6.66 and VS Code 0.1.189: **one kind of work item.** You no longer choose between a problem, a solution, a request, a bug, a commitment and a dependency. A work item holds its **problem**, its **solution** and what is **good to know** about it: asked by, promised to, waiting on, bug. Several can be true at once, and adding one never sends the item back to the start. Several possible ways, or several parts, are its **sub-items**.
+- **Only the title is needed.** What you do not know stays empty: it is never asked, counted or shown as missing.
+- **The step is read from what the item holds.** One path for all: Problem, Study, Solution, Plan, Spec, Delivery, Follow-up. An item starts with the four usual ones; **Change the steps** adds or leaves out any with a click. Nothing to move by hand: write the solution, and the item is at its delivery.
+- **Convert your work items in one click.** Product opens on **One kind of work item** with what will happen: a copy of your memory is made first and checked, then every work item is converted with its texts, links, tasks, dates and history. A problem and its only solution become one item with both texts; untick a pair to keep both.
+- **What waits is converted too, and still waits for you**: the proposals of the Inbox, the old Priorities not accepted yet, and the rows of your shared sheets. Nothing is accepted for you.
+- **The agent can then sort the texts.** The conversion keeps them as you wrote them. **Read them again with the agent** reads each item and proposes what is the problem, what is the solution, who asked and who you wait for. Each change waits in the Inbox under **Read again by the agent**, with what it replaces crossed out: accept them one by one, or all at once.
+- **You can go back.** Tell the agent “go back to the copy made before the conversion”: it opens in a new folder and becomes your memory; the converted one stays on disk.
+- **The Inbox proposes work items without a type.** A new one shows its problem, its solution, what is good to know and where it goes, and you can change any of it before you create it. **Already in your items?** puts it on one you have.
+- **Shared sheets** ask one question per row: do you already have it? What is good to know is filled from the row (promised to the other team for your rows, waiting on them for theirs).
+- **Everywhere else too**: the Board, the Matrix, the Roadmap, the lists, the graph, the cards, Today, My mission and Settings read the same item. **Settings → Work item steps** replaces Product workflows: rename a step, or change who acts and what the agent does there.
+- A Priorities row that was only linked to a work item no longer updates it when it is another subject: it becomes its own item, linked to it.
+
 ## 0.1.188
 
 - Copilot 0.6.65 and VS Code 0.1.188: **the GitHub backup works again.** It was refused as soon as the agent had read a document, or as soon as the app had saved one of its recent settings (always since 0.1.187). Check the date of your last backup in Settings, and back up once after the update.

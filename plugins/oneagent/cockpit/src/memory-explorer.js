@@ -39,7 +39,7 @@ function createMemoryExplorer(api, createMemoryTable) {
   };
   let config = defaults(), facetCount = 100, newViewMode;
   let cachedIndex, cachedGraph, cachedEntries, entryById = new Map();
-  const names = { markdown: 'Markdown', google_sheet: 'Google Sheets', google_doc: 'Google Docs', linked_document: 'Linked document', source: 'Source', note: 'Note', task: 'Task', product: 'Product', team: 'Team', person: 'Person', feature: 'Feature', feature_request: 'Request', problem: 'Problem', project: 'Project', repository: 'Repository', decision: 'Decision', question: 'Question', risk: 'Risk', domain: 'Domain', subdomain: 'Subdomain', initiative: 'Initiative', discovery: 'Discovery', practice: 'Practice', mission: 'Mission', okr: 'OKR', kpi: 'KPI', insight: 'Insight', capture: 'Capture' };
+  const names = { markdown: 'Markdown', google_sheet: 'Google Sheets', google_doc: 'Google Docs', linked_document: 'Linked document', source: 'Source', note: 'Note', task: 'Task', product: 'Product', team: 'Team', person: 'Person', feature: 'Sub-item', problem: 'Work item', project: 'Project', repository: 'Repository', decision: 'Decision', question: 'Question', risk: 'Risk', domain: 'Domain', subdomain: 'Subdomain', initiative: 'Initiative', discovery: 'Discovery', practice: 'Practice', mission: 'Mission', okr: 'OKR', kpi: 'KPI', insight: 'Insight', capture: 'Capture' };
   const label = kind => names[kind] || api.typeLabel(kind) || kind.replace(/_/g, ' ');
   const filterInput = $('#filter');
   const topbar = $('.topbar'), stage = $('[data-panel="map"]'), content = $('.content');

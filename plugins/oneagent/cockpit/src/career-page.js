@@ -19,7 +19,7 @@ function createCareerPage({ document, postMessage, openFile, openTask, openNote,
     const PERSONAL = ['liked', 'lessLiked', 'feeling'];
     const STATUS = { active: ['On track', 'positive'], at_risk: ['At risk', 'warning'], off_track: ['Off track', 'negative'], achieved: ['Achieved', 'positive'], draft: ['Draft', 'neutral'], closed: ['Closed', 'neutral'] };
     const PRIORITY = { must_win: 'Must win', important: 'Important', complementary: 'Complementary' };
-    const WORDS = { problem: 'problem', feature: 'solution', commitment: 'commitment', dependency: 'dependency', discovery: 'study', bug: 'bug', feature_request: 'request' };
+    const WORDS = { problem: 'work item', feature: 'sub-item', discovery: 'study', commitment: 'work item', dependency: 'work item', bug: 'work item', feature_request: 'work item' };
     const COUNTS = { studies_decided: 'Studies decided', solutions_delivered: 'Solutions delivered', problems_solved: 'Problems solved', achievements: 'All achievements' };
     const DECISION = { open: 'Open', in_progress: 'Still open', done: 'Done', postponed: 'Postponed', abandoned: 'Dropped' };
     const REVIEW_TEMPLATE = '## Results\n\n\n## Beyond the mission\n\n\n## What I learned\n\n\n## Next year\n\n';
@@ -220,7 +220,7 @@ ${p ? `<div class="cr-draft"><b>Proposal</b><p>${esc(p.mission?.description || p
         const value = r.counted ? `<b>${esc(val(now))}</b>today` : now === undefined || now === null ? `<b>—</b><span class="warn">Never measured</span>${measure}` : `<b>${esc(val(now, r.unit))}</b>${weeks >= 4 ? `<span class="warn">Not measured for ${weeks} weeks</span>` : `measured ${esc(fmt(r.measuredAt))}`}${measure}`;
         return `<div class="cr-kr"><span class="t">${esc(r.title)}${source}</span><span><span class="cr-bar"><i style="width:${Math.round(pct * 100)}%;--c:var(--vp-semantic-color-status-${tone})"></i></span><span class="cr-bar-legend"><span>${esc(val(start, r.unit))}</span><span>${target === undefined || target === null ? 'no target yet' : 'target ' + esc(val(target, r.unit))}${r.dueDate ? ' · ' + esc(fmt(r.dueDate)) : ''}</span></span></span><span class="v">${value}</span></div>`;
     }
-    const chipStatus = w => [w.status, w.detail, w.since && (w.closed || w.kind === 'dependency') ? (w.kind === 'dependency' && !w.closed ? 'since ' : '') + fmt(w.since) : ''].filter(Boolean).join(' · ');
+    const chipStatus = w => [w.status, w.detail, w.since && (w.closed || w.status === 'Waiting') ? (w.closed ? '' : 'since ') + fmt(w.since) : ''].filter(Boolean).join(' · ');
     function goalHtml(m, g) {
         const work = m.insights.work[g.id] || [], since = lastMeeting(m)?.date || '';
         const all = achievements(m).filter(v => v.objectiveId === g.id), fresh = since ? all.filter(v => v.date > since).length : 0;
@@ -232,7 +232,7 @@ ${g.results.length ? `<div>${g.results.map(r => krHtml(m, g, r)).join('')}</div>
 <div class="cr-obj-foot"><span>${icon('trophy')}${plural(all.length, 'achievement')}${fresh ? ` · ${fresh} new` : ''}</span>${said ? `<span>${icon('message')}Last one-to-one: “${esc(said.title)}”</span>` : ''}</div></article>`;
     }
     function linker(m, g) {
-        return `<div class="cr-linker"><input class="cr-in" data-search="${esc(g.id)}" placeholder="Find a work item: problem, solution, study, commitment…" value="${esc(linkQuery)}" aria-label="Find a work item"><div class="cr-link-list">${linkMatches(m, g)}</div><div><button type="button" class="vp-link vp-link--small" data-act="link-close">Done</button></div></div>`;
+        return `<div class="cr-linker"><input class="cr-in" data-search="${esc(g.id)}" placeholder="Find a work item, a sub-item or a study" value="${esc(linkQuery)}" aria-label="Find a work item"><div class="cr-link-list">${linkMatches(m, g)}</div><div><button type="button" class="vp-link vp-link--small" data-act="link-close">Done</button></div></div>`;
     }
     function linkMatches(m, g) {
         const linked = new Set((m.insights.work[g.id] || []).map(w => w.ref)), q = linkQuery.trim().toLocaleLowerCase();
@@ -311,7 +311,7 @@ ${p?.objective ? `<div class="cr-draft"><b>${esc(p.objective.title)}</b>${p.obje
             facts.push(v.type === 'achievement' ? { cls: 'win', icon: 'trophy', text: `${v.what}: ${v.title}`, date: v.date, ref: v.ref, word: WORDS[v.kind] } : { cls: 'dec', icon: 'check-circle', text: `Solutions decided on ${v.title}${v.text ? ': ' + v.text : ''}`, date: v.date, ref: v.ref, word: WORDS[v.kind] });
         for (const r of g.results) {
             if (r.counted) {
-                const all = achievements(m).filter(v => v.objectiveId === g.id && (r.count === 'achievements' || v.count === r.count)), before = all.filter(v => v.date < from).length, now = all.filter(v => v.date <= to).length;
+                const all = achievements(m).filter(v => v.objectiveId === g.id && (r.count === 'achievements' || v.counts?.includes(r.count))), before = all.filter(v => v.date < from).length, now = all.filter(v => v.date <= to).length;
                 if (now !== before) facts.push({ cls: 'num', icon: 'line-chart', html: `${esc(r.title)}: ${before} → <b>${now}</b>${r.target != null ? ` of ${esc(val(r.target))}` : ''}`, note: 'counted from your work' });
                 continue;
             }

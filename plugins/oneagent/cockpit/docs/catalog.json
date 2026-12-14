@@ -119,11 +119,11 @@
     },
     {
       "id": "product-work",
-      "title": "Problems, solutions and studies",
-      "summary": "Start from the problem, study it, decide which solutions to do and when, then follow them and measure the outcome.",
+      "title": "Work items and studies",
+      "summary": "One kind of work item: its problem, its solution, what is good to know about it, and steps read from what it holds. How to convert a memory that still has types.",
       "category": "Daily work",
       "order": 72,
-      "keywords": ["product", "work item", "problem", "problématique", "solution", "study", "discovery", "étude", "decision", "décision", "outcome", "request", "demande", "journey", "shared sheet"],
+      "keywords": ["product", "work item", "problem", "problématique", "solution", "study", "discovery", "étude", "steps", "étapes", "convert", "migration", "convertir", "sub-item", "bug", "promised", "waiting on", "decision", "décision", "outcome", "request", "demande", "journey", "shared sheet"],
       "file": "product-work.md"
     }
   ]

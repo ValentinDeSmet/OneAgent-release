@@ -34,7 +34,8 @@ import {
 } from "../../shared/src/index.ts";
 import type { TaskRecord, WorkMemoryDatabase } from "../../storage/src/index.ts";
 import { isPriorityTask, listPriorities, priorityType } from "../../tasks/src/priorities.ts";
-import { reviewObservation } from "../../source-intake/src/observations.ts";
+import { ONE_PATH, isOldFormat, leftToConvert, leftToRead, proposeWorkItem, readItem, relatives, settleWorkItems, stepLabel, titleKey, updateItem, type WorkItemProposalInput } from "./work-items.ts";
+export { acceptWorkItemProposal, createWorkItem, normalizeWorkItemProposal, pointWorkItemProposal, proposeReread, proposeWorkItem, takeOnPreview, withWorkItemProposal, type TakeOnChange, type WorkItemProposalInput } from "./work-items.ts";
 
 /**
  * Product workflows and work items. Workflow templates are stored in ui_state,
@@ -313,11 +314,21 @@ export function pmWorkSnapshot(db: WorkMemoryDatabase, item: EntityRecord): PmPr
     ...(() => { const owned = pmItemProducts(db, item); return { productRefs: owned.main, otherProductRefs: owned.others }; })()
   };
 }
-export const pmProblemSnapshot = pmWorkSnapshot;
 
 /** The agent's view of a work item in its workflow: current step, instructions, criteria and next step. */
 export function pmWorkItemStatus(db: WorkMemoryDatabase, item: EntityRecord) {
   const snapshot = pmWorkSnapshot(db, item);
+  if (["problem", "feature"].includes(item.kind) && !isOldFormat(item)) {
+    const view = pathView(db, item, today()), node = getPmWorkflow(db, ONE_PATH)!.nodes.find((candidate) => candidate.id === view.step.id), pm = snapshot.pm, part = item.kind === "feature";
+    return {
+      item: refOf(item), label: item.label, part, state: view.step.state, ...(pm.closure ? { closure: pm.closure } : {}),
+      step: { id: view.step.id, label: view.step.label, description: node?.description ?? "", ...(node?.agentInstructions ? { agentInstructions: node.agentInstructions } : {}) },
+      problem: part ? null : item.description ?? null, solution: (part ? item.description : pm.why) ?? null, ...(pm.asked ? { asked: pm.asked } : {}),
+      ...view.fields,
+      discoveries: snapshot.discoveryRefs.map((ref, index) => ({ ref, ...snapshot.discoveries[index] })),
+      evidenceCount: snapshot.evidenceCount
+    };
+  }
   const pm = snapshot.pm;
   const workflow = pm.workflow ? getPmWorkflow(db, pm.workflow) : undefined;
   const position = pmWorkflowPosition(workflow, pm.step, snapshot);
@@ -351,91 +362,9 @@ export function pmWorkItemStatus(db: WorkMemoryDatabase, item: EntityRecord) {
     ...(position ? {} : { choices: listPmWorkflows(db).filter((choice) => pmWorkflowFits(choice, item.kind, pm.workflow)).map((choice) => ({ id: choice.id, label: choice.label, whenToUse: choice.whenToUse ?? "", default: PM_DEFAULT_WORKFLOWS[item.kind as PmWorkItemKind] === choice.id })) })
   };
 }
-export const pmProblemWorkflowStatus = pmWorkItemStatus;
 
-/**
- * Apply workflow rules to a product-field change on a work item: choosing a
- * workflow starts at its first step, the state follows the step, and a manual
- * state change is refused while a workflow drives it (closing stays allowed).
- */
-export function applyPmWorkflowChange(db: WorkMemoryDatabase, previous: Partial<PmMetadata>, change: Record<string, unknown>, kind: string = "problem"): Record<string, unknown> {
-  const next = applyPmWorkflowRules(db, previous, change, kind);
-  // Entering another phase records the day: boards show how long an item stays in a phase.
-  if (typeof next.state === "string" && next.state !== (previous.state ?? "to_qualify")) next.stateSince = new Date().toISOString().slice(0, 10);
-  return next;
-}
-
-function applyPmWorkflowRules(db: WorkMemoryDatabase, previous: Partial<PmMetadata>, change: Record<string, unknown>, kind: string): Record<string, unknown> {
-  const next = { ...change };
-  const touchesWorkflow = "workflow" in change || "step" in change;
-  if (change.workflow === null || change.workflow === "") {
-    next.step = null;
-    return next;
-  }
-  const workflowId = typeof change.workflow === "string" ? change.workflow : previous.workflow;
-  if (!touchesWorkflow) {
-    if (workflowId && typeof change.state === "string" && change.state !== "closed") {
-      throw new Error(`This item follows the ${workflowId} workflow: move its step instead of setting the state.`);
-    }
-    return next;
-  }
-  if (!workflowId) throw new Error("Choose a workflow before setting a step.");
-  const workflow = getPmWorkflow(db, workflowId);
-  if (!workflow) throw new Error(`Unknown workflow: ${workflowId}. Use workflow list to see the choices.`);
-  if (!pmWorkflowFits(workflow, kind, previous.workflow)) {
-    throw new Error(workflow.retired
-      ? `The ${workflow.label} workflow is retired: choose another one (a bug or a small change request has its own).`
-      : `The ${workflow.label} workflow does not apply to a ${kind}. It applies to: ${workflow.appliesTo.join(", ")}.`);
-  }
-  const sameWorkflow = workflowId === previous.workflow;
-  const stepId = typeof change.step === "string" ? change.step : sameWorkflow && previous.step ? previous.step : pmFirstNode(workflow).id;
-  // A step of an older built-in workflow is read as the step that replaced it.
-  const step = pmResolveStep(workflow, stepId);
-  if (!step) throw new Error(`Workflow ${workflow.id} has no node ${stepId}. Nodes: ${workflow.nodes.filter((candidate) => candidate.type !== "start").map((candidate) => candidate.id).join(", ")}.`);
-  next.workflow = workflow.id;
-  next.step = step.id;
-  // Choosing a workflow takes the item on, even if it was set aside as "not my work".
-  if (!sameWorkflow) next.tracked = null;
-  // The path taken: going back to the last node removes it, moving on adds the node left.
-  const trail = sameWorkflow ? [...(previous.trail ?? [])] : [];
-  const previousStep = sameWorkflow && previous.step ? pmResolveStep(workflow, previous.step)?.id ?? previous.step : undefined;
-  if (previousStep && previousStep !== step.id) {
-    if (trail[trail.length - 1] === step.id) trail.pop();
-    else trail.push(previousStep);
-  }
-  next.trail = trail.length ? trail.slice(-30) : null;
-  // Reaching an end closes the item with that end's closure.
-  if (step.type === "end") { next.state = "closed"; next.closure = step.closure ?? "solved"; return next; }
-  if (change.state === "closed") return next;
-  next.state = step.state;
-  next.closure = null;
-  return next;
-}
-
-/** Which product fields each kind carries, so a typo or a misplaced field fails loudly. */
-export function assertPmFieldsForKind(kind: string, change: Record<string, unknown>): void {
-  const given = Object.keys(change).filter((key) => change[key] !== null && change[key] !== undefined && change[key] !== "");
-  // Every work item carries its expected outcome: what it will change, and how it is measured.
-  const workOnly = ["state", "closure", "workflow", "step", "due", "rank", "value", "effort", "tracked", "quarter", "level", "start", "end", "ticks", "tick", "untick", "outcome", "stateSince", "source"];
-  const allowed: Record<string, string[]> = {
-    problem: [...workOnly, "decision", "impact"],
-    feature_request: [...workOnly, "answer", "route", "sortHint"],
-    bug: [...workOnly, "severity"],
-    commitment: workOnly,
-    dependency: workOnly,
-    feature: [...workOnly, "choice", "choiceAt"]
-  };
-  const misplaced = given.filter((key) => !["why", "horizon"].includes(key) && !(allowed[kind] ?? []).includes(key));
-  if (!misplaced.length) return;
-  if (!isPmWorkItemKind(kind)) throw new Error(`Only a work item (problem, solution, request, bug, commitment or dependency) carries ${misplaced.join(", ")}; give other subjects a why or a horizon.`);
-  throw new Error(`A ${KIND_LABELS[kind]?.toLowerCase() ?? kind} does not carry ${misplaced.join(", ")}.`);
-}
-
-/**
- * Older now/next/later horizons become quarters when an item is written, and
- * tick/untick add or remove a judged criterion of the current step.
- */
-function plannedChange(entity: EntityRecord, change: Record<string, unknown>, day: string): Record<string, unknown> {
+/** Older now/next/later horizons become quarters when an item is written, and planned dates follow the quarter. */
+export function plannedChange(entity: EntityRecord, change: Record<string, unknown>, day: string): Record<string, unknown> {
   const next = { ...change }, pm = pmOf(entity);
   if ("horizon" in next) {
     if (next.horizon) { if (!next.quarter) next.quarter = pmQuarterFromHorizon(String(next.horizon), day); }
@@ -456,17 +385,6 @@ function plannedChange(entity: EntityRecord, change: Record<string, unknown>, da
     if (!/^\d{4}-Q[1-4]$/.test(quarter)) { next.start = null; next.end = null; }
     else if (pmQuarterOf(pm.end) !== quarter) Object.assign(next, datesInQuarter(pm.start, pm.end, quarter));
   }
-  if (next.tick !== undefined || next.untick !== undefined) {
-    const stepId = String(next.step ?? pm.step ?? "");
-    if (!stepId) throw new Error("Choose a workflow before ticking a criterion of its current step.");
-    const ticks: Record<string, string[]> = { ...(pm.ticks ?? {}) };
-    const labels = new Set(ticks[stepId] ?? []);
-    if (typeof next.tick === "string" && next.tick.trim()) labels.add(next.tick.trim());
-    if (typeof next.untick === "string") labels.delete(next.untick.trim());
-    ticks[stepId] = [...labels];
-    next.ticks = ticks;
-    delete next.tick; delete next.untick;
-  }
   return next;
 }
 
@@ -482,13 +400,13 @@ export function datesInQuarter(start: string, end: string, quarter: string): { s
   return { start: addDays(newEnd, -length), end: newEnd };
 }
 
-/** Validate and apply a product-field change to an existing entity, with the workflow rules. */
+/** Validate and apply a product-field change: on a work item, or the why and the horizon of another subject. */
 export function updateWorkItemFields(db: WorkMemoryDatabase, entity: EntityRecord, change: Record<string, unknown>, day = today()): EntityRecord {
-  assertPmFieldsForKind(entity.kind, change);
-  change = isPmWorkItemKind(entity.kind) ? plannedChange(entity, change, day) : change;
-  const ruled = isPmWorkItemKind(entity.kind) ? applyPmWorkflowChange(db, pmOf(entity), change, entity.kind) : change;
-  const metadata = mergePmMetadata(entity.metadata, ruled);
-  return db.upsertEntity({ id: entity.id, kind: entity.kind, metadata: metadata ?? null });
+  const beyond = Object.keys(change).filter((key) => !["why", "horizon"].includes(key) && change[key] !== null && change[key] !== undefined && change[key] !== "");
+  // A feature that is not worked on is a capability: its why does not make it a work item.
+  if (isPmWorkItemKind(entity.kind) && (entity.kind !== "feature" || beyond.length || isSolutionWork(db, entity))) return updateItem(db, entity, change, day);
+  if (beyond.length) throw new Error(`Only a work item carries ${beyond.join(", ")}; give other subjects a why or a horizon.`);
+  return db.upsertEntity({ id: entity.id, kind: entity.kind, metadata: mergePmMetadata(entity.metadata, change) ?? null });
 }
 
 export interface SolutionChoiceInput { ref: string; choice: string; quarter?: string | null; level?: string | null }
@@ -516,52 +434,24 @@ export function decideProblem(db: WorkMemoryDatabase, problemRef: string, raw: u
     return { ref, choice: entry.choice as "go" | "study" | "later" | "drop", quarter: entry.quarter ?? undefined, level: entry.level ?? undefined };
   });
   if (new Set(choices.map((choice) => choice.ref)).size !== choices.length) throw new Error("Each solution is decided once.");
-  {
+  if (isOldFormat(problem)) throw new Error(`${problem.label} is still in the old format: convert the work items first.`);
+  return db.runInImmediateTransaction(() => {
     const results = choices.map((entry) => {
-      const solution = db.getEntity("feature", entry.ref.slice("feature:".length))!;
-      const pm = pmOf(solution);
-      const workflow = getPmWorkflow(db, pm.workflow && pm.workflow !== "" ? pm.workflow : PM_DEFAULT_WORKFLOWS.feature);
-      const target = { go: "planned", study: "study", later: "later", drop: "dropped" }[entry.choice];
-      const change: Record<string, unknown> = { choice: entry.choice, choiceAt: day };
-      if (workflow) {
-        change.workflow = workflow.id;
-        // Only move a solution its workflow can take there: a custom workflow keeps its step.
-        if (workflow.nodes.some((node) => node.id === target)) change.step = target;
-      }
-      if (entry.choice === "go") {
-        if (entry.quarter !== undefined) change.quarter = entry.quarter;
-        if (entry.level !== undefined) change.level = entry.level;
-      } else if (entry.choice === "study" && entry.level !== undefined) change.level = entry.level;
-      const updated = updateWorkItemFields(db, solution, change, day);
-      const after = pmOf(updated);
+      const part = db.getEntity("feature", entry.ref.slice("feature:".length))!, pm = pmOf(part);
+      const updated = updateWorkItemFields(db, part, {
+        choice: entry.choice, choiceAt: day,
+        ...(entry.choice === "go" && entry.quarter !== undefined ? { quarter: entry.quarter } : {}),
+        ...(["go", "study"].includes(entry.choice) && entry.level !== undefined ? { level: entry.level } : {}),
+        ...(entry.choice === "later" ? { quarter: "later" } : {}),
+        // To find out first: the part takes a Study step, before its solution.
+        ...(entry.choice === "study" ? { steps: ["study", ...readItem(db, part).steps.filter((step) => step !== "study")] } : {}),
+        ...(entry.choice === "drop" ? { step: "closed", closure: "refused" } : pm.state === "closed" ? { step: "solution" } : {})
+      }, day), after = pmOf(updated);
       return { ref: entry.ref, label: updated.label, choice: entry.choice, step: after.step ?? null, state: after.state ?? null, ...(after.quarter ? { quarter: after.quarter } : {}), ...(after.level ? { level: after.level } : {}) };
     });
-    const ppm = pmOf(problem);
-    const change: Record<string, unknown> = { decision: { at: day, ...(reason ? { reason } : {}) } };
-    const workflow = ppm.workflow ? getPmWorkflow(db, ppm.workflow) : undefined;
-    const current = workflow ? pmResolveStep(workflow, ppm.step) : undefined;
-    // Deciding moves the problem on to wait for its solutions, from any step before it.
-    if (workflow && workflow.nodes.some((node) => node.id === "being_solved") && ppm.state !== "closed" && current?.id !== "being_solved") change.step = "being_solved";
-    const updated = updateWorkItemFields(db, problem, change, day);
-    const requesters = pmWorkSnapshot(db, updated).requesterRefs;
-    return { problem: problemRef, decision: pmOf(updated).decision, step: pmOf(updated).step ?? null, solutions: results, requesters };
-  }
-}
-
-/**
- * The product fields an item keeps when its type changes: the roadmap position,
- * deadline, value, effort and why always; the fields of the new type only when
- * it carries them. It starts at the first step of the new type's default workflow.
- */
-export function retypedPm(db: WorkMemoryDatabase, pm: Partial<PmMetadata>, kind: PmWorkItemKind): Record<string, unknown> | undefined {
-  const keep: Record<string, unknown> = {};
-  for (const key of ["why", "horizon", "quarter", "level", "rank", "start", "end", "due", "value", "effort", "source"] as const) if (pm[key] !== undefined) keep[key] = pm[key];
-  if (kind === "bug" && pm.severity) keep.severity = pm.severity;
-  if (kind === "feature_request") { if (pm.answer) keep.answer = pm.answer; if (pm.route) keep.route = pm.route; }
-  if (pm.outcome) keep.outcome = pm.outcome;
-  const workflow = getPmWorkflow(db, PM_DEFAULT_WORKFLOWS[kind]);
-  if (workflow) { const first = pmFirstNode(workflow); Object.assign(keep, { workflow: workflow.id, step: first.id, state: first.state ?? "qualifying" }); }
-  return mergePmMetadata(undefined, keep)?.pm as Record<string, unknown> | undefined;
+    const updated = updateWorkItemFields(db, db.getEntity("problem", problem.id)!, { decision: { at: day, ...(reason ? { reason } : {}) } }, day);
+    return { problem: problemRef, decision: pmOf(updated).decision, step: pmOf(updated).step ?? null, solutions: results, requesters: pmWorkSnapshot(db, updated).requesterRefs };
+  });
 }
 
 const today = () => {
@@ -587,7 +477,7 @@ export interface WorkListOptions {
  */
 export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) {
   const day = options.today ?? today();
-  if (options.kind && !isPmWorkItemKind(options.kind)) throw new Error(`Unknown work item kind: ${options.kind}. Use problem, feature_request, bug, commitment or dependency.`);
+  if (options.kind && !isPmWorkItemKind(options.kind)) throw new Error(`Unknown work item kind: ${options.kind}. Use problem (a work item) or feature (a sub-item).`);
   const workflows = new Map(listPmWorkflows(db).map((workflow) => [workflow.id, workflow]));
   const entities = new Map(db.listEntities().map((entity) => [refOf(entity), entity]));
   const tasks = db.listTasks().filter((task) => task.assignee === "me" && task.status !== "done" && task.status !== "archived" && !task.archivedAt);
@@ -621,11 +511,13 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
       const overdue = !closed && daysLeft !== undefined && daysLeft < 0;
       const dueSoon = !closed && daysLeft !== undefined && daysLeft >= 0 && daysLeft <= 7;
       const actor = position?.step.actor;
-      const reasons: string[] = [];
+      const path = isOldFormat(item) || !["problem", "feature"].includes(item.kind) ? undefined : pathView(db, item, day);
+      const reasons: string[] = path && !closed ? [...path.reasons] : [];
       // Without a workflow the item was never taken on: it waits in "To triage", not on the user.
-      const triage = !closed && !pm.workflow;
+      const triage = !closed && !pm.workflow && !path;
       if (!closed && !triage) {
-        if (!workflow) reasons.push("Its workflow no longer exists: choose another one");
+        if (path) { /* read from what it holds, above */ }
+        else if (!workflow) reasons.push("Its workflow no longer exists: choose another one");
         else if (position!.node.type === "decision") {
           const ready = position!.moves.find((move) => move.met);
           if (ready) reasons.push(`${position!.node.label}: ${ready.label}, move on`);
@@ -649,7 +541,8 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
       return {
         ref: refOf(item),
         kind: item.kind,
-        typeLabel: KIND_LABELS[item.kind as PmWorkItemKind],
+        typeLabel: path ? (item.kind === "feature" ? "Sub-item" : "Work item") : KIND_LABELS[item.kind as PmWorkItemKind],
+        ...(path ? path.fields : { oldFormat: true }),
         label: item.label,
         ...(item.description ? { description: item.description.slice(0, 4000) } : {}),
         state: pm.state ?? "to_qualify",
@@ -677,9 +570,9 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
         dueSoon,
         plannedAfterDue,
         workflow: workflow ? { id: workflow.id, label: workflow.label } : null,
-        step: position ? { id: position.step.id, type: position.node.type, label: position.step.label, actor: position.step.actor, state: position.step.state, index: position.index + 1, total: position.total } : null,
-        next: position?.next ?? null,
-        criteria: position ? { met: position.criteria.filter((criterion) => criterion.met === true).length, missing: position.criteria.filter((criterion) => criterion.met === false).length, judged: position.criteria.filter((criterion) => criterion.met === null).length } : null,
+        step: path ? path.step : position ? { id: position.step.id, type: position.node.type, label: position.step.label, actor: position.step.actor, state: position.step.state, index: position.index + 1, total: position.total } : null,
+        next: path ? null : position?.next ?? null,
+        criteria: !path && position ? { met: position.criteria.filter((criterion) => criterion.met === true).length, missing: position.criteria.filter((criterion) => criterion.met === false).length, judged: position.criteria.filter((criterion) => criterion.met === null).length } : null,
         // The product it belongs to (yours when its focus level is primary), and the others it concerns.
         products: snapshot.productRefs.map((ref) => ({ ref, label: label(ref), mine: entities.get(ref)?.focusLevel === "primary" })),
         otherProducts: snapshot.otherProductRefs.map((ref) => ({ ref, label: label(ref), mine: entities.get(ref)?.focusLevel === "primary" })),
@@ -712,6 +605,7 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
     || String(b.updatedAt).localeCompare(String(a.updatedAt)));
   const attached = new Set(links.map((link) => link.taskId).filter((id) => [...(taskTargets.get(id) ?? [])].some((ref) => isPmWorkItemKind(ref.split(":")[0]))));
   const looseTasks = tasks.filter((task) => !attached.has(task.id) && task.tracking?.inPriorities !== true).map(taskView);
+  const toRead = leftToRead(db);
   const shown = options.waitingOnMe ? sorted.filter((item) => item.waitingOnMe) : sorted;
   return {
     today: day,
@@ -719,6 +613,10 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
     // The effort points the user plans per quarter (low 1, medium 2, high 3, very high 5).
     capacity: roadmapCapacity(db),
     items: shown,
+    // Written before there was one kind of work item: the user converts them once, from Product.
+    toConvert: leftToConvert(db).length,
+    // Converted, and not read again by the agent yet: it can sort their texts and people when the user asks.
+    toRead,
     order: shown.filter((item) => item.state !== "closed" && !item.triage).map((item) => item.ref),
     tasks: looseTasks,
     counts: {
@@ -727,11 +625,41 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
       overdue: items.filter((item) => item.overdue).length,
       toTriage: items.filter((item) => item.triage).length,
       withoutWorkflow: items.filter((item) => item.triage).length,
-      unprioritized: items.filter((item) => item.state !== "closed" && !item.triage && !item.quarter && !(item.kind === "feature_request" && item.route !== "small_change")).length,
+      unprioritized: items.filter((item) => item.state !== "closed" && !item.triage && !item.quarter).length,
       plannedAfterDue: items.filter((item) => item.plannedAfterDue).length,
       // Subjects still in the old Priorities list, as the move takes them: those waiting for the
       // user's check in the Inbox, and those whose proposal was refused, are counted apart.
       ...priorityCounts(db, tasks, links)
+    }
+  };
+}
+
+/** What the pages show of an item on the one path: its steps, what is known about it, and why it comes back to the user. */
+function pathView(db: WorkMemoryDatabase, item: EntityRecord, day: string) {
+  const pm = pmOf(item), read = readItem(db, item), near = relatives(db, item), facts = pm.facts ?? {};
+  const person = (ref: string) => { const [kind, ...id] = ref.split(":"); return { ref, label: db.getEntity(kind, id.join(":"))?.label ?? ref }; };
+  const askedBy = pmWorkSnapshot(db, item).requesterRefs.map(person), answered = Boolean(pm.answer && pm.answer !== "waiting");
+  const waiting = facts.waitingOn, names = (list: Array<{ label: string }>, other: string) => list.map((entry) => entry.label).join(", ") || other;
+  const expected = waiting?.due ? pmDueDay(waiting.due) : undefined;
+  const reasons = [
+    ...(["problem", "study", "solution", "plan"].includes(read.step) ? [`${stepLabel(read.step)}: your step`] : read.step === "open" ? ["Open: close it when nothing is left to do"] : []),
+    ...(read.step === "follow_up" && askedBy.length && !answered ? [`Answer ${names(askedBy, "")}`] : []),
+    ...(waiting && expected && expected <= day && !read.done.includes("delivery") ? [`${names(waiting.who.map(person), "What you wait for")}: expected ${expected === day ? "today" : `on ${expected}`}`] : [])
+  ];
+  const node = getPmWorkflow(db, ONE_PATH)!.nodes.find((candidate) => candidate.id === read.step);
+  return {
+    reasons,
+    step: { id: read.step, type: "step", label: stepLabel(read.step), actor: node?.actor ?? "you", state: read.state, index: Math.max(0, read.steps.indexOf(read.step as never)) + 1, total: read.steps.length },
+    fields: {
+      steps: read.steps, done: read.done, trail: read.trail, todo: read.todo, readStep: read.read, pinned: read.pinned,
+      facts: {
+        ...(askedBy.length ? { askedBy: { who: askedBy, answered } } : {}),
+        ...(facts.promisedTo ? { promisedTo: { who: facts.promisedTo.who.map(person) } } : {}),
+        ...(waiting ? { waitingOn: { ...waiting, who: waiting.who.map(person), ...(expected ? { dueDay: expected } : {}) } } : {}),
+        ...(facts.bug ? { bug: true } : {})
+      },
+      ...(near.of.length ? { partOf: near.of.map((of) => ({ ref: refOf(of), label: of.label })) } : {}),
+      ...(near.parts.length ? { parts: near.parts.map(refOf) } : {})
     }
   };
 }
@@ -813,450 +741,15 @@ export function reorderRoadmap(db: WorkMemoryDatabase, quarterOrHorizon: string,
   });
 }
 
-export interface WorkItemProposalInput {
-  kind: string;
-  label: string;
-  description?: string;
-  verbatim?: string;
-  why?: string;
-  workflow?: string;
-  step?: string;
-  horizon?: string;
-  quarter?: string;
-  level?: string;
-  rank?: number;
-  due?: string;
-  severity?: string;
-  requester?: string;
-  requesterText?: string;
-  product?: string;
-  /** Where it comes from: an https link such as the row of a shared sheet. */
-  source?: string;
-  /** Entities that inform the item: insights, requests, captures' entities. */
-  evidence?: string[];
-  /** Other links from the item: {type, target}. */
-  relations?: Array<{ type: string; target: string }>;
-  reason?: string;
-  captureId?: string;
-  /** Set by the Priorities migration: the task the item replaces. */
-  sourceTaskId?: string;
-  /** Set by the Priorities migration: the row's title as written (an update keeps the item's). */
-  rowTitle?: string;
-  /** Tasks to attach to the new item once created. */
-  taskIds?: string[];
-  /** An existing work item to take on instead of creating one (kind:id). */
-  existing?: string;
-  /** Who asked, by name or kind:id: people met in the same document may not exist yet; they are found or created when accepted. */
-  requesters?: string[];
-  /** A problem's possible solutions, from the same document: created with it, at Candidate, addressing it. */
-  solutions?: Array<{ label: string; description?: string }>;
-}
-
-const PROPOSAL_FIELDS = ["kind", "label", "description", "verbatim", "why", "workflow", "step", "horizon", "quarter", "level", "rank", "due", "severity", "requester", "requesterText", "product", "source", "evidence", "relations", "reason", "captureId", "sourceTaskId", "rowTitle", "taskIds", "existing", "requesters", "solutions"];
-const RELATION_TYPES = new Set(["informs", "addresses", "implements", "requested_by", "reported_by", "owned_by", "scoped_to", "related_to", "contributes_to", "impacts", "depends_on", "blocks", "supports"]);
-
-function checkRef(db: WorkMemoryDatabase, value: unknown, field: string, kinds?: string[]): string {
-  const text = String(value ?? "").trim();
-  const [kind, ...rest] = text.split(":");
-  if (!kind || !rest.length) throw new Error(`Invalid ${field}: ${text || "empty"}. Expected kind:id.`);
-  if (kinds && !kinds.includes(kind)) throw new Error(`${field} must be one of: ${kinds.join(", ")}.`);
-  if (!db.getEntity(kind, rest.join(":"))) throw new Error(`${field} does not exist: ${text}`);
-  return text;
-}
-
-/** Validate a proposal; overrides from the person reviewing it win over the agent's proposal. */
-export function normalizeWorkItemProposal(db: WorkMemoryDatabase, raw: unknown): WorkItemProposalInput {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("A work item proposal must be a JSON object.");
-  const input = raw as Record<string, unknown>;
-  for (const key of Object.keys(input)) if (!PROPOSAL_FIELDS.includes(key)) throw new Error(`Unknown work item field: ${key}.`);
-  let existingEntity: EntityRecord | undefined;
-  if (input.existing !== undefined && input.existing !== null && input.existing !== "") {
-    const ref = checkRef(db, input.existing, "existing", [...PM_WORK_ITEM_KINDS]);
-    const [existingKind, ...rest] = ref.split(":");
-    existingEntity = db.getEntity(existingKind, rest.join(":"));
-    if (input.kind !== undefined && input.kind !== existingKind) throw new Error(`The existing item is a ${existingKind}: change its type first.`);
-  }
-  const kind = String(existingEntity?.kind ?? input.kind ?? "");
-  if (!isPmWorkItemKind(kind)) throw new Error("kind must be problem, feature_request, bug, commitment or dependency.");
-  const label = String(input.label ?? existingEntity?.label ?? "").trim();
-  if (!label || label.length > 300) throw new Error("A work item needs a title of at most 300 characters.");
-  const text = (value: unknown, field: string, max = 4000) => {
-    if (value === undefined || value === null || value === "") return undefined;
-    if (typeof value !== "string" || value.length > max) throw new Error(`Invalid ${field}.`);
-    return value.trim() || undefined;
-  };
-  const workflowId = text(input.workflow, "workflow", 64) ?? (existingEntity ? pmOf(existingEntity).workflow : undefined) ?? PM_DEFAULT_WORKFLOWS[kind];
-  const workflow = getPmWorkflow(db, workflowId);
-  if (!workflow || !pmWorkflowFits(workflow, kind, existingEntity ? pmOf(existingEntity).workflow : undefined)) throw new Error(`The workflow ${workflowId} cannot be used for a ${KIND_LABELS[kind].toLowerCase()}.`);
-  const step = text(input.step, "step", 64);
-  if (step && !workflow.nodes.some((candidate) => candidate.id === step && candidate.type !== "start" && candidate.type !== "end")) throw new Error(`Workflow ${workflow.id} has no step ${step}.`);
-  // Field values go through the same validation as an edit.
-  mergePmMetadata(undefined, { workflow: workflow.id, ...(step ? { step } : {}), ...Object.fromEntries(["why", "horizon", "quarter", "level", "rank", "due", "severity"].filter((key) => input[key] !== undefined && input[key] !== null && input[key] !== "").map((key) => [key, input[key]])) });
-  if (input.severity && kind !== "bug") throw new Error("Only a bug carries a severity.");
-  const list = (value: unknown, field: string) => {
-    if (value === undefined || value === null) return [];
-    if (!Array.isArray(value) || value.length > 40) throw new Error(`${field} must be a list of at most 40 items.`);
-    return value;
-  };
-  const relations = list(input.relations, "relations").map((entry) => {
-    const relation = entry as Record<string, unknown>;
-    const type = String(relation?.type ?? "");
-    if (!RELATION_TYPES.has(type)) throw new Error(`Relation type not supported in a work item proposal: ${type}.`);
-    return { type, target: checkRef(db, relation.target, "relation target") };
-  });
-  const taskIds = list(input.taskIds, "taskIds").map((id) => {
-    const task = db.getTask(String(id));
-    if (!task) throw new Error(`Task not found: ${String(id)}`);
-    return task.id;
-  });
-  if (input.sourceTaskId !== undefined && !db.getTask(String(input.sourceTaskId))) throw new Error(`Task not found: ${String(input.sourceTaskId)}`);
-  const requesters = [...new Set(list(input.requesters, "requesters").map((name) => String(name).trim()).filter(Boolean))];
-  if (requesters.length > 12 || requesters.some((name) => name.length > 160)) throw new Error("requesters: at most 12 names of at most 160 characters.");
-  if (input.solutions !== undefined && kind !== "problem") throw new Error("Only a problem brings solutions.");
-  const solutions = list(input.solutions, "solutions").map((solution) => {
-    const value: Record<string, unknown> = solution && typeof solution === "object" && !Array.isArray(solution) ? solution as Record<string, unknown> : { label: solution };
-    const solutionLabel = String(value.label ?? "").trim();
-    if (!solutionLabel || solutionLabel.length > 300) throw new Error("Each solution needs a label of at most 300 characters.");
-    const solutionText = text(value.description, "solution description");
-    return { label: solutionLabel, ...(solutionText ? { description: solutionText } : {}) };
-  });
-  if (solutions.length > 8) throw new Error("At most 8 solutions.");
-  return {
-    kind, label,
-    ...(text(input.description, "description") ? { description: text(input.description, "description") } : {}),
-    ...(text(input.verbatim, "verbatim") ? { verbatim: text(input.verbatim, "verbatim") } : {}),
-    ...(text(input.why, "why", 2000) ? { why: text(input.why, "why", 2000) } : {}),
-    workflow: workflow.id,
-    ...(step ? { step } : {}),
-    ...(text(input.horizon, "horizon", 10) && !input.quarter ? { quarter: pmQuarterFromHorizon(text(input.horizon, "horizon", 10), today()) } : {}),
-    ...(text(input.quarter, "quarter", 10) ? { quarter: text(input.quarter, "quarter", 10) } : {}),
-    ...(text(input.level, "level", 4) ? { level: text(input.level, "level", 4) } : {}),
-    ...(input.rank !== undefined && input.rank !== null && input.rank !== "" ? { rank: Number(input.rank) } : {}),
-    ...(text(input.due, "due", 10) ? { due: text(input.due, "due", 10) } : {}),
-    ...(text(input.severity, "severity", 20) ? { severity: text(input.severity, "severity", 20) } : {}),
-    ...(input.requester ? { requester: checkRef(db, input.requester, "requester", ["person", "team"]) } : {}),
-    ...(text(input.requesterText, "requesterText", 300) ? { requesterText: text(input.requesterText, "requesterText", 300) } : {}),
-    ...(input.product ? { product: checkRef(db, input.product, "product") } : {}),
-    ...(pmSourceUrl(input.source) ? { source: pmSourceUrl(input.source) } : {}),
-    evidence: list(input.evidence, "evidence").map((ref) => checkRef(db, ref, "evidence")),
-    relations,
-    ...(text(input.reason, "reason", 2000) ? { reason: text(input.reason, "reason", 2000) } : {}),
-    ...(text(input.captureId, "captureId", 200) ? { captureId: text(input.captureId, "captureId", 200) } : {}),
-    ...(input.sourceTaskId !== undefined ? { sourceTaskId: String(input.sourceTaskId) } : {}),
-    ...(text(input.rowTitle, "rowTitle", 300) ? { rowTitle: text(input.rowTitle, "rowTitle", 300) } : {}),
-    taskIds,
-    ...(existingEntity ? { existing: refOf(existingEntity) } : {}),
-    ...(requesters.length ? { requesters } : {}),
-    ...(solutions.length ? { solutions } : {})
-  };
-}
-
-const proposalTitle = (proposal: WorkItemProposalInput) => proposal.existing
-  ? `Update the ${KIND_LABELS[proposal.kind as PmWorkItemKind].toLowerCase()}: ${proposal.label}`
-  : `New ${KIND_LABELS[proposal.kind as PmWorkItemKind].toLowerCase()}: ${proposal.label}`;
-function proposalBody(proposal: WorkItemProposalInput): string {
-  return [
-    proposal.reason ?? "",
-    proposal.verbatim ? `As said: “${proposal.verbatim}”` : "",
-    proposal.requester || proposal.requesterText ? `Asked by: ${proposal.requesterText ?? proposal.requester}` : "",
-    `Workflow: ${proposal.workflow}${proposal.quarter ? ` · planned ${proposal.quarter}` : ""}${proposal.level ? ` · ${proposal.level.toUpperCase()}` : ""}${proposal.due ? ` · due ${proposal.due}` : ""}`
-  ].filter(Boolean).join("\n");
-}
-
-/** Put a work item proposal in the Inbox. The same proposal is never filed twice. */
-export function proposeWorkItem(db: WorkMemoryDatabase, raw: unknown) {
-  const proposal = normalizeWorkItemProposal(db, raw);
-  const key = proposal.sourceTaskId ? `task:${proposal.sourceTaskId}` : `${proposal.kind}:${normalizeEntityId(proposal.label)}:${proposal.captureId ?? ""}`;
-  const id = `inbox_work_${normalizeEntityId(key).slice(0, 80)}`;
-  const existing = db.getInboxItem(id);
-  if (existing) {
-    // A pending proposal filed again (for example by a newer migration) takes the newer shape.
-    if (existing.status === "pending" && JSON.stringify(existing.payload?.proposal ?? {}) !== JSON.stringify(proposal)) {
-      db.updateInboxPayload(id, { ...existing.payload, proposal: proposal as unknown as Record<string, unknown> });
-      db.updateInboxText(id, proposalTitle(proposal), proposalBody(proposal));
-      return { item: db.getInboxItem(id)!, created: false, updated: true };
-    }
-    return { item: existing, created: false };
-  }
-  const productId = proposal.product?.startsWith("product:") ? proposal.product.slice("product:".length) : undefined;
-  db.insertInboxItem({
-    id,
-    type: WORK_ITEM_PROPOSAL_TYPE as InboxItem["type"],
-    title: proposalTitle(proposal),
-    body: proposalBody(proposal),
-    status: "pending",
-    ...(productId ? { productId } : {}),
-    payload: { proposalKind: "work_item", schemaVersion: 1, proposal: proposal as unknown as Record<string, unknown> }
-  });
-  return { item: db.getInboxItem(id)!, created: true };
-}
-
-function uniqueEntityId(db: WorkMemoryDatabase, kind: string, label: string): string {
-  const base = normalizeEntityId(label).slice(0, 60).replace(/-+$/g, "") || kind.replace(/_/g, "-");
-  let id = base;
-  for (let n = 2; db.getEntity(kind, id); n += 1) id = `${base}-${n}`;
-  return id;
-}
-
-/**
- * Who asked, as entities: a kind:id that exists, else a person or a team found by
- * its name (or an alias), else a person created with that name. A person the
- * agent proposed from the same document is then accepted with it.
- */
-function resolveRequesters(db: WorkMemoryDatabase, names: string[], captureId?: string): string[] {
-  const fold = (value: unknown) => String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  const refs: string[] = [];
-  for (const name of names) {
-    const [kind, ...rest] = name.split(":");
-    if (rest.length && ["person", "team"].includes(kind) && db.getEntity(kind, rest.join(":"))) { refs.push(name); continue; }
-    const wanted = fold(name);
-    const found = ["person", "team"].flatMap((candidateKind) => db.listEntities(candidateKind)).find((entity) => fold(entity.label) === wanted || fold(entity.id) === wanted || (entity.aliases ?? []).some((alias) => fold(alias) === wanted));
-    let person = found;
-    if (!person) {
-      const id = normalizeEntityId(name).slice(0, 60).replace(/-+$/g, "");
-      person = db.getEntity("person", id) ?? db.upsertEntity({ id: id || "person", kind: "person", label: name, status: "active" });
-    }
-    refs.push(refOf(person));
-    // The card that proposed this person from the same document is accepted with the item.
-    if (captureId) {
-      for (const observation of db.listObservations({ captureId, validationStatuses: ["captured", "proposed"] })) {
-        const proposed = (observation.metadata as Record<string, any> | undefined)?.newEntity;
-        if (proposed && ["person", "team"].includes(String(proposed.kind)) && fold(proposed.label) === fold(person.label)) {
-          try { reviewObservation(db, observation.id, "accepted", "Accepted with the work item it asked for."); } catch { /* left for the user */ }
-        }
-      }
-    }
-  }
-  return [...new Set(refs)];
-}
-const requesterRelation = (kind: string) => kind === "bug" ? "reported_by" : kind === "dependency" ? "owned_by" : "requested_by";
-/** A problem's solutions from the same proposal: each at Candidate, addressing the problem. */
-function createSolutions(db: WorkMemoryDatabase, proposal: WorkItemProposalInput, problemRef: string): string[] {
-  return (proposal.solutions ?? []).map((solution) => createWorkItem(db, {
-    kind: "feature", label: solution.label,
-    ...(solution.description ? { description: solution.description } : {}),
-    ...(proposal.product ? { product: proposal.product } : {}),
-    ...(proposal.source ? { source: proposal.source } : {}),
-    evidence: proposal.evidence ?? [],
-    relations: [{ type: "addresses", target: problemRef }]
-  }).item);
-}
-
-/**
- * Create a work item: the entity, its product fields at the first step of its
- * workflow (or the given step), its links and attached tasks. Used by an
- * accepted proposal and by a direct creation the user asked for.
- */
-export function createWorkItem(db: WorkMemoryDatabase, raw: unknown, options: { askLabel?: string } = {}) {
-  const proposal = normalizeWorkItemProposal(db, raw);
-  if (proposal.existing) return takeOnWorkItem(db, proposal);
-  // A problem born from someone's words keeps them as its first request: the person, the words
-  // as said, and an answer owed when the problem decides (it is shown in the problem's Requests).
-  const ask = proposal.kind === "problem" && proposal.verbatim && (proposal.requester || proposal.requesterText || proposal.requesters?.length) ? proposal.verbatim : undefined;
-  return db.runInImmediateTransaction(() => {
-    const who = [...new Set([...(proposal.requester ? [proposal.requester] : []), ...resolveRequesters(db, proposal.requesters ?? [], proposal.captureId)])];
-    const id = uniqueEntityId(db, proposal.kind, proposal.label);
-    const description = [proposal.description, proposal.verbatim && !ask && !proposal.description?.includes(proposal.verbatim) ? `As said: “${proposal.verbatim}”` : "", proposal.requesterText && !proposal.requester && !proposal.requesters?.length && !ask ? `Asked by: ${proposal.requesterText}` : ""].filter(Boolean).join("\n\n");
-    const fields = applyPmWorkflowChange(db, {}, { workflow: proposal.workflow, ...(proposal.step ? { step: proposal.step } : {}) }, proposal.kind);
-    for (const key of ["why", "quarter", "level", "rank", "due", "severity", "source"] as const) if (proposal[key] !== undefined) fields[key] = proposal[key];
-    const entity = db.upsertEntity({
-      id, kind: proposal.kind, label: proposal.label, status: "active",
-      ...(description ? { description: description.slice(0, 4000) } : {}),
-      metadata: mergePmMetadata(undefined, fields) ?? null
-    });
-    const ref = refOf(entity);
-    const link = (sourceRef: string, targetRef: string, type: string) => {
-      const [sourceKind, ...source] = sourceRef.split(":"), [targetKind, ...target] = targetRef.split(":");
-      if (sourceRef === targetRef) return;
-      db.upsertEntityRelation({ sourceKind, sourceId: source.join(":"), targetKind, targetId: target.join(":"), relationType: type });
-    };
-    for (const requester of who) link(ref, requester, requesterRelation(proposal.kind));
-    if (proposal.product) link(ref, proposal.product, "scoped_to");
-    for (const evidence of proposal.evidence ?? []) link(evidence, ref, "informs");
-    for (const relation of proposal.relations ?? []) link(ref, relation.target, relation.type);
-    let request: string | undefined;
-    if (ask) {
-      const label = (options.askLabel?.trim() || proposal.label).slice(0, 300);
-      const requestFields = { ...applyPmWorkflowChange(db, {}, { workflow: "request", step: "wait_problem" }, "feature_request"), route: "problem" };
-      const asked = db.upsertEntity({
-        id: uniqueEntityId(db, "feature_request", label), kind: "feature_request", label, status: "active",
-        description: [`As said: “${ask}”`, proposal.requesterText && !proposal.requester ? `Asked by: ${proposal.requesterText}` : ""].filter(Boolean).join("\n\n").slice(0, 4000),
-        metadata: mergePmMetadata(undefined, requestFields) ?? null
-      });
-      request = refOf(asked);
-      link(request, ref, "informs");
-      for (const requester of who) link(request, requester, "requested_by");
-      if (proposal.product) link(request, proposal.product, "scoped_to");
-    }
-    const solutions = createSolutions(db, proposal, ref);
-    for (const taskId of [...new Set([...(proposal.taskIds ?? []), ...(proposal.sourceTaskId ? [proposal.sourceTaskId] : [])])]) {
-      db.upsertTaskLink({ taskId, relationType: "about", targetKind: entity.kind, targetId: entity.id, metadata: { workItem: true } });
-    }
-    if (proposal.sourceTaskId) {
-      // The former Priorities row leaves Priorities and stays a task attached to the item.
-      const task = db.getTask(proposal.sourceTaskId)!;
-      db.updateTask({ taskId: task.id, tracking: { ...task.tracking, inPriorities: false, priorityRemoved: false, migratedTo: ref } as TaskRecord["tracking"] });
-    }
-    return { item: ref, entity, ...(request ? { request } : {}), ...(solutions.length ? { solutions } : {}) };
-  });
-}
-
 /** Attaches one of the user's tasks to a work item, keeping the task's other links. */
 export function attachTaskToWorkItem(db: WorkMemoryDatabase, taskId: string, ref: string) {
   const [kind, ...rest] = String(ref || "").split(":"), id = rest.join(":");
-  if (!isPmWorkItemKind(kind) || !id) throw new Error("Give a work item: problem, feature_request, bug, commitment or dependency, as kind:id.");
+  if (!isPmWorkItemKind(kind) || !id) throw new Error("Give a work item as kind:id: problem:… for a work item, feature:… for a sub-item.");
   if (!db.getEntity(kind, id)) throw new Error(`Entity does not exist: ${ref}`);
   const task = db.getTask(String(taskId || ""));
   if (!task) throw new Error(`Task not found: ${taskId}`);
   db.upsertTaskLink({ taskId: task.id, relationType: "about", targetKind: kind, targetId: id, metadata: { workItem: true } });
   return { task: task.id, item: `${kind}:${id}` };
-}
-
-function linkRefs(db: WorkMemoryDatabase, sourceRef: string, targetRef: string, type: string) {
-  const [sourceKind, ...source] = sourceRef.split(":"), [targetKind, ...target] = targetRef.split(":");
-  if (sourceRef === targetRef) return;
-  db.upsertEntityRelation({ sourceKind, sourceId: source.join(":"), targetKind, targetId: target.join(":"), relationType: type });
-}
-
-/** One line of what taking on an existing item changes, as the Inbox shows it. */
-export interface TakeOnChange { field: string; label: string; from?: string; to: string; action: "fill" | "replace" | "keep" | "add" }
-
-/**
- * What accepting a proposal does to the existing item it takes on. Empty fields
- * are filled. A field already set keeps its value, except for a row moved from
- * the old Priorities page: the user's real follow-up, so its level, quarter,
- * deadline and requester replace the item's (the item's step never moves).
- */
-function takeOnPlan(db: WorkMemoryDatabase, entity: EntityRecord, proposal: WorkItemProposalInput) {
-  const pm = pmOf(entity), snapshot = pmWorkSnapshot(db, entity), ref = refOf(entity), kind = entity.kind;
-  const wins = Boolean(proposal.sourceTaskId);
-  const change: Record<string, unknown> = {}, preview: TakeOnChange[] = [], links: Array<[string, string, string]> = [];
-  const name = (target: string) => { const [k, ...rest] = target.split(":"); return db.getEntity(k, rest.join(":"))?.label ?? target; };
-  const field = (key: string, label: string, from: unknown, to: unknown, show: (value: string) => string = (value) => value) => {
-    if (to === undefined || to === null || to === "") return false;
-    const before = from === undefined || from === null || from === "" ? undefined : String(from);
-    if (before === String(to)) return false;
-    const action = before === undefined ? "fill" : wins ? "replace" : "keep";
-    preview.push({ field: key, label, ...(before !== undefined ? { from: show(before) } : {}), to: show(String(to)), action });
-    return action !== "keep";
-  };
-  if (!pm.workflow) {
-    const workflow = getPmWorkflow(db, proposal.workflow ?? PM_DEFAULT_WORKFLOWS[kind as PmWorkItemKind]);
-    const step = workflow?.nodes.find((node) => node.id === proposal.step)?.label;
-    Object.assign(change, { workflow: proposal.workflow, ...(proposal.step ? { step: proposal.step } : {}) });
-    preview.push({ field: "workflow", label: "Workflow", to: `${workflow?.label ?? proposal.workflow}${step ? ` · ${step}` : ""}`, action: "fill" });
-  }
-  if (pm.tracked === false) { change.tracked = null; preview.push({ field: "tracked", label: "In your work", from: "set aside", to: "taken on again", action: "replace" }); }
-  // A document can move an item on (a study decided, a delivery done): accepting moves it.
-  if (pm.workflow && proposal.step && proposal.step !== pm.step && !proposal.sourceTaskId) {
-    const workflow = getPmWorkflow(db, pm.workflow);
-    const from = workflow ? pmResolveStep(workflow, pm.step)?.label : pm.step, to = workflow?.nodes.find((node) => node.id === proposal.step)?.label;
-    if (to) { change.step = proposal.step; preview.push({ field: "step", label: "Step", ...(from ? { from } : {}), to, action: "replace" }); }
-  }
-  if (field("quarter", "Planned", pm.quarter ?? pm.horizon, proposal.quarter)) Object.assign(change, { quarter: proposal.quarter, ...(proposal.rank !== undefined ? { rank: proposal.rank } : {}) });
-  if (field("level", "Priority", pm.level, proposal.level, (value) => value.toUpperCase())) change.level = proposal.level;
-  if (field("due", "Deadline", pm.due, proposal.due)) change.due = proposal.due;
-  if (field("severity", "Severity", pm.severity, proposal.severity)) change.severity = proposal.severity;
-  if (field("why", "Why", pm.why, proposal.why)) change.why = proposal.why;
-  if (field("source", "Source", pm.source, proposal.source)) change.source = proposal.source;
-  const requesterType = kind === "bug" ? "reported_by" : kind === "dependency" ? "owned_by" : "requested_by";
-  if (proposal.requester && !snapshot.requesterRefs.includes(proposal.requester)) {
-    const before = snapshot.requesterRefs.map(name).join(", ");
-    const action = !before ? "fill" : wins ? "add" : "keep";
-    preview.push({ field: "requester", label: kind === "dependency" ? "Owner" : kind === "bug" ? "Reported by" : "Asked by", ...(before ? { from: before } : {}), to: name(proposal.requester), action });
-    if (action !== "keep") links.push([ref, proposal.requester, requesterType]);
-  }
-  if (proposal.product && !snapshot.productRefs.length) { preview.push({ field: "product", label: "Product", to: name(proposal.product), action: "fill" }); links.push([ref, proposal.product, "scoped_to"]); }
-  const newAskers = (proposal.requesters ?? []).filter((asker) => !snapshot.requesterRefs.includes(asker));
-  if (newAskers.length) preview.push({ field: "requesters", label: kind === "dependency" ? "Owner" : kind === "bug" ? "Reported by" : "Asked by", to: newAskers.map((asker) => asker.includes(":") ? name(asker) : asker).join(", "), action: "add" });
-  if (proposal.solutions?.length) preview.push({ field: "solutions", label: proposal.solutions.length === 1 ? "Solution" : "Solutions", to: proposal.solutions.map((solution) => solution.label).join(", "), action: "add" });
-  for (const evidence of proposal.evidence ?? []) links.push([evidence, ref, "informs"]);
-  for (const relation of proposal.relations ?? []) links.push([ref, relation.target, relation.type]);
-  const added = [...(proposal.evidence ?? []).map((target) => name(target)), ...(proposal.relations ?? []).map((relation) => `${relation.type.replace(/_/g, " ")} ${name(relation.target)}`)];
-  if (added.length) preview.push({ field: "links", label: "Links", to: added.join(", "), action: "add" });
-  const tasks = [...new Set([...(proposal.taskIds ?? []), ...(proposal.sourceTaskId ? [proposal.sourceTaskId] : [])])];
-  if (tasks.length) preview.push({ field: "tasks", label: tasks.length === 1 ? "Task" : "Tasks", to: tasks.map((taskId) => db.getTask(taskId)?.title ?? taskId).join(", "), action: "add" });
-  return { change, preview, links, tasks };
-}
-
-/** What accepting this proposal would change on the item it takes on (for the Inbox), or nothing for a new item. */
-export function takeOnPreview(db: WorkMemoryDatabase, raw: Record<string, unknown> | undefined) {
-  const target = typeof raw?.existing === "string" ? raw.existing : "";
-  const [kind, ...rest] = target.split(":");
-  const entity = target ? db.getEntity(kind, rest.join(":")) : undefined;
-  if (!entity) return undefined;
-  const pm = pmOf(entity), workflow = pm.workflow ? getPmWorkflow(db, pm.workflow) : undefined;
-  const step = workflow ? pmResolveStep(workflow, pm.step)?.label : undefined;
-  const products = pmWorkSnapshot(db, entity).productRefs.map((ref) => { const [k, ...rest] = ref.split(":"); return db.getEntity(k, rest.join(":"))?.label ?? ref; });
-  return {
-    item: { ref: refOf(entity), kind: entity.kind, label: entity.label, ...(step ? { step } : {}), ...(pm.state ? { state: pm.state } : {}), ...(products.length ? { products } : {}) },
-    replaces: Boolean(raw?.sourceTaskId),
-    changes: takeOnPlan(db, entity, raw as unknown as WorkItemProposalInput).preview
-  };
-}
-
-/**
- * Take on an existing work item (a request, problem, bug or commitment already
- * in the memory) instead of creating one: see takeOnPlan for what changes. The
- * former Priorities task is attached.
- */
-function takeOnWorkItem(db: WorkMemoryDatabase, proposal: WorkItemProposalInput) {
-  return db.runInImmediateTransaction(() => {
-    const [kind, ...rest] = proposal.existing!.split(":");
-    const entity = db.getEntity(kind, rest.join(":"))!;
-    const plan = takeOnPlan(db, entity, proposal);
-    const updated = Object.keys(plan.change).length ? updateWorkItemFields(db, entity, plan.change) : entity;
-    const ref = refOf(updated);
-    for (const [source, target, type] of plan.links) linkRefs(db, source === refOf(entity) ? ref : source, target === refOf(entity) ? ref : target, type);
-    for (const asker of resolveRequesters(db, proposal.requesters ?? [], proposal.captureId)) linkRefs(db, ref, asker, requesterRelation(updated.kind));
-    const solutions = updated.kind === "problem" ? createSolutions(db, proposal, ref) : [];
-    for (const taskId of plan.tasks) {
-      db.upsertTaskLink({ taskId, relationType: "about", targetKind: updated.kind, targetId: updated.id, metadata: { workItem: true } });
-    }
-    if (proposal.sourceTaskId) {
-      const task = db.getTask(proposal.sourceTaskId)!;
-      db.updateTask({ taskId: task.id, tracking: { ...task.tracking, inPriorities: false, priorityRemoved: false, migratedTo: ref } as TaskRecord["tracking"] });
-    }
-    return { item: ref, entity: updated, existing: true, ...(solutions.length ? { solutions } : {}) };
-  });
-}
-
-/**
- * Accept a work item proposal from the Inbox, with the reviewer's changes
- * (type, title…). A new type for an existing item converts it first, through
- * the retype hook the CLI provides (it also moves the item's page).
- */
-export function acceptWorkItemProposal(db: WorkMemoryDatabase, item: InboxItem, overrides: Record<string, unknown> = {}, hooks: { retype?: (ref: string, kind: string) => string } = {}) {
-  const asked = (item.payload?.proposal ?? {}) as Record<string, unknown>;
-  // Not the same after all: the update becomes a new item, titled as the row was written.
-  const asNew = overrides.asNew === true && Boolean(asked.existing);
-  const proposal: Record<string, unknown> = asNew
-    ? (({ existing: _existing, ...rest }) => ({ ...rest, label: String(rest.rowTitle ?? (/row “(.+?)” \(/.exec(String(rest.reason ?? ""))?.[1]) ?? rest.label) }))(asked)
-    : asked;
-  // Solutions unticked in the Inbox are not created.
-  const solutionsOff = Array.isArray(overrides.solutionsOff) ? new Set((overrides.solutionsOff as unknown[]).map(Number)) : undefined;
-  overrides = Object.fromEntries(Object.entries(overrides).filter(([key]) => key !== "asNew" && key !== "solutionsOff"));
-  const merged: Record<string, unknown> = { ...proposal, ...overrides };
-  if (solutionsOff && Array.isArray(merged.solutions)) merged.solutions = (merged.solutions as unknown[]).filter((_, index) => !solutionsOff.has(index));
-  if (Array.isArray(merged.solutions) && !merged.solutions.length) delete merged.solutions;
-  if (proposal.existing && overrides.kind && overrides.kind !== proposal.kind) {
-    if (!hooks.retype) throw new Error("Changing the type of an existing item is not available here.");
-    merged.existing = hooks.retype(String(proposal.existing), String(overrides.kind));
-    delete merged.workflow; delete merged.step; delete merged.label;
-    if (overrides.kind !== "bug") delete merged.severity;
-  }
-  if (proposal.existing) delete merged.label;
-  // A kind change without a workflow takes the new kind's default workflow and its first step.
-  if (!proposal.existing && overrides.kind && overrides.kind !== proposal.kind && !overrides.workflow) { delete merged.workflow; delete merged.step; }
-  if (overrides.kind && overrides.kind !== "bug") delete merged.severity;
-  if (overrides.workflow && overrides.workflow !== proposal.workflow && !overrides.step) delete merged.step;
-  // Retyped from a request, the ask keeps the title it was proposed with; the problem takes the new one.
-  const created = createWorkItem(db, merged, { askLabel: String(proposal.label ?? "") });
-  const request = "request" in created ? created.request : undefined;
-  const solutions = "solutions" in created && Array.isArray(created.solutions) ? created.solutions : undefined;
-  db.updateInboxPayload(item.id, { ...item.payload, accepted: { item: created.item, at: new Date().toISOString(), ...(request ? { request } : {}), ...(solutions ? { solutions } : {}), ...(Object.keys(overrides).length ? { overrides } : {}) } });
-  db.updateInboxStatus(item.id, "accepted");
-  return { itemId: item.id, status: "accepted", created: created.item, ...(request ? { request } : {}), ...(solutions ? { solutions } : {}) };
 }
 
 /** The open Priorities subjects the move takes, and where their proposal stands in the Inbox. */
@@ -1309,7 +802,7 @@ export function migratePriorities(db: WorkMemoryDatabase, options: { dryRun?: bo
   for (const [taskId, target] of Object.entries(options.matches ?? {})) {
     const [kind, ...rest] = String(target).split(":");
     const entity = isPmWorkItemKind(kind) ? db.getEntity(kind, rest.join(":")) : undefined;
-    if (!entity) throw new Error(`Match for ${taskId}: ${String(target)} is not an existing work item (problem, feature, feature_request, bug, commitment or dependency).`);
+    if (!entity) throw new Error(`Match for ${taskId}: ${String(target)} is not an existing work item (problem:…) or sub-item (feature:…).`);
     matched.set(String(taskId), entity);
   }
   const rows: Array<Record<string, any>> = [];
@@ -1327,50 +820,37 @@ export function migratePriorities(db: WorkMemoryDatabase, options: { dryRun?: bo
     const target = typeof row.entity === "string" && row.entity ? row.entity : "";
     const [targetKind, ...targetRest] = target.split(":");
     const targetEntity = target ? db.getEntity(targetKind, targetRest.join(":")) : undefined;
-    // A row about an existing request, problem, bug or commitment takes that item on: no duplicate.
-    // So does a row the agent matched with an existing item (same subject, another title or language).
+    // A row the agent matched with an item, or about an item with the same title, updates it. A row
+    // only linked to an item is another subject: it becomes its own item, linked to it.
     const byAgent = matched.get(String(row.id));
-    const existing = byAgent ?? (targetEntity && isPmWorkItemKind(targetEntity.kind) ? targetEntity : undefined);
-    const kind: PmWorkItemKind = existing ? existing.kind as PmWorkItemKind
-      : ["project", "initiative"].includes(targetKind) ? "commitment"
-      : row.workType === "discovery" ? "problem" : related.length ? "commitment" : row.requester ? "feature_request" : "commitment";
+    const existing = byAgent ?? (targetEntity && isPmWorkItemKind(targetEntity.kind) && titleKey(targetEntity.label) === titleKey(String(row.title)) ? targetEntity : undefined);
     const level = PRIORITY_TO_LEVEL[row.priority] ?? "p3";
     const requester = row.requester ? people.find((person) => person.label.trim().toLowerCase() === String(row.requester).trim().toLowerCase()) : undefined;
-    const workflow = (existing ? pmOf(existing).workflow : undefined) ?? PM_DEFAULT_WORKFLOWS[kind];
-    const steps = (getPmWorkflow(db, workflow)?.nodes ?? []).filter((node) => node.type === "step");
-    const stepFor: Record<string, string | undefined> = {
-      discovery: steps.find((step) => step.state === "discovery")?.id,
-      technical_study: steps.find((step) => step.state === "defined")?.id,
-      implementation: steps.find((step) => step.state === "delivery" && !step.onlyIf)?.id,
-      validation: steps.find((step) => step.state === "measuring")?.id
-    };
+    const at = ({ discovery: "study", technical_study: "solution", implementation: "delivery", validation: "follow_up" } as const)[String(row.workType)];
     const due = row.deadlineKind === "exact" && row.deadline ? String(row.deadline).slice(0, 10)
       : row.deadlineKind === "approximate" && row.deadlineQuarter && row.deadlineYear ? `${row.deadlineYear}-${row.deadlineQuarter}` : undefined;
-    const description = [row.body, row.url ? `Link: ${row.url}` : "", row.nextAction ? `Next action: ${row.nextAction}` : ""].filter(Boolean).join("\n\n");
+    const text = [row.body, row.url ? `Link: ${row.url}` : "", row.nextAction ? `Next action: ${row.nextAction}` : ""].filter(Boolean).join("\n\n");
     let source: string | undefined;
     try { source = pmSourceUrl(row.sourceUrl); } catch { source = undefined; }
     const relations = [
-      ...(targetEntity && !(existing && refOf(existing) === target) && targetKind !== "product" ? [{ type: kind === "commitment" && ["project", "initiative"].includes(targetKind) ? "contributes_to" : "related_to", target }] : []),
+      ...(targetEntity && !(existing && refOf(existing) === target) && targetKind !== "product" ? [{ type: ["project", "initiative"].includes(targetKind) ? "contributes_to" : "related_to", target }] : []),
       ...related.filter((ref) => ref !== target && db.getEntity(ref.split(":")[0], ref.split(":").slice(1).join(":"))).map((ref) => ({ type: "related_to", target: ref }))
     ];
+    const quarter = due ? pmQuarterOf(pmDueDay(due)!) : undefined;
     const proposal: WorkItemProposalInput = {
-      kind,
       label: existing ? existing.label : String(row.title).slice(0, 300),
       ...(existing ? { existing: refOf(existing) } : {}),
-      ...(description && !existing ? { description: description.slice(0, 4000) } : {}),
+      ...(text && !existing ? { problem: text } : {}),
       ...(source && !(existing && pmOf(existing).source) ? { source } : {}),
-      workflow,
-      ...(stepFor[row.workType] && !(existing && pmOf(existing).workflow) ? { step: stepFor[row.workType] } : {}),
+      ...(at && !existing ? { at } : {}),
       level,
-      ...(due ? { quarter: pmQuarterOf(pmDueDay(due)!) } : {}),
-      ...(due ? { rank: (ranks[pmQuarterOf(pmDueDay(due)!)] = (ranks[pmQuarterOf(pmDueDay(due)!)] ?? -1) + 1) } : {}),
-      ...(due ? { due } : {}),
-      ...(requester ? { requester: refOf(requester) } : row.requester ? { requesterText: String(row.requester) } : {}),
+      ...(quarter ? { quarter, rank: (ranks[quarter] = (ranks[quarter] ?? -1) + 1), due } : {}),
+      ...(requester ? { facts: { askedBy: [refOf(requester)] } } : row.requester ? { requesterText: String(row.requester) } : {}),
       ...(target.startsWith("product:") ? { product: target } : row.productId && db.getEntity("product", row.productId) ? { product: `product:${row.productId}` } : {}),
       relations,
       reason: existing
-        ? `${byAgent ? `The agent matched the Priorities row “${String(row.title)}” (${row.priority}) with this existing ${KIND_LABELS[kind].toLowerCase()}` : `The Priorities row “${String(row.title)}” (${row.priority}) is about this existing ${KIND_LABELS[kind].toLowerCase()}`}: validating updates it with the row's level, deadline and requester (planned in its deadline's quarter), which replace its own, and attaches the row as a task. Its step does not move.`
-        : `Moved from Priorities (${row.priority}${row.workType && row.workType !== "unspecified" ? `, work type ${row.workType}` : ""}), planned in its deadline's quarter when it has one. Check the type before validating.`,
+        ? `${byAgent ? `The agent matched the Priorities row “${String(row.title)}” (${row.priority}) with this item` : `The Priorities row “${String(row.title)}” (${row.priority}) has the same title as this item`}: its priority, quarter and deadline replace the item's.`
+        : `Moved from Priorities (${row.priority}${row.workType && row.workType !== "unspecified" ? `, work type ${row.workType}` : ""}), planned in its deadline's quarter when it has one.`,
       sourceTaskId: String(row.id),
       rowTitle: String(row.title).slice(0, 300)
     };

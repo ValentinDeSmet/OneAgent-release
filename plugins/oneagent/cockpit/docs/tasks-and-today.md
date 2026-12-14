@@ -40,10 +40,10 @@ Tasks from earlier versions marked pending or ready show under **To do** and kee
 
 ## A task that is really a work item
 
-A task is an action someone does. A problem, a solution, a request, a bug, a commitment or a
-dependency is a work item: it is followed in Product, with its workflow. When a task is really one
-of them, open it and choose **Ask the agent to turn it into one**: the agent asks you which kind
-it should be and why, and changes nothing before your answer. On your yes it creates the work item
+A task is an action someone does. A subject to work on (something that goes wrong, something to
+build, something you promised or wait for) is a work item: it is followed in Product, with its steps.
+When a task is really one, open it and choose **Ask the agent to turn it into one**: the agent tells
+you what it would hold, and changes nothing before your answer. On your yes it creates the work item
 with the task's description and links, then archives the task. **Find the tasks that are work
 items**, at the top of the page, does the same for the whole list, one task at a time.
 
@@ -93,15 +93,15 @@ Open **Today** at the start of a work session: it is your day as a PM, and every
 
 On the left, what you have to do:
 
-- **Waiting on you**: the first work items from Product → Waiting on me, in the order to take them (deadlines first, then blocking bugs, then the roadmap), each with why now and its next move: **Start**, **Decide**, what is missing at its step (write the outcome, set the severity…), **Move to …**, or **Prepare with the agent**;
-- **your commitments this quarter**: the work items planned in the current quarter, by priority (P1 first), with how many are delivered, in delivery, being shaped or not started, the weeks left, and what is at risk (planned after its deadline, overdue, a P1 or P2 with no change for two weeks); **Show the delivered** lists those already done;
+- **Waiting on you**: the first work items from Product → Waiting on me, in the order to take them (deadlines first, then blocking bugs, then the roadmap), each with why now and its next move: **Write the solution**, **Decide**, **Answer**…, or **Prepare with the agent**;
+- **Planned this quarter**: the work items planned in the current quarter, by priority (P1 first), with how many are delivered, in delivery, being shaped or not started, the weeks left, and what is at risk (planned after its deadline, overdue, a P1 or P2 with no change for two weeks); **Show the delivered** lists those already done;
 - **Your tasks this week**: tasks due within seven days, late or blocked; tick one to mark it done.
 
 On the right, who waits and what changed:
 
-- **Waiting for your answer**: people who asked for a request now at its answer step, oldest first, with **Draft the answer** (the agent drafts it; you send it);
-- **New since** your last working day: the proposals waiting in the Inbox, then new meeting notes, requests, bugs and insights;
-- **Outcomes to follow**: the expected outcomes of your work items, and the P1 and P2 of the quarter that have none yet.
+- **Waiting for your answer**: people who asked for something that is now delivered, oldest first, with **Draft the answer** (the agent drafts it; you send it);
+- **New since** your last working day: the proposals waiting in the Inbox, then new meeting notes, work items and insights;
+- **Outcomes to follow**: the expected outcomes of your work items, with their figures.
 
 **Edit the page** lets you organise it: drag a block to another place, column or full-width area (top or bottom), or use its arrows and its area menu; **Hide** keeps a block off the page and **+** brings it back; **Reset the layout** returns to the default. The layout is kept with your memory, the same in VS Code and Copilot; a new kind of block appears in its default place until you move it.
 
@@ -112,7 +112,7 @@ Today follows the active OneAgent context. In strict mode, it only shows permitt
 ## A simple daily routine
 
 1. Open **Today** and take the first line of **Waiting on you**.
-2. Check your commitments for the quarter: act on what is at risk.
+2. Check what you planned this quarter: act on what is at risk.
 3. Answer the people who wait for you.
 4. Review the Inbox proposals.
 5. Prepare a fresh Context Pack before a substantial agent session.

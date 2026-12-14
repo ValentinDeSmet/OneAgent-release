@@ -25,7 +25,7 @@ The response includes a button that opens the most relevant guide directly insid
 
 ## Know the main screens
 
-- **Today** is your day: what waits on you, your commitments this quarter by priority, your tasks, who waits for an answer, what is new and the outcomes to follow, each with its action.
+- **Today** is your day: what waits on you, what you planned this quarter by priority, your tasks, who waits for an answer, what is new and the outcomes to follow, each with its action.
 - **Memory graph** shows entities and how they are related, one level at a time: double-click
   a team, a product or a work item to see what it holds, and the **Level** bar (or Esc) to go back up.
 - **Settings → General → My products**: tick the products you carry. In Product, Tasks and
@@ -33,58 +33,38 @@ The response includes a button that opens the most relevant guide directly insid
   under **Other products**. The Memory page is for exploring, so it keeps every product; there
   **Me** with **Products only** in the graph's Filters shows only yours. A work item belongs to the product that holds it: the one
   it is scoped to, directly or through its feature; a product it only impacts “also concerns” it.
-- **Product** (◆) is your work hub: problems, requests, bugs, commitments and dependencies
-  (what another team owes you, “waiting on them”), each following its workflow. **Waiting on me** shows what waits on your decision, in the order to take
-  it, with why now and the action for each, and lets you triage in place the work items already
-  in your memory; **All work items** lists every work item with its step, quarter, priority, impact, demand,
-  effort and deadline (sort or filter any column, group by product, type or quarter);
-  the **Board** shows every work item by phase, on the same board as Tasks: views **Board**, **My moves**,
-  **By product** and **By priority**; columns by phase, priority, quarter or product, rows by product, type or priority;
-  quick filters **Your move**, **Stuck 14+ days** (the days in the current phase), **P1** and **Overdue**. A card shows
-  its type and priority, the step it is at (and **Your move** when it waits on you), its product, quarter, deadline,
-  tasks done, ⏱ the days in its phase from 14, and who asked. **Not started** says how many items wait to be triaged
-  and opens the first one; drag a card between priorities to change its level; the **Matrix** places them by impact and effort (drag a
-  work item to change both); the **Roadmap** plans each item in a quarter
-  with a priority level (P1 to P4), in two views with the same grouping, sort and filters:
-  **Quarters**, a board you drag cards across, with the effort of each quarter against
-  the capacity you set, and **Timeline**, where you move a bar or stretch its edges to set
-  its start and end dates (the quarter follows the end date); **Goals** shows how you will
-  know each problem is solved; **Shared sheets** follows the Google Sheets you share with another
-  team (a sync sheet) or on a project (a follow-up sheet): the agent reads a sheet with your Google
-  tools, OneAgent shows the new rows for you, what changed and what it changes (their date becomes
-  the deadline, a row late or delivered), rows that may have been renamed (a sheet has no row ids:
-  you confirm “same row?”) and rows gone from the tab; you decide, then **Send my updates** prepares
-  the cells to write on your rows only (your step as their status word, a comment you wrote for the
-  sheet), shows the conflicts when someone changed a cell meanwhile, and the agent writes exactly
-  the cells you agreed to. **Prepare the meeting** gives the agenda from the sheet and your items.
-  A sheet follows a team, a project or a product; its meeting is optional, and a work item does
-  not need a sheet. The **Filter** menu (type, product, priority) and the search
-  stay the same from one view to the next. A work item's page shows what was said, who asked,
-  where it comes from and why (its **Source** link, and its row of a shared sheet with what is not
-  in the sheet yet), then its **expected outcome** (what it will change once delivered
-  and how you will measure it), then what to do now: a work item not started yet asks what it is
-  (problem, request, bug or commitment) and which workflow it follows, then **Start**; once
-  started, the step lists what is left. **How it got here** lists its evidence, newest first;
-  **Collect evidence** there asks the agent to fetch what is new about it in your meetings, mail and
-  chat since the last collection (see [Analyze and Inbox](analyze-and-inbox.md)). Its
-  properties (state, type, product, who asked, quarter, priority, deadline, value, effort, links)
-  sit in a column on the right, under the summary on a narrow screen: click a value to change it.
-  Every ✦ button (triage, prepare the step, propose the why or the outcome) first shows its
-  message to the agent: edit it, then **Send to the chat**, or **Copy** it. New items
-  proposed by the agent arrive in the Inbox, where you check their type before validating;
-  older items of the memory wait in **To triage**. **Settings → Product workflows** shows each
-  workflow as cards, in reading order: turn an optional step off with its switch (items then go
-  straight to the next step), or click a card to rename it, reword it, change who acts, turn a
-  criterion off or choose the suggested study template. These are your settings, kept on top of
-  the workflow, so a built-in one keeps OneAgent's improvements. **Edit as a graph** opens the
-  canvas to change the steps and answers themselves; for a built-in workflow that makes your own
-  copy. **Settings → Study templates** chooses the parts of each study template: untick a part
-  you do not use, move them, add your own; the decision always ends a study. The same cards show
-  on a work item, under **Whole workflow**, with where it stands and what is done.
+- **Product** (◆) is your work hub: your **work items**, the subjects you work on. There is one kind:
+  each holds its problem, its solution, and what is good to know about it (asked by, promised to,
+  waiting on, bug). Only the title is needed, and its step is read from what it holds (see
+  [Work items and studies](product-work.md)). **Waiting on me** shows what waits on your decision, in
+  the order to take it, with why now and the action for each; **All work items** lists every work item
+  with its step, quarter, priority, impact, demand, effort and deadline (sort or filter any column,
+  group by main item, product, good to know or quarter); the **Board** shows every work item by step, on
+  the same board as Tasks, with quick filters (**Your move**, **Stuck 14+ days**, **P1**, **Overdue**):
+  drag a card between priorities to change its level; the **Matrix** places them by impact and effort
+  (drag a work item to change both); the **Roadmap** plans each item in a quarter with a priority level
+  (P1 to P4), in two views with the same grouping, sort and filters: **Quarters**, a board you drag
+  cards across, with the effort of each quarter against the capacity you set, and **Timeline**, where
+  you move a bar or stretch its edges to set its start and end dates (the quarter follows the end
+  date); **Goals** shows the outcomes you expect and the OKRs they support; **Shared sheets** follows the
+  Google Sheets you share with another team (a sync sheet) or on a project (a follow-up sheet): the
+  agent reads a sheet with your Google tools, OneAgent shows the new rows for you, what changed and what
+  it changes (their date becomes the deadline, a row late or delivered), rows that may have been renamed
+  (a sheet has no row ids: you confirm “same row?”) and rows gone from the tab; you decide, then **Send
+  my updates** prepares the cells to write on your rows only (your step as their status word, a comment
+  you wrote for the sheet), shows the conflicts when someone changed a cell meanwhile, and the agent
+  writes exactly the cells you agreed to. **Prepare the meeting** gives the agenda from the sheet and
+  your items. A sheet follows a team, a project or a product; its meeting is optional, and a work item
+  does not need a sheet. The **Filter** menu (good to know, product, priority) and the search stay the
+  same from one view to the next. **Collect evidence** on a work item asks the agent to fetch what is
+  new about it in your meetings, mail and chat since the last collection (see
+  [Analyze and Inbox](analyze-and-inbox.md)). Every ✦ button first shows its message to the agent: edit
+  it, then **Send to the chat**, or **Copy** it. New items proposed by the agent arrive in the Inbox,
+  where you can change anything before accepting.
 - **Tasks** is your linked work list.
 - **Notes** keeps manual thoughts and open questions.
 - **Inbox** holds information and changes that need your review, and, under **All documents**, every document you gave OneAgent with what was learned from it.
-- **Settings** has one tab per area: General, Product workflows, Study templates, Memory types,
+- **Settings** has one tab per area: General, Work item steps, Study templates, Memory types,
   Agent context and System.
 
 ## Save something useful

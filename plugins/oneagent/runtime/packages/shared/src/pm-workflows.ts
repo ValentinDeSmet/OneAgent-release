@@ -217,6 +217,27 @@ const edges = (list: Array<[string, string, string]>): PmWorkflowEdge[] => list.
 
 const BASE_PM_WORKFLOWS: readonly PmWorkflow[] = [
   {
+    // The one path of every work item. Its step is read from what the item holds (work-item.ts), never moved here.
+    id: "path",
+    label: "Work item",
+    description: "Every work item walks the same path, with the steps it needs. Its step is read from what is filled in.",
+    whenToUse: "Every work item.",
+    appliesTo: ["problem", "feature"],
+    nodes: [
+      start(0, 100, "A work item"),
+      step("problem", 260, 100, "Problem", "you", "qualifying", [], "What goes wrong, and for whom. One sentence is enough for a small item.", "Search the memory for related items, documents and people, and propose what it is, with your reason. Ask about a fact only when it changes what to do next."),
+      step("study", 500, 100, "Study", "you", "discovery", [], "Find out what you do not know yet, with the template that fits.", "Help fill the study from the evidence, never invent figures. Propose the expected outcome and the possible solutions."),
+      step("solution", 740, 100, "Solution", "you", "defined", [], "What you will do about it, or what is decided for each part.", "Prepare the decision: value, effort, what it waits on, and what is already planned in each quarter. Never record the decision yourself."),
+      step("plan", 980, 100, "Plan", "you", "planned", [], "The quarter it is planned for.", "Show what is already planned in that quarter. Never set the quarter or the priority without the user's decision."),
+      step("spec", 1220, 100, "Spec", "external", "solution_design", [], "Its detailed spec, written in BMAD and linked here.", "Prepare the handoff to BMAD; keep only the links to the BMAD documents."),
+      step("delivery", 1460, 100, "Delivery", "external", "delivery", [], "Follow it until it is live.", "Read the linked BMAD documents and Jira keys and report their status. Say when what it waits on is late."),
+      step("follow_up", 1700, 100, "Follow-up", "you", "measuring", [], "Did it work? Who still needs an answer?", "Draft the answers to the people who asked; the user sends them. Remind the user of the measurement dates."),
+      step("open", 1940, 100, "Open", "you", "measuring", [], "Nothing left to do: it stays open until you close it."),
+      end("closed", 2180, 100, "Closed", "solved")
+    ],
+    edges: edges([["start", "next", "problem"], ["problem", "next", "study"], ["study", "next", "solution"], ["solution", "next", "plan"], ["plan", "next", "spec"], ["spec", "next", "delivery"], ["delivery", "next", "follow_up"], ["follow_up", "next", "open"], ["open", "next", "closed"]])
+  },
+  {
     id: "full",
     label: "Problem · with studies",
     description: "Study the problem, decide which solutions to do and when, wait for them, then measure the outcome. The problem is never built itself: its solutions are.",
@@ -698,7 +719,7 @@ export function normalizePmWorkflow(raw: unknown): PmWorkflow {
   const whenToUse = text(input.whenToUse, "when to use");
   // Workflows stored before work item kinds existed applied to problems only.
   const rawKinds = input.appliesTo === undefined || input.appliesTo === null ? ["problem"] : input.appliesTo;
-  if (!Array.isArray(rawKinds) || !rawKinds.length) throw new Error("A workflow applies to at least one kind: problem, feature_request, bug, commitment or dependency.");
+  if (!Array.isArray(rawKinds) || !rawKinds.length) throw new Error("A workflow applies to at least one kind: problem (a work item) or feature (a sub-item).");
   const appliesTo = [...new Set(rawKinds.map((kind) => choice(kind, "kind", PM_WORK_ITEM_KINDS)))];
   if (input.retired !== undefined && typeof input.retired !== "boolean") throw new Error("Workflow retired must be true or false.");
   return { id, label, ...(description ? { description } : {}), ...(whenToUse ? { whenToUse } : {}), appliesTo, ...(input.retired ? { retired: true } : {}), nodes, edges: edgeList };

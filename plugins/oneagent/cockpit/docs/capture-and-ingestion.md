@@ -98,7 +98,7 @@ Common indexing statuses are:
 
 ### 4. Analysis extracts suggestions
 
-Analysis can identify sourced information such as a decision, risk, question, task, insight, or feature request. Each suggestion keeps an exact excerpt from the capture.
+Analysis can identify sourced information such as a decision, risk, question, task, or insight, and the work items to create or update. Each suggestion keeps an exact excerpt from the capture.
 
 Regular captures may be analyzed automatically when automatic curation is enabled. Manual notes are different: saving a note never analyzes it automatically; select **Give it to the agent** (or **Give N notes to the agent** on the Notes page) when you want suggestions.
 

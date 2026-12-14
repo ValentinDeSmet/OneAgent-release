@@ -1,4 +1,5 @@
 import {
+  WORK_STEPS, type PmProblemState,
   createId,
   isPmWorkItemKind,
   mergePmMetadata,
@@ -7,7 +8,8 @@ import {
   type EntityRecord
 } from "../../shared/src/index.ts";
 import type { WorkMemoryDatabase } from "../../storage/src/index.ts";
-import { createWorkItem, getPmWorkflow, pmOf, updateWorkItemFields, workItems } from "./pm-workflows.ts";
+import { createWorkItem, getPmWorkflow, listPmWorkflows, pmOf, updateWorkItemFields, workItems } from "./pm-workflows.ts";
+import { ONE_PATH, stepOfState, type ProposedFacts } from "./work-items.ts";
 
 /**
  * Shared sheets: the spreadsheets the user follows with another team or on a
@@ -29,7 +31,9 @@ export const SHEET_WRITABLE_ROLES = ["status", "comment", "due"] as const;
 /** What a sheet follows: a team, a project, a product... The items it creates belong to it. */
 export const SHEET_LINK_KINDS = ["team", "project", "product", "initiative", "person", "domain", "subdomain"] as const;
 /** What a new row becomes. */
-export const SHEET_NEW_ROW_CHOICES = ["commitment", "feature_request", "problem", "feature", "dependency", "task", "link", "skip"] as const;
+export const SHEET_NEW_ROW_CHOICES = ["item", "task", "link", "skip"] as const;
+/** A row read, or decided, with the types there were before: each is an item with its facts. */
+const OLD_ROW_CHOICES = new Set(["commitment", "feature_request", "problem", "feature", "dependency"]);
 type NewRowChoice = (typeof SHEET_NEW_ROW_CHOICES)[number];
 
 const MAX_ROWS = 2000, MAX_COLUMNS = 60, MAX_CELL = 2000, EVENTS_KEPT = 20, HISTORY_KEPT = 40;
@@ -79,6 +83,8 @@ export interface SheetChange {
   mine?: boolean;
   suggested?: NewRowChoice;
   suggestedLink?: string;
+  /** What the row says is known about the item: who asked, who it was promised to, who it waits on. */
+  facts?: ProposedFacts;
   candidates?: Array<{ ref: string; label: string; kind?: string; score: number; byAgent?: boolean }>;
   /** A new row already done in the sheet (not proposed) or on hold there (set aside, proposed again later). */
   state?: "done" | "on_hold";
@@ -437,8 +443,8 @@ function sheetFindings(db: WorkMemoryDatabase, plan: SheetReadPlan) {
     const [kind, ...rest] = String(change.suggestedLink).split(":");
     return { title: change.title ?? "", item: { ref: change.suggestedLink!, kind, label: db.getEntity(kind, rest.join(":"))?.label ?? change.suggestedLink! } };
   });
-  const mine = fresh.filter((change) => ["commitment", "feature_request", "task"].includes(String(change.suggested)));
-  const awaited = fresh.filter((change) => change.suggested === "dependency");
+  const awaited = fresh.filter((change) => change.suggested === "item" && change.facts?.waitingOn);
+  const mine = fresh.filter((change) => change.suggested === "task" || (change.suggested === "item" && !change.facts?.waitingOn));
   return {
     links: links.slice(0, 8), moreLinks: Math.max(0, links.length - 8),
     mine: { count: mine.length, titles: titles(mine) },
@@ -666,7 +672,7 @@ function effectsOf(db: WorkMemoryDatabase, sheet: SharedSheet, link: SheetRowLin
     else if (field.role === "due" && (link.ref || link.taskId)) {
       const due = parseSheetDate(field.to, today);
       effects.push(due ? `Their date becomes ${due}.` : field.to.trim() ? `Their date “${field.to}” is not a date OneAgent reads: kept as written.` : "Their date was removed: the deadline is kept.");
-    } else if (field.role === "status" && item?.kind === "dependency" && matchesWord(sheet.doneWords, field.to)) effects.push("Marked delivered: check what you received.");
+    } else if (field.role === "status" && item && pmOf(item).facts?.waitingOn && matchesWord(sheet.doneWords, field.to)) effects.push("Marked delivered: check what you received.");
     else if (field.role === "status" && matchesWord(sheet.lateWords, field.to)) effects.push("Shows as late.");
     else if (field.yours) effects.push("Changed in a column you write: kept, and shown before your next send.");
   }
@@ -728,14 +734,14 @@ export function readSharedSheet(db: WorkMemoryDatabase, raw: unknown, today = ne
       const label = itemLabel(db, link);
       if (link.ignored) {
         // A row set aside that became the user's is proposed again.
-        if (isMine(sheet, row.cells) && !isMine(sheet, link.cells)) changes.push({ id: id(), type: "new", row: row.row, key: link.key, cells: row.cells, title: cellOf(sheet, row.cells, "title"), owner: cellOf(sheet, row.cells, "owner"), mine: true, suggested: "commitment", due: parseSheetDate(cellOf(sheet, row.cells, "due"), today), dueText: cellOf(sheet, row.cells, "due"), expected: cellOf(sheet, row.cells, "expected") });
+        if (isMine(sheet, row.cells) && !isMine(sheet, link.cells)) changes.push({ id: id(), type: "new", row: row.row, key: link.key, cells: row.cells, title: cellOf(sheet, row.cells, "title"), owner: cellOf(sheet, row.cells, "owner"), mine: true, ...rowSuggestion(db, sheet, row.cells, today), due: parseSheetDate(cellOf(sheet, row.cells, "due"), today), dueText: cellOf(sheet, row.cells, "due"), expected: cellOf(sheet, row.cells, "expected") });
         else { matches.push({ key: link.key, row: row.row }); notAboutYou += 1; }
         continue;
       }
       if (!sureMatch(sheet, link, row, score)) {
         changes.push({ id: id(), type: "same_row", key: link.key, ref: link.ref, taskId: link.taskId, ...label, row: row.row, lastRow: link.row, title: cellOf(sheet, row.cells, "title"), cells: row.cells, score: Math.round(score * 100) / 100,
           fields, clues: sheet.columns.filter((column) => WEIGHTS[column.role] && ((link.cells[column.index] ?? "").trim() || (row.cells[column.index] ?? "").trim())).map((column) => ({ header: column.header || columnLetter(column.index), role: column.role, same: sameValue(link.cells[column.index], row.cells[column.index]) })),
-          effects: effectsOf(db, sheet, link, fields, today), mine: isMine(sheet, row.cells), suggested: isMine(sheet, row.cells) ? "commitment" : isAwaited(sheet, row.cells) ? "dependency" : "skip",
+          effects: effectsOf(db, sheet, link, fields, today), mine: isMine(sheet, row.cells), ...rowSuggestion(db, sheet, row.cells, today),
           owner: cellOf(sheet, row.cells, "owner"), expected: cellOf(sheet, row.cells, "expected"), due: parseSheetDate(cellOf(sheet, row.cells, "due"), today), dueText: cellOf(sheet, row.cells, "due") });
         continue;
       }
@@ -753,9 +759,9 @@ export function readSharedSheet(db: WorkMemoryDatabase, raw: unknown, today = ne
       const found = candidatesFor(db, sheet, title, row.row, linkedRefs);
       const candidates = byAgent ? [{ ref: refOf(byAgent), label: byAgent.label, kind: byAgent.kind, score: 1, byAgent: true }, ...found.filter((candidate) => candidate.ref !== refOf(byAgent))] : found;
       const strong = candidates.find((candidate) => candidate.score >= 0.8);
-      const suggested: NewRowChoice = state ? "skip" : strong ? "link" : mine ? "commitment" : awaited ? "dependency" : "skip";
+      const suggested: NewRowChoice = state ? "skip" : strong ? "link" : mine || awaited ? "item" : "skip";
       if (suggested === "skip" && !state) notAboutYou += 1;
-      changes.push({ id: id(), type: "new", row: row.row, cells: row.cells, title, owner: cellOf(sheet, row.cells, "owner"), mine, suggested, ...(strong ? { suggestedLink: strong.ref } : {}), ...(candidates.length ? { candidates } : {}), ...(state ? { state } : {}), ...(status ? { status } : {}), due: parseSheetDate(cellOf(sheet, row.cells, "due"), today), dueText: cellOf(sheet, row.cells, "due"), expected: cellOf(sheet, row.cells, "expected") });
+      changes.push({ id: id(), type: "new", row: row.row, cells: row.cells, title, owner: cellOf(sheet, row.cells, "owner"), mine, suggested, ...(mine || awaited ? { facts: rowFacts(db, sheet, row.cells, today) } : {}), ...(strong ? { suggestedLink: strong.ref } : {}), ...(candidates.length ? { candidates } : {}), ...(state ? { state } : {}), ...(status ? { status } : {}), due: parseSheetDate(cellOf(sheet, row.cells, "due"), today), dueText: cellOf(sheet, row.cells, "due"), expected: cellOf(sheet, row.cells, "expected") });
     }
     const dropped = lostLinks.filter((link) => link.ignored).map((link) => link.key);
     for (const link of lostLinks) {
@@ -811,7 +817,7 @@ function planView(sheet: SharedSheet, plan: SheetReadPlan) {
 
 // ---------------------------------------------------------------- applying the updates
 
-interface Decision { include?: boolean; as?: NewRowChoice; label?: string; link?: string; same?: boolean; gone?: "close" | "keep" | "unlink" }
+interface Decision { include?: boolean; as?: string; facts?: ProposedFacts; steps?: string[]; label?: string; link?: string; same?: boolean; gone?: "close" | "keep" | "unlink" }
 
 function resolveOwner(db: WorkMemoryDatabase, owner: string): string | undefined {
   const wanted = normText(owner);
@@ -822,6 +828,43 @@ function resolveOwner(db: WorkMemoryDatabase, owner: string): string | undefined
   }
   return undefined;
 }
+/** What a row says about who: the user's row with a date is promised to the sheet's team, without one that team asks for it; another's row is awaited from them. */
+function rowFacts(db: WorkMemoryDatabase, sheet: SharedSheet, cells: string[], today: string): ProposedFacts {
+  const partner = sheet.linkedTo && /^(team|person):/.test(sheet.linkedTo) ? [sheet.linkedTo] : [], due = parseSheetDate(cellOf(sheet, cells, "due"), today);
+  if (!isMine(sheet, cells)) { const owner = resolveOwner(db, cellOf(sheet, cells, "owner")); return { waitingOn: { who: owner ? [owner] : partner, ...(due ? { due } : {}) } }; }
+  return partner.length ? due ? { promisedTo: partner } : { askedBy: partner } : {};
+}
+const rowSuggestion = (db: WorkMemoryDatabase, sheet: SharedSheet, cells: string[], today: string): Pick<SheetChange, "suggested" | "facts"> =>
+  isMine(sheet, cells) || isAwaited(sheet, cells) ? { suggested: "item", facts: rowFacts(db, sheet, cells, today) } : { suggested: "skip" };
+
+/** The words a sheet uses for the steps of the old workflows, under the steps they are now. */
+function currentStatusWords(db: WorkMemoryDatabase, words: Record<string, string>): Record<string, string> {
+  const nodes = listPmWorkflows(db).filter((workflow) => workflow.id !== ONE_PATH).flatMap((workflow) => workflow.nodes), next: Record<string, string> = {}, moved: Record<string, string> = {};
+  for (const [key, word] of Object.entries(words)) {
+    const id = key.startsWith("step:") ? key.slice("step:".length) : "", known = !id || (WORK_STEPS as readonly string[]).includes(id);
+    const step = known ? undefined : stepOfState(nodes.find((node) => node.id === id)?.state as PmProblemState | undefined);
+    if (known) next[key] = word; else if (step) moved[`step:${step}`] ??= word;
+  }
+  return { ...moved, ...next };
+}
+
+/** The rows that wait for an answer, read with the old types: each becomes an item with its facts. Nothing is read again. */
+export function convertSheetPlans(db: WorkMemoryDatabase, today: string): number {
+  let count = 0;
+  const words = (sheet: SharedSheet) => JSON.stringify(currentStatusWords(db, sheet.statusWords)) !== JSON.stringify(sheet.statusWords);
+  if (!readSharedSheets(db).sheets.some((sheet) => words(sheet) || sheet.pending?.changes.some((change) => OLD_ROW_CHOICES.has(String(change.suggested))))) return count;
+  writeSheets(db, (state) => {
+    for (const sheet of state.sheets) sheet.statusWords = currentStatusWords(db, sheet.statusWords);
+    for (const sheet of state.sheets) for (const change of sheet.pending?.changes ?? []) {
+      const was = String(change.suggested), cells = change.cells ?? [];
+      if (!OLD_ROW_CHOICES.has(was)) continue;
+      change.facts = was === "dependency" || was === "commitment" ? rowFacts(db, sheet, cells, today) : {};
+      change.suggested = "item"; count += 1;
+    }
+  });
+  return count;
+}
+
 function createFromRow(db: WorkMemoryDatabase, sheet: SharedSheet, change: SheetChange, decision: Decision, today: string): { ref?: string; taskId?: string; text: string } {
   const choice = decision.as ?? change.suggested ?? "skip";
   const cells = change.cells ?? [];
@@ -836,21 +879,21 @@ function createFromRow(db: WorkMemoryDatabase, sheet: SharedSheet, change: Sheet
     if (target) db.upsertTaskLink({ taskId: task.id, relationType: "about", targetKind: target.kind, targetId: target.id });
     return { taskId: task.id, text: `Task created: ${title}` };
   }
-  const kind = choice as "feature_request" | "commitment" | "dependency" | "problem" | "feature";
-  const owner = kind === "dependency" ? resolveOwner(db, cellOf(sheet, cells, "owner")) : undefined;
-  // A solution has no requester of its own: who asked stays on its problem.
-  const who = kind === "feature" ? undefined : owner ?? (linked && ["team", "person"].includes(linked.kind) ? refOf(linked) : undefined);
-  const relations: Array<{ type: string; target: string }> = [];
-  if (linked && !["team", "person"].includes(linked.kind) && linked.kind !== "product") relations.push({ type: kind === "commitment" ? "contributes_to" : "related_to", target: refOf(linked) });
-  const product = sheet.product ?? (linked?.kind === "product" ? refOf(linked) : undefined);
+  const facts = decision.facts ?? (OLD_ROW_CHOICES.has(choice) && choice !== "commitment" && choice !== "dependency" ? {} : change.facts ?? rowFacts(db, sheet, cells, today));
+  const product = sheet.product ?? (linked?.kind === "product" ? refOf(linked) : undefined), tone = rowSummary(sheet, cells).tone;
+  const waiting = facts.waitingOn ? { ...(due ? { due } : {}), ...facts.waitingOn } : undefined;
   const created = createWorkItem(db, {
-    kind, label: title,
-    ...(expected ? { description: expected } : {}),
-    ...(due ? { due } : {}),
-    ...(who ? { requester: who } : {}),
+    label: title, source,
+    // What a row expects is what is to be done; what goes wrong is rarely written in a sheet.
+    ...(expected ? { solution: expected } : {}),
+    facts: { ...facts, ...(waiting ? { waitingOn: waiting } : {}) },
+    // Their date is when it is expected from them, not a deadline of the user.
+    ...(due && !waiting ? { due } : {}),
+    ...(decision.steps ? { steps: decision.steps } : {}),
+    // The sheet says the work is under way: what comes before is behind it.
+    ...(waiting || tone === "in_progress" || tone === "late" ? { at: "delivery" } : {}),
     ...(product ? { product } : {}),
-    source,
-    relations
+    ...(linked && !["team", "person", "product"].includes(linked.kind) ? { relations: [{ type: ["project", "initiative"].includes(linked.kind) ? "contributes_to" : "related_to", target: refOf(linked) }] } : {})
   });
   return { ref: created.item, text: `Created from the sheet: ${title}` };
 }
@@ -891,7 +934,12 @@ export function applySheetUpdates(db: WorkMemoryDatabase, raw: unknown, today = 
       const due = dueField ? parseSheetDate(dueField.to, today) : undefined;
       if (due && link.ref) {
         const entity = entityOf(db, link.ref);
-        if (entity && isPmWorkItemKind(entity.kind) && pmOf(entity).due !== due) updateWorkItemFields(db, entity, { due });
+        const waiting = entity ? pmOf(entity).facts?.waitingOn : undefined;
+        // A row someone else delivers: the date is theirs.
+        if (entity && isPmWorkItemKind(entity.kind)) {
+          if (waiting && !link.mine) { if (waiting.due !== due) updateWorkItemFields(db, entity, { facts: { waitingOn: { ...waiting, due } } }); }
+          else if (pmOf(entity).due !== due) updateWorkItemFields(db, entity, { due });
+        }
       } else if (due && link.taskId && /^\d{4}-\d{2}-\d{2}$/.test(due)) db.updateTask({ taskId: link.taskId, deadline: due });
     };
     const newLink = (change: SheetChange, extra: Partial<SheetRowLink>) => {
@@ -916,7 +964,7 @@ export function applySheetUpdates(db: WorkMemoryDatabase, raw: unknown, today = 
         done.push(`Row ${change.row} linked to ${entity.label}`);
         return;
       }
-      if (!["feature_request", "commitment", "problem", "feature", "dependency", "task"].includes(choice)) throw new Error(`Row ${change.row}: unknown choice ${choice}.`);
+      if (choice !== "item" && choice !== "task" && !OLD_ROW_CHOICES.has(choice)) throw new Error(`Row ${change.row}: unknown choice ${choice}.`);
       const result = createFromRow(db, sheet, change, { ...decision, as: choice }, today);
       const link = newLink(change, { ...(result.ref ? { ref: result.ref } : {}), ...(result.taskId ? { taskId: result.taskId } : {}) });
       pushEvent(link, "linked", `Created from row ${change.row}`);
@@ -965,6 +1013,8 @@ export function applySheetUpdates(db: WorkMemoryDatabase, raw: unknown, today = 
 /** The word the sheet uses for where an item stands, or nothing when the sheet has no word for it. */
 function statusWord(sheet: SharedSheet, entity: EntityRecord): string | undefined {
   const pm = pmOf(entity);
+  // What is left to do is the delivery: that does not say it has begun.
+  if (pm.step === "delivery" && !pm.started && !pm.floor && pm.pin?.step !== "delivery") return sheet.statusWords["step:plan"] ?? sheet.statusWords["state:planned"];
   const keys = [pm.step ? `step:${pm.step}` : "", pm.state === "closed" ? `closed:${pm.closure ?? "solved"}` : "", `state:${pm.state ?? "to_qualify"}`].filter(Boolean);
   for (const key of keys) if (sheet.statusWords[key]) return sheet.statusWords[key];
   return undefined;
@@ -1164,11 +1214,11 @@ export function sheetLinksByItem(db: WorkMemoryDatabase, today = new Date().toIS
   return out;
 }
 /** Reasons a sheet adds to "waiting on me": what they delivered, what is late, what waits to be sent. */
-export function sheetReasons(links: ReturnType<typeof linkView>[], kind: string): string[] {
+export function sheetReasons(links: ReturnType<typeof linkView>[]): string[] {
   const reasons: string[] = [];
   for (const link of links) {
-    if (kind === "dependency" && link.done) reasons.push(`Marked “${link.theirStatus}” in ${link.sheetLabel}: check what you received`);
-    else if (kind === "dependency" && link.late) reasons.push(`Late on their side (${link.sheetLabel})`);
+    if (!link.mine && link.done) reasons.push(`Marked “${link.theirStatus}” in ${link.sheetLabel}: check what you received`);
+    else if (!link.mine && link.late) reasons.push(`Late on their side (${link.sheetLabel})`);
   }
   return reasons;
 }
@@ -1191,7 +1241,7 @@ function sheetSummary(db: WorkMemoryDatabase, sheet: SharedSheet, today = new Da
     lastReadAt: sheet.lastReadAt ?? null,
     counts: {
       yours: linked.filter((link) => link.mine).length,
-      awaited: linked.filter((link) => !link.mine && entityOf(db, link.ref)?.kind === "dependency").length,
+      awaited: linked.filter((link) => !link.mine && Boolean(link.ref)).length,
       linked: linked.length,
       notAboutYou: sheet.rows.filter((link) => link.ignored).length,
       gone: linked.filter((link) => link.missingSince).length,

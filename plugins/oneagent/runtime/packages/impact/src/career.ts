@@ -167,9 +167,9 @@ function remove(db: WorkMemoryDatabase, file: string) {
         fs.unlinkSync(file);
     });
 }
-/** The work items of the Product space that can serve an objective. */
-const WORK_KINDS = ['problem', 'feature', 'commitment', 'dependency', 'bug', 'feature_request', 'discovery'];
-const PHASES: Obj = { to_qualify: 'Not started', qualifying: 'Qualify', discovery: 'Study', defined: 'Decide', planned: 'Planned', solution_design: 'Specify', delivery: 'Deliver', measuring: 'Follow up', closed: 'Closed' };
+/** The work items, sub-items and studies that can serve an objective, and what a memory not converted yet still holds. */
+const WORK_KINDS = ['problem', 'feature', 'discovery', 'commitment', 'dependency', 'bug', 'feature_request'];
+const PHASES: Obj = { to_qualify: 'Not started', qualifying: 'Problem', discovery: 'Study', defined: 'Solution', planned: 'Plan', solution_design: 'Spec', delivery: 'Delivery', measuring: 'Follow-up', closed: 'Closed' };
 const CLOSURES: Obj = { solved: 'Solved', refused: 'Refused', merged: 'Merged', on_hold: 'On hold', transferred: 'Transferred' };
 const okrOf = (m: Obj, g: Obj) => g.okrId || `${m.id}-${g.id}`;
 const dayOf = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : '';
@@ -191,39 +191,53 @@ function workGraph(db: WorkMemoryDatabase) {
     return { items, toOkr, addresses, addressedBy };
 }
 /** The result a work item reached, if any: delivered, solved, decided. Dated by the day it reached it. */
-function resultOf(kind: string, e: Obj): { what: string, date: string, count: string } | undefined {
+function resultOf(kind: string, e: Obj, parts = 0): { what: string, date: string, counts: string[], bug?: true } | undefined {
     const pm = (e.metadata?.pm || {}) as Obj, closed = pm.state === 'closed', solved = closed && (pm.closure || 'solved') === 'solved', since = dayOf(pm.stateSince) || dayOf(e.updatedAt);
-    if (kind === 'feature' && (pm.state === 'measuring' || solved)) return { what: 'Solution delivered', date: since, count: 'solutions_delivered' };
-    if (kind === 'problem' && solved) return { what: 'Problem solved', date: since, count: 'problems_solved' };
-    if (kind === 'commitment' && solved) return { what: 'Commitment delivered', date: since, count: '' };
-    if (kind === 'bug' && solved) return { what: 'Bug fixed', date: since, count: '' };
+    // What was closed before there was one kind of work item keeps the result it was counted for.
+    const was = pm.converted?.state === 'closed' ? String(pm.converted.kind) : kind;
+    const delivered = { what: 'Solution delivered', date: since, counts: ['solutions_delivered'] };
+    if (was === 'feature') return pm.state === 'measuring' || solved ? delivered : undefined;
+    if (was === 'commitment') return solved ? { what: 'Commitment delivered', date: since, counts: [] } : undefined;
+    if (was === 'bug') return solved ? { what: 'Bug fixed', date: since, counts: [], bug: true } : undefined;
+    if (was === 'problem') {
+        // What others owe the user is received, not a result of their own.
+        if (waits(kind, e)) return undefined;
+        const own = !parts && Boolean(pm.why || pm.converted?.kind === 'feature');
+        if (pm.state === 'measuring') return own ? delivered : undefined;
+        if (!solved) return undefined;
+        if (pm.facts?.bug) return { what: 'Bug fixed', date: since, counts: [], bug: true };
+        return { what: pm.facts?.promisedTo ? 'Commitment delivered' : 'Problem solved', date: since, counts: ['problems_solved', ...(own ? ['solutions_delivered'] : [])] };
+    }
     const d = (e.metadata?.discovery || {}) as Obj;
     if (kind === 'discovery' && d.phase === 'concluded' && d.outcome !== 'cancelled')
-        return { what: d.outcome === 'inconclusive' ? 'Study concluded' : 'Study decided', date: dayOf(d.concludedAt) || dayOf(e.updatedAt), count: 'studies_decided' };
+        return { what: d.outcome === 'inconclusive' ? 'Study concluded' : 'Study decided', date: dayOf(d.concludedAt) || dayOf(e.updatedAt), counts: ['studies_decided'] };
     return undefined;
 }
+/** Something the user only waits for: no problem of their own is written on it. */
+const waits = (kind: string, e: Obj) => kind === 'dependency' || kind === 'problem' && Boolean((e.metadata?.pm as Obj)?.facts?.waitingOn) && !e.description;
+/** The sub-items of a work item. */
+const partsOf = (graph: ReturnType<typeof workGraph>, ref: string) => [...(graph.addressedBy.get(ref) || [])].filter(r => r.startsWith('feature:') && graph.items.has(r));
 /** Where a work item stands, in a few words, as the chips of an objective show it. */
 function standing(graph: ReturnType<typeof workGraph>, ref: string, e: Obj): Obj {
     const kind = ref.split(':')[0], pm = (e.metadata?.pm || {}) as Obj, closed = pm.state === 'closed', since = dayOf(pm.stateSince) || dayOf(e.createdAt);
-    const reached = resultOf(kind, e);
+    const parts = partsOf(graph, ref), reached = resultOf(kind, e, parts.length);
     if (kind === 'discovery') {
         const d = (e.metadata?.discovery || {}) as Obj;
         return d.phase === 'concluded' ? { status: d.outcome === 'cancelled' ? 'Cancelled' : 'Decided', since: dayOf(d.concludedAt), closed: true } : { status: 'In progress', since: dayOf(d.startedAt) };
     }
-    if (kind === 'dependency') return closed ? { status: 'Received', since, closed: true } : { status: 'Waiting', since, stuck: Boolean(since) && Date.now() - Date.parse(since + 'T12:00:00Z') > 14 * 86400000 };
-    if (reached) return { status: kind === 'feature' ? 'Delivered' : CLOSURES.solved, since: reached.date, closed: true };
+    if (waits(kind, e)) return closed ? { status: 'Received', since, closed: true } : { status: 'Waiting', since, stuck: Boolean(since) && Date.now() - Date.parse(since + 'T12:00:00Z') > 14 * 86400000 };
+    if (reached) return { status: closed && kind !== 'feature' ? CLOSURES.solved : 'Delivered', since: reached.date, closed: true };
     if (closed) return { status: CLOSURES[pm.closure] || 'Closed', since, closed: true };
     if (kind === 'problem') {
-        const solutions = [...(graph.addressedBy.get(ref) || [])].filter(r => r.startsWith('feature:') && graph.items.has(r));
-        const delivered = solutions.filter(r => resultOf('feature', graph.items.get(r)!)).length;
-        return { status: PHASES[pm.state || 'to_qualify'] || 'Not started', since, detail: solutions.length ? `${delivered} of ${solutions.length} solutions delivered` : '' };
+        const delivered = parts.filter(r => resultOf('feature', graph.items.get(r)!)).length;
+        if (parts.length) return { status: PHASES[pm.state || 'to_qualify'] || 'Not started', since, detail: `${delivered} of ${parts.length} sub-item${parts.length > 1 ? 's' : ''} delivered` };
     }
     return { status: PHASES[pm.state || 'to_qualify'] || 'Not started', since, detail: pm.quarter && !closed ? pm.quarter : '' };
 }
 /**
  * What the work brings to each objective: the work items linked to it (contributes_to its OKR,
- * directly or through the problem they address), the results they reached in the mission's
- * period (achievements, counted for the person) and the decisions taken on its problems.
+ * directly or through the work item they are part of), the results they reached in the mission's
+ * period (achievements, counted for the person) and the decisions taken on its work items.
  */
 function insights(db: WorkMemoryDatabase, m: Obj, graph = workGraph(db)): Obj {
     const goals = (m.goals || []) as Obj[], byOkr = new Map(goals.map(g => [okrOf(m, g), g.id]));
@@ -240,15 +254,15 @@ function insights(db: WorkMemoryDatabase, m: Obj, graph = workGraph(db)): Obj {
         const kind = ref.split(':')[0], linked = goalsOf(ref);
         for (const goalId of [...(graph.toOkr.get(ref) || [])].map(o => byOkr.get(o)).filter(Boolean) as string[])
             work[goalId].push({ ref, kind, label: e.label, ...standing(graph, ref, e) });
-        const reached = resultOf(kind, e);
+        const reached = resultOf(kind, e, partsOf(graph, ref).length);
         if (reached && reached.date >= from && reached.date <= to) {
             const choice = (choices[ref] || {}) as Obj;
             if (choice.dismissed) { dismissed++; continue; }
             const chosen = typeof choice.objectiveId === 'string' && (choice.objectiveId === 'outside' || goals.some(g => g.id === choice.objectiveId));
             const objectiveId = chosen ? (choice.objectiveId === 'outside' ? '' : choice.objectiveId) : (linked[0] || '');
             // A fixed bug counts only when it serves an objective; the rest of the results always count.
-            if (kind !== 'bug' || objectiveId || chosen)
-                events.push({ type: 'achievement', ref, kind, title: e.label, what: reached.what, date: reached.date, count: reached.count, objectiveId, chosen });
+            if (!reached.bug || objectiveId || chosen)
+                events.push({ type: 'achievement', ref, kind, title: e.label, what: reached.what, date: reached.date, counts: reached.counts, objectiveId, chosen });
         }
         const decision = (e.metadata?.pm as Obj)?.decision as Obj | undefined;
         if (kind === 'problem' && dayOf(decision?.at) >= from && dayOf(decision?.at) <= to)
@@ -261,7 +275,7 @@ function insights(db: WorkMemoryDatabase, m: Obj, graph = workGraph(db)): Obj {
 function counted(m: Obj, found: Obj, asOf = today()): Obj {
     return { ...m, goals: m.goals.map((g: Obj) => ({ ...g, results: g.results.map((r: Obj) => {
         if (!r.count) return r;
-        const value = found.events.filter((v: Obj) => v.type === 'achievement' && v.objectiveId === g.id && v.date <= asOf && (r.count === 'achievements' || v.count === r.count)).length;
+        const value = found.events.filter((v: Obj) => v.type === 'achievement' && v.objectiveId === g.id && v.date <= asOf && (r.count === 'achievements' || v.counts?.includes(r.count))).length;
         return { ...r, currentValue: value, measuredAt: asOf, counted: true };
     }) })) };
 }

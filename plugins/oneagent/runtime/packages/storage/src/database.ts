@@ -554,6 +554,8 @@ export class WorkMemoryDatabase {
     metadata?: Record<string, unknown> | null;
     repoPath?: string | null;
     wikiRoot?: string | null;
+    /** Kept when the entity replaces another one (an item written as another kind); ignored once it exists. */
+    createdAt?: string;
   }, pageContent?: string): EntityRecord {
     if (this.entityPageWriter && this.transactionDepth === 0) {
       return this.runInTransaction(() => this.upsertEntity(input, pageContent));
@@ -579,7 +581,7 @@ export class WorkMemoryDatabase {
         : pick(input.metadata, existing?.metadata)),
       repoPath: pick(input.repoPath, existing?.repoPath),
       wikiRoot: pick(input.wikiRoot, existing?.wikiRoot),
-      createdAt: existing?.createdAt ?? now,
+      createdAt: existing?.createdAt ?? input.createdAt ?? now,
       updatedAt: now
     };
 
@@ -1234,7 +1236,7 @@ export class WorkMemoryDatabase {
     const expectedEndpoints: Record<string, { sourceKinds: string[]; targetKind: string }> = {
       has_okr: { sourceKinds: ["mission"], targetKind: "okr" },
       measured_by: { sourceKinds: ["okr"], targetKind: "kpi" },
-      // A work item (problem, solution, study, commitment…) contributes to an objective of the mission.
+      // A work item, a sub-item or a study contributes to an objective of the mission. The former kinds stay readable until they are converted.
       contributes_to: { sourceKinds: ["project", "feature", "problem", "commitment", "dependency", "bug", "feature_request", "discovery"], targetKind: "okr" }
     };
     // Work that takes part in a project or an initiative (a commitment, a product, a team…)

@@ -47,8 +47,8 @@ export function referenceMover(moves: MovedReference[]): { touches(text: string)
     const next: Record<string, unknown> = {};
     let changed = false;
     for (const [key, entry] of Object.entries(record)) {
-      // The references an item had before stay written as they were.
-      const kept = key === "formerRefs" ? entry : visit(entry), name = text(key);
+      // The references an item had before, and what it was before its conversion, stay written as they were.
+      const kept = key === "formerRefs" || key === "converted" ? entry : visit(entry), name = text(key);
       if (kept !== entry || name !== key) changed = true;
       next[name] = kept;
     }
