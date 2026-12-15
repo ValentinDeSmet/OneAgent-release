@@ -32,7 +32,7 @@ export async function startDocumentServer({ connection, updates, file, assetsRoo
       if (req.method === "GET" && assets.has(url.pathname)) return send(200, assets.get(url.pathname), url.pathname.endsWith(".css") ? "text/css" : "text/javascript");
       if (req.method === "GET" && url.pathname === "/api/document") return send(200, store.read(file));
       if (req.method === "GET" && url.pathname === "/") return send(200, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="oneagent-token" content="${token}"><script src="/reload-ui.js?token=${token}" defer></script><link rel="stylesheet" href="/reload-ui.css?token=${token}"><title>${escape(initial.title)}</title><link rel="stylesheet" href="/vitamin-play.css?token=${token}"><link rel="stylesheet" href="/document.css?token=${token}"><script type="module" src="/document.js?token=${token}"></script></head><body><header><div><strong id="title">${escape(initial.title)}</strong><small id="path"></small></div><nav aria-label="Document"><button id="read" aria-pressed="true">Reading</button><button id="edit" aria-pressed="false" hidden>Edit</button><button id="refresh">Refresh</button><button id="save" hidden>Save</button></nav></header><p id="status" role="status"></p><main><article id="preview" aria-label="Document Markdown"></article><textarea id="source" aria-label="Source du document" hidden spellcheck="false"></textarea></main><script src="/vitamin-play.js?token=${token}"></script></body></html>`, "text/html");
-      if (req.method !== "POST" || req.headers["content-type"] !== "application/json") return send(404, { error: "Action inconnue." });
+      if (req.method !== "POST" || req.headers["content-type"] !== "application/json") return send(404, { error: "Unknown action." });
       let size = 0; const chunks = [];
       for await (const chunk of req) { size += chunk.length; if (size > documentLimit + 65536) return send(413, { error: "Request too large." }); chunks.push(chunk); }
       const data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
@@ -47,7 +47,7 @@ export async function startDocumentServer({ connection, updates, file, assetsRoo
         if (!openFile) throw new Error("Opening another tab is unavailable.");
         await openFile(next.file); return send(200, { opened: true });
       }
-      return send(404, { error: "Action inconnue." });
+      return send(404, { error: "Unknown action." });
     } catch (error) { if (!res.headersSent) send(400, { error: error.message }); }
   });
   server.requestTimeout = 30000;

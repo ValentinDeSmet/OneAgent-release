@@ -61,8 +61,8 @@ export async function startCockpitServer({ connection, updates, callOnboarding, 
         req.on("close", () => clients.delete(res));
         return;
       }
-      if (req.method !== "POST") return send(404, { error: "Action inconnue." });
-      if (req.headers["content-type"] !== "application/json") return send(415, { error: "JSON requis." });
+      if (req.method !== "POST") return send(404, { error: "Unknown action." });
+      if (req.headers["content-type"] !== "application/json") return send(415, { error: "JSON required." });
       const chunks = []; let size = 0;
       for await (const chunk of req) { size += chunk.length; if (size > 2 * 1024 * 1024) return send(413, { error: "Request too large." }); chunks.push(chunk); }
       const data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
@@ -70,7 +70,7 @@ export async function startCockpitServer({ connection, updates, callOnboarding, 
       if (url.pathname === "/api/reload-ui") return send(200, guard.handle(data));
       if (url.pathname === "/api/update-retry" && retryUpdate) return send(200, retryUpdate());
       if (url.pathname === "/api/message") {
-        if (!cockpitActions.has(data.type)) return send(400, { error: "Action inconnue." });
+        if (!cockpitActions.has(data.type)) return send(400, { error: "Unknown action." });
         // Return before a possible human dialog. Never retry an uncertain write.
         void host.dispatch(data).catch(() => {});
         return send(202, { accepted: true });
@@ -83,7 +83,7 @@ export async function startCockpitServer({ connection, updates, callOnboarding, 
         if (!["oneagent_prepare_memory", "oneagent_finish_setup"].includes(data.name)) throw new Error("Unknown set-up action.");
         return send(200, await callOnboarding(data.name, data.input));
       }
-      return send(404, { error: "Action inconnue." });
+      return send(404, { error: "Unknown action." });
     } catch (error) { if (!res.headersSent) send(400, { error: error.message }); }
   });
   server.requestTimeout = 30000;

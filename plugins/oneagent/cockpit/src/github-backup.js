@@ -210,7 +210,7 @@ class GitHubMemoryBackup {
       { location: vscode.ProgressLocation.Notification, title: `Restoring from ${picked.label}` },
       () => this.cliJson(["memory", "github-restore", "--repo", picked.repository, "--to", destination, "--json"])
     ).catch(async (error) => {
-      await vscode.window.showErrorMessage(`Restauration impossible : ${message(error)}`);
+      await vscode.window.showErrorMessage(`Cannot restore the backup: ${message(error)}`);
       return undefined;
     });
     if (!restored) return undefined;
@@ -234,7 +234,7 @@ class GitHubMemoryBackup {
       const what = result.result === "published" ? "sent" : "already up to date";
       await vscode.window.showInformationMessage(setup
         ? `Backup turned on to ${result.repository}, ${INTERVALS.find((item) => item.hours === result.everyHours)?.label.toLowerCase() || `every ${result.everyHours} h`}. First backup ${what}.`
-        : `Sauvegarde ${what} vers ${result.repository}.`);
+        : `Backup ${what} to ${result.repository}.`);
     } else if (result.result === "busy") {
       await vscode.window.showInformationMessage("A backup is already running.");
     }

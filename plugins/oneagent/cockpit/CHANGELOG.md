@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.191
+
+- Copilot 0.6.68 and VS Code 0.1.191: **the GitHub backup can be set up in the Copilot app.** The buttons of the GitHub backup in Settings were refused with “Unknown action”. **Set up** now opens the guide (private repository, OneAgent Backup, sign-in with a code, then the repository and how often); Back up now, Turn off and Restore from GitHub answer too. The last messages that were still in French are in English.
+
 ## 0.1.190
 
 - Copilot 0.6.67 and VS Code 0.1.190: **find what you look for in the Inbox.** The groups are now the tabs at the top (Moved from Priorities, Learned from documents, Proposed changes…), each with its number. Above the list: a **search** (title, product, person, words), a **Filter** by type, product, priority and what is good to know, and a **Sort** (by group, newest, oldest, highest priority, title) that OneAgent remembers. While you search or filter, accepting several at once takes only the rows you see.

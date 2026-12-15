@@ -2554,9 +2554,9 @@ async function handleCockpitMessage(cli, webview, message) {
     if (message.type === "checkForUpdates") {
       await vscode.commands.executeCommand("workMemory.checkForUpdates");
     }
-    const backupCommands = { setupGitHubBackup: "workMemory.setupGitHubBackup", backupToGitHubNow: "workMemory.backupToGitHubNow", toggleGitHubBackup: "workMemory.toggleGitHubBackup", restoreFromGitHub: "workMemory.restoreFromGitHub" };
-    if (backupCommands[message.type]) {
-      await vscode.commands.executeCommand(backupCommands[message.type]);
+    // One comparison per action: the Copilot app allows only the types written as message.type === "…".
+    if (message.type === "setupGitHubBackup" || message.type === "backupToGitHubNow" || message.type === "toggleGitHubBackup" || message.type === "restoreFromGitHub") {
+      await vscode.commands.executeCommand(`workMemory.${message.type}`);
       await postCockpitState(cli, webview, { readOnly: true, page: "settings" });
     }
     if (message.type === "openExternal") {
