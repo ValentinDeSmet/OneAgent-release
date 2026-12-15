@@ -39,6 +39,7 @@ export interface CaptureOriginFrontmatter {
   tool?: string;
   kind?: string;
   external_id?: string;
+  title?: string;
   version?: string;
   url?: string;
   date?: string;
@@ -86,7 +87,7 @@ export function serializeCaptureFile(
     lines.push(`  tool: ${scalar(origin.tool)}`);
     lines.push(`  kind: ${scalar(origin.kind)}`);
     lines.push(`  external_id: ${scalar(origin.externalId)}`);
-    for (const [key, value] of [["version", origin.version], ["url", origin.url], ["date", origin.date], ["collected_for", origin.collectedFor], ["collected_at", origin.collectedAt]] as const) {
+    for (const [key, value] of [["title", origin.title], ["version", origin.version], ["url", origin.url], ["date", origin.date], ["collected_for", origin.collectedFor], ["collected_at", origin.collectedAt]] as const) {
       if (value) lines.push(`  ${key}: ${scalar(value)}`);
     }
     if (origin.participants?.length) {
@@ -234,7 +235,7 @@ function parseFrontmatter(lines: string[]): CaptureFrontmatter {
       } else {
         originList = false;
         const { key, value } = splitKeyValue(line);
-        if (["tool", "kind", "external_id", "version", "url", "date", "collected_for", "collected_at"].includes(key)) {
+        if (["tool", "kind", "external_id", "title", "version", "url", "date", "collected_for", "collected_at"].includes(key)) {
           (data.origin as Record<string, string>)[key] = value;
         }
       }
@@ -272,6 +273,7 @@ export function frontmatterOrigin(frontmatter: CaptureFrontmatter): CaptureOrigi
     tool: origin.tool,
     kind: origin.kind as CaptureOrigin["kind"],
     externalId: origin.external_id,
+    ...(origin.title ? { title: origin.title } : {}),
     ...(origin.version ? { version: origin.version } : {}),
     ...(origin.url ? { url: origin.url } : {}),
     ...(origin.date ? { date: origin.date } : {}),

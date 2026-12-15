@@ -226,6 +226,8 @@ export interface CaptureOrigin {
   tool: string;
   kind: CaptureOriginKind;
   externalId: string;
+  /** Its title in its tool, when OneAgent names it otherwise (titles are in English). */
+  title?: string;
   version?: string;
   url?: string;
   /** Date of the original (YYYY-MM-DD): the meeting day or the last message. */
@@ -272,6 +274,8 @@ export interface CaptureUpdate {
   primaryEntity?: EntityRef;
   /** An empty array deliberately clears every tag. */
   tags?: string[];
+  /** The title of a collected document in its tool, kept when the document is renamed. */
+  originTitle?: string;
 }
 
 export interface RepositorySourceProvenance {

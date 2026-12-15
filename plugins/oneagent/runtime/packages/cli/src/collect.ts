@@ -300,7 +300,7 @@ export function normalizeCollectImport(db: WorkMemoryDatabase, raw: Record<strin
     .filter((entity) => !primary || refOf(entity) !== refOf(primary));
   const contentType = raw.contentType === undefined ? (kind === "meeting" ? "meeting" : "document") : String(raw.contentType);
   if (!isContentType(contentType)) throw new Error(`Unknown contentType: ${contentType}.`);
-  const version = oneLine(raw.version, 200);
+  const version = oneLine(raw.version, 200), originalTitle = oneLine(raw.originalTitle, 300);
   return {
     title,
     body,
@@ -311,6 +311,7 @@ export function normalizeCollectImport(db: WorkMemoryDatabase, raw: Record<strin
       tool,
       kind: kind as CaptureOrigin["kind"],
       externalId,
+      ...(originalTitle && originalTitle !== title ? { title: originalTitle } : {}),
       ...(version ? { version } : {}),
       ...(url ? { url } : {}),
       ...(date ? { date } : {}),

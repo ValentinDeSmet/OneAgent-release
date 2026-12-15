@@ -318,6 +318,10 @@ export interface PmMetadata {
   pin?: { step: string; seen: string };
   /** Steps the user added behind where it is: to do, until their content is there. */
   todo?: string[];
+  /** The user's word on a step, which wins over what it holds: to do, in progress (the work goes on), or done. */
+  progress?: Record<string, "todo" | "doing" | "done">;
+  /** Its tickets, documents and pages elsewhere (Jira, a spec, a design), each with its https link and a name. */
+  links?: PmLink[];
   /** The day the work started and the day it was delivered. */
   started?: string;
   delivered?: string;
@@ -329,6 +333,8 @@ export interface PmMetadata {
   history?: PmEvent[];
   /** What people asked, in their words, once their request joined this item. */
   asked?: PmAsked[];
+  /** The items on the same subject merged into this one, with the text that was not kept. */
+  merged?: PmMerged[];
   /** What it was before there was one kind of work item. */
   converted?: PmConverted;
 }
@@ -340,6 +346,9 @@ export interface PmFacts {
 }
 export interface PmEvent { at: string; title: string; kind?: string }
 export interface PmAsked { label: string; words?: string; who?: string[]; at?: string }
+/** A ticket, a document or a page elsewhere, about the item. */
+export interface PmLink { url: string; label?: string }
+export interface PmMerged { at: string; label: string; problem?: string; solution?: string }
 export interface PmConverted { at: string; kind: string; id: string; step?: string; state?: string; /** The day the agent read it again and found nothing to sort, or the user accepted what it proposed. */ readAt?: string }
 
 export interface CustomEntityKindConfig {
@@ -881,6 +890,18 @@ function pmAsked(value: unknown): PmAsked[] | undefined {
   return list.length ? list : undefined;
 }
 
+function pmMerged(value: unknown): PmMerged[] | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (!Array.isArray(value)) throw new Error("Product field merged must be a list.");
+  const list = value.map((entry, index): PmMerged => {
+    const raw = pmObject(entry, `merged[${index}]`) ?? {}, at = pmDay(raw.at, `merged[${index}].at`), label = pmText(raw.label, `merged[${index}].label`);
+    if (!at || !label) throw new Error(`Merged item ${index + 1} needs its day and title.`);
+    const problem = pmText(raw.problem, `merged[${index}].problem`, 20000), solution = pmText(raw.solution, `merged[${index}].solution`, 20000);
+    return { at, label, ...(problem ? { problem } : {}), ...(solution ? { solution } : {}) };
+  });
+  return list.length ? list : undefined;
+}
+
 function pmHistory(value: unknown): PmEvent[] | undefined {
   if (value === undefined || value === null || value === "") return undefined;
   if (!Array.isArray(value)) throw new Error("Product field history must be a list.");
@@ -888,6 +909,34 @@ function pmHistory(value: unknown): PmEvent[] | undefined {
     const raw = pmObject(entry, `history[${index}]`) ?? {}, at = pmDay(raw.at, `history[${index}].at`), title = pmText(raw.title, `history[${index}].title`), kind = pmId(raw.kind, `history[${index}].kind`);
     if (!at || !title) throw new Error(`Event ${index + 1} needs its day and title.`);
     return { at, title, ...(kind ? { kind } : {}) };
+  });
+  return list.length ? list : undefined;
+}
+
+function pmProgress(value: unknown): PmMetadata["progress"] {
+  const raw = pmObject(value, "progress");
+  if (!raw) return undefined;
+  const said: NonNullable<PmMetadata["progress"]> = {};
+  for (const [step, word] of Object.entries(raw)) {
+    const id = pmId(step, "progress step");
+    if (!id || word === null || word === undefined || word === "") continue;
+    if (!["todo", "doing", "done"].includes(word as string)) throw new Error(`Product field progress.${id} must be todo, doing or done.`);
+    said[id] = word as "todo" | "doing" | "done";
+  }
+  return Object.keys(said).length ? said : undefined;
+}
+
+function pmLinks(value: unknown): PmLink[] | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (!Array.isArray(value)) throw new Error("Product field links must be a list of {url, label}.");
+  const seen = new Set<string>(), list: PmLink[] = [];
+  value.forEach((entry, index) => {
+    const raw = typeof entry === "string" ? { url: entry } : pmObject(entry, `links[${index}]`) ?? {};
+    const url = pmText(raw.url, `links[${index}].url`, 2000), label = pmText(raw.label, `links[${index}].label`, 300);
+    if (!url || !/^https?:\/\/[^\s]+$/i.test(url)) throw new Error(`Link ${index + 1} needs an http(s) address.`);
+    if (seen.has(url)) return;
+    seen.add(url);
+    list.push({ url, ...(label ? { label } : {}) });
   });
   return list.length ? list : undefined;
 }
@@ -995,6 +1044,8 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
     steps: pmTrail(input.steps),
     floor: pmId(input.floor, "floor"),
     todo: pmTrail(input.todo),
+    progress: pmProgress(input.progress),
+    links: pmLinks(input.links),
     pin: pmPin(input.pin),
     started: pmDay(input.started, "started"),
     delivered: pmDay(input.delivered, "delivered"),
@@ -1002,6 +1053,7 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
     closeNote: pmText(input.closeNote, "closeNote"),
     history: pmHistory(input.history),
     asked: pmAsked(input.asked),
+    merged: pmMerged(input.merged),
     converted: pmConverted(input.converted)
   };
   if (input.tracked !== undefined && input.tracked !== null && input.tracked !== "" && ![true, false, "true", "false"].includes(input.tracked as never)) throw new Error("Product field tracked must be true or false.");

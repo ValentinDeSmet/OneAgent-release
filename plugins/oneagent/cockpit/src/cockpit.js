@@ -3,7 +3,7 @@ const { createProductPage } = require("./product-page.js");
 const { createNotesPage } = require("./notes-page.js");
 const { createGraphContainment } = require("./graph-containment.js");
 const { vpIcon } = require("./vitamin-icons.js");
-const PRODUCT_PAGE_ICONS = Object.fromEntries(["sparkles", "arrow-left", "check-circle", "warning-error", "user", "settings", "time", "external-link", "filter", "calendar", "mail", "message", "file", "lock"].map((name) => [name, vpIcon(name, 16)]));
+const PRODUCT_PAGE_ICONS = Object.fromEntries(["sparkles", "arrow-left", "check-circle", "warning-error", "user", "settings", "time", "external-link", "filter", "calendar", "mail", "message", "file", "lock", "task", "text", "function-rows", "bezier-curve", "grid", "link", "check", "add"].map((name) => [name, vpIcon(name, 16)]));
 const CAREER_PAGE_ICONS = Object.fromEntries(["edit", "add", "star", "trophy", "message", "sparkles", "line-chart", "close", "search", "check-circle", "arrow-right", "arrow-left", "chevron-down", "rocket", "play", "bar-chart", "history", "file-copy", "warning-error", "time", "lock", "check", "list-check", "text", "eye-off", "layers-three", "focus", "database", "more", "question", "refresh"].map((name) => [name, vpIcon(name, 16)]));
 const NOTES_PAGE_ICONS = Object.fromEntries(["edit", "question", "sparkles", "expand", "information", "search", "chevron-down", "time", "check-circle", "mail", "calendar-date", "warning-error"].map((name) => [name, vpIcon(name, 16)]));
 const { createTableColumns } = require("./table-columns.js");
@@ -762,6 +762,7 @@ ${VITAMIN_PLAY_TOKENS}
       #inbox .ibx-said { color: var(--muted); font-size: 12.5px; }
       #inbox .ibx-said b { color: var(--text); font-weight: 500; }
       #inbox .ibx-sec { display: grid; gap: 8px; }
+      #inbox .ibx-like { padding: 12px 14px; border: 1px solid var(--vp-semantic-color-border-brand); border-radius: 12px; }
       #inbox .ibx-lbl { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
       #inbox .ibx-lbl-q { text-transform: none; letter-spacing: 0; font-weight: 400; }
       #inbox .ibx-types { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -784,7 +785,9 @@ ${VITAMIN_PLAY_TOKENS}
       #inbox .ibx-fv-empty { color: var(--muted); font-weight: 400; }
       #inbox .ibx-ctx { padding: 2px 0 2px 14px; border-left: 3px solid var(--vp-semantic-color-border-quiet); line-height: 1.5; overflow-wrap: anywhere; }
       #inbox .ibx-ctx p { margin: 0 0 6px; }
-      #inbox .ibx-ctx ol { margin: 4px 0 6px; padding-left: 20px; }
+      #inbox .ibx-ctx ol, #inbox .ibx-ctx ul { margin: 4px 0 6px; padding-left: 20px; }
+      #inbox .ibx-ctx li { margin: 3px 0; }
+      #inbox .ibx-ctx .pm-md-h { font-weight: 600; }
       #inbox .ibx-ctx-clamped { max-height: 7.6em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
       #inbox .ibx-links { display: flex; flex-wrap: wrap; gap: 6px; }
       #inbox .ibx-links .vp-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -797,7 +800,7 @@ ${VITAMIN_PLAY_TOKENS}
       #inbox .ibx-ch { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--vp-semantic-color-border-quiet); }
       #inbox .ibx-ch:last-child, #inbox .ibx-sr:last-child { border-bottom: 0; }
       #inbox .ibx-ch-k { color: var(--muted); font-size: 12.5px; }
-      #inbox .ibx-ch-v { overflow-wrap: anywhere; }
+      #inbox .ibx-ch-v { overflow-wrap: anywhere; white-space: pre-line; }
       #inbox .ibx-ch del { color: var(--muted); }
       #inbox .ibx-ch ins { text-decoration: none; font-weight: 700; }
       #inbox .ibx-ch-keep { opacity: .65; }
@@ -812,7 +815,17 @@ ${VITAMIN_PLAY_TOKENS}
       #inbox .ibx-mode b { margin-inline-start: 6px; font-weight: 600; opacity: .75; }
       #inbox .ibx-to-docs { margin: 14px 8px 0; color: var(--muted); font-size: 12.5px; }
       #inbox .ibx-doc-tools { display: grid; gap: 8px; padding: 10px 0 4px; }
-      #inbox .ibx-doc-q { width: 100%; box-sizing: border-box; }
+      #inbox .ibx-doc-q { width: 100%; min-height: 0; height: 36px; padding: 6px 12px; box-sizing: border-box; font-size: 13.5px; }
+      #inbox .ibx-lang { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: var(--vp-semantic-color-background-alternative); font-size: 13px; }
+      #inbox .ibx-lang > span:first-child { flex: 1 1 320px; }
+      #inbox .ibx-lang .ibx-fix { flex-basis: 100%; }
+      #inbox .ibx-find { display: grid; gap: 8px; padding: 10px 0 2px; }
+      #inbox .ibx-find-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; font-size: 12.5px; color: var(--muted); }
+      #inbox .ibx-find .pm-fpop { min-width: 0; width: max-content; max-width: min(760px, calc(100vw - 110px)); max-height: 60vh; overflow: auto; box-sizing: border-box; }
+      #inbox .ibx-find .pm-fgroups { display: flex; flex-wrap: wrap; gap: 14px 28px; }
+      #inbox .ibx-find .pm-fgroups > div { max-height: none; min-width: 130px; }
+      #inbox .ibx-find .pm-fgroups label b { margin-left: auto; padding-left: 10px; color: var(--muted); font-weight: 500; }
+      #inbox .ibx-find .pm-fgroups .ibx-dot { margin: 0; }
       #inbox .ibx-doc-filters { display: flex; flex-wrap: wrap; gap: 4px; }
       #inbox .ibx-doc-filters .ibx-tab { background: var(--hover); }
       #inbox .ibx-doc-filters .ibx-tab[aria-pressed="true"] { background: var(--vp-semantic-color-container-brand); color: var(--vp-semantic-color-content-on-brand-neutral); box-shadow: none; }
@@ -1980,6 +1993,11 @@ ${VITAMIN_PLAY_TOKENS}
       };
       const IBX_DOC_KINDS = { meeting: "Meeting notes", note: "Note", document: "Document", user_interview: "User interview", one_to_one: "One-to-one", feedback: "Feedback" };
       let inboxTab = "all";
+      // What finds something in the list: the words searched, the filters and the order (the order is remembered).
+      let inboxQuery = "";
+      let inboxFilterOpen = false;
+      const inboxFilters = { type: [], product: [], level: [], facts: [] };
+      let inboxSort = (() => { try { return localStorage.getItem("oneagent.inboxSort") || "group"; } catch { return "group"; } })();
       // All documents: every document given to OneAgent, its readings, and Read again (one or several).
       let inboxMode = (() => { try { return localStorage.getItem("oneagent.inboxMode") === "documents" ? "documents" : "decide"; } catch { return "decide"; } })();
       let inboxDocQuery = "";
@@ -1995,13 +2013,15 @@ ${VITAMIN_PLAY_TOKENS}
       let inboxCurrentObs = undefined;
       let inboxAutoOpen = false;
       let inboxAskSeq = 0;
-      let inboxHeightTimer, inboxScrollTo;
+      let inboxHeightTimer;
       // The type and title chosen in the Inbox for a proposed work item, sent when it is accepted.
       const inboxWorkEdits = {};
       // The proposal being added to an item you have ({ id, query }), and the ones asked for: id → item, or "" for a new one.
       let inboxPointing;
       const inboxPointed = new Map();
       const inboxCtxOpen = new Set();
+      // The texts of a proposed work item, written where they are shown (made with the Inbox).
+      let ibxTexts;
       const inboxCaptureText = {};
       const inboxCorrect = {};
       const inboxEdits = {};
@@ -9078,7 +9098,9 @@ ${VITAMIN_PLAY_TOKENS}
       }
       // Opens the Inbox on what a note brought, when something is left to decide.
       function openInboxForNote(captureId) {
+        inboxMode = "decide";
         inboxTab = "all";
+        ibxFindReset();
         const found = captureId && (state.curationPackages || []).find((detail) => (detail.capture?.id || detail.package?.captureId) === captureId && ibxObservations(detail).some(ibxOpen));
         const proposal = captureId && !found && (state.noteProposals || []).find((entry) => entry.captureId === captureId);
         if (found) { inboxPick = "package:" + found.package.id; inboxPickExplicit = true; }
@@ -9297,6 +9319,131 @@ ${VITAMIN_PLAY_TOKENS}
         return { learned, changes: changes.sort(newest), help: help.sort(newest), auto: auto.sort(newest) };
       }
 
+      // The groups of the list, each with its name at the top of the page and its title in the list.
+      const IBX_GROUPS = [
+        ["sheets", "Shared sheets", "From your shared sheets"],
+        ["priorities", "Moved from Priorities", "Moved from Priorities"],
+        ["reread", "Read again", "Read again by the agent"],
+        ["learned", "Learned from documents", "Learned from your documents"],
+        ["changes", "Proposed changes", "Changes proposed by the agent"],
+        ["help", "Needs your help", "Needs your help"]
+      ];
+      const IBX_LIKE_NOTE = (n) => '<b>' + n + '</b> ' + (n === 1 ? 'looks like an item you already have: open it' : 'look like items you already have: open them') + ' to add ' + (n === 1 ? 'it' : 'them') + ' there, or create ' + (n === 1 ? 'it' : 'them') + ' on ' + (n === 1 ? 'its' : 'their') + ' own.';
+      const IBX_SORTS = [["group", "By group"], ["newest", "Newest first"], ["oldest", "Oldest first"], ["level", "Highest priority first"], ["title", "Title, A to Z"]];
+      const IBX_FILTERS = [["type", "Type"], ["product", "Product"], ["level", "Priority"], ["facts", "Good to know"]];
+      // Everything that waits, one line per row, in its group. A work item found in a document goes with it.
+      function ibxLines(groups = ibxGroups()) {
+        const line = (group, item, parent) => ({ group, key: "item:" + item.id, item, parent });
+        const learned = groups.learned.flatMap((detail) => {
+          const key = "package:" + detail.package.id;
+          return [{ group: "learned", key, detail }, ...ibxNewSubjects(detail.capture?.id || detail.package.captureId).map((item) => line("learned", item, key))];
+        });
+        const nested = new Set(learned.filter((entry) => entry.item).map((entry) => entry.item.id));
+        const groupOf = (item) => item.type === "sheet_review" ? "sheets" : ibxFromPriorities(item) ? "priorities" : ibxReread(item) ? "reread" : "changes";
+        return [...learned, ...groups.changes.filter((item) => !nested.has(item.id)).map((item) => line(groupOf(item), item)), ...groups.help.map((item) => line("help", item))];
+      }
+      function ibxWorkTitle(item) {
+        const proposal = item.payload?.proposal || {};
+        return proposal.existing ? item.takeOn?.item?.label || ibxEntityName(proposal.existing) : (inboxWorkEdits[item.id] || {}).label || proposal.label || item.title;
+      }
+      // My products by name; the others together.
+      function ibxProductKeys(refs, names) {
+        const found = new Set();
+        for (const ref of refs.filter(Boolean)) {
+          if (String(ref).startsWith("product:")) found.add(ref);
+          else if (typeof productPage !== "undefined") for (const product of productPage.productsOf(ref) || []) found.add(product);
+        }
+        for (const name of names || []) { const entity = (state.entities || []).find((candidate) => candidate.kind === "product" && candidate.label === name); if (entity) found.add("product:" + entity.id); }
+        const mine = [...found].filter((ref) => isMyProduct(ref));
+        return mine.length ? mine : [found.size ? "other" : "none"];
+      }
+      // What a line is, to search it, filter it and put it in order.
+      function ibxLineInfo(line) {
+        if (line.info) return line.info;
+        if (line.detail) {
+          const record = line.detail.package, capture = line.detail.capture || {}, source = line.detail.source || {};
+          const origin = ibxOriginOf(capture), from = origin && IBX_ORIGIN[origin.kind];
+          const subject = capture.primaryEntityKind && capture.primaryEntityId ? capture.primaryEntityKind + ":" + capture.primaryEntityId : "";
+          const title = capture.title || record.title || source.title || record.id, type = from ? from[0] : ibxDocKind(capture);
+          line.info = { title, type, product: ibxProductKeys([subject]), level: "", facts: [], at: Date.parse(record.createdAt || "") || 0,
+            text: [title, origin?.title, type, subject ? ibxEntityName(subject) : "", ...ibxObservations(line.detail).map((observation) => observation.title)] };
+        } else {
+          const item = line.item, payload = item.payload || {}, work = payload.proposalKind === "work_item", proposal = work ? payload.proposal || {} : {};
+          const facts = work ? ibxFactsOf(item) : {}, title = work ? ibxWorkTitle(item) : item.title, type = line.group === "help" ? "Unfinished reading" : inboxProposalKind(item).label;
+          const products = [proposal.product, proposal.existing, proposal.partOf, typeof payload.primaryEntity === "string" ? payload.primaryEntity : "", item.productId ? "product:" + item.productId : ""];
+          line.info = { title, type, product: ibxProductKeys(products, item.takeOn?.item?.products), level: String(proposal.level || "").toUpperCase(), facts: Object.keys(facts), at: Date.parse(item.createdAt || "") || 0,
+            text: [title, item.title, type, proposal.rowTitle, proposal.label, proposal.problem, proposal.solution, proposal.quarter, proposal.due, proposal.product ? ibxEntityName(proposal.product) : "", ...(item.takeOn?.item?.products || []),
+              ...Object.entries(facts).map(([key, fact]) => ibxFactText(key, fact)), ...(Array.isArray(proposal.solutions) ? proposal.solutions.map((solution) => solution.label) : []), inboxCaptureLabel(item), payload.targetPath] };
+        }
+        line.info.text = line.info.text.filter(Boolean).join(" \\n ").toLowerCase();
+        return line.info;
+      }
+      const ibxFilterValues = (info, group) => Array.isArray(info[group]) ? info[group] : info[group] ? [info[group]] : [];
+      const ibxFilterCount = () => IBX_FILTERS.reduce((sum, [group]) => sum + inboxFilters[group].length, 0);
+      const ibxFinding = () => Boolean(inboxQuery.trim() || ibxFilterCount());
+      function ibxFindReset() { inboxQuery = ""; inboxFilterOpen = false; IBX_FILTERS.forEach(([group]) => { inboxFilters[group] = []; }); }
+      function ibxMatches(line) {
+        if (!ibxFinding()) return true;
+        const info = ibxLineInfo(line), words = inboxQuery.trim().toLowerCase().split(/\\s+/).filter(Boolean);
+        return words.every((word) => info.text.includes(word)) &&
+          IBX_FILTERS.every(([group]) => !inboxFilters[group].length || ibxFilterValues(info, group).some((value) => inboxFilters[group].includes(value)));
+      }
+      function ibxFilterText(group, value) {
+        if (group === "facts") return (IBX_FACTS.find(([key]) => key === value) || [])[1] || value;
+        if (group === "product") return value === "other" ? "Other products" : value === "none" ? "No product" : ibxEntityName(value);
+        return value;
+      }
+      // The same order whatever is shown, so a line keeps its place while the list is filtered.
+      function ibxSorted(lines, order) {
+        const level = (line) => ibxLineInfo(line).level || "P9", title = (line) => ibxLineInfo(line).title;
+        const by = { oldest: (a, b) => ibxLineInfo(a).at - ibxLineInfo(b).at, level: (a, b) => level(a).localeCompare(level(b)), title: (a, b) => title(a).localeCompare(title(b), undefined, { sensitivity: "base", numeric: true }) }[order];
+        return lines.slice().sort((a, b) => (by ? by(a, b) : 0) || ibxLineInfo(b).at - ibxLineInfo(a).at);
+      }
+      // The heading a line goes under, for the orders that have one.
+      function ibxSortHeading(line, order) {
+        const info = ibxLineInfo(line);
+        if (order === "level") return info.level || "Without a priority";
+        if (order !== "newest" && order !== "oldest") return "";
+        if (!info.at) return "Undated";
+        const start = (time) => { const day = new Date(time); day.setHours(0, 0, 0, 0); return day.getTime(); };
+        const days = Math.round((start(Date.now()) - start(info.at)) / 864e5);
+        return days <= 0 ? "Today" : days === 1 ? "Yesterday" : days < 7 ? "Last 7 days" : days < 30 ? "Last 30 days" : new Date(info.at).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+      }
+      // Search, filters and order, above the list.
+      function ibxFindHtml(lines, sort) {
+        const count = ibxFilterCount();
+        const groups = IBX_FILTERS.map(([group, name]) => {
+          const found = new Map(inboxFilters[group].map((value) => [value, 0]));
+          if (inboxFilterOpen) for (const line of lines) for (const value of ibxFilterValues(ibxLineInfo(line), group)) found.set(value, (found.get(value) || 0) + 1);
+          const rank = (value) => group === "facts" ? String(IBX_FACTS.findIndex(([key]) => key === value)) : group === "product" && !value.startsWith("product:") ? (value === "none" ? "3" : "2") : "1" + ibxFilterText(group, value).toLowerCase();
+          const values = [...found.keys()].sort((left, right) => rank(left).localeCompare(rank(right)));
+          return values.length ? '<div role="group" aria-label="' + name + '"><span class="pm-caps">' + name + '</span>' + values.map((value) => '<label><input type="checkbox" data-vp-native data-ibx-f="' + escapeAttr(group + "|" + value) + '"' + (inboxFilters[group].includes(value) ? ' checked' : '') + '>' +
+            (group === "facts" ? '<i class="ibx-dot" style="--c:' + (IBX_FACTS.find(([key]) => key === value) || [])[2] + '"></i>' : '') + '<span>' + escapeHtml(ibxFilterText(group, value)) + '</span><b>' + found.get(value) + '</b></label>').join("") + '</div>' : '';
+        }).join("");
+        const menu = '<div class="pm-fmenu" data-ibx-fmenu><button type="button" class="pm-fbtn' + (count ? ' pm-fbtn-on' : '') + '" data-ibx-fopen aria-haspopup="true" aria-expanded="' + inboxFilterOpen + '" aria-label="' + (count ? 'Filter, ' + count + ' ' + ibxPlural("filter", count) + ' on' : 'Filter') + '">' + (IBX_ICONS.filter || "") + '<span>Filter' + (count ? ' · ' + count : '') + '</span><span aria-hidden="true">▾</span></button>' +
+          '<div class="pm-fpop" data-ibx-fpop' + (inboxFilterOpen ? '' : ' hidden') + '><div class="pm-fgroups">' + groups + '</div><div class="pm-ffoot"><button type="button" class="pm-flink" data-ibx-fclear>Clear all</button></div></div></div>';
+        const order = '<label class="ibx-doc-before">Sort <select data-vp-native class="ibx-select" data-ibx-sort>' + IBX_SORTS.filter(([id]) => id !== "group" || inboxTab === "all").map(([id, label]) => '<option value="' + id + '"' + (id === sort ? ' selected' : '') + '>' + label + '</option>').join("") + '</select></label>';
+        const chips = count ? '<div class="pm-factive">' + IBX_FILTERS.flatMap(([group, name]) => inboxFilters[group].map((value) => '<button type="button" class="pm-fchip" data-ibx-fremove="' + escapeAttr(group + "|" + value) + '" aria-label="Remove the filter ' + escapeAttr(name + ": " + ibxFilterText(group, value)) + '">' + escapeHtml(ibxFilterText(group, value)) + ' ×</button>')).join("") + '<button type="button" class="pm-flink" data-ibx-fclear>Clear all</button></div>' : '';
+        return '<div class="ibx-find"><input type="search" class="vp-input ibx-doc-q" data-vp-native data-ibx-q placeholder="Search a title, a product, a person…" value="' + escapeAttr(inboxQuery) + '" aria-label="Search what waits for you"><div class="ibx-find-row">' + menu + order + '</div>' + chips + '</div>';
+      }
+      // Everything is in English: what was written in French before is counted here, and the agent translates it.
+      function ibxFrenchNotice() {
+        const n = Number(state.inboxFrench?.count || 0), ask = inboxCorrect["english"];
+        let hidden = 0;
+        try { hidden = Number(localStorage.getItem("oneagent.inboxFrenchHidden") || 0); } catch { /* only remembered when possible */ }
+        if (!n || (n <= hidden && !ask?.prompt)) return '';
+        return '<div class="ibx-lang" role="note"><span><b>' + n + ' ' + (n === 1 ? 'is' : 'are') + ' still in French</b> (titles of documents, or what the agent wrote). ' + (ask?.sent ? 'Follow it in the chat: each text changes here as it is translated.' : 'The agent can put ' + (n === 1 ? 'it' : 'them') + ' in English. Quotes stay as they were said, and nothing is accepted for you.') + '</span>' +
+          (ask?.sent ? '' : '<span class="ibx-row-wrap"><button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-english' + (ask?.pending ? ' disabled' : '') + '>' + (ask?.pending ? 'Sending…' : 'Put ' + (n === 1 ? 'it' : 'them') + ' in English') + '</button><button type="button" class="ibx-linkish" data-ibx-english-hide>Leave ' + (n === 1 ? 'it' : 'them') + '</button></span>') +
+          (ask?.prompt ? '<div class="ibx-fix"><b class="ibx-fix-l">The chat could not be opened: copy this message into it.</b><textarea readonly rows="5" data-ibx-prompt="english">' + escapeHtml(ask.prompt) + '</textarea><div class="ibx-act"><button type="button" class="vp-button vp-button--small" data-ibx-copy="english">Copy</button></div></div>' : '') + '</div>';
+      }
+      function ibxFilterClose() {
+        inboxFilterOpen = false;
+        document.querySelector("#inbox [data-ibx-fpop]")?.setAttribute("hidden", "");
+        document.querySelector("#inbox [data-ibx-fopen]")?.setAttribute("aria-expanded", "false");
+      }
+      document.addEventListener("click", (event) => { if (inboxFilterOpen && !event.target.closest?.("[data-ibx-fmenu]")) ibxFilterClose(); });
+      document.addEventListener("keydown", (event) => { if (event.key === "Escape" && inboxFilterOpen) { ibxFilterClose(); document.querySelector("#inbox [data-ibx-fopen]")?.focus(); } });
+
       function ibxListItem(key, icon, title, meta, extra, openAttr, family) {
         const current = key === inboxPick;
         return '<div class="ibx-row' + (current ? ' current' : '') + '"><button type="button" class="ibx-it" data-ibx-pick="' + escapeAttr(key) + '" aria-current="' + current + '">' +
@@ -9354,7 +9501,7 @@ ${VITAMIN_PLAY_TOKENS}
         if (ibxFromPriorities(item)) {
           const proposal = payload.proposal || {}, edit = inboxWorkEdits[item.id] || {};
           const takeOn = item.takeOn, changed = (takeOn?.changes || []).filter((change) => change.action !== "keep").length;
-          const meta = [proposal.existing ? "Updates this work item" + (changed ? " · " + changed + " " + ibxPlural("change", changed) : "") : "New work item", proposal.level ? String(proposal.level).toUpperCase() : "", proposal.due ? "due " + proposal.due : ""].filter(Boolean).join(" · ");
+          const meta = [proposal.existing ? "Updates this work item" + (changed ? " · " + changed + " " + ibxPlural("change", changed) : "") : "New work item", proposal.level ? String(proposal.level).toUpperCase() : "", proposal.due ? "due " + proposal.due : "", ibxDate(item.createdAt)].filter(Boolean).join(" · ");
           return ibxListItem("item:" + item.id, ibxChangeIcon(item), proposal.existing ? (takeOn?.item?.label || proposal.label || item.title) : edit.label || proposal.label || item.title, meta, proposal.existing ? "" : ibxFactKinds(item), 'data-inspect="' + escapeAttr(item.id) + '"', ibxFamily(item));
         }
         if (item.type === "sheet_review") {
@@ -9363,17 +9510,16 @@ ${VITAMIN_PLAY_TOKENS}
         }
         const where = payload.targetPath || (typeof payload.primaryEntity === "string" && payload.primaryEntity ? ibxEntityName(payload.primaryEntity) : "") || inboxCaptureLabel(item);
         const work = payload.proposalKind === "work_item", proposal = payload.proposal || {};
-        const title = !work ? item.title : proposal.existing ? item.takeOn?.item?.label || ibxEntityName(proposal.existing) : (inboxWorkEdits[item.id] || {}).label || proposal.label || item.title;
+        const title = work ? ibxWorkTitle(item) : item.title;
         return ibxListItem("item:" + item.id, ibxChangeIcon(item), title, [inboxProposalKind(item).label, work && proposal.existing ? "" : where, ibxDate(item.createdAt)].filter(Boolean).join(" · "), work && !proposal.existing ? ibxFactKinds(item) : "", 'data-inspect="' + escapeAttr(item.id) + '"', ibxFamily(item));
       }
       // Opens the Inbox on a group: the Product page's banner sends to the rows moved from Priorities.
       function openInboxAt(group) {
-        inboxTab = "all";
-        if (group) {
-          const first = ibxGroups().changes.find(group === "reread" ? ibxReread : ibxFromPriorities);
-          if (first) { inboxPick = "item:" + first.id; inboxPickExplicit = false; }
-          inboxScrollTo = '[data-ibx-group="' + group + '"]';
-        }
+        inboxMode = "decide";
+        ibxFindReset();
+        const first = group && ibxLines().find((line) => line.group === group);
+        inboxTab = first ? group : "all";
+        if (first) { inboxPick = undefined; inboxPickExplicit = false; }
         setActiveView("inbox");
         renderInbox();
       }
@@ -9382,7 +9528,7 @@ ${VITAMIN_PLAY_TOKENS}
         const proposal = item.payload?.proposal || {}, family = ibxFamily(item);
         const solutions = Array.isArray(proposal.solutions) ? proposal.solutions.length : 0;
         const meta = [family === "update" ? "Update of a work item" : "New work item", solutions ? solutions + " " + (solutions === 1 ? "solution" : "solutions") : "", "from this document"].filter(Boolean).join(" · ");
-        return '<div class="ibx-nested">' + ibxListItem("item:" + item.id, IBX_FAMILY[family || "create"][0], family === "update" ? (item.takeOn?.item?.label || ibxEntityName(proposal.existing)) : (inboxWorkEdits[item.id] || {}).label || proposal.label || item.title, meta, family === "update" ? "" : ibxFactKinds(item), 'data-inspect="' + escapeAttr(item.id) + '"', family || "create") + '</div>';
+        return '<div class="ibx-nested">' + ibxListItem("item:" + item.id, IBX_FAMILY[family || "create"][0], ibxWorkTitle(item), meta, family === "update" ? "" : ibxFactKinds(item), 'data-inspect="' + escapeAttr(item.id) + '"', family || "create") + '</div>';
       }
       function ibxHelpItem(item) {
         return ibxListItem("item:" + item.id, '<b class="ibx-warn">!</b>', item.title, ["The agent stopped and needs you", ibxDate(item.createdAt)].filter(Boolean).join(" · "), "", 'data-inspect="' + escapeAttr(item.id) + '"');
@@ -9430,7 +9576,7 @@ ${VITAMIN_PLAY_TOKENS}
           if (inboxDocBefore) { const last = ibxDocLast(doc); if (!last || !last.version || ibxVer(last.version, inboxDocBefore) >= 0) return false; }
           if (!query) return true;
           const subject = ibxDocSubject(doc);
-          return [doc.title, ibxDocKind(doc), subject ? ibxEntityName(subject) : "", doc.curationSummary].some((text) => String(text || "").toLowerCase().includes(query));
+          return [doc.title, doc.origin?.title, ibxDocKind(doc), subject ? ibxEntityName(subject) : "", doc.curationSummary].some((text) => String(text || "").toLowerCase().includes(query));
         });
       }
       function ibxDocDetailFor(doc) {
@@ -9590,6 +9736,10 @@ ${VITAMIN_PLAY_TOKENS}
       function renderInbox() {
         const root = document.querySelector("#inbox");
         if (!root) return;
+        // Never drawn again while a text is being written: it is, once the text is left.
+        if (ibxTexts?.held()) return;
+        if (!ibxTexts) ibxTexts = productPage.textZones(root, { open: inboxCtxOpen, linkAttr: "data-ibx-external", idle: () => renderInbox() });
+        ibxTexts.clear();
         const pendingIds = new Set((state.inbox || []).filter((item) => item.status === "pending").map((item) => item.id));
         for (const id of [...inboxQuickBusy.keys()]) if (!pendingIds.has(id)) inboxQuickBusy.delete(id);
         for (const [id, target] of [...inboxPointed]) if (!pendingIds.has(id) || String(findInboxItem(id)?.payload?.proposal?.existing || "") === target) { inboxPointed.delete(id); inboxQuickBusy.delete(id); }
@@ -9598,38 +9748,29 @@ ${VITAMIN_PLAY_TOKENS}
           if (!found || !ibxOpen(found.observation) || (busy.updatedAt && found.observation.updatedAt !== busy.updatedAt)) inboxObsBusy.delete(id);
         }
         const groups = ibxGroups();
-        const counts = { all: groups.learned.length + groups.changes.length + groups.help.length, learned: groups.learned.length, changes: groups.changes.length, help: groups.help.length };
-        const show = { learned: ["all", "learned"].includes(inboxTab), changes: ["all", "changes"].includes(inboxTab), help: ["all", "help"].includes(inboxTab), auto: ["all", "changes"].includes(inboxTab) };
-        // A new subject found in a document sits right under it; the other changes keep their group.
-        const nestedOf = (detail) => show.learned ? ibxNewSubjects(detail.capture?.id || detail.package.captureId) : [];
-        const nestedIds = new Set(groups.learned.flatMap((detail) => nestedOf(detail).map((item) => item.id)));
-        // The rows moved from the old Priorities page wait together, first: the Product page sends here.
-        const moved = groups.changes.filter((item) => !nestedIds.has(item.id) && ibxFromPriorities(item));
-        // Updates read from a shared sheet wait together: each opens its review in Product → Shared sheets.
-        const sheetReviews = groups.changes.filter((item) => item.type === "sheet_review");
-        const reread = groups.changes.filter((item) => !nestedIds.has(item.id) && ibxReread(item));
-        const looseChanges = groups.changes.filter((item) => !nestedIds.has(item.id) && !ibxFromPriorities(item) && !ibxReread(item) && item.type !== "sheet_review");
+        const lines = ibxLines(groups), finding = ibxFinding(), matching = lines.filter(ibxMatches);
+        const shown = matching.filter((line) => inboxTab === "all" || line.group === inboxTab);
+        const showAuto = !finding && ["all", "changes"].includes(inboxTab) && groups.auto.length > 0;
+        // Inside one group there is nothing to group: its newest rows come first.
+        const sort = !IBX_SORTS.some(([id]) => id === inboxSort) ? (inboxTab === "all" ? "group" : "newest") : inboxSort === "group" && inboxTab !== "all" ? "newest" : inboxSort;
+        const row = (line) => line.detail ? ibxPackageItem(line.detail) : line.group === "help" ? ibxHelpItem(line.item) : ibxChangeItem(line.item);
+        // What can be accepted together: only the rows shown.
+        const together = { priorities: ['Accept the ones you want to follow: each becomes a work item and leaves Priorities. ' + IBX_FAMILY.update[0] + ' updates an item that already exists, ' + IBX_FAMILY.create[0] + ' creates one.'],
+          reread: ['Your work items, each with its texts sorted into problem and solution and the people it names. Open one to see what it replaces.'] };
+        // A row that looks like an item the user has waits for an answer of its own.
+        const note = (id, total) => { const like = shown.filter((line) => line.group === id && line.item?.sameSubject).length, n = total - like; return together[id] && !n ? '<p class="ibx-g-note">' + IBX_LIKE_NOTE(like) + '</p>' : noteOf(id, n) + (together[id] && like ? '<p class="ibx-g-note">' + IBX_LIKE_NOTE(like) + '</p>' : ''); };
+        const noteOf = (id, n) => together[id] ? '<p class="ibx-g-note">' + together[id][0] + ' <button type="button" class="ibx-linkish" data-ibx-all="' + id + '">' + (n === 1 ? 'Accept it' : 'Accept the ' + n + (finding ? ' shown' : '')) + '</button></p>' : '';
         // Each category keeps its rows newest first; the category changed last comes first.
         const changedAt = (entry) => Math.max(Date.parse(entry?.package?.updatedAt || entry?.package?.createdAt || "") || 0, Date.parse(entry?.updatedAt || "") || 0, Date.parse(entry?.createdAt || "") || 0);
-        const latest = (entries) => entries.reduce((max, entry) => Math.max(max, changedAt(entry)), 0);
-        const sections = [
-          show.changes && sheetReviews.length && { id: "sheets", title: "From your shared sheets", entries: sheetReviews, keys: sheetReviews.map((item) => "item:" + item.id), html: () => sheetReviews.map(ibxChangeItem).join("") },
-          show.changes && moved.length && { id: "priorities", title: "Moved from Priorities", entries: moved, keys: moved.map((item) => "item:" + item.id),
-            html: () => '<p class="ibx-g-note">Accept the ones you want to follow: each becomes a work item and leaves Priorities. ' + IBX_FAMILY.update[0] + ' updates an item that already exists, ' + IBX_FAMILY.create[0] + ' creates one. <button type="button" class="ibx-linkish" data-ibx-all="priorities">' + (moved.length === 1 ? 'Accept it' : 'Accept the ' + moved.length) + '</button></p>' + moved.map(ibxChangeItem).join("") },
-          show.changes && reread.length && { id: "reread", title: "Read again by the agent", entries: reread, keys: reread.map((item) => "item:" + item.id),
-            html: () => '<p class="ibx-g-note">Your work items, each with its texts sorted into problem and solution and the people it names. Open one to see what it replaces. <button type="button" class="ibx-linkish" data-ibx-all="reread">' + (reread.length === 1 ? 'Accept it' : 'Accept the ' + reread.length) + '</button></p>' + reread.map(ibxChangeItem).join("") },
-          show.learned && groups.learned.length && { id: "learned", title: "Learned from your documents", entries: [...groups.learned, ...groups.learned.flatMap(nestedOf)],
-            keys: groups.learned.flatMap((detail) => ["package:" + detail.package.id, ...nestedOf(detail).map((item) => "item:" + item.id)]),
-            html: () => groups.learned.map((detail) => ibxPackageItem(detail) + nestedOf(detail).map(ibxSubjectItem).join("")).join("") },
-          show.changes && looseChanges.length && { id: "changes", title: "Changes proposed by the agent", entries: looseChanges, keys: looseChanges.map((item) => "item:" + item.id), html: () => looseChanges.map(ibxChangeItem).join("") },
-          show.help && groups.help.length && { id: "help", title: "Needs your help", entries: groups.help, keys: groups.help.map((item) => "item:" + item.id), html: () => groups.help.map(ibxHelpItem).join("") }
-        ].filter(Boolean).map((section) => ({ ...section, at: latest(section.entries) })).sort((left, right) => right.at - left.at);
-        const order = [...sections.flatMap((section) => section.keys), ...(show.auto && inboxAutoOpen ? groups.auto.map((item) => "item:" + item.id) : [])];
+        const groupLines = IBX_GROUPS.map(([id, , title]) => ({ id, title, lines: shown.filter((line) => line.group === id) })).filter((section) => section.lines.length)
+          .map((section) => ({ ...section, at: section.lines.reduce((max, line) => Math.max(max, changedAt(line.detail || line.item)), 0) })).sort((left, right) => right.at - left.at);
+        const sorted = sort === "group" ? groupLines.flatMap((section) => section.lines) : ibxSorted(shown, sort);
+        const order = [...sorted.map((line) => line.key), ...(showAuto && inboxAutoOpen ? groups.auto.map((item) => "item:" + item.id) : [])];
         const docMode = inboxMode === "documents";
         if (docMode) {
-          const shown = ibxDocShown();
+          const first = ibxDocShown()[0];
           if (!inboxPick || !inboxPick.startsWith("doc:") || !ibxDocsAll().some((doc) => "doc:" + doc.id === inboxPick)) {
-            inboxPick = shown[0] ? "doc:" + shown[0].id : undefined;
+            inboxPick = first ? "doc:" + first.id : undefined;
             inboxPickExplicit = false;
             inboxNotesFor = undefined;
             inboxCurrentObs = undefined;
@@ -9642,21 +9783,45 @@ ${VITAMIN_PLAY_TOKENS}
         }
         ibxRequestDetail(groups);
         const group = (title, n, html, id) => '<div class="ibx-g"' + (id ? ' data-ibx-group="' + id + '"' : '') + '><span>' + escapeHtml(title) + '</span><span>' + n + '</span></div>' + html;
-        let list = docMode ? ibxDocListHtml() : sections.map((section) => group(section.title, section.id === "learned" ? groups.learned.length : section.entries.length, section.html(), section.id)).join("");
-        if (!docMode && show.auto && groups.auto.length) {
+        let list = "";
+        if (docMode) list = ibxDocListHtml();
+        else {
+          if (lines.length > 1 || finding) list += ibxFindHtml(lines, sort);
+          if (sort === "group") {
+            // A work item shows right under the document it was found in, when both are shown.
+            const keys = new Set(shown.map((line) => line.key));
+            list += groupLines.map((section) => group(section.title, section.lines.length, note(section.id, section.lines.length) + section.lines.map((line) => line.parent && keys.has(line.parent) ? ibxSubjectItem(line.item) : row(line)).join(""), section.id)).join("");
+          } else if (sorted.length) {
+            const one = IBX_GROUPS.find(([id]) => id === inboxTab), parts = [];
+            for (const line of sorted) {
+              const heading = ibxSortHeading(line, sort);
+              if (!parts.length || parts.at(-1).heading !== heading) parts.push({ heading, lines: [] });
+              parts.at(-1).lines.push(line);
+            }
+            const rows = parts.map((part) => part.heading && (parts.length > 1 || !one) ? group(part.heading, part.lines.length, part.lines.map(row).join("")) : part.lines.map(row).join("")).join("");
+            list += one ? group(one[2], sorted.length, note(one[0], sorted.length) + rows, one[0]) : rows;
+          }
+        }
+        if (!docMode && showAuto) {
           list += '<p class="ibx-auto">✓ ' + groups.auto.length + ' ' + (groups.auto.length === 1 ? 'check' : 'checks') + ' done automatically: nothing new to decide. <button type="button" class="ibx-linkish" data-ibx-auto>' + (inboxAutoOpen ? 'Hide them' : 'See them') + '</button></p>' +
             (inboxAutoOpen ? '<div class="ibx-auto-list">' + groups.auto.map(ibxChangeItem).join("") + '<button type="button" class="ibx-linkish" data-ibx-auto-clear>Mark them all as seen</button></div>' : '');
         }
-        if (!docMode && !counts[inboxTab] && !(show.auto && groups.auto.length)) list += '<p class="ibx-empty">' + (inboxTab === "all" ? 'Nothing waiting for you. When OneAgent reads a document, what it learned shows here.' : 'Nothing here right now.') + '</p>';
-        if (!docMode) list += ibxHistoryHtml();
-        const tabs = [["all", "All"], ["learned", "Learned"], ["changes", "Changes"], ["help", "Needs you"]];
+        if (!docMode && !shown.length && !showAuto) {
+          const elsewhere = inboxTab === "all" ? 0 : matching.length;
+          list += '<p class="ibx-empty">' + (finding ? 'Nothing matches here.' : lines.length ? 'Nothing left here.' : 'Nothing waiting for you. When OneAgent reads a document, what it learned shows here.') +
+            (elsewhere ? ' <button type="button" class="ibx-linkish" data-ibx-tab="all">' + (finding ? 'See the ' + elsewhere + ' in the other groups' : 'See the ' + elsewhere + ' left') + '</button>' : finding ? ' <button type="button" class="ibx-linkish" data-ibx-fclear>Clear the search and the filters</button>' : '') + '</p>';
+        }
+        if (!docMode && !finding) list += ibxHistoryHtml();
+        // Only the groups that hold something, and the one being read. While searching, each says how many match.
+        const tabs = [["all", "All"], ...IBX_GROUPS.filter(([id]) => id === inboxTab || lines.some((line) => line.group === id))];
+        const tabCount = (id) => matching.filter((line) => id === "all" || line.group === id).length;
         const docCount = ibxDocsAll().filter((doc) => doc.status !== "archived").length;
         const modes = '<div class="ibx-modes" role="group" aria-label="Inbox">' +
-          '<button type="button" class="ibx-mode" aria-pressed="' + !docMode + '" data-ibx-view="decide">To decide<b>' + counts.all + '</b></button>' +
+          '<button type="button" class="ibx-mode" aria-pressed="' + !docMode + '" data-ibx-view="decide">To decide<b>' + lines.length + '</b></button>' +
           '<button type="button" class="ibx-mode" aria-pressed="' + docMode + '" data-ibx-view="documents">All documents<b>' + docCount + '</b></button></div>';
         const head = '<header class="ibx-head"><div><h1>Inbox</h1><p>' + (docMode ? 'Every document you gave OneAgent, what the agent learned from it each time it read it, and what you decided.' : 'What OneAgent learned from your documents, and what it wants to change, waiting for your OK.') + '</p></div>' +
           '<div class="ibx-tools">' + modes + (docMode ? '' : '<div class="ibx-tabs" role="group" aria-label="Show">' + tabs.map(([id, label]) =>
-            '<button type="button" class="ibx-tab" aria-pressed="' + (inboxTab === id) + '" data-ibx-tab="' + id + '">' + label + '<b>' + counts[id] + '</b></button>').join("") + '</div>') +
+            '<button type="button" class="ibx-tab" aria-pressed="' + (inboxTab === id) + '" data-ibx-tab="' + id + '">' + label + '<b>' + tabCount(id) + '</b></button>').join("") + '</div>') +
           (ibxHowHidden() && !docMode ? '<button type="button" class="ibx-linkish" data-ibx-how="show">How it works</button>' : '') +
           '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-collect aria-expanded="' + Boolean(inboxCollect) + '">' + (IBX_ICONS.sparkles || "✦") + ' Collect what’s new</button></div></header>';
         const how = ibxHowHidden() || docMode ? '' : '<div class="ibx-how" id="inboxHow">' +
@@ -9680,14 +9845,11 @@ ${VITAMIN_PLAY_TOKENS}
         if (root.offsetHeight) root.style.minHeight = root.offsetHeight + "px";
         window.clearTimeout(inboxHeightTimer);
         inboxHeightTimer = window.setTimeout(() => { root.style.minHeight = ""; }, 1500);
-        root.innerHTML = head + collect + how + '<div class="ibx-split' + (inboxPickExplicit || (docMode && inboxReadAgain && inboxReadAgain.ids.length > 1) ? ' has-pick' : '') + (docMode ? ' ibx-docs' : '') + '"><nav class="ibx-list" aria-label="' + (docMode ? 'Documents' : 'To review') + '">' + list + '</nav>' +
+        const popTop = root.querySelector("[data-ibx-fpop]")?.scrollTop || 0;
+        root.innerHTML = head + collect + ibxFrenchNotice() + how + '<div class="ibx-split' + (inboxPickExplicit || (docMode && inboxReadAgain && inboxReadAgain.ids.length > 1) ? ' has-pick' : '') + (docMode ? ' ibx-docs' : '') + '"><nav class="ibx-list" aria-label="' + (docMode ? 'Documents' : 'To review') + '">' + list + '</nav>' +
           '<section class="ibx-detail" aria-label="Detail">' + (docMode ? ibxDocDetailHtml() : ibxDetailHtml(groups)) + '</section></div>';
         scrollers.forEach((element, index) => { if (element.scrollTop !== kept[index]) element.scrollTop = kept[index]; });
-        if (inboxScrollTo) {
-          const target = root.querySelector(inboxScrollTo);
-          inboxScrollTo = undefined;
-          target?.scrollIntoView?.({ block: "start" });
-        }
+        if (popTop) root.querySelector("[data-ibx-fpop]").scrollTop = popTop;
         if (focus) {
           try {
             const field = root.querySelector(focus.selector);
@@ -9711,7 +9873,7 @@ ${VITAMIN_PLAY_TOKENS}
       }
 
       function ibxDetailHtml(groups) {
-        if (!inboxPick) return '<div class="ibx-none"><b>All clear.</b><span>Nothing to decide here.</span></div>';
+        if (!inboxPick) return ibxFinding() ? '<div class="ibx-none"><b>Nothing matches.</b><span>Change the search or the filters to see the rest.</span></div>' : '<div class="ibx-none"><b>All clear.</b><span>Nothing to decide here.</span></div>';
         const back = '<button type="button" class="ibx-back" data-ibx-back>← All</button>';
         const split = inboxPick.indexOf(":");
         const type = inboxPick.slice(0, split), id = inboxPick.slice(split + 1);
@@ -9755,7 +9917,7 @@ ${VITAMIN_PLAY_TOKENS}
         const needsList = open.some((observation) => inboxCorrect[observation.id] && !inboxCorrect[observation.id].sent && inboxCorrect[observation.id].mode === "self");
         const origin = ibxOriginOf(capture);
         const originRow = origin ? '<div class="ibx-origin"><span>Collected ' + escapeHtml(ibxDate(origin.collectedAt || capture.createdAt, true)) +
-          (origin.collectedFor && origin.collectedFor !== "my_work" ? ' for ' + escapeHtml(ibxEntityName(origin.collectedFor)) : ' · what’s new') + '</span>' +
+          (origin.collectedFor && origin.collectedFor !== "my_work" ? ' for ' + escapeHtml(ibxEntityName(origin.collectedFor)) : ' · what’s new') + (origin.title && origin.title !== capture.title ? ' · original title “' + escapeHtml(origin.title) + '”' : '') + '</span>' +
           (origin.url ? '<button type="button" class="ibx-linkish" data-ibx-external="' + escapeAttr(origin.url) + '">Open the original ↗</button>' : '') + '</div>' : '';
         // The work items it brings come first: they are what the document is for; the rest feeds them.
         const subjects = ibxNewSubjects(captureId);
@@ -10140,8 +10302,8 @@ ${VITAMIN_PLAY_TOKENS}
       }
       const ibxFactText = (key, fact) => { const label = IBX_FACTS.find(([id]) => id === key)[1]; return key === "bug" ? label : label + " " + (ibxWho(key, fact).map(ibxWhoName).filter(Boolean).join(", ") || "someone"); };
       function ibxFactKinds(item) {
-        const facts = ibxFactsOf(item), on = IBX_FACTS.filter(([key]) => facts[key]);
-        return on.length ? '<span class="ibx-kinds">' + on.map(([key, , color]) => '<span class="ibx-k" style="--c:' + color + '"><i></i>' + escapeHtml(ibxFactText(key, facts[key])) + '</span>').join("") + '</span>' : '';
+        const facts = ibxFactsOf(item), on = IBX_FACTS.filter(([key]) => facts[key]), like = item.sameSubject;
+        return (like ? '<span class="ibx-for">≈ ' + escapeHtml(like.label) + ' ?</span>' : '') + (on.length ? '<span class="ibx-kinds">' + on.map(([key, , color]) => '<span class="ibx-k" style="--c:' + color + '"><i></i>' + escapeHtml(ibxFactText(key, facts[key])) + '</span>').join("") + '</span>' : '');
       }
       function ibxStepsOf(item) {
         const proposal = item.payload?.proposal || {}, edit = inboxWorkEdits[item.id] || {};
@@ -10160,20 +10322,6 @@ ${VITAMIN_PLAY_TOKENS}
         }
         for (const paragraph of parts.body) for (const found of paragraph.matchAll(/https?:\\/\\/[^\\s)>\\]]+/g)) if (!parts.links.includes(found[0])) parts.links.push(found[0]);
         return parts;
-      }
-      // "Deliverables: 1. A. 2. B. 3. C." reads as a list when its numbers follow each other.
-      function ibxParagraphHtml(paragraph) {
-        const marks = [...paragraph.matchAll(/(^|\\s)(\\d{1,2})\\.\\s+(?=\\S)/g)];
-        const seq = [];
-        for (const mark of marks) if (Number(mark[2]) === seq.length + 1) seq.push(mark);
-        if (seq.length < 2) return '<p>' + escapeHtml(paragraph) + '</p>';
-        const at = (mark) => mark.index + mark[1].length;
-        const items = seq.map((mark, index) => paragraph.slice(at(mark) + mark[0].length - mark[1].length, index + 1 < seq.length ? at(seq[index + 1]) : undefined).trim());
-        let rest = "";
-        const cut = /[.!?]\\s+(?=\\p{Lu})/u.exec(items[items.length - 1]);
-        if (cut) { rest = items[items.length - 1].slice(cut.index + 1).trim(); items[items.length - 1] = items[items.length - 1].slice(0, cut.index + 1); }
-        const intro = paragraph.slice(0, at(seq[0])).trim();
-        return (intro ? '<p>' + escapeHtml(intro) + '</p>' : '') + '<ol>' + items.map((text) => '<li>' + escapeHtml(text) + '</li>').join("") + '</ol>' + (rest ? '<p>' + escapeHtml(rest) + '</p>' : '');
       }
       function ibxLinkName(url) {
         try {
@@ -10204,13 +10352,14 @@ ${VITAMIN_PLAY_TOKENS}
           ? IBX_STEPS.map(([key, label]) => '<button type="button" class="vp-chip vp-chip--small" data-ibx-step="' + id + '" data-key="' + key + '" aria-pressed="' + steps.includes(key) + '">' + label + '</button>').join("")
           : '<b>' + steps.map(name).join(" → ") + '</b>') +
           (pending ? ' <button type="button" class="ibx-linkish" data-ibx-steps="' + id + '" aria-expanded="' + Boolean(edit.stepsOpen) + '">' + (edit.stepsOpen ? "Finished" : "Change") + '</button>' : '') +
-          (!edit.stepsOpen && !edit.steps && (proposal.stepsWhy || proposal.at) ? '<span class="ibx-steps-why">' + escapeHtml([proposal.at ? "Now at " + name(proposal.at) + "." : "", proposal.stepsWhy || ""].filter(Boolean).join(" ")) + '</span>' : '') + '</span>';
+          (!edit.stepsOpen && !edit.steps && (proposal.stepsWhy || proposal.at || (proposal.inProgress || []).length) ? '<span class="ibx-steps-why">' + escapeHtml([proposal.at ? "Now at " + name(proposal.at) + "." : "", (proposal.inProgress || []).length ? "In progress: " + proposal.inProgress.map(name).join(", ") + "." : "", proposal.stepsWhy || ""].filter(Boolean).join(" ")) + '</span>' : '') + '</span>';
       }
       // Already followed? The proposal becomes an update of that item, and shows what changes on it first.
       const ibxWords = (text) => new Set(normalizeFilterText(text).split(/[^a-z0-9]+/).filter((word) => word.length > 3));
       function ibxAlready(item) {
         if (item.status !== "pending") return "";
-        const id = escapeAttr(item.id), open = inboxPointing && inboxPointing.id === item.id;
+        const id = escapeAttr(item.id), open = inboxPointing && inboxPointing.id === item.id, like = item.sameSubject;
+        if (!open && like) return '<div class="ibx-sec ibx-like"><span class="ibx-lbl">Already in your items?</span><span>It looks like <button type="button" class="ibx-linkish" data-ibx-open-item="' + escapeAttr(like.ref) + '">' + escapeHtml(like.label) + '</button>: ' + escapeHtml(like.why) + '.</span><div class="ibx-row-wrap"><button type="button" class="vp-button vp-button--small" data-ibx-into="' + id + '" data-ref="' + escapeAttr(like.ref) + '">↻ Add it to that one</button><button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-already="' + id + '">Another one…</button><span class="ibx-thint">You see what changes on it before you accept. Creating it keeps two items.</span></div></div>';
         if (!open) return '<div class="ibx-sec"><span class="ibx-lbl">Already in your items?</span><div class="ibx-row-wrap"><button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-already="' + id + '">↻ Add it to one I have</button><span class="ibx-thint">You see what changes on it before you accept.</span></div></div>';
         const words = ibxWords((inboxWorkEdits[item.id] || {}).label ?? item.payload?.proposal?.label), query = inboxPointing.query.trim().toLowerCase();
         const near = (entity) => [...ibxWords(entity.label)].filter((word) => words.has(word)).length;
@@ -10231,15 +10380,33 @@ ${VITAMIN_PLAY_TOKENS}
         return '<div class="ibx-d-head ibx-d-head-wk"><div class="ibx-meta">' + tag + '<span>' + escapeHtml([origin, date].filter(Boolean).join(" · ")) + '</span></div>' + actions + '</div>';
       }
       // One text of the proposal, as it was written: the problem (with the words of who asked), or the solution.
+      const ibxLevelName = (level) => escapeHtml(String(level).replace(/_/g, " ").replace(/^./, (first) => first.toUpperCase()));
+      function ibxOutcomeText(outcome) {
+        if (!outcome) return "";
+        const indicators = (outcome.indicators || []).map((indicator) => "- " + indicator.label + ([indicator.baseline, indicator.target].some(Boolean) ? ": " + [indicator.baseline, indicator.target].filter(Boolean).join(" → ") : "") + (indicator.measureAt ? " (" + indicator.measureAt + ")" : ""));
+        return [outcome.summary, indicators.join("\\n"), (outcome.guardrails || []).length ? "Must not get worse: " + outcome.guardrails.join(", ") : ""].filter(Boolean).join("\\n\\n");
+      }
+      // The texts of a new work item the reader can write before accepting it.
+      const IBX_WRITTEN = ["problem", "solution", "impact"];
+      /** What was written in place of a text: its links and next actions stay as they were. */
+      function ibxWrite(item, key, value) {
+        const proposal = item.payload?.proposal || {}, edit = inboxWorkEdits[item.id] = inboxWorkEdits[item.id] || {};
+        const kept = String(proposal[key] || "").split(/\\n{2,}/).map((paragraph) => paragraph.trim()).filter((paragraph) => /^Link:\\s*https?:\\/\\/\\S+$/i.test(paragraph) || /^Next action:/i.test(paragraph));
+        edit.texts = { ...(edit.texts || {}), [key]: [String(value || "").trim(), ...kept].filter(Boolean).join("\\n\\n") };
+      }
       function ibxTextHtml(item, key, label, text, verbatim) {
-        const proposal = item.payload?.proposal || {}, parts = ibxContextParts(text), open = inboxCtxOpen.has(item.id + ":" + key);
-        if (!parts.body.length && !parts.links.length && !parts.next.length && !verbatim) return "";
+        const proposal = item.payload?.proposal || {}, edit = inboxWorkEdits[item.id] || {}, open = inboxCtxOpen.has(item.id + ":" + key);
+        const writable = Boolean(ibxTexts) && item.status === "pending" && !proposal.existing && IBX_WRITTEN.includes(key), written = writable && edit.texts && key in edit.texts;
+        if (written) text = edit.texts[key];
+        const parts = ibxContextParts(text);
+        if (!parts.body.length && !parts.links.length && !parts.next.length && !verbatim && !written) return "";
         const asker = ibxWho("askedBy", ibxKnownFacts(proposal).askedBy).map(ibxWhoName).join(", ");
-        const long = parts.body.join(" ").length > 360 || parts.body.length > 2;
-        const from = proposal.sourceTaskId ? "from the Priorities row, kept as written" : proposal.captureId ? "from the document" : "";
+        const long = parts.body.join(" ").length > 360 || parts.body.join("\\n").split("\\n").length > 4;
+        const from = proposal.sourceTaskId ? "from the Priorities row" + (item.payload?.translated ? "" : ", kept as written") : proposal.captureId ? "from the document" : "";
         return '<div class="ibx-sec"><span class="ibx-lbl">' + escapeHtml(label) + (from ? ' <span class="ibx-lbl-q">· ' + escapeHtml(from) + '</span>' : '') + '</span>' +
           (verbatim ? '<blockquote class="ibx-quote" style="--c:#7a5af8">“' + escapeHtml(verbatim) + '”<small>As it was said' + (asker ? ' · ' + escapeHtml(asker) : '') + '</small></blockquote>' : '') +
-          (parts.body.length ? '<div class="ibx-ctx' + (long && !open ? ' ibx-ctx-clamped' : '') + '">' + parts.body.map(ibxParagraphHtml).join("") + '</div>' + (long ? '<div><button type="button" class="ibx-linkish" data-ibx-ctx="' + escapeAttr(item.id + ":" + key) + '">' + (open ? 'Show less' : 'Show all') + '</button></div>' : '') : '') +
+          (writable && (parts.body.length || written) ? '<div class="ibx-ctx ibx-ctx-wr">' + ibxTexts.html(item.id + ":" + key, { value: parts.body.join("\\n\\n"), name: label, empty: "Nothing written", lines: 5, save: (value) => ibxWrite(item, key, value) }) + '</div>' : '') +
+          (!writable && parts.body.length ? '<div class="ibx-ctx' + (long && !open ? ' ibx-ctx-clamped' : '') + '">' + productPage.textHtml(parts.body.join("\\n\\n"), "data-ibx-external") + '</div>' + (long ? '<div><button type="button" class="ibx-linkish" data-ibx-ctx="' + escapeAttr(item.id + ":" + key) + '">' + (open ? 'Show less' : 'Show all') + '</button></div>' : '') : '') +
           (parts.links.length ? '<div class="ibx-links">' + parts.links.map((url) => '<button type="button" class="vp-chip vp-chip--small" data-ibx-external="' + escapeAttr(url) + '" title="' + escapeAttr(url) + '">' + escapeHtml(ibxLinkName(url)) + ' ↗</button>').join("") + '</div>' : '') +
           parts.next.map((text) => '<div class="ibx-next"><b>Next action</b><span>' + escapeHtml(text) + '</span></div>').join("") + '</div>';
       }
@@ -10278,9 +10445,14 @@ ${VITAMIN_PLAY_TOKENS}
           ibxFact("Product", proposal.product ? ibxRefName(proposal.product) : "", "None") +
           (proposal.partOf ? ibxFact("Part of", ibxRefName(proposal.partOf)) : ibxFact("Linked to", linked.map(ibxRefName).join(", "), "Nothing yet")) +
           ibxFact("Steps", ibxStepsHtml(item)) +
-          ibxFact("Planned", proposal.quarter ? escapeHtml(proposal.quarter) : "", "Not planned") +
+          ibxFact("Planned", proposal.quarter ? escapeHtml(proposal.quarter) + (proposal.start && proposal.end ? ' <span class="ibx-fk">' + escapeHtml(proposal.start + " → " + proposal.end) + '</span>' : '') : "", "Not planned") +
           ibxFact("Priority", level || proposal.severity ? (level ? '<span class="vp-sticker vp-sticker--small vp-sticker--neutral">' + escapeHtml(level) + '</span>' : '') + (proposal.severity ? ' <span class="ibx-fk">' + escapeHtml(proposal.severity) + '</span>' : '') : "", "Not set") +
-          ibxFact("Deadline", due, "None") + '</div>';
+          ibxFact("Deadline", due, "None") +
+          // Only when the agent found them: nothing is asked for.
+          (proposal.value ? ibxFact("Value", ibxLevelName(proposal.value)) : '') + (proposal.effort ? ibxFact("Effort", ibxLevelName(proposal.effort)) : '') +
+          (proposal.spec ? ibxFact("Spec", '<button type="button" class="ibx-linkish" data-ibx-external="' + escapeAttr(proposal.spec) + '">' + escapeHtml(ibxLinkName(proposal.spec)) + ' ↗</button>') : '') +
+          // Its tickets, documents and designs elsewhere, each opening its original.
+          ((proposal.links || []).length ? ibxFact("Documents and tickets", proposal.links.map((entry) => '<button type="button" class="ibx-linkish" data-ibx-external="' + escapeAttr(entry.url) + '">' + escapeHtml(entry.label || ibxLinkName(entry.url)) + ' ↗</button>').join(" ")) : '') + '</div>';
         // Names nobody in the memory has yet: they are created with it.
         const people = new Set((state.entities || []).filter((entity) => ["person", "team"].includes(entity.kind)).map((entity) => String(entity.label || entity.id).toLowerCase()));
         const unknown = [...new Set(IBX_FACTS.flatMap(([key]) => ibxWho(key, facts[key])).filter((value) => value !== proposal.requesterText && !parseEntityRefString(String(value)) && !people.has(String(value).toLowerCase())))];
@@ -10301,13 +10473,16 @@ ${VITAMIN_PLAY_TOKENS}
           '<div class="ibx-wk">' +
           '<div class="ibx-title"><textarea class="ibx-title-in" data-vp-native rows="1" id="ibxWiLabel-' + id + '" maxlength="300" data-ibx-wlabel="' + id + '" aria-label="Title"' + (item.status === "pending" ? '' : ' readonly') + '>' + escapeHtml(label) + '</textarea>' +
             (proposal.sourceTaskId ? '<span class="ibx-said">As written in Priorities: <b>“' + escapeHtml(proposal.rowTitle || proposal.label || "") + '”</b> · titles are in English: change it here before creating.</span>' : '<span class="ibx-said">Change the title here before creating.</span>') + '</div>' +
+          (item.sameSubject ? ibxAlready(item) : '') +
           ibxFactChips(item) +
           '<div class="ibx-sec"><span class="ibx-lbl">Where it goes</span>' + where + '</div>' +
           ibxTextHtml(item, "problem", "Problem", proposal.problem, proposal.verbatim) +
           ibxTextHtml(item, "solution", "Solution", proposal.solution) +
           solutionsHtml +
+          ibxTextHtml(item, "impact", "Impact", proposal.impact) +
+          ibxTextHtml(item, "outcome", "Expected outcome", ibxOutcomeText(proposal.outcome)) +
           '<div class="ibx-accept"><b>When you create it</b><ul>' + bullets.map((text) => '<li>' + text + '</li>').join("") + '</ul></div>' +
-          ibxAlready(item) +
+          (item.sameSubject ? '' : ibxAlready(item)) +
           '</div>';
       }
       // ▦ Updates read from a shared sheet: what the read found, decided in its review (Product → Shared sheets).
@@ -10719,6 +10894,26 @@ ${VITAMIN_PLAY_TOKENS}
           }
           const data = button.dataset;
           if (data.ibxTab) { inboxTab = data.ibxTab; inboxPick = undefined; renderInbox(); return; }
+          if (data.ibxEnglish !== undefined) {
+            ibxAskAgent("english", "Put in English what the OneAgent Inbox still shows in French (" + Number(state.inboxFrench?.count || 0) + " entries): oneagent_put_in_english, action list, then apply, batch by batch until remaining is 0. " +
+              "Translate only: same meaning, nothing added, removed or summarised; keep the names, and what someone said stays as said. Do not accept, refuse or move anything. Then tell me in one line how many you changed and what is left, with the reason.");
+            return;
+          }
+          if (data.ibxEnglishHide !== undefined) {
+            try { localStorage.setItem("oneagent.inboxFrenchHidden", String(state.inboxFrench?.count || 0)); } catch { /* only remembered when possible */ }
+            delete inboxCorrect["english"];
+            renderInbox();
+            return;
+          }
+          if (data.ibxFopen !== undefined) {
+            inboxFilterOpen = !inboxFilterOpen;
+            renderInbox();
+            // The products of an item you have come with the work list.
+            if (inboxFilterOpen) productPage.loadWorkOnce(() => { if (activeCockpitView === "inbox") renderInbox(); });
+            return;
+          }
+          if (data.ibxFclear !== undefined) { const open = inboxFilterOpen && Boolean(button.closest("[data-ibx-fmenu]")); if (open) IBX_FILTERS.forEach(([group]) => { inboxFilters[group] = []; }); else ibxFindReset(); renderInbox(); return; }
+          if (data.ibxFremove) { const at = data.ibxFremove.indexOf("|"), group = data.ibxFremove.slice(0, at); inboxFilters[group] = inboxFilters[group].filter((value) => value !== data.ibxFremove.slice(at + 1)); renderInbox(); return; }
           if (data.ibxView) {
             inboxMode = data.ibxView === "documents" ? "documents" : "decide";
             try { localStorage.setItem("oneagent.inboxMode", inboxMode); } catch { /* the mode is only remembered when possible */ }
@@ -10797,7 +10992,7 @@ ${VITAMIN_PLAY_TOKENS}
           }
           if (data.ibxAlready !== undefined) { inboxPointing = data.ibxAlready ? { id: data.ibxAlready, query: "" } : undefined; renderInbox(); if (inboxPointing) root.querySelector("[data-ibx-already-q]")?.focus?.(); return; }
           if (data.ibxInto) { ibxPoint(data.ibxInto, data.ref); return; }
-          if (data.ibxAll) { ibxAcceptAll(ibxGroups().changes.filter(data.ibxAll === "reread" ? ibxReread : ibxFromPriorities)); return; }
+          if (data.ibxAll) { ibxAcceptAll(ibxLines().filter((line) => line.group === data.ibxAll && ibxMatches(line) && !line.item?.sameSubject).map((line) => line.item)); return; }
           if (data.ibxCtx) { if (inboxCtxOpen.has(data.ibxCtx)) inboxCtxOpen.delete(data.ibxCtx); else inboxCtxOpen.add(data.ibxCtx); renderInbox(); return; }
           if (data.ibxAsnew) { ibxPoint(data.ibxAsnew, ""); return; }
           if (data.ibxOpenItem) { setActiveView("product"); productPage.open(data.ibxOpenItem); return; }
@@ -10855,6 +11050,7 @@ ${VITAMIN_PLAY_TOKENS}
         root.addEventListener("input", (event) => {
           const data = event.target.dataset || {}, value = event.target.value;
           if (data.ibxDocQ !== undefined) { inboxDocQuery = value; renderInbox(); return; }
+          if (data.ibxQ !== undefined) { inboxQuery = value; renderInbox(); return; }
           if (data.ibxRaText !== undefined && inboxReadAgain) inboxReadAgain.instruction = value;
           if (data.ibxUseEntity !== undefined && inboxUse) inboxUse.entityText = value;
           if (data.ibxUseText !== undefined && inboxUse) inboxUse.text = value;
@@ -10885,6 +11081,18 @@ ${VITAMIN_PLAY_TOKENS}
         root.addEventListener("change", (event) => {
           const data = event.target.dataset || {}, value = event.target.value;
           if (data.ibxDocCheck) { if (event.target.checked) inboxDocSelected.add(data.ibxDocCheck); else inboxDocSelected.delete(data.ibxDocCheck); renderInbox(); return; }
+          if (data.ibxF) {
+            const at = data.ibxF.indexOf("|"), group = data.ibxF.slice(0, at), key = data.ibxF.slice(at + 1);
+            inboxFilters[group] = event.target.checked ? [...inboxFilters[group], key] : inboxFilters[group].filter((other) => other !== key);
+            renderInbox();
+            return;
+          }
+          if (data.ibxSort !== undefined) {
+            inboxSort = value; inboxPick = undefined;
+            try { localStorage.setItem("oneagent.inboxSort", inboxSort); } catch { /* the order is only remembered when possible */ }
+            renderInbox();
+            return;
+          }
           if (data.ibxDocBefore !== undefined) { inboxDocBefore = value; inboxPick = undefined; renderInbox(); return; }
           if (data.ibxFixRemember && inboxCorrect[data.ibxFixRemember]) inboxCorrect[data.ibxFixRemember].remember = event.target.checked;
           if (data.ibxEditKind) ibxEdit(data.ibxEditKind).kind = value;
@@ -11030,6 +11238,7 @@ ${VITAMIN_PLAY_TOKENS}
         if (edit.steps) set.steps = edit.steps.slice();
         if (Array.isArray(edit.solutionsOff) && edit.solutionsOff.length) set.solutionsOff = edit.solutionsOff.slice();
         if (edit.label !== undefined && edit.label.trim() !== String(proposal.label || "")) set.label = edit.label.trim();
+        for (const key of IBX_WRITTEN) if (edit.texts && key in edit.texts && edit.texts[key] !== String(proposal[key] || "")) set[key] = edit.texts[key];
         return Object.keys(set).length ? set : undefined;
       }
       /** Makes the proposal about an item you have, or a new item again (""): the engine says what changes on it. */
@@ -11215,7 +11424,7 @@ ${VITAMIN_PLAY_TOKENS}
             ["Good to know", IBX_FACTS.filter(([key]) => known[key]).map(([key]) => ibxFactText(key, known[key])).join(", ")],
             ["Part of", proposal.partOf ? inboxEntityRefLabel(proposal.partOf) : ""], ["Product", proposal.product ? inboxEntityRefLabel(proposal.product) : ""],
             ["Steps", proposal.existing ? "" : ibxStepsOf(item).map((key) => IBX_STEPS.find(([step]) => step === key)[1]).join(" → ")],
-            ["Planned", proposal.quarter], ["Priority", proposal.level ? String(proposal.level).toUpperCase() : ""], ["Severity", proposal.severity], ["Deadline", proposal.due],
+            ["Planned", proposal.quarter], ["Priority", proposal.level ? String(proposal.level).toUpperCase() : ""], ["Severity", proposal.severity], ["Deadline", proposal.due], ["Planned dates", proposal.start && proposal.end ? proposal.start + " → " + proposal.end : ""], ["Value", proposal.value ? ibxLevelName(proposal.value) : ""], ["Effort", proposal.effort ? ibxLevelName(proposal.effort) : ""], ["Spec", proposal.spec],
             ["Evidence", Array.isArray(proposal.evidence) && proposal.evidence.length ? proposal.evidence.map(inboxEntityRefLabel).join(", ") : ""],
             ["From Priorities", proposal.sourceTaskId ? "yes: the row leaves Priorities and stays a task attached to the item" : ""]
           ].filter(([, value]) => value);

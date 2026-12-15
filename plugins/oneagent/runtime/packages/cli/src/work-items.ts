@@ -1,7 +1,7 @@
 import {
   PM_DEFAULT_WORKFLOWS, PM_FORMER_KINDS, PM_PROBLEM_STATES, PM_SEVERITIES, USUAL_STEPS, SUB_ITEM_STEPS, WAITED_STEPS, WORK_STEPS, WORK_STEP_LABELS,
-  convertWorkItem, isFormerWorkKind, isPmWorkItemKind, mergePmMetadata, normalizeEntityId, pmQuarterFromHorizon, pmSourceUrl, readWorkItem,
-  type EntityRecord, type InboxItem, type PmMetadata, type PmProblemState, type PmWorkItemKind, type WorkContent, type WorkStep
+  STEP_WORDS, convertWorkItem, isFormerWorkKind, isPmWorkItemKind, mergePmMetadata, normalizeEntityId, normalizePmMetadata, pmIndicatorsOf, pmQuarterFromHorizon, pmQuarterOf, pmSourceUrl, readWorkItem, saidDates, saidQuarter, workHas,
+  type EntityRecord, type InboxItem, type PmMetadata, type PmOutcome, type PmProblemState, type PmWorkItemKind, type StepWord, type WorkContent, type WorkStep
 } from "../../shared/src/index.ts";
 import type { TaskRecord, WorkMemoryDatabase } from "../../storage/src/index.ts";
 import { reviewObservation } from "../../source-intake/src/observations.ts";
@@ -63,7 +63,7 @@ export function settleWorkItems(db: WorkMemoryDatabase, day = localDay(), only?:
   const mine = (only ?? workItems(db)).filter((item) => !isOldFormat(item) && ["problem", "feature"].includes(item.kind) && pmOf(item).tracked !== false);
   for (const listed of [...mine.filter((item) => item.kind === "feature"), ...mine.filter((item) => item.kind !== "feature")]) {
     const item = db.getEntity(listed.kind, listed.id)!, pm = pmOf(item), read = readItem(db, item);
-    const trail = read.trail, stale = Boolean(pm.pin && !read.pinned), todo = read.todo;
+    const trail = read.trail, stale = Boolean(pm.pin && !read.pinned), todo = read.todo.filter((step) => !pm.progress?.[step]);
     if (pm.workflow === ONE_PATH && pm.step === read.step && pm.state === read.state && JSON.stringify(pm.trail ?? []) === JSON.stringify(trail) && JSON.stringify(pm.todo ?? []) === JSON.stringify(todo) && !stale) continue;
     db.upsertEntity({
       id: item.id, kind: item.kind,
@@ -116,7 +116,7 @@ function link(db: WorkMemoryDatabase, sourceRef: string, targetRef: string, type
 
 /* ── Changing an item ─────────────────────────────────────────────────── */
 
-const ITEM_FIELDS = new Set(["label", "problem", "solution", "why", "horizon", "quarter", "level", "rank", "start", "end", "due", "value", "effort", "outcome", "source", "tracked", "severity", "answer", "decision", "choice", "choiceAt", "closure", "state", "step", "workflow", "facts", "askedBy", "steps", "started", "delivered", "spec", "asked", "history", "closeNote", "stateSince"]);
+const ITEM_FIELDS = new Set(["label", "problem", "solution", "why", "horizon", "quarter", "level", "rank", "start", "end", "due", "value", "effort", "impact", "outcome", "source", "tracked", "severity", "answer", "decision", "choice", "choiceAt", "closure", "state", "step", "workflow", "facts", "askedBy", "steps", "started", "delivered", "spec", "asked", "history", "closeNote", "stateSince", "progress", "addLinks", "links"]);
 
 /**
  * A change on an item. Its step follows what it holds: setting a step holds it
@@ -137,7 +137,12 @@ export function updateItem(db: WorkMemoryDatabase, entity: EntityRecord, raw: Re
     if (!sub && solution !== undefined) rest.why = text(solution) || null;
     raw = rest;
     const pm = pmOf(entity), closed = pm.state === "closed";
-    const { workflow: _path, step, state, askedBy, facts, ...fields } = raw, change = plannedChange(entity, fields, day);
+    const { workflow: _path, step, state, askedBy, facts, progress: word, addLinks, ...fields } = raw, change = plannedChange(entity, fields, day);
+    // Links added to what it has: one already there takes the new name.
+    if (addLinks !== undefined && addLinks !== null) {
+      const added = normalizePmMetadata({ links: addLinks })?.links ?? [], kept = (pm.links ?? []).map((entry) => ({ ...entry, ...(added.find((other) => other.url === entry.url) ?? {}) }));
+      change.links = [...kept, ...added.filter((entry) => !kept.some((other) => other.url === entry.url))];
+    }
     if (facts === null) change.facts = null;
     else if (facts !== undefined) {
       const given = facts as Record<string, any>, next: Record<string, any> = { ...(pm.facts ?? {}), ...given };
@@ -149,10 +154,11 @@ export function updateItem(db: WorkMemoryDatabase, entity: EntityRecord, raw: Re
       change.facts = Object.keys(next).length ? next : null;
     }
     const current = readItem(db, entity);
+    if (word !== undefined) Object.assign(change, progressChange(db, entity, change, word, day));
     if (Array.isArray(raw.steps)) {
       // A step added behind where it is: it is to do, until its content is there.
       const added = (raw.steps as string[]).filter((id) => !(current.steps as string[]).includes(id));
-      change.todo = [...new Set([...(pm.todo ?? []), ...added])].filter((id) => (raw.steps as string[]).includes(id));
+      change.todo = [...new Set([...((change.todo as string[] | null | undefined) ?? pm.todo ?? []), ...added])].filter((id) => (raw.steps as string[]).includes(id));
     }
     // Delivered, with no step after it: nothing is left to do.
     const finished = given(change.delivered) && !given(pm.delivered) && step === undefined && state === undefined && (Array.isArray(raw.steps) ? WORK_STEPS.filter((id) => (raw.steps as string[]).includes(id)) : current.steps).at(-1) === "delivery";
@@ -183,6 +189,37 @@ export function updateItem(db: WorkMemoryDatabase, entity: EntityRecord, raw: Re
   });
 }
 
+/**
+ * The user's word on steps: { step: "todo" | "doing" | "done" }, null back to what it holds.
+ * Several steps can be in progress, and one further on can be done first. The word stays until
+ * the user goes back to what the step holds, so nothing read later undoes it; the delivery also
+ * says it with its day. A word on a step replaces it being sent back, and the step it was held at goes.
+ */
+function progressChange(db: WorkMemoryDatabase, entity: EntityRecord, change: Record<string, unknown>, word: unknown, day: string): Record<string, unknown> {
+  const pm = pmOf(entity);
+  if (word === null) return { progress: null, pin: null };
+  if (!word || typeof word !== "object" || Array.isArray(word)) throw new Error("progress takes steps: {\"solution\": \"doing\"} when the work goes on there, \"done\" when it is done, \"todo\" when it is still to do, null to go back to what it holds.");
+  const said: Record<string, StepWord> = { ...(pm.progress ?? {}) }, out: Record<string, unknown> = { pin: null };
+  const content = workContent(db, { ...entity, metadata: mergePmMetadata(entity.metadata, change) } as EntityRecord);
+  const parts = (content.parts ?? []).filter((part) => part.choice !== "drop" && part.choice !== "later").length;
+  let todo = [...(pm.todo ?? [])];
+  for (const [step, value] of Object.entries(word as Record<string, unknown>)) {
+    if (!(WORK_STEPS as readonly string[]).includes(step)) throw new Error(`Unknown step: ${step}. Use ${WORK_STEPS.join(", ")}.`);
+    const id = step as WorkStep;
+    todo = todo.filter((other) => other !== id);
+    if (value === null || value === undefined || value === "") { delete said[id]; continue; }
+    if (!(STEP_WORDS as readonly unknown[]).includes(value)) throw new Error(`progress.${id} must be todo, doing or done.`);
+    const told = value as StepWord;
+    if (id === "delivery" && !parts) {
+      // Delivered is a day: done gives today, and not done takes the day away.
+      if (told === "done" && !pm.delivered && !given(change.delivered)) out.delivered = day;
+      if (told !== "done" && (pm.delivered || given(change.delivered))) out.delivered = null;
+    }
+    said[id] = told;
+  }
+  return { ...out, progress: Object.keys(said).length ? said : null, todo: todo.length ? todo : null };
+}
+
 /* ── Proposals ────────────────────────────────────────────────────────── */
 
 /** People are given by name or kind:id: someone met in a document may not exist yet. */
@@ -209,6 +246,20 @@ export interface WorkItemProposalInput {
   at?: WorkStep;
   delivered?: string;
   quarter?: string; level?: string; rank?: number; due?: string;
+  /** Planned days, given together: the quarter follows the end. */
+  start?: string; end?: string;
+  /** What it brings and what it takes. */
+  value?: string; effort?: string;
+  /** What it costs today, for whom, with figures. */
+  impact?: string;
+  /** What will change, how it will show, and what must not get worse. */
+  outcome?: PmOutcome;
+  /** The https link to its specification. */
+  spec?: string;
+  /** Its tickets, documents and pages elsewhere (Jira, a design, a doc), each with its link and a name. */
+  links?: Array<{ url: string; label?: string }>;
+  /** Steps whose work goes on, as the source says (a solution still discussed, a delivery under way): several can be. */
+  inProgress?: WorkStep[];
   product?: string;
   /** Where it comes from: an https link such as the row of a shared sheet. */
   source?: string;
@@ -229,7 +280,7 @@ export interface WorkItemProposalInput {
   /** Texts a re-reading leaves empty, because their words are in the other one. */
   emptied?: string[];
 }
-const FIELDS = ["label", "problem", "solution", "solutions", "partOf", "facts", "verbatim", "severity", "steps", "stepsWhy", "at", "delivered", "quarter", "level", "rank", "due", "product", "source", "requesterText", "evidence", "relations", "reason", "captureId", "sourceTaskId", "rowTitle", "taskIds", "existing", "reread", "emptied"];
+const FIELDS = ["label", "problem", "solution", "solutions", "partOf", "facts", "verbatim", "severity", "steps", "stepsWhy", "at", "delivered", "quarter", "level", "rank", "due", "start", "end", "value", "effort", "impact", "outcome", "spec", "links", "inProgress", "product", "source", "requesterText", "evidence", "relations", "reason", "captureId", "sourceTaskId", "rowTitle", "taskIds", "existing", "reread", "emptied"];
 /** Fields of a proposal written with the old types. */
 const OLD_FIELDS = ["kind", "description", "why", "workflow", "step", "horizon", "requester", "requesters"];
 const RELATION_TYPES = new Set(["informs", "addresses", "implements", "requested_by", "reported_by", "owned_by", "scoped_to", "related_to", "contributes_to", "impacts", "depends_on", "blocks", "supports"]);
@@ -343,7 +394,8 @@ export function normalizeWorkItemProposal(db: WorkMemoryDatabase, raw: unknown):
   const severity = text("severity", 20);
   if (severity && !(PM_SEVERITIES as readonly string[]).includes(severity)) throw new Error(`severity must be one of: ${PM_SEVERITIES.join(", ")}.`);
   const steps = list(input.steps, "steps").map(String);
-  for (const step of [...steps, ...(given(input.at) ? [String(input.at)] : [])]) if (!(WORK_STEPS as readonly string[]).includes(step)) throw new Error(`Unknown step: ${step}. Use ${WORK_STEPS.join(", ")}.`);
+  const inProgress = list(input.inProgress, "inProgress").map(String);
+  for (const step of [...steps, ...inProgress, ...(given(input.at) ? [String(input.at)] : [])]) if (!(WORK_STEPS as readonly string[]).includes(step)) throw new Error(`Unknown step: ${step}. Use ${WORK_STEPS.join(", ")}.`);
   const solutions = list(input.solutions, "solutions").map((solution) => {
     const value: Record<string, unknown> = solution && typeof solution === "object" && !Array.isArray(solution) ? solution as Record<string, unknown> : { label: solution };
     const name = String(value.label ?? "").trim(), description = typeof value.description === "string" ? value.description.trim() : "";
@@ -357,13 +409,21 @@ export function normalizeWorkItemProposal(db: WorkMemoryDatabase, raw: unknown):
   });
   const taskIds = list(input.taskIds, "taskIds").map((id) => { if (!db.getTask(String(id))) throw new Error(`Task not found: ${String(id)}`); return String(id); });
   if (given(input.sourceTaskId) && !db.getTask(String(input.sourceTaskId))) throw new Error(`Task not found: ${String(input.sourceTaskId)}`);
-  const plan = { quarter: text("quarter", 10), level: text("level", 4), due: text("due", 10), rank: given(input.rank) ? Number(input.rank) : undefined, delivered: text("delivered", 10) };
+  const end = text("end", 10), outcome = given(input.outcome) ? input.outcome : undefined;
+  if (outcome !== undefined && (typeof outcome !== "object" || Array.isArray(outcome))) throw new Error("outcome must be an object: summary, indicators [{label, baseline?, target?, measureAt?}], guardrails.");
+  const spec = text("spec", 2048);
+  if (spec && !/^https:\/\//.test(spec)) throw new Error("spec must be an https link.");
+  const plan = {
+    quarter: text("quarter", 10) ?? (end ? pmQuarterOf(end) : undefined), level: text("level", 4), due: text("due", 10), start: text("start", 10), end, rank: given(input.rank) ? Number(input.rank) : undefined, delivered: text("delivered", 10),
+    value: text("value", 20), effort: text("effort", 20), impact: text("impact", 4000), outcome: outcome as PmOutcome | undefined, spec,
+    links: given(input.links) ? normalizePmMetadata({ links: input.links })?.links : undefined
+  };
   // Field values go through the same checks as an edit.
   mergePmMetadata(undefined, { ...Object.fromEntries(Object.entries(plan).filter(([, value]) => value !== undefined)), ...(facts.waitingOn?.due ? { facts: { waitingOn: { due: facts.waitingOn.due } } } : {}) });
   const partOf = given(input.partOf) ? checkRef(db, input.partOf, "partOf", ["problem"]) : undefined;
   const proposal: Record<string, unknown> = {
     label, problem: text("problem"), solution: text("solution"), solutions, partOf, ...(Object.keys(facts).length ? { facts } : {}),
-    verbatim: text("verbatim"), severity, steps: WORK_STEPS.filter((step) => steps.includes(step)), stepsWhy: text("stepsWhy", 300), at: text("at", 20), ...plan,
+    verbatim: text("verbatim"), severity, steps: WORK_STEPS.filter((step) => steps.includes(step)), inProgress: WORK_STEPS.filter((step) => inProgress.includes(step)), stepsWhy: text("stepsWhy", 300), at: text("at", 20), ...plan,
     product: given(input.product) ? checkRef(db, input.product, "product") : undefined, source: pmSourceUrl(input.source), requesterText: text("requesterText", 300),
     evidence: list(input.evidence, "evidence").map((ref) => checkRef(db, ref, "evidence")), relations, reason: text("reason", 2000), captureId: text("captureId", 200),
     sourceTaskId: given(input.sourceTaskId) ? String(input.sourceTaskId) : undefined, rowTitle: text("rowTitle", 300), taskIds, existing: existingRef, ...(input.reread === true ? { reread: true, emptied } : {})
@@ -385,6 +445,7 @@ export function proposalBody(db: WorkMemoryDatabase, proposal: WorkItemProposalI
     facts.askedBy?.length || proposal.requesterText ? `Asked by: ${proposal.requesterText ?? namesOf(db, facts.askedBy)}` : "",
     facts.promisedTo?.length ? `Promised to: ${namesOf(db, facts.promisedTo)}` : "",
     facts.waitingOn?.who.length ? `Waiting on: ${namesOf(db, facts.waitingOn.who)}` : "",
+    proposal.impact ? `Impact: ${proposal.impact}` : "",
     [facts.bug ? "Bug" : "", proposal.quarter ? `planned ${proposal.quarter}` : "", proposal.level?.toUpperCase() ?? "", proposal.due ? `due ${proposal.due}` : ""].filter(Boolean).join(" · ")
   ].filter(Boolean).join("\n");
 }
@@ -483,7 +544,8 @@ export function createWorkItem(db: WorkMemoryDatabase, raw: unknown, day = local
         ...(promised || waiting || facts.bug ? { facts: { ...(promised ? { promisedTo: promised } : {}), ...(waiting ? { waitingOn: waiting } : {}), ...(facts.bug ? { bug: true } : {}) } } : {}),
         ...(proposal.verbatim ? { asked: [{ label: proposal.rowTitle ?? proposal.label, words: proposal.verbatim, who: asked, at: day }] } : {}),
         ...(proposal.steps ? { steps: proposal.steps } : {}), ...(proposal.at ? { floor: proposal.at } : {}),
-        ...Object.fromEntries((["quarter", "level", "rank", "due", "severity", "source", "delivered"] as const).filter((key) => proposal[key] !== undefined).map((key) => [key, proposal[key]]))
+        ...(proposal.inProgress?.length ? { progress: Object.fromEntries(proposal.inProgress.map((step) => [step, "doing"])) } : {}),
+        ...Object.fromEntries(PROPOSED_FIELDS.filter((key) => proposal[key] !== undefined).map((key) => [key, proposal[key]]))
       }) ?? null
     }), ref = refOf(entity);
     for (const person of asked) link(db, ref, person, "requested_by");
@@ -495,6 +557,25 @@ export function createWorkItem(db: WorkMemoryDatabase, raw: unknown, day = local
     attachTasks(db, proposal, entity);
     return { item: ref, entity: settleAround(db, entity, day), ...(parts.length ? { solutions: parts } : {}) };
   });
+}
+
+/** The fields of a proposal written on the item as they are. */
+const PROPOSED_FIELDS = ["quarter", "level", "rank", "due", "start", "end", "value", "effort", "impact", "outcome", "spec", "links", "severity", "source", "delivered"] as const;
+const shownLevel = (value: string) => value.replace(/_/g, " ").replace(/^./, (first) => first.toUpperCase());
+const outcomeText = (outcome: PmOutcome) => [outcome.summary, ...pmIndicatorsOf(outcome).map((indicator) => [indicator.label, [indicator.baseline, indicator.target].filter(Boolean).join(" → ")].filter(Boolean).join(": ")), ...(outcome.guardrails ?? []).map((guardrail) => `Must not get worse: ${guardrail}`)].filter(Boolean).join("\n");
+
+/**
+ * What a proposal leaves empty although its own texts say it. The quarter is
+ * filled in when they name only one; the dates are given back to the agent,
+ * which knows what each is.
+ */
+export function filledFromTexts(db: WorkMemoryDatabase, raw: Record<string, unknown>, day = localDay()): { input: Record<string, unknown>; filled?: { quarter: string; words: string }; dates?: string[] } {
+  const item = typeof raw.existing === "string" ? entityOf(db, raw.existing) : undefined, pm = item ? pmOf(item) : undefined, has = (key: string) => given(raw[key]) || Boolean(pm?.[key as keyof PmMetadata]);
+  const solutions = Array.isArray(raw.solutions) ? raw.solutions as Array<Record<string, unknown>> : [];
+  const texts = [raw.label, raw.problem, raw.solution, ...solutions.map((solution) => solution?.description), raw.verbatim, raw.reason].map((text) => typeof text === "string" ? text : undefined);
+  const said = has("quarter") || has("end") || has("delivered") || raw.horizon || raw.closure ? undefined : saidQuarter(texts, pmQuarterOf(day));
+  const dates = has("due") || has("end") ? [] : saidDates(texts);
+  return { input: said ? { ...raw, quarter: said.quarter } : raw, ...(said ? { filled: said } : {}), ...(dates.length ? { dates } : {}) };
 }
 
 /** One line of what a proposal changes on an existing item, as the Inbox shows it. */
@@ -540,8 +621,19 @@ function takeOnPlan(db: WorkMemoryDatabase, entity: EntityRecord, proposal: Work
   if (field("quarter", "Planned", pm.quarter ?? pm.horizon, proposal.quarter)) Object.assign(change, { quarter: proposal.quarter, ...(proposal.rank !== undefined ? { rank: proposal.rank } : {}) });
   if (field("level", "Priority", pm.level, proposal.level, (value) => value.toUpperCase())) change.level = proposal.level;
   if (field("due", "Deadline", pm.due, proposal.due)) change.due = proposal.due;
+  if (proposal.start && proposal.end && (change.quarter ?? pm.quarter) === pmQuarterOf(proposal.end) && field("dates", "Planned dates", pm.start && `${pm.start} → ${pm.end}`, `${proposal.start} → ${proposal.end}`)) Object.assign(change, { start: proposal.start, end: proposal.end });
+  if (field("value", "Value", pm.value, proposal.value, shownLevel)) change.value = proposal.value;
+  if (field("effort", "Effort", pm.effort, proposal.effort, shownLevel)) change.effort = proposal.effort;
+  if (!sub && field("impact", "Impact", pm.impact, proposal.impact)) change.impact = proposal.impact;
+  if (!sub && proposal.outcome && !pm.outcome) { change.outcome = proposal.outcome; preview.push({ field: "outcome", label: "Expected outcome", to: outcomeText(proposal.outcome), action: "fill" }); }
+  if (field("spec", "Spec", pm.spec, proposal.spec)) change.spec = proposal.spec;
   if (field("severity", "Severity", pm.severity, proposal.severity)) change.severity = proposal.severity;
   if (field("source", "Source", pm.source, proposal.source)) change.source = proposal.source;
+  const newLinks = (proposal.links ?? []).filter((entry) => !(pm.links ?? []).some((known) => known.url === entry.url) && entry.url !== pm.spec && entry.url !== pm.source);
+  if (newLinks.length) { change.links = [...(pm.links ?? []), ...newLinks]; preview.push({ field: "documents", label: "Documents and tickets", to: newLinks.map((entry) => entry.label ?? entry.url).join(", "), action: "add" }); }
+  // The work goes on there: the user's own word on a step stays.
+  const goesOn = (proposal.inProgress ?? []).filter((step) => pm.progress?.[step] === undefined && !reading?.doing.includes(step));
+  if (goesOn.length) { change.progress = { ...(pm.progress ?? {}), ...Object.fromEntries(goesOn.map((step) => [step, "doing"])) }; preview.push({ field: "inProgress", label: "In progress", to: goesOn.map((step) => WORK_STEP_LABELS[step]).join(", "), action: "add" }); }
   const named = proposal.requesterText ? findPerson(db, proposal.requesterText) : undefined;
   const more = (list: string[] | undefined, known: string[]) => [...new Set(list ?? [])].filter((who) => !known.includes(who) && !known.includes(refOf(findPerson(db, who) ?? { kind: "", id: "" } as EntityRecord)));
   const askers = more([...(facts.askedBy ?? []), ...(named ? [refOf(named)] : [])], snapshot.requesterRefs);

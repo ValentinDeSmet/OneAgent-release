@@ -17,24 +17,32 @@ Only the title is needed. Nothing that is empty is asked, counted or shown as mi
 
 ## Steps
 
-Every item follows the same path: **Problem, Study, Solution, Plan, Spec, Delivery, Follow-up**, then it is closed. An item starts with the four usual steps (Problem, Solution, Delivery, Follow-up). A sub-item starts with Solution and Delivery. **Change the steps**, under the line, adds or leaves out any of them with a click.
+Every item follows the same path: **Problem, Study, Solution, Plan, Spec, Delivery, Follow-up**, then it is closed. An item starts with the four usual steps (Problem, Solution, Delivery, Follow-up). A sub-item starts with Solution and Delivery. **Change the steps**, in the menu of a step, adds or leaves out any of them with a click.
 
 You do not move an item from step to step: its step is **read from what it holds**. Write the problem, and the item is at its solution. Write the solution, and it is at its delivery. Say it is delivered, and it is at its follow-up. Choosing a quarter adds Plan, starting a study adds Study, linking a spec adds Spec.
 
-If the reading is wrong, click a step to set it yourself. It stays there until something new is filled in, or until you choose **Back to automatic**.
+Each step says where it is: **done** (a tick), **in progress** (half filled) or **to do**. When the reading is wrong, say it yourself:
+
+- **Click a step**: done becomes not done (in progress), and a step not done becomes done. A solution that is written while the work on it goes on stays in progress until you say it is done.
+- **Right-click a step** (or its menu key): **To do**, **In progress** or **Done**, what the step holds, and what can be done there (link the spec, answer who asked, draft the answer, open the study). **Back to automatic** forgets your word, and **Leave this step out** or **Change the steps** choose the steps it needs.
+
+Several steps can be in progress at once, and a step further on can be done first: plan before the solution is settled, for example. The item is at the first step in progress. Your word stays until you go back to automatic: nothing the agent reads later changes it.
 
 In **Settings → Work item steps**, click a step to rename it, or to change what it is for, who acts and what the agent does there.
 
 ## A work item's page
 
-1. **Where it is**: its steps, then **Next** with what to do now. The **⋯** menu closes the item, makes it a sub-item of another one, or makes a sub-item a work item of its own.
-2. **Problem** and **Solution**, as you wrote them. The agent can propose either one.
-3. **Sub-items**: choose **Go** (with a quarter and a priority), **Study first**, **Later** or **Drop** for each, add why if you want (it is reused in the answers), then **Record the decision**. The item then waits for the ones you keep.
-4. **Part of**, on a sub-item: the item it belongs to, read from there.
-5. **Journey**: how it moved, from the first signal to today, then what comes next.
-6. **Only if you need it**: a study, the expected outcome (what will change, the indicators, what must not get worse), the impact, the evidence.
+1. **Where it is**: its steps, each with where it is. **Closed**, at the end, closes the item. The **⋯** menu also closes it, makes it a sub-item of another one, or makes a sub-item a work item of its own.
+2. **Documents and tickets**, right under the steps: its Jira tickets, its spec, its designs, the meeting notes or the document it was read from, as small chips. A click opens the original; **+ Link** adds one with a name, and **×** removes one you added. Ticket keys written in its texts show here too when OneAgent knows where your Jira is.
+3. **Problem** and **Solution**, as you wrote them, with their lists and links. A long text is folded: **Show all** opens it. **Their words**, under the problem, opens what the people who asked said, when it says more than the problem. The agent can propose either one.
+4. **Sub-items**: choose **Go** (with a quarter and a priority), **Study first**, **Later** or **Drop** for each, add why if you want (it is reused in the answers), then **Record the decision**. The item then waits for the ones you keep.
+5. **Part of**, on a sub-item: the item it belongs to, read from there.
+6. **Journey**: how it moved, from the first signal to today, the steps in progress, then what is still to do.
+7. **Only if you need it**: a study, the expected outcome (what will change, the indicators, what must not get worse), the impact, the evidence.
 
-The column on the right holds its state, its product, what is good to know, its planning and its links. Click a value to change it. Every block folds with the arrow before its title, and stays folded on the other items until you unfold it.
+**Every text is written where it is shown**: click the title, the problem, the solution, the impact, a part of a study, the expected outcome or a cell of its indicators, and write in it, with the same letters and its lists. It is saved when you leave it (Enter for a title or a cell, ⌘ Enter for a longer text); Esc gives it back as it was. Type “- ” or “1. ” to start a list, Tab to indent an item. When a text cannot be saved, it stays there with why, and **Try again**.
+
+The column on the right holds its state, its product, what is good to know, its planning and its links. Click a value to change it. A list of people, products, projects or items has a **search**: type a few letters, in any order and without accents, then Enter; someone who is not there yet is added from the same field. Every block folds with the arrow before its title, and stays folded on the other items until you unfold it.
 
 ## Studies
 
@@ -62,9 +70,24 @@ When the agent reads a sheet, its updates wait in the Inbox (**From your shared 
 
 Each row shows what accepting does with it and what it says in the sheet. It asks one question, whether it is something you already have: **Yes, it updates** the item you find by typing a few letters of its name, **No, create it**, with what is good to know about it already filled from the row, or **Not for me**. **Why this choice** explains what OneAgent proposes.
 
+## What the agent fills in
+
+The agent fills in **everything your text or your document says**: the quarter (“targeted for Q1 2027”), the deadline, the planned dates, the priority, who asked and who waits, the impact, the expected outcome, the value, the effort, the spec and the links. You correct what is wrong: it never replaces a value you set, and never asks for what nobody said.
+
+When the texts of a new item name only one quarter and it was left out, OneAgent fills it in itself. For the items you already have, ask: “fill in what my work items already say”.
+
 ## Messages to the agent
 
 Every agent button shows its message first: edit it, then **Send to the chat**. The box says **Sending…**, then **Sent**, or why the chat did not take it; **Copy** stays there to paste it yourself.
+
+## Two items on the same subject
+
+The same subject is often written twice: a problem first, then a Priorities row or a meeting, with another title or in another language. When two items share something (the same Priorities row, the same ticket, the same origin, close titles), **Waiting on me** and **All work items** say how many pairs **may be the same subject**. Nothing is joined on its own:
+
+- **Merge, with this title** keeps one item, with the title you picked. Each field keeps what is filled on either one, and the fuller text when both are. People, their words, links, studies, tasks and sub-items of both stay. When the two said something different, such as two priorities, OneAgent tells you which one it kept. A text that was not kept stays at the bottom of the page, under **Merged with**.
+- **Two different subjects** keeps both, and the pair is not shown again.
+
+A merge cannot be undone. Two titles with nothing in common, such as one in French and one in English, are for the agent to find: ask it “find my duplicate work items”. It shows the pairs and merges only the ones you confirm.
 
 ## Convert a memory that still has types
 

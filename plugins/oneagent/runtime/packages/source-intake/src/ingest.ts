@@ -185,7 +185,8 @@ export async function editCapture(
         title: input.title,
         contentType: input.contentType,
         primaryEntity: input.primaryEntity,
-        tags: input.tags
+        tags: input.tags,
+        originTitle: input.originTitle
       });
       if (classificationChanged) {
         invalidateCaptureClassificationCuration(services.db, current, next);

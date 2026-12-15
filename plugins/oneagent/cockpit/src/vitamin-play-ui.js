@@ -82,6 +82,15 @@ const VITAMIN_PLAY_TOKENS = `
          laid out, invisible, over the screen and swallow clicks (graph nodes).
          !important: this block may sit in a cascade layer below Vitamin Play. */
       dialog.vp-modal:not([open]) { display: none !important; }
+      .ui-long-list { position: fixed; z-index: 2147483000; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; padding: 6px; box-sizing: border-box; border-radius: var(--vp-semantic-border-radius-m, 12px); background: var(--vp-semantic-color-background-main); color: var(--vp-semantic-color-content-neutral); border: 1px solid var(--vp-semantic-color-border-quiet); box-shadow: 0 12px 32px color-mix(in srgb, var(--vp-semantic-color-content-neutral) 22%, transparent); }
+      .ui-long-list .vp-input { width: 100%; box-sizing: border-box; }
+      .ui-long-list-rows { overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; }
+      .ui-long-list-row { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; color: inherit; border-radius: var(--vp-semantic-border-radius-s, 8px); padding: 7px 10px; font: inherit; font-size: var(--vp-typography-body-s-font-size); text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+      .ui-long-list-row[hidden], .ui-long-list-none[hidden] { display: none; }
+      .ui-long-list-row small { margin-inline-start: auto; flex: none; color: var(--vp-semantic-color-content-quiet); }
+      .ui-long-list-row:hover, .ui-long-list-row:focus-visible { background: var(--vp-semantic-color-background-alternative); }
+      .ui-long-list-row[aria-selected="true"]::after { content: "✓"; margin-inline-start: auto; color: var(--vp-semantic-color-content-brand); }
+      .ui-long-list-none { margin: 0; padding: 7px 10px; font-size: var(--vp-typography-body-s-font-size); }
       /* VpModal body does not shrink (flex-shrink: 0): a long body pushed the
          footer, its warnings and buttons out of view with no way to scroll. */
       .vp-modal > .vp-modal__body { flex-shrink: 1 !important; min-height: 0 !important; }
@@ -157,7 +166,7 @@ function vitaminPlayEnhancerClient(config) {
   const labelIcons = config.labelIcons.map(([source, flags, name]) => [new RegExp(source, flags), name]);
   const VP = /(^|\s)vp-[a-z]/;
   const TABLISTS = '[role="tablist"], .scope-tabs, .memory-view-tabs, .view-tabs';
-  const skipButton = /(^|\s)(graph-menu-item|menu-option|note-card|help-guide|task-link-option|tax-swatch|visibility-cause|md-internal|md-external|chip-x|filter-toggle-caret|filter-section-state|ep-reldel|graph-search-reveal|today-alignment-chip|graph-visibility-chip|graph-context-close|sheet-pill|memory-view-item|filter-link|filter-preset|type-chip-main|type-chip-more|filter-back|filter-open-values|view-action|memory-filter-toggle|ec-ent|ec-linkish|ec-menu-item|lk-rel|lk-ent|lk-kind|lk-result|lk-relchip|lk-del|ib-open|pm-mx-b|pm-mx-chip|pm-mx-more|pm-mx-undo|pm-wm-tile|pm-wm-head|pm-fbtn|pm-fchip|pm-flink|pm-seg-b|pm-w-t|pm-w-node|pm-wi-seg-b|pm-wi-val|pm-wi-opt|pm-wi-type|pm-td-box|pm-td-tool|memory-group-b|memory-group-toggle|memory-columns-button|memory-act|memory-bulk-button|pm-rm-card|pm-rm-cap|pm-rm-capok|pm-rm-view|pm-rm-chip|ibx-it|ibx-tab|ibx-mode|bv-view|bv-tb|bv-q|bv-opt|bv-seg-b|bv-tog|bv-linkish|bv-add|bv-more|bv-show|bv-lanehead|bv-check|bv-callout-b|ibx-open|ibx-x|ibx-seg-b|ibx-chip-b|ac-link|ac-x|td-opt|td-clear|ibx-linkish|ibx-back|gc-crumb|gc-link|gc-btn|gc-end|gc-type|gc-x|gc-chip|gc-option|gc-swatch|gc-shape|vp-toggle)(\s|$)/;
+  const skipButton = /(^|\s)(graph-menu-item|menu-option|note-card|help-guide|task-link-option|tax-swatch|visibility-cause|md-internal|md-external|chip-x|filter-toggle-caret|filter-section-state|ep-reldel|graph-search-reveal|today-alignment-chip|graph-visibility-chip|graph-context-close|sheet-pill|memory-view-item|filter-link|filter-preset|type-chip-main|type-chip-more|filter-back|filter-open-values|view-action|memory-filter-toggle|ec-ent|ec-linkish|ec-menu-item|lk-rel|lk-ent|lk-kind|lk-result|lk-relchip|lk-del|ib-open|pm-mx-b|pm-mx-chip|pm-ln-b|pm-ln-rm|pm-wi-fact-b|pm-mx-more|pm-mx-undo|pm-wm-tile|pm-wm-head|pm-fbtn|pm-fchip|pm-flink|pm-seg-b|pm-w-t|pm-w-node|pm-wi-seg-b|pm-wi-val|pm-wi-opt|pm-wi-type|pm-td-box|pm-td-tool|memory-group-b|memory-group-toggle|memory-columns-button|memory-act|memory-bulk-button|pm-rm-card|pm-rm-cap|pm-rm-capok|pm-rm-view|pm-rm-chip|ibx-it|ibx-tab|ibx-mode|bv-view|bv-tb|bv-q|bv-opt|bv-seg-b|bv-tog|bv-linkish|bv-add|bv-more|bv-show|bv-lanehead|bv-check|bv-callout-b|ibx-open|ibx-x|ibx-seg-b|ibx-chip-b|ac-link|ac-x|td-opt|td-clear|ibx-linkish|ibx-back|gc-crumb|gc-link|gc-btn|gc-end|gc-type|gc-x|gc-chip|gc-option|gc-swatch|gc-shape|vp-toggle)(\s|$)/;
   const linkButton = /(^|\s)(ep-linkish)(\s|$)/;
   const sectionToggle = /(^|\s)(filter-section-toggle|task-link-section-toggle)(\s|$)/;
   const stickerHost = /(^|\s)(badge|chip|pill|tag|status-pill|kind-pill)(\s|$)/;
@@ -306,6 +315,102 @@ function vitaminPlayEnhancerClient(config) {
     moveInto(select, () => { select.replaceWith(root); root.append(select); });
     root.insertAdjacentHTML("beforeend", chevron);
   }
+
+  // A native list cannot be searched: past a screenful of choices, the same
+  // select opens a list with a field to type in. Its value, its handlers and
+  // its change event stay the select's own.
+  const LONG_LIST = 15;
+  const folded = (text) => String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  let openList;
+  const isLong = (el) => el && el.tagName === "SELECT" && !el.multiple && !el.disabled && el.options.length > LONG_LIST;
+  function closeList(back) {
+    if (!openList) return;
+    const { panel, select } = openList;
+    openList = undefined;
+    panel.remove();
+    if (back && select.isConnected) select.focus({ preventScroll: true });
+  }
+  function openLongList(select) {
+    const again = openList && openList.select === select;
+    closeList();
+    if (again) return;
+    const panel = document.createElement("div"), field = document.createElement("input"), list = document.createElement("div");
+    panel.className = "ui-long-list";
+    panel.setAttribute("data-vp", "1");
+    field.type = "search";
+    field.className = "vp-input vp-input--small";
+    field.setAttribute("data-vp-native", "");
+    field.placeholder = "Search…";
+    field.setAttribute("aria-label", "Search this list");
+    list.className = "ui-long-list-rows";
+    list.setAttribute("role", "listbox");
+    const rows = [...select.options].filter((option) => !option.hidden).map((option) => {
+      const row = document.createElement("button"), group = option.parentElement.tagName === "OPTGROUP" ? option.parentElement.label : "";
+      row.type = "button";
+      row.className = "ui-long-list-row";
+      row.setAttribute("data-vp", "1");
+      row.setAttribute("role", "option");
+      row.setAttribute("aria-selected", String(option.selected));
+      row.disabled = option.disabled;
+      row.textContent = option.textContent.trim();
+      if (group) { const kind = document.createElement("small"); kind.textContent = group; row.append(kind); }
+      row.vpFind = folded(row.textContent + " " + group);
+      row.addEventListener("click", () => {
+        closeList(true);
+        if (!select.isConnected || select.value === option.value) return;
+        select.value = option.value;
+        select.dispatchEvent(new Event("input", { bubbles: true }));
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      return row;
+    });
+    const none = document.createElement("p");
+    none.className = "ui-long-list-none";
+    none.textContent = "Nothing matches.";
+    const narrow = () => {
+      const words = folded(field.value).split(/\s+/).filter(Boolean);
+      rows.forEach((row) => { row.hidden = !words.every((word) => row.vpFind.includes(word)); });
+      none.hidden = rows.some((row) => !row.hidden);
+    };
+    list.append(...rows, none);
+    panel.append(field, list);
+    narrow();
+    field.addEventListener("input", (event) => { event.stopPropagation(); narrow(); });
+    field.addEventListener("change", (event) => event.stopPropagation());
+    panel.addEventListener("keydown", (event) => {
+      const shown = rows.filter((row) => !row.hidden && !row.disabled), at = shown.indexOf(event.target);
+      if (event.key === "Escape") closeList(true);
+      else if (event.key === "Enter" && event.target === field) { if (field.value.trim() && shown[0]) shown[0].click(); }
+      else if (event.key === "ArrowDown" || event.key === "ArrowUp") (shown[at + (event.key === "ArrowDown" ? 1 : -1)] || field).focus();
+      else { event.stopPropagation(); return; }
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    // Inside the open dialog when there is one: nothing else shows above it.
+    const root = select.getRootNode ? select.getRootNode() : document;
+    (select.closest("dialog[open]") || (root === document ? document.body : root)).append(panel);
+    openList = { panel, select };
+    const box = select.getBoundingClientRect(), width = Math.min(Math.max(box.width, 280), 480, window.innerWidth - 16), below = window.innerHeight - box.bottom - 12, above = box.top - 12, up = below < 240 && above > below;
+    panel.style.width = width + "px";
+    panel.style.maxHeight = Math.max(160, Math.min(360, up ? above : below)) + "px";
+    panel.style.left = Math.max(8, Math.min(box.left, window.innerWidth - width - 8)) + "px";
+    if (up) panel.style.bottom = window.innerHeight - box.top + 4 + "px"; else panel.style.top = box.bottom + 4 + "px";
+    const chosen = rows.find((row) => row.getAttribute("aria-selected") === "true");
+    if (chosen && chosen.scrollIntoView) chosen.scrollIntoView({ block: "nearest" });
+    field.focus({ preventScroll: true });
+  }
+  const pressed = (event) => (event.composedPath ? event.composedPath()[0] : event.target);
+  document.addEventListener("mousedown", (event) => {
+    const el = pressed(event), select = el && el.tagName === "OPTION" ? el.closest("select") : el;
+    if (event.button === 0 && isLong(select)) { event.preventDefault(); openLongList(select); return; }
+    if (openList && !(event.composedPath ? event.composedPath() : []).includes(openList.panel)) closeList();
+  }, true);
+  document.addEventListener("keydown", (event) => {
+    const el = pressed(event);
+    if (isLong(el) && [" ", "Enter", "ArrowDown", "ArrowUp"].includes(event.key)) { event.preventDefault(); openLongList(el); }
+  }, true);
+  // It stays where it was opened: the page moving under it closes it.
+  document.addEventListener("scroll", (event) => { if (openList && !openList.panel.contains(event.target)) closeList(); }, true);
 
   function enhanceInput(input) {
     if (input.hasAttribute("data-vp-native")) return;

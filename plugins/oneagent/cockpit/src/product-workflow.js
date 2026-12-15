@@ -2,9 +2,9 @@
 // the studies, the conversion of older items and the move of the Priorities rows. Every write goes through the memory CLI so the same
 // validation applies to the cockpit, the Copilot agent and the command line.
 
-const OPERATIONS = ["work", "conversion", "convert", "move", "set-fields", "create-item", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "workflows", "migrate-priorities", "attach-task", "capacity", "sheets", "sheet", "sheet-save", "sheet-delete", "sheet-apply", "sheet-row", "sheet-request", "sheet-discard", "workflow-settings", "study-template"];
+const OPERATIONS = ["work", "conversion", "convert", "move", "merge", "apart", "set-fields", "create-item", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "workflows", "migrate-priorities", "attach-task", "capacity", "sheets", "sheet", "sheet-save", "sheet-delete", "sheet-apply", "sheet-row", "sheet-request", "sheet-discard", "workflow-settings", "study-template"];
 /** Operations that change entities or relations: the cockpit state is refreshed after them. */
-const GRAPH_OPERATIONS = new Set(["convert", "move", "set-fields", "create-item", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "migrate-priorities", "attach-task", "sheet-apply", "sheet-row"]);
+const GRAPH_OPERATIONS = new Set(["convert", "move", "merge", "set-fields", "create-item", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "migrate-priorities", "attach-task", "sheet-apply", "sheet-row"]);
 /** Operations that only read. */
 const READ_OPERATIONS = new Set(["work", "conversion", "workflows", "sheets", "sheet"]);
 const SHEET_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -64,6 +64,8 @@ function itemDefinition(input) {
  * - conversion {}: what the conversion of the older items would do (read only)
  * - convert { apart? }: a verified backup, then every older item and everything that waits, converted
  * - move { ref, partOf? }: an item becomes a part of another one or, without partOf, an item of its own; returns its ref as item
+ * - merge { ref, into, title? }: two items on the same subject become one, with the fuller information of both
+ * - apart { refs: [a, b] }: two different subjects: the pair is not shown again
  * - set-fields { ref, change }: change an item: label, problem, solution, facts, steps, step… (null empties a field)
  * - create-item { label, problem?, solution?, partOf?, product?, due? }
  * - reorder { quarter, order: [ref] }: plan items in a quarter (or later) in this order
@@ -92,6 +94,8 @@ async function runProductOperation(cli, operation, input = {}) {
     return JSON.parse(await cli.run(["work", "convert", ...(apart.length ? ["--apart", apart.join(",")] : []), "--json"], { logOutput: false }));
   }
   if (operation === "move") return cli.json(["work", "move", ref(input.ref), ...(input.partOf ? ["--part-of", ref(input.partOf, "partOf")] : ["--alone"]), "--json"]);
+  if (operation === "merge") return cli.json(["work", "merge", ref(input.ref), "--into", ref(input.into, "into"), ...(String(input.title || "").trim() ? ["--title", String(input.title).trim().slice(0, 300)] : []), "--json"]);
+  if (operation === "apart") return cli.json(["work", "apart", ref(input.refs?.[0]), ref(input.refs?.[1]), "--json"]);
   if (operation === "sheets") return cli.json(["sheets", "list", "--json"]);
   if (operation === "sheet") return cli.json(["sheets", "show", sheetId(input.id), "--json"]);
   if (operation === "sheet-delete") return cli.json(["sheets", "delete", sheetId(input.id), "--json"]);
@@ -191,7 +195,7 @@ const productOperationReadsOnly = (operation) => READ_OPERATIONS.has(operation);
 
 /** What the reader changed on a proposed work item before accepting it. */
 function workProposalSet(set) {
-  const kept = set && typeof set === "object" && !Array.isArray(set) ? Object.fromEntries(Object.entries(set).filter(([key]) => ["label", "facts", "steps", "solutionsOff", "requesterText"].includes(key))) : {};
+  const kept = set && typeof set === "object" && !Array.isArray(set) ? Object.fromEntries(Object.entries(set).filter(([key]) => ["label", "facts", "steps", "solutionsOff", "requesterText", "problem", "solution", "impact"].includes(key))) : {};
   return Object.keys(kept).length ? ["--set", JSON.stringify(kept)] : [];
 }
 

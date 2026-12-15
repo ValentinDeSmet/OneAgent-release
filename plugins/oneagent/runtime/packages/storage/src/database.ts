@@ -1431,6 +1431,7 @@ export class WorkMemoryDatabase {
           primary_entity_kind = ?,
           primary_entity_id = ?,
           tags_json = ?,
+          origin_json = ?,
           updated_at = ?
       WHERE id = ?
     `).run(
@@ -1439,6 +1440,7 @@ export class WorkMemoryDatabase {
       resolveEntityKind(primaryEntity.kind),
       primaryEntity.id,
       toJson(tags),
+      current.origin ? JSON.stringify({ ...current.origin, ...(update.originTitle ? { title: update.originTitle } : {}) }) : null,
       nowIso(),
       id
     );

@@ -10,6 +10,7 @@ import {
   PM_DEFAULT_WORKFLOWS,
   PM_HORIZONS,
   PM_WORK_ITEM_KINDS,
+  formerRefs,
   isPmWorkItemKind,
   mergePmMetadata,
   normalizeEntityId,
@@ -18,6 +19,7 @@ import {
   pmDueKind,
   pmQuarterFromHorizon,
   pmQuarterOf,
+  saidQuarter,
   pmSourceUrl,
   pmFirstNode,
   pmIndicatorsOf,
@@ -35,7 +37,7 @@ import {
 import type { TaskRecord, WorkMemoryDatabase } from "../../storage/src/index.ts";
 import { isPriorityTask, listPriorities, priorityType } from "../../tasks/src/priorities.ts";
 import { ONE_PATH, isOldFormat, leftToConvert, leftToRead, proposeWorkItem, readItem, relatives, settleWorkItems, stepLabel, titleKey, updateItem, type WorkItemProposalInput } from "./work-items.ts";
-export { acceptWorkItemProposal, createWorkItem, normalizeWorkItemProposal, pointWorkItemProposal, proposeReread, proposeWorkItem, takeOnPreview, withWorkItemProposal, type TakeOnChange, type WorkItemProposalInput } from "./work-items.ts";
+export { acceptWorkItemProposal, createWorkItem, filledFromTexts, normalizeWorkItemProposal, pointWorkItemProposal, proposeReread, proposeWorkItem, takeOnPreview, withWorkItemProposal, type TakeOnChange, type WorkItemProposalInput } from "./work-items.ts";
 
 /**
  * Product workflows and work items. Workflow templates are stored in ui_state,
@@ -325,6 +327,8 @@ export function pmWorkItemStatus(db: WorkMemoryDatabase, item: EntityRecord) {
       step: { id: view.step.id, label: view.step.label, description: node?.description ?? "", ...(node?.agentInstructions ? { agentInstructions: node.agentInstructions } : {}) },
       problem: part ? null : item.description ?? null, solution: (part ? item.description : pm.why) ?? null, ...(pm.asked ? { asked: pm.asked } : {}),
       ...view.fields,
+      // Where each of its steps is: done, in progress (several can be), to do; and the user's own word on them, which wins.
+      ...(() => { const read = readItem(db, item); return { progress: { done: read.done, inProgress: read.doing, toDo: read.steps.filter((step) => !read.done.includes(step) && !read.doing.includes(step) && step !== read.step && (!read.trail.includes(step) || read.todo.includes(step))) }, ...(pm.progress ? { userSaid: pm.progress } : {}) }; })(),
       discoveries: snapshot.discoveryRefs.map((ref, index) => ({ ref, ...snapshot.discoveries[index] })),
       evidenceCount: snapshot.evidenceCount
     };
@@ -495,6 +499,23 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
   }
   const taskView = (task: TaskRecord) => ({ id: task.id, title: task.title, status: task.status, ...(task.deadline ? { deadline: task.deadline.slice(0, 10) } : {}), ...(task.tracking?.nextAction ? { nextAction: task.tracking.nextAction } : {}) });
   const label = (ref: string) => entities.get(ref)?.label ?? ref;
+  // The documents an item was read from: the proposals accepted from them, and what the memory ties to it.
+  const readFrom = new Map<string, Set<string>>();
+  for (const entry of db.listInbox()) {
+    const captureId = (entry.payload?.proposal as { captureId?: string } | undefined)?.captureId, ref = (entry.payload?.accepted as { item?: string } | undefined)?.item;
+    if (entry.type !== WORK_ITEM_PROPOSAL_TYPE || entry.status !== "accepted" || !captureId || !ref) continue;
+    if (!readFrom.has(ref)) readFrom.set(ref, new Set());
+    readFrom.get(ref)!.add(captureId);
+  }
+  const documentsOf = (item: EntityRecord) => {
+    const ids = new Set([...(readFrom.get(refOf(item)) ?? []), ...formerRefs(item.metadata).flatMap((ref) => [...(readFrom.get(ref) ?? [])])]);
+    const captures = [...ids].flatMap((id) => db.getCapture(id) ?? []);
+    for (const capture of db.listCapturesForEntity(item.kind, item.id)) if (!ids.has(capture.id)) { ids.add(capture.id); captures.push(capture); }
+    return captures.filter((capture) => capture.status !== "archived").map((capture) => ({
+      id: capture.id, title: capture.title, kind: capture.origin?.kind ?? capture.contentType,
+      ...(capture.origin?.url ? { url: capture.origin.url } : {}), date: (capture.origin?.date ?? capture.createdAt).slice(0, 10)
+    })).sort((a, b) => b.date.localeCompare(a.date));
+  };
   const items = workItems(db)
     .filter((item) => item.status !== "archived" && pmOf(item).tracked !== false && (options.includeClosed || pmOf(item).state !== "closed"))
     .filter((item) => !options.kind || item.kind === options.kind)
@@ -544,11 +565,13 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
         typeLabel: path ? (item.kind === "feature" ? "Sub-item" : "Work item") : KIND_LABELS[item.kind as PmWorkItemKind],
         ...(path ? path.fields : { oldFormat: true }),
         label: item.label,
-        ...(item.description ? { description: item.description.slice(0, 4000) } : {}),
+        ...(item.description ? { description: item.description } : {}),
         state: pm.state ?? "to_qualify",
         ...(pm.closure ? { closure: pm.closure } : {}),
         ...(pm.why ? { why: pm.why } : {}),
         ...(quarter ? { quarter } : {}),
+        // Not planned, although its own texts name a quarter.
+        ...(!quarter && !closed ? { saidQuarter: saidQuarter([item.label, item.description, pm.why], pmQuarterOf(day)) } : {}),
         ...(pm.level ? { level: pm.level } : {}),
         ...(pm.rank !== undefined ? { rank: pm.rank } : {}),
         ...(pm.start && pm.end ? { start: pm.start, end: pm.end } : {}),
@@ -581,6 +604,7 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
         evidenceCount: snapshot.evidenceCount,
         // The page also shows items the memory graph leaves out (not tied to a product).
         pm,
+        documents: documentsOf(item),
         links: neighbours(db, item).map((link) => ({ ...link, label: label(link.ref), createdAt: entities.get(link.ref)?.createdAt })),
         createdAt: item.createdAt,
         tasks: ownTasks,
@@ -651,7 +675,7 @@ function pathView(db: WorkMemoryDatabase, item: EntityRecord, day: string) {
     reasons,
     step: { id: read.step, type: "step", label: stepLabel(read.step), actor: node?.actor ?? "you", state: read.state, index: Math.max(0, read.steps.indexOf(read.step as never)) + 1, total: read.steps.length },
     fields: {
-      steps: read.steps, done: read.done, trail: read.trail, todo: read.todo, readStep: read.read, pinned: read.pinned,
+      steps: read.steps, done: read.done, trail: read.trail, todo: read.todo, doing: read.doing, readStep: read.read, pinned: read.pinned,
       facts: {
         ...(askedBy.length ? { askedBy: { who: askedBy, answered } } : {}),
         ...(facts.promisedTo ? { promisedTo: { who: facts.promisedTo.who.map(person) } } : {}),

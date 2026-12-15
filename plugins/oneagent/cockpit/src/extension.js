@@ -12,7 +12,7 @@ const pageLoads = {
   notes: ["manualNotes", "entities", "contextScope", "curationPackageState", "noteProposals"],
   map: ["graph", "memoryIndex", "tasks", "manualNotes", "entities", "graphFilters", "contextScope", "graphViews", "taxonomy", "captures"],
   workspace: ["entities", "tasks", "manualNotes", "contextScope"],
-  inbox: ["inbox", "graphChangeHistoryState", "curationPackageState", "captures", "documents", "entities", "contextScope", "collections"],
+  inbox: ["inbox", "graphChangeHistoryState", "curationPackageState", "captures", "documents", "entities", "contextScope", "collections", "inboxFrench"],
   today: ["today", "manualNotes", "entities", "contextScope", "graph", "tasks", "inbox", "captures", "todayLayout"],
   settings: ["graph", "diagnostics", "taxonomy", "entities", "cockpitTheme", "contextScope", "githubBackup", "sources"],
   help: ["documentation", "documentationState"],
@@ -3831,6 +3831,7 @@ async function loadCockpitState(cli, options = {}) {
       entities: () => cli.json(["entity", "list", "--json"]),
       captures: () => cli.json(["capture", "list", "--json"]),
       documents: () => loadDocuments(cli),
+      inboxFrench: () => cli.json(["inbox", "english", "--count", "--context-scope", "active", "--json"]).catch(() => ({ count: 0 })),
       manualNotes: () => loadScopedManualNotes(cli),
       noteProposals: () => loadNoteProposals(cli),
       today: () => cli.json(["today", "--json", "--context-scope", "active"]),
@@ -4914,8 +4915,8 @@ async function maybeCurateCapture(cli, webview, captureId) {
 
 /**
  * "Ask the agent" on a work item card: the conversation agent prepares the
- * current step — it fills what is missing and well supported, never moves the
- * step, the type, the quarter or the level. Copilot: the request goes to the
+ * current step — it fills what is missing and well supported, planning included,
+ * and never holds a step or replaces what the user set. Copilot: the request goes to the
  * chat the plugin runs in; VS Code: the chat opens with it.
  */
 /**
@@ -4984,9 +4985,9 @@ async function askAgentToPrepareStep(cli, input) {
   } else if (input.reread === true) {
     // After the conversion: the texts of each item, sorted by the agent.
     prompt = "Read my converted work items again in OneAgent and sort what is written on each. Take the ones in toRead (oneagent_list_work), a few at a time.\n" +
-      "For each, read all of it with its links and source documents (oneagent_get_work_item, oneagent_get_entity_context), then file it with oneagent_propose_work_item: existing, reread true, its problem and its solution each in its own text, who asked, who it is promised to, who I wait for, whether it is a bug, the words people said, and your reason. " +
+      "For each, read all of it with its links and source documents (oneagent_get_work_item, oneagent_get_entity_context), then file it with oneagent_propose_work_item: existing, reread true, its problem and its solution each in its own text, who asked, who it is promised to, who I wait for, whether it is a bug, the words people said, and your reason. Fill in what its texts and documents already say and the item does not have: its quarter, its deadline, its priority, its impact, its effort. " +
       "Move my words, never drop or invent any. When an item is already well sorted, file it with reread alone: it is only marked as read. What you do not find stays empty: do not ask me about it and do not list it.\n" +
-      "When two items look like the same subject, or one is a part of another, do not change them: list these pairs at the end and I decide. Continue until toRead is empty, then tell me how many wait in the Inbox under “Read again by the agent”.";
+      "When two items look like the same subject, or one is a part of another, do not change them: list these pairs at the end, by title, and I decide. Continue until toRead is empty, then tell me how many wait in the Inbox under “Read again by the agent”.";
   } else if (Array.isArray(input.assess)) {
     // The matrix: work items without value or effort.
     const topics = input.assess.slice(0, 12).map((topic) => ({ ref: String(topic?.ref || "").trim(), label: String(topic?.label || "").replace(/\s+/g, " ").trim().slice(0, 140) })).filter((topic) => REF.test(topic.ref));
@@ -5042,8 +5043,8 @@ async function askAgentToPrepareStep(cli, input) {
       prompt = `Summarise ${named}: the problem, the solution, who asked, who waits for it, what is still unknown, and what you would do next. Read oneagent_get_work_item and its evidence. Do not change anything.`;
     } else {
       prompt = (step ? `Help me with the step “${step}” of ` : "Help me move forward on ") + named + ". " +
-        "Read oneagent_get_work_item and follow the step's agent instructions. Fill what is well supported yourself (its problem, its solution, who asked, who it is promised to, who it waits on, product or project, value, effort, evidence), " +
-        "without holding a step, changing the quarter or the priority level. Nothing is mandatory: leave empty what you do not find, and do not list it. Then tell me what you filled, with its source, and what I have to decide." + english;
+        "Read oneagent_get_work_item and follow the step's agent instructions. Fill what is well supported yourself (its problem, its solution, who asked, who it is promised to, who it waits on, product or project, its quarter, its deadline, its priority, value, effort, evidence), " +
+        "without holding a step or replacing a quarter or a priority I set. Nothing is mandatory: leave empty what you do not find, and do not list it. Then tell me what you filled, with its source, and what I have to decide." + english;
     }
   }
   // The page shows the message first: the user edits it, then sends their own text.
@@ -5088,7 +5089,7 @@ async function handOffCurationToChat(cli, captureIds, options = {}) {
     : (captureIds.length === 1
     ? "Curate the following OneAgent capture"
     : "Curate these " + captureIds.length + " pending OneAgent captures, one by one") +
-    " with the OneAgent tools (oneagent_list_curation_queue, oneagent_read_note, oneagent_resolve_entities, oneagent_propose_observation, oneagent_finish_curation), then show me the proposed observations so I can validate them:\n" + list;
+    " with the OneAgent tools (oneagent_list_curation_queue, oneagent_read_note, oneagent_resolve_entities, oneagent_propose_work_item, oneagent_propose_observation, oneagent_finish_curation). Fill in every field the document gives, the quarter and the deadline included: I correct what is wrong. Then show me what you propose so I can validate them:\n" + list;
   try {
     await vscode.oneagentAskAgent(prompt);
   } catch (error) {

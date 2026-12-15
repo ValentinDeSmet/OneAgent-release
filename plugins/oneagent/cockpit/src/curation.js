@@ -207,6 +207,8 @@ function curationPrompt(captureId, selfRef, taxonomy, reading) {
     "   body, excerpt, subjectEntity?, confidence }. excerpt MUST be an exact passage copied from the capture; body is your interpretation.",
     "   Use kinds claim|decision|question|task|risk|feature_request|insight|metric|relationship. Keep separate claims separate",
     "   so the human can accept, edit, reclassify or reject them independently.",
+    "   Write title and body in English, even when the document is in another language; only the excerpt, and words quoted",
+    "   between quotation marks, stay in the language they were said or written in.",
     "4. If an entity does not exist, keep its proposed identity in observation metadata. Do NOT create it autonomously.",
     "5. Do not write wiki content. A page is optional and can only be suggested later with accepted observation ids and",
     "   an explicit documentation reason (multi-source synthesis, specification, durable reference or publication requirement).",

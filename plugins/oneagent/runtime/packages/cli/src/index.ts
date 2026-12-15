@@ -83,10 +83,12 @@ import { listPriorityTasks, attachPriorityTask, detachPriorityTask, savePriority
 import { listPriorityViews, savePriorityView, deletePriorityView } from "../../tasks/src/priority-views.ts";
 import { clearCollectPending, collectStatus, normalizeCollectImport, previousImports, readCollections, recordCollection, saveCollectRequest } from "./collect.ts";
 import { listStudyTemplates, savePmWorkflowSettings, saveStudyTemplateSettings } from "./pm-workflows.ts";
-import { WORK_ITEM_PROPOSAL_TYPE, acceptWorkItemProposal, attachTaskToWorkItem, createWorkItem, decideProblem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, pointWorkItemProposal, proposeReread, proposeWorkItem, recoverWorkItemSources, removePmWorkflow, reorderRoadmap, roadmapCapacity, savePmWorkflow, setRoadmapCapacity, takeOnPreview, updateWorkItemFields, withWorkItemProposal } from "./pm-workflows.ts";
+import { keepApart, likelyItem, mergeWorkItems, sameSubjects, subjectIndex } from "./same-subject.ts";
+import { WORK_ITEM_PROPOSAL_TYPE, acceptWorkItemProposal, attachTaskToWorkItem, createWorkItem, filledFromTexts, decideProblem, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeWorkItemProposal, pmWorkItemStatus, pointWorkItemProposal, proposeReread, proposeWorkItem, recoverWorkItemSources, removePmWorkflow, reorderRoadmap, roadmapCapacity, savePmWorkflow, setRoadmapCapacity, takeOnPreview, updateWorkItemFields, withWorkItemProposal } from "./pm-workflows.ts";
 import { workConversionReport } from "./work-conversion.ts";
 import { convertWork, moveWorkItem } from "./work-convert.ts";
 import { leftToConvert, localDay, settleWorkItems } from "./work-items.ts";
+import { frenchTexts, putInEnglish } from "./english.ts";
 import { applySheetUpdates, deleteSharedSheet, discardSheetPlan, ensureSheetReviews, listSharedSheets, planSheetSend, readSharedSheet, recordSheetSend, saveSharedSheet, setSheetRequest, SHEET_REVIEW_TYPE, sharedSheetDetail, sheetLinksByItem, sheetReasons, updateSheetRow } from "./shared-sheets.ts";
 import type { TaskDraft, TaskReadModelItem } from "../../tasks/src/index.ts";
 import {
@@ -1071,6 +1073,14 @@ async function importCollectedDocument(runtime: ReturnType<typeof createCliRunti
   };
 }
 
+/** What the texts of a work item say and its fields did not: what was filled in from them, and the dates the agent reads. */
+function fromItsTexts(said: ReturnType<typeof filledFromTexts>) {
+  return {
+    ...(said.filled ? { filledFromTexts: { ...said.filled, note: "The texts name this quarter and the field was empty: it is filled in. Change it when the words mean something else." } } : {}),
+    ...(said.dates ? { datesInTexts: said.dates, datesNote: "No deadline and no planned dates are set, but the texts name these. When one is the day it must be ready by or starts to apply, set it now (due, or start and end)." } : {})
+  };
+}
+
 /**
  * Work items in the Product space: the list the agent reads to answer "what
  * next?", the roadmap order, direct creation, Inbox proposals and the move of
@@ -1090,7 +1100,8 @@ async function workCommand(argv: string[]): Promise<void> {
       // A study started, a link added or a part delivered elsewhere moves the step it reads at.
       try { settleWorkItems(runtime.db, day); } catch { /* reading still works */ }
       const sheets = sheetLinksByItem(runtime.db, day);
-      result = listWork(runtime.db, {
+      const sameSubject = (() => { try { return sameSubjects(runtime.db); } catch { return []; } })();
+      result = { ...listWork(runtime.db, {
         waitingOnMe: optionValue(argv, "--waiting-on") === "me" || hasFlag(argv, "--waiting-on-me"),
         kind: optionValue(argv, "--kind"),
         includeClosed: hasFlag(argv, "--all"),
@@ -1099,22 +1110,23 @@ async function workCommand(argv: string[]): Promise<void> {
           const links = sheets.get(`${item.kind}:${item.id}`);
           return links?.length ? { fields: { sheets: links }, reasons: sheetReasons(links) } : undefined;
         }
-      });
+      }), sameSubjects: sameSubject };
     } else if (subcommand === "reorder") {
       const quarter = optionValue(argv, "--quarter") ?? optionValue(argv, "--horizon") ?? "";
       const order = parseList(optionValue(argv, "--order")) ?? [];
       result = reorderRoadmap(runtime.db, quarter, order);
     } else if (subcommand === "propose") {
+      const said = filledFromTexts(runtime.db, input ?? {}), told = fromItsTexts(said);
       if (input?.reread === true) {
-        const read = proposeReread(runtime.db, input);
-        result = "unchanged" in read ? { ...read, note: "Read: nothing to sort in it, so nothing waits in the Inbox." } : { inboxId: read.item.id, created: read.created, title: read.item.title, left: read.left };
+        const read = proposeReread(runtime.db, said.input);
+        result = "unchanged" in read ? { ...read, note: "Read: nothing to sort in it, so nothing waits in the Inbox." } : { inboxId: read.item.id, created: read.created, title: read.item.title, left: read.left, ...told };
       } else {
-        const proposed = proposeWorkItem(runtime.db, input);
-        result = { inboxId: proposed.item.id, created: proposed.created, title: proposed.item.title };
+        const proposed = proposeWorkItem(runtime.db, said.input);
+        result = { inboxId: proposed.item.id, created: proposed.created, title: proposed.item.title, ...told };
       }
     } else if (subcommand === "create") {
-      const created = createWorkItem(runtime.db, input);
-      result = { item: created.item };
+      const said = filledFromTexts(runtime.db, input ?? {}), created = createWorkItem(runtime.db, said.input);
+      result = { item: created.item, ...fromItsTexts(said) };
     } else if (subcommand === "decide") {
       // The decision on a problem: one choice per solution (go, study, later, drop) and its reason.
       result = decideProblem(runtime.db, positionalValues(argv)[1] ?? "", input);
@@ -1134,6 +1146,17 @@ async function workCommand(argv: string[]): Promise<void> {
       const ref = positionalValues(argv)[1] ?? "", of = optionValue(argv, "--part-of");
       if (!ref || (!of && !hasFlag(argv, "--alone"))) throw new Error("Usage: pnpm wm work move <kind:id> --part-of <problem:id>|--alone.");
       result = moveWorkItem({ db: runtime.db, day: localDay(), merge: (from, into, page) => { mergeEntityIntoTarget(runtime, from, into, { page }); } }, ref, of ?? null);
+    } else if (subcommand === "same-subjects") {
+      result = { pairs: sameSubjects(runtime.db) };
+    } else if (subcommand === "merge") {
+      // Two items on the same subject: one stays, completed with what only the other one said.
+      const from = positionalValues(argv)[1] ?? "", into = optionValue(argv, "--into") ?? "";
+      if (!from || !into) throw new Error("Usage: pnpm wm work merge <kind:id> --into <kind:id> [--title t].");
+      result = mergeItems(runtime, from, into, optionValue(argv, "--title"));
+    } else if (subcommand === "apart") {
+      const [, left = "", right = ""] = positionalValues(argv);
+      if (!left || !right) throw new Error("Usage: pnpm wm work apart <kind:id> <kind:id>.");
+      result = keepApart(runtime.db, left, right);
     } else if (subcommand === "point") {
       // A proposal waiting in the Inbox, about an item the user already has, or a new item again.
       const id = positionalValues(argv)[1] ?? "", existing = optionValue(argv, "--existing");
@@ -1144,7 +1167,7 @@ async function workCommand(argv: string[]): Promise<void> {
     } else if (subcommand === "capacity") {
       const quarter = optionValue(argv, "--quarter");
       result = quarter ? setRoadmapCapacity(runtime.db, quarter, optionValue(argv, "--points")) : { capacity: roadmapCapacity(runtime.db) };
-    } else throw new Error("Use: pnpm wm work list [--waiting-on me] [--kind k] [--all]|reorder --quarter 2027-Q1 --order a,b|propose --stdin|create --stdin|decide <problem:id> --stdin|migrate-priorities [--dry-run] [--stdin {matches}]|conversion [--summary]|convert [--apart <kind:id,…>] [--backup <new-directory>]|move <kind:id> --part-of <problem:id>|--alone|point <inbox-id> --existing <kind:id>|--new|attach-task --task <id> --to <kind:id>|capacity [--quarter 2027-Q1 --points 10|none] [--json].");
+    } else throw new Error("Use: pnpm wm work list [--waiting-on me] [--kind k] [--all]|reorder --quarter 2027-Q1 --order a,b|propose --stdin|create --stdin|same-subjects|merge <ref> --into <ref> [--title t]|apart <ref> <ref>|decide <problem:id> --stdin|migrate-priorities [--dry-run] [--stdin {matches}]|conversion [--summary]|convert [--apart <kind:id,…>] [--backup <new-directory>]|move <kind:id> --part-of <problem:id>|--alone|point <inbox-id> --existing <kind:id>|--new|attach-task --task <id> --to <kind:id>|capacity [--quarter 2027-Q1 --points 10|none] [--json].");
     console.log(JSON.stringify(result, null, hasFlag(argv, "--json") ? 2 : 0));
   } finally {
     runtime.close();
@@ -1168,6 +1191,13 @@ function entityMergeCommand(argv: string[]): void {
       if (isOrgEntityKind(from.kind)) {
         assertConfigEntityDeletionInsideStrictScope(runtime, contextScope, from.id);
       }
+    }
+    // Two work items: the one kept takes what only the other one said.
+    const isWorkItem = (ref: EntityRef) => { const entity = runtime.db.getEntity(ref.kind, ref.id); return ["problem", "feature"].includes(ref.kind) && (entity?.metadata as { pm?: { workflow?: string } } | undefined)?.pm?.workflow === "path"; };
+    if (isWorkItem(from) && isWorkItem(into)) {
+      const merged = mergeItems(runtime, `${from.kind}:${from.id}`, `${into.kind}:${into.id}`);
+      console.log(hasFlag(argv, "--json") ? JSON.stringify({ from: `${from.kind}:${from.id}`, into: merged.item, ...merged }, null, 2) : `Merged ${from.kind}:${from.id} into ${merged.item}.`);
+      return;
     }
     const result = mergeEntityIntoTarget(runtime, from, into);
     // Organization entities are mirrored in config. Removing the DB source of
@@ -1240,6 +1270,11 @@ function mergeEntityIntoTarget(
   });
   appendWikiLog(runtime.config, "curate", `merged ${from.kind}:${from.id} into ${into.kind}:${into.id} (${result.relationsRewritten} relations, ${result.wikiFilesMoved} wiki files)`);
   return result;
+}
+
+/** Two work items on the same subject: the one kept is completed first, then everything that names the other follows. */
+function mergeItems(runtime: ReturnType<typeof createCliRuntime>, from: string, into: string, title?: string) {
+  return mergeWorkItems({ db: runtime.db, day: localDay(), merge: (source, target, page) => { mergeEntityIntoTarget(runtime, source, target, { page }); } }, from, into, title ? { title } : {});
 }
 
 function isOrgEntityKind(kind: string): kind is "domain" | "subdomain" | "team" {
@@ -5972,8 +6007,31 @@ async function inboxCommand(argv: string[]): Promise<void> {
     inboxAddCommand(argv);
     return;
   }
+  if (subcommand === "english") {
+    await inboxEnglishCommand(argv);
+    return;
+  }
 
   inboxListCommand(argv);
+}
+
+/** What the Inbox shows in French: listed, counted (--count), or put in English with the texts given (--stdin). */
+async function inboxEnglishCommand(argv: string[]): Promise<void> {
+  const given = hasFlag(argv, "--stdin") ? JSON.parse(await readStdin()) as unknown : undefined;
+  const runtime = createCliRuntime(argv);
+  try {
+    const contextScope = activeResolvedContextScope(runtime, argv);
+    const strict = contextScope?.scope.mode === "strict";
+    if (given !== undefined) assertStrictSourceAccess(contextScope, "full", "Translating what waits in the Inbox");
+    const hidden = strict && strictSourceAccessForOutput(contextScope) !== "full";
+    const scope = strict ? { captureIds: contextScope.captureIds, inboxItemIds: contextScope.inboxItemIds } : {};
+    const result = hidden ? (hasFlag(argv, "--count") ? { count: 0 } : [])
+      : given !== undefined ? await putInEnglish(runtime.db, given, { rename: (captureId, title) => editCapture(runtime, captureId, { title, originTitle: runtime.db.getCapture(captureId)?.title }) }, scope)
+        : hasFlag(argv, "--count") ? { count: frenchTexts(runtime.db, scope).length } : frenchTexts(runtime.db, scope);
+    console.log(JSON.stringify(result, null, 2));
+  } finally {
+    runtime.close();
+  }
 }
 
 /** JSON-only draft tools; human acceptance remains a separate Inbox action. */
@@ -6277,6 +6335,7 @@ function inboxListCommand(argv: string[]): void {
       }
       // Updates read from a shared sheet before they had an Inbox entry get it now.
       try { ensureSheetReviews(runtime.db); } catch { /* the Inbox still lists the rest */ }
+      let subjects: ReturnType<typeof subjectIndex> | undefined;
       // An empty product scope still includes product-less review items. Strict
       // allowlists and the limit are pushed into SQLite before payload hydration.
       const items = access === "none"
@@ -6288,12 +6347,15 @@ function inboxListCommand(argv: string[]): void {
             ids: contextScope?.scope.mode === "strict" ? contextScope.inboxItemIds : undefined,
             limit
           }).map((item) => sanitizeInboxItemForOutput({ ...withDocumentRevision(item), ...(isDocumentReview(item) ? { documentEditable: access === "full" } : {}) }, access))
-            // A proposal that takes on an existing item shows that item and what accepting changes on it.
+            // A proposal that takes on an existing item shows that item and what accepting changes on it;
+            // a new one that looks like an item the user has says which, and why.
             .map((item) => {
               if (item.type !== WORK_ITEM_PROPOSAL_TYPE || item.status !== "pending") return item;
               try {
                 const shown = withWorkItemProposal(runtime.db, item), takeOn = takeOnPreview(runtime.db, shown.payload.proposal as Record<string, unknown> | undefined);
-                return takeOn ? { ...shown, takeOn } : shown;
+                if (takeOn) return { ...shown, takeOn };
+                const like = likelyItem(subjects ??= subjectIndex(runtime.db), shown.payload.proposal as Parameters<typeof likelyItem>[1]);
+                return like ? { ...shown, sameSubject: like } : shown;
               } catch { return item; }
             });
       if (hasFlag(argv, "--json")) {
@@ -6457,7 +6519,10 @@ async function inboxAcceptCommand(argv: string[]): Promise<void> {
       const raw = optionValue(argv, "--set");
       const overrides = raw === undefined ? {} : parseJsonOption(raw);
       if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) throw new Error("--set must be a JSON object.");
+      const like = likelyItem(subjectIndex(runtime.db), withWorkItemProposal(runtime.db, item).payload.proposal as Parameters<typeof likelyItem>[1]);
       const output = acceptWorkItemProposal(runtime.db, item, overrides as Record<string, unknown>);
+      // Created although it looked like an item the user has: two subjects, on their word.
+      if (like && output.created !== like.ref && runtime.db.getEntity(like.ref.split(":")[0], like.ref.split(":").slice(1).join(":"))) keepApart(runtime.db, like.ref, output.created);
       console.log(hasFlag(argv, "--json") ? JSON.stringify(output, null, 2) : `Accepted ${id}: created ${output.created}.`);
       return;
     }
@@ -8827,6 +8892,9 @@ Commands:
   pnpm wm work create|propose --stdin --json   Create a work item, or propose it in the Inbox ({label,problem?,solution?,partOf?,facts?,product?,due?,…})
   pnpm wm work migrate-priorities [--dry-run] --json   Propose every open Priorities subject as a work item in the Inbox
   pnpm wm work conversion [--summary] --json   What each work item, pending proposal and open Priorities row becomes with one kind of work item (reads only)
+  pnpm wm work same-subjects --json            Pairs of work items that may be the same subject, with why
+  pnpm wm work merge <kind:id> --into <kind:id> [--title "Title"] --json   Merge two work items, keeping the fuller information of both
+  pnpm wm work apart <kind:id> <kind:id> --json   Two different subjects: the pair is not listed again
   pnpm wm work convert [--apart <kind:id,…>] [--backup <new-directory>] --json   Convert every work item, and everything that waits to become one, after a verified backup
   pnpm wm work attach-task --task <id> --to <kind:id> --json   Attach one of your tasks to a work item (its other links stay)
   pnpm wm work capacity [--quarter 2027-Q1 --points 10|none] --json   Your capacity per quarter in effort points (low 1, medium 2, high 3, very high 5)
@@ -8933,6 +9001,7 @@ Commands:
   pnpm wm inbox [--status pending] [--entities <kind:id,...>] [--json]
   pnpm wm inbox add [--id <id>] --type wiki_proposal|decision_candidate|open_question|task|risk --title <title> [--body <text>] [--capture <capture-id>] [--source <source-id>] [--entity <kind:id>] [--payload '<json>'] [--json]
   pnpm wm inbox preview <id>
+  pnpm wm inbox english [--count] [--stdin] --json
   pnpm wm inbox documents propose|list|read|revise --stdin --json
   pnpm wm inbox accept <id> [--revision <reviewed-document-revision>]
   pnpm wm inbox reject <id> [--feedback <correction instructions>]
