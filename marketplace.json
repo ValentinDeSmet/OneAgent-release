@@ -5,17 +5,17 @@
   },
   "metadata": {
     "description": "OneAgent stable releases for GitHub Copilot",
-    "version": "0.6.67"
+    "version": "0.6.68"
   },
   "plugins": [
     {
       "name": "oneagent",
       "description": "Private professional memory shared with the OneAgent VS Code extension.",
-      "version": "0.6.67",
+      "version": "0.6.68",
       "source": {
         "source": "github",
         "repo": "ValentinDeSmet/OneAgent-release",
-        "sha": "4b80a4e6cd622dce38e6811238767c1fbb323ea6",
+        "sha": "4dc567b82d5f13f7cb28cdeafe38809bc55fc9b9",
         "path": "plugins/oneagent"
       }
     }
