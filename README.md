@@ -41,7 +41,7 @@ In the new session, write:
 
 The agent asks you to choose one of these:
 
-- **Create a memory on this Mac**: it suggests `~/OneAgentMemory`. You can choose another new folder.
+- **Create a memory on this Mac**: it suggests `~/OneAgentMemory`. You can choose another new folder. It also asks your name and your products, if you want: your card then sits at the top of the graph, linked to your products.
 - **Connect an existing memory**: give its folder or its configuration file.
 - **Restore a backup from GitHub**: for a new or repaired Mac, see [Back up your memory](#5-back-up-your-memory-to-github).
 
@@ -92,7 +92,7 @@ On a new Mac, install OneAgent, write *“Set up OneAgent”* and choose **Resto
 
 ## Update OneAgent
 
-Open **Settings → Version → Update OneAgent**. The update installs in the same conversation, and the OneAgent tabs reopen on their own. You can also write *“Update OneAgent.”*
+When a new version is out, a banner at the top of the cockpit says so: click **Update OneAgent** there, or open **Settings → Version → Update OneAgent**. The update installs in the same conversation, and the OneAgent tabs reopen on their own. You can also write *“Update OneAgent.”*
 
 To see what changed, open the [releases](https://github.com/ValentinDeSmet/OneAgent-release/releases) or **Help** in the cockpit.
 
