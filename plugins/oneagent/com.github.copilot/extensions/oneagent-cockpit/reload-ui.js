@@ -45,5 +45,32 @@
     document.addEventListener("change", () => { void report(); }, true);
     const timer = setInterval(report, 500); window.addEventListener("pagehide", () => clearInterval(timer)); void report();
   };
-  if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", start, { once: true }); else start();
+  // A banner at the top of the cockpit while a newer OneAgent is published. "Update OneAgent" runs the
+  // same update as Settings → Version; "Later" hides it for this version until OneAgent restarts.
+  const banner = () => {
+    const shell = document.querySelector(".app > .shell");
+    if (!shell) return;
+    const box = document.createElement("div"); box.id = "oneagent-update-banner"; box.className = "vp-banner"; box.setAttribute("role", "status"); box.toggleAttribute("data-hidden", true);
+    const text = document.createElement("p"); text.className = "vp-banner__message";
+    const update = document.createElement("button"); update.type = "button"; update.className = "vp-button vp-button--small vp-button--inverse"; update.textContent = "Update OneAgent";
+    const later = document.createElement("button"); later.type = "button"; later.className = "vp-button vp-button--small vp-button--tertiary vp-button--inverse"; later.textContent = "Later";
+    box.append(text, update, later); shell.prepend(box);
+    let shown;
+    const check = async () => {
+      try {
+        const state = await api("update-banner", {});
+        shown = state.available ? state.latestVersion : undefined;
+        if (shown) text.textContent = `OneAgent ${state.latestVersion} is available. You have ${state.currentVersion}.`;
+        box.toggleAttribute("data-hidden", !shown);
+      } catch { /* Keep the banner as it is while the host restarts. */ }
+    };
+    update.addEventListener("click", async () => {
+      box.toggleAttribute("data-hidden", true);
+      try { await api("message", { type: "checkForUpdates" }); } catch { box.toggleAttribute("data-hidden", false); }
+    });
+    later.addEventListener("click", () => { box.toggleAttribute("data-hidden", true); void api("update-banner", { action: "later", version: shown }).catch(() => {}); });
+    void check(); const timer = setInterval(check, 3600_000); window.addEventListener("pagehide", () => clearInterval(timer));
+  };
+  const begin = () => { start(); banner(); };
+  if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", begin, { once: true }); else begin();
 })();

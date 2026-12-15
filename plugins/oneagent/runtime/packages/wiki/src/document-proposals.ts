@@ -58,6 +58,35 @@ export function documentTarget(config: WorkMemoryConfig, db: WorkMemoryDatabase,
   return { subject, home, page, relativePath, absolutePath, content, before, currentHash };
 }
 
+/**
+ * The page without its oneagent_entity block. At each publication of an index.md, OneAgent rewrites
+ * that block from the entity's card, so a change there (a focus level ticked, a new label) loses nothing.
+ */
+function withoutEntityFields(markdown: string): string {
+  const lines = markdown.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const end = lines[0]?.trim() === "---" ? lines.findIndex((line, index) => index > 0 && line.trim() === "---") : -1;
+  if (end < 0) return markdown;
+  const kept: string[] = [];
+  for (let index = 1; index < end; index += 1) {
+    if (lines[index] !== "oneagent_entity:") { kept.push(lines[index]); continue; }
+    while (index + 1 < end && (lines[index + 1].trim() === "" || /^\s/.test(lines[index + 1]))) index += 1;
+  }
+  return ["---", ...kept, "---", ...lines.slice(end + 1)].join("\n");
+}
+const baseTextHash = (page: string, before: string | undefined) => before === undefined ? null : sha256(page === "index.md" ? withoutEntityFields(before) : before);
+
+/** Whether the page changed since the proposal, apart from what OneAgent rewrites itself when publishing. */
+function pageChanged(item: InboxItem, target: { page: string; before?: string; currentHash: string | null }): boolean {
+  if (item.payload.baseContentHash === target.currentHash) return false;
+  if (target.page !== "index.md" || target.before === undefined || item.payload.baseContentHash === null) return true;
+  if (typeof item.payload.baseTextHash === "string") return item.payload.baseTextHash !== baseTextHash(target.page, target.before);
+  // Older proposals kept only the whole page: the focus level, ticked after the proposal, is the usual difference.
+  const lines = target.before.split("\n"), focus = lines.findIndex((line) => /^  focusLevel: /.test(line));
+  if (focus < 0) return true;
+  const variants = [lines.filter((_, index) => index !== focus), ...["primary", "supporting", "informational"].map((level) => lines.map((line, index) => index === focus ? `  focusLevel: ${JSON.stringify(level)}` : line))];
+  return !variants.some((variant) => sha256(variant.join("\n")) === item.payload.baseContentHash);
+}
+
 export function proposeDocument(config: WorkMemoryConfig, db: WorkMemoryDatabase, raw: unknown) {
   const input = fields(raw, ["entity", "home", "page", "title", "content", "summary"]);
   const subject = documentEntity(input.entity);
@@ -71,7 +100,8 @@ export function proposeDocument(config: WorkMemoryConfig, db: WorkMemoryDatabase
     body: text(input.summary, "summary", 2000, true).trim(), status: "pending", payload: {
       proposalKind: "markdown_document_review", entityRef: `${subject.kind}:${subject.id}`,
       wikiSubject: `${subject.kind}:${subject.id}`, wikiHome: `${home.kind}:${home.id}`, wikiPage: page,
-      targetPath, content: text(input.content, "content", 100000), baseContentHash: before === undefined ? null : sha256(before)
+      targetPath, content: text(input.content, "content", 100000), baseContentHash: before === undefined ? null : sha256(before),
+      baseTextHash: baseTextHash(page, before)
     } });
   return readDocumentProposal(config, db, id);
 }
@@ -80,12 +110,12 @@ export function readDocumentProposal(config: WorkMemoryConfig, db: WorkMemoryDat
   const item = db.getInboxItem(id);
   if (!item) throw new Error("Document proposal not found.");
   const target = documentTarget(config, db, item);
-  const changed = item.status === "pending" && item.payload.proposalKind === "markdown_document_review" && item.payload.baseContentHash !== target.currentHash;
+  const changed = item.status === "pending" && item.payload.proposalKind === "markdown_document_review" && pageChanged(item, target);
   return { item: withDocumentRevision(item), preview: {
     action: target.before === undefined ? "create" : "replace", targetPath: target.absolutePath, relativePath: target.relativePath,
     content: target.content, beforeContent: target.before?.slice(0, 20000) ?? "", beforeTruncated: (target.before?.length ?? 0) > 20000,
     canAccept: item.status === "pending" && !changed,
-    conflicts: changed ? ["The target document changed since the proposal. Read its new version and prepare a new proposal to keep the changes."] : []
+    conflicts: changed ? ["The text of the target document changed since the proposal. Read its new version, prepare a new proposal that keeps those changes, then reject this one."] : []
   } };
 }
 
@@ -110,7 +140,7 @@ export function assertDocumentAcceptance(config: WorkMemoryConfig, db: WorkMemor
   if (item.payload.proposalKind === "markdown_document_review" && !expected) throw new Error("Read the proposal before accepting it and give its revision.");
   if (expected && documentRevision(item) !== expected) throw new Error("The proposal changed since you read it. Read it again before accepting it.");
   const target = documentTarget(config, db, item);
-  if (item.payload.proposalKind !== "markdown_document_review" || item.payload.baseContentHash === target.currentHash) return;
+  if (item.payload.proposalKind !== "markdown_document_review" || !pageChanged(item, target)) return;
   // Recover a human-approved publication interrupted after its file write.
   const publication = item.payload.publication as { state?: string } | undefined;
   let published = withWikiMetadata(target.content, { subject: target.subject, home: target.home, related: parseWikiMetadata(target.content)?.related ?? [] });

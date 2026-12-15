@@ -2,6 +2,7 @@
 
 ## Recent versions
 
+- **0.6.69**: the agent declares who the user is (me tool: when they say who they are, or when setup_status reports me.declared false, without asking) and links their card to their products; the user's card stays at the top of the graph with its links instead of To sort; a new memory asks the name and products (finish_setup name, products); Settings → You; an update banner at the top of the cockpit (GitHub checked at most every six hours); page proposals no longer go stale when only the card fields OneAgent writes changed (a focus level ticked), older proposals included; the welcome page has the cockpit's styles.
 - **0.6.68**: the GitHub backup buttons in Settings (Set up, Back up now, Turn off, Restore from GitHub) reach the app again instead of “Unknown action”; the last French messages are in English.
 - **0.6.67**: the Inbox has its groups as tabs, a search, filters (type, product, priority, good to know) and a sort; titles and content are always in English, even from a French meeting (the tools refuse French, exact quotes aside; put_in_english translates what is already there, at the user's request); work items on the same subject are found (list_work gives sameSubjects, the Inbox says when a proposal looks like an item the user has) and merged with the fuller information of both (merge_work_items); work items are named by their title, never as a problem; the agent fills in every field a source gives, planning included (propose_work_item and create_work_item take quarter, dates, level, value, effort, impact, outcome and spec, read a quarter left in the texts and give back the dates they name), never over a value the user set; long texts show their lists and links, and every long list has a search; every text of a work item is written where it is shown; each step is done, in progress or to do, as the user says from the timeline or the source says (update_product_fields progress, propose_work_item inProgress; get_work_item gives progress and userSaid), several in progress at once; tickets, documents and designs show first on the item (links in proposals and updates, captureId shows the document it was read from).
 - **0.6.66**: one kind of work item (problem, solution, what is good to know: asked by, promised to, waiting on, bug; sub-items), its step read from what it holds; only the title is needed; convert an older memory in one click or by asking (convert_work_items: a verified copy first, then the items, the Inbox, the old Priorities and the shared sheet rows), have the agent sort the texts (propose_work_item with reread, accepted together in the Inbox), and go back to the copy (prepare_memory restore with copy); get_work_item, list_work_steps and move_work_item replace the workflow tools.
@@ -43,7 +44,7 @@
 - **0.6.26**: the agent can create an entity with its Markdown and link it to a product through MCP. The types available in the memory can be listed; existing ids and the strict context stay protected.
 - **0.6.25**: new **My mission** page with Mission, One-to-ones and Annual review. Objectives and key results/KPIs, dated perimeter versions, one-to-ones with automatic saving and Copilot writing proposals to review. Contributions outside the mission are kept with their impact and evidence, then highlighted in the annual review. [Guide](cockpit/docs/mission-and-interviews.md).
 
-The full cockpit is shared with VS Code: memory, graph, product, priorities, tasks, notes and Inbox. Install from the GitHub catalog, update in the current conversation, and set up the memory **after installing, inside the plugin**. The VS Code extension stays available in parallel. Both adapters reuse the same engine and can point to the same memory on the same Mac.
+The full cockpit opens in the app: memory, graph, product, priorities, tasks, notes and Inbox. Install from the GitHub catalog, update in the current conversation, and set up the memory **after installing, inside the plugin**.
 
 Priorities offer multiple checkbox filters, limited to the values present in the requests. Row actions use a pencil and a ⋯ menu. “Remove from priorities” keeps the native task, its progress and its links in Tasks. The “Removed from priorities” view puts the same task back in the list without recreating it.
 
@@ -51,11 +52,11 @@ Ordinary tasks stay out of Priorities, even when urgent; the Tasks page no longe
 
 Periods are chosen by quarter **Q1–Q4** and year. A **Work type** column supports sorting and filtering; the Quarter and Year filters are multiple too. The **Tasks** accordion under a priority creates, attaches, edits or detaches native tasks, also visible in Tasks. An attached task does not automatically become a priority of its own.
 
-Saved views appear as tabs above the filters. **+** keeps the filters and sort under a name, for example Q4 2026, Q1 2027 or DKT FF. Temporary changes stay **Edited** until you click **Update**. The view menu renames, duplicates, sets the default view or deletes only the view. Both plugins share these live criteria; **My ranking** keeps the global rank of the priorities.
+Saved views appear as tabs above the filters. **+** keeps the filters and sort under a name, for example Q4 2026, Q1 2027 or DKT FF. Temporary changes stay **Edited** until you click **Update**. The view menu renames, duplicates, sets the default view or deletes only the view. **My ranking** keeps the global rank of the priorities.
 
 ## Install on the target Mac
 
-Requirements: Node.js >=22.18 visible from Copilot, and the GitHub Copilot app. The CLI is useful for Terminal commands and the management MCP tools; the update button uses the app's APIs directly and does not depend on the CLI. The package includes the engine; no clone of the OneAgent repository, pnpm or VS Code is needed on the target computer.
+Requirements: Node.js >=22.18 visible from Copilot, and the GitHub Copilot app. The CLI is useful for Terminal commands and the management MCP tools; the update button uses the app's APIs directly and does not depend on the CLI. The package includes the engine; no clone of the OneAgent repository or pnpm is needed on the target computer.
 
 ### Install from the URL (recommended)
 
@@ -77,10 +78,10 @@ copilot plugin list --json
 
 ### Fallback ZIP
 
-Unzip `oneagent-copilot-0.6.39.zip` into a durable folder. The package includes an `INSTALLATION.md` guide and the `plugins/oneagent` folder containing `plugin.json`. For a local installation (for example before the catalog is published):
+Unzip `oneagent-copilot-<version>.zip` (attached to each release) into a durable folder. The package includes an `INSTALLATION.md` guide and the `plugins/oneagent` folder containing `plugin.json`. For a local installation (for example before the catalog is published):
 
 ```sh
-copilot plugin install "/path/oneagent-copilot-0.6.39/plugins/oneagent"
+copilot plugin install "/path/oneagent-copilot-<version>/plugins/oneagent"
 copilot plugin list --json
 ```
 
@@ -97,7 +98,7 @@ No settings file to prepare. After installing, tell Copilot:
 The `oneagent-memory` skill guides three choices:
 
 1. **Create a memory on this Mac**: the suggested folder is `~/OneAgentMemory`. You can choose another new folder. The plugin creates the memory with the shared engine and saves the binding.
-2. **Connect an existing memory**: give its folder or its configuration file. If VS Code already uses OneAgent on this Mac, select that same memory. Connecting checks the file and that the database exists; it does not change the data. The engine's usual migrations may apply on first use: keep a backup of an old memory before using it.
+2. **Connect an existing memory**: give its folder or its configuration file. Connecting checks the file and that the database exists; it does not change the data. The engine's usual migrations may apply on first use: keep a backup of an old memory before using it.
 3. **Restore a backup from GitHub**: see the agent's GitHub backup guide.
 
 Copilot shows the chosen location. Once you have chosen, the tools are usable **in the same conversation**, without a restart. The choice is kept for the next sessions. A first search or note request can also start this flow when no memory is connected.
@@ -132,7 +133,7 @@ This tab is a document Canvas provided by OneAgent, opened in Copilot. The publi
 
 ## Update without downloading a file
 
-In **Settings → Version**, click **Update OneAgent**. The button refreshes the official catalog, installs OneAgent, reloads the tools and extensions in **the same conversation**, then reopens its tabs automatically. It uses the Copilot app's APIs with its account, network and company rules. No CLI in the Terminal, ZIP or message to the agent is needed. Progress stays visible during the operation.
+When a newer version is published, a banner at the top of the cockpit shows it, with **Update OneAgent** and **Later** (hidden for that version until OneAgent restarts). The check asks GitHub at most every six hours on a computer. In **Settings → Version**, click **Update OneAgent**. The button refreshes the official catalog, installs OneAgent, reloads the tools and extensions in **the same conversation**, then reopens its tabs automatically. It uses the Copilot app's APIs with its account, network and company rules. No CLI in the Terminal, ZIP or message to the agent is needed. Progress stays visible during the operation.
 
 ### Reload without restarting the chat
 
@@ -177,7 +178,7 @@ This message from old versions means the engine process stopped; it does not sho
 
 Since 0.6.27 the engine also looks outside the `PATH`: Homebrew Intel/Apple Silicon (including unlinked versions in `opt`), nvm, fnm, Volta, asdf, mise and nodenv. It does not load `.zshrc`/`.zprofile`, does not run the app as Node and downloads no engine. If Node is missing or incompatible, installing Node.js ≥ 22.18 with TypeScript and SQLite is still needed; refreshing the cockpit runs the detection again. For a managed host, `ONEAGENT_NODE_PATH` accepts an absolute path and takes precedence: an invalid value is reported without silently switching engines.
 
-## Memory, VS Code and several computers
+## Memory and several computers
 
 The package holds only the code. The memory is backed up to a private GitHub repository from the cockpit settings, and restored on a new computer from that backup. There is no live synchronization between computers yet.
 
@@ -185,7 +186,7 @@ The plugin keeps the local choice in `~/.config/oneagent/copilot.json`, written 
 
 A memory already connected is not replaced by the onboarding. A change of the binding by another session asks for a new session rather than switching memory mid-conversation. Malformed configurations are not overwritten. After a forced stop during the onboarding, a `copilot.json.setup-lock` file may remain: check that the set-up processes are stopped before removing only that lock.
 
-To work at the same time on **the same local folder of the same computer**, update both plugins (VS Code 0.1.127 and Copilot 0.5.1 or later) and select in Copilot the same memory configuration file as in VS Code. The lock protects each operation on SQLite and the Markdown files, then is released. Concurrent operations wait up to 30 seconds. After a crash, the engine recovers a lock automatically only when the system confirms its local process no longer exists. If a block persists, note the exact message (path, PID and date), update both plugins, close both apps once and start them again. Never delete the SQLite database or its `-wal` and `-shm` files.
+Several sessions of the app can work at the same time on **the same memory of the same computer**. The lock protects each operation on SQLite and the Markdown files, then is released. Concurrent operations wait up to 30 seconds. After a crash, the engine recovers a lock automatically only when the system confirms its local process no longer exists. If a block persists, note the exact message (path, PID and date), update OneAgent, close the app once and start it again. Never delete the SQLite database or its `-wal` and `-shm` files.
 
 ## If it cannot start
 
@@ -202,7 +203,7 @@ pnpm copilot:package
 
 The result is `dist/copilot-marketplace/plugins/oneagent`, with the catalog `dist/copilot-marketplace/marketplace.json`. The `apps/copilot-plugin` source folder alone is not installable: the engine is added by the build. The build embeds no personal memory or computer settings. The local `oneagent-local` catalog is for development; the stable public catalog is named `oneagent` and pins each version on a precise commit of the releases repository.
 
-`copilot:package` also produces `dist/oneagent-copilot-0.6.39.zip` and its `.sha256`. The release pipeline publishes the VSIX and this ZIP together, with the installable catalog. Maintainer steps are in `docs/copilot-distribution.md` of the development repository.
+`copilot:package` also produces `dist/oneagent-copilot-<version>.zip` and its `.sha256`. The release pipeline publishes this ZIP with the installable catalog. Maintainer steps are in `docs/copilot-distribution.md` of the development repository.
 
 ## Scope and validation
 
@@ -210,7 +211,7 @@ Onboarding tools read the state, prepare the choice and finish it. The work tool
 
 Tests cover a start without settings, creation/connection, persistence, immediate use, session conflicts, the protocol and the standalone package. They use only temporary memories on macOS. Update tests use a simulated HTTP catalog and plugin manager; they do not replace a try with the real Copilot host.
 
-A new note waits for its ingestion/curation before showing in the search; it is available right away through the note tools. The cockpit uses the same controller as VS Code for notes, the graph, curation, tasks and context views. The local memory is not available automatically in cloud sessions.
+A new note waits for its ingestion/curation before showing in the search; it is available right away through the note tools. The local memory is not available automatically in cloud sessions.
 
 Official references checked on 1 October 2026:
 
@@ -218,11 +219,11 @@ Official references checked on 1 October 2026:
 - [Copilot plugin reference](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference)
 - [Agent Plugins 1.0 specification](https://github.com/agentplugins/agent-plugins-spec/blob/main/spec/1.0.0.md)
 
-## The cockpit shared by both apps
+## The cockpit
 
-Ask **“Open the OneAgent cockpit”** to open **OneAgent · Cockpit**. The first opening offers to create or connect a memory if needed. To find the same data as in VS Code on the same Mac, connect its existing configuration file. The plugin and the memory stay separate.
+Ask **“Open the OneAgent cockpit”** to open **OneAgent · Cockpit**. The first opening offers to create or connect a memory if needed. The plugin and the memory stay separate.
 
-| View | Shared features |
+| View | Features |
 | --- | --- |
 | Graph | Navigation, filters, entities, relations, active context, saved views and Context Packs |
 | Product | Problems and their workflows, roadmap, requests, discoveries and editable workflow templates |
@@ -232,7 +233,7 @@ Ask **“Open the OneAgent cockpit”** to open **OneAgent · Cockpit**. The fir
 | Today | Daily board, missions, OKRs, KPIs and measurements |
 | Settings and help | Theme, organization, diagnostics, documentation, backup and updates |
 
-In Copilot, dialogs and file previews show in the canvas. Markdown/text files of the memory and its configured repositories can be edited with revision control. A clone that needs interactive authentication offers the command to run in Terminal. The update button uses the Copilot catalog, while VS Code keeps its VSIX mechanism.
+In Copilot, dialogs and file previews show in the canvas. Markdown/text files of the memory and its configured repositories can be edited with revision control. A clone that needs interactive authentication offers the command to run in Terminal. The update button uses the Copilot catalog.
 
 SDK references checked on 2 October 2026: [canvas](https://github.com/github/copilot-sdk/blob/main/nodejs/src/canvas.ts), [session](https://github.com/github/copilot-sdk/blob/main/nodejs/src/session.ts), [tool restriction](https://github.com/github/copilot-sdk/blob/main/nodejs/src/types.ts).
 
@@ -244,7 +245,7 @@ The table shows the subject, the person or team waiting for the result, the prio
 
 A deadline is a firm date, a quarter, or unknown. The initial order is the manual ranking; column sorts stay available. Badges use the Mac's local date. Automatic refresh every minute outside editing, and a Refresh button; no reminder or external message is sent.
 
-Requests are native tasks assigned to “me”, kept in the memory chosen during the onboarding, without a required project. Inbox proposals do not become commitments automatically. Tasks and their ids are shared with VS Code.
+Requests are native tasks assigned to “me”, kept in the memory chosen during the onboarding, without a required project. Inbox proposals do not become commitments automatically.
 
 In the chat: **“Add a request from Claire to prepare Friday's meeting, high priority”**, then check the ambiguous details before saving. The tools are `oneagent_list_priorities` and `oneagent_save_priority`, with an explicit portfolio scope. Writes are protected against stale cards; reload and reopen a card if it changed in another host.
 
@@ -252,4 +253,4 @@ Each creation or edit needs an existing entity. The product concerned is optiona
 
 The card separates **Main product** and **Other products / teams**. **Documentation URL** keeps the subject's link. **Source URL** holds the original Google Sheet, possibly with its tab or row. The agent can find this link when asked for an update; saving it triggers no automatic access to the remote file.
 
-**My ranking** is the default display. Drag the ⠿ handle before or after a row to move it, or select it and use the up and down arrows. Filters keep the relative order of hidden subjects. The **My ranking** button brings this order back after a column sort, without changing priorities, dates, links or progress. The order is saved in the memory shared with VS Code. Concurrent moves are detected: refresh the list before trying again. The agent can also place a subject before or after another with `oneagent_reorder_priority`, at your explicit request, after reading the ranking revision.
+**My ranking** is the default display. Drag the ⠿ handle before or after a row to move it, or select it and use the up and down arrows. Filters keep the relative order of hidden subjects. The **My ranking** button brings this order back after a column sort, without changing priorities, dates, links or progress. The order is saved in the memory. Concurrent moves are detected: refresh the list before trying again. The agent can also place a subject before or after another with `oneagent_reorder_priority`, at your explicit request, after reading the ranking revision.

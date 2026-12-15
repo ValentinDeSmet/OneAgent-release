@@ -1781,7 +1781,8 @@ function meCommand(argv: string[]): void {
         status: existing?.status ?? "active"
       });
       setWorkspaceSelfInConfig(requireConfigPath(argv), `person:${ref.id}`);
-      console.log(`Workspace owner set: person:${ref.id}`);
+      if (hasFlag(argv, "--json")) console.log(JSON.stringify({ self: `person:${ref.id}`, entity: runtime.db.getEntity("person", ref.id) }, null, 2));
+      else console.log(`Workspace owner set: person:${ref.id}`);
     } finally {
       runtime.close();
     }
@@ -1790,7 +1791,7 @@ function meCommand(argv: string[]): void {
 
   if (subcommand === "clear") {
     setWorkspaceSelfInConfig(requireConfigPath(argv), undefined);
-    console.log("Workspace owner cleared.");
+    console.log(hasFlag(argv, "--json") ? JSON.stringify({ self: null }) : "Workspace owner cleared.");
     return;
   }
 

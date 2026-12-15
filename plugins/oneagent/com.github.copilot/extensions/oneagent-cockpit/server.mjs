@@ -16,7 +16,7 @@ export const cockpitActions = new Set([...controllerSource.matchAll(/message\.ty
 export async function startCockpitServer({ connection, updates, callOnboarding, openFile, manageUpdate, retryUpdate, agentLoop = runAgentLoop, askAgent }) {
   const token = randomBytes(32).toString("hex"), nonce = randomBytes(24).toString("hex");
   const clients = new Set(), guard = createCanvasGuard();
-  let authority, closed = false;
+  let authority, closed = false, later;
   const emit = (value) => { for (const client of clients) client.write(`data: ${JSON.stringify(value)}\n\n`); };
   const host = createCockpitHost({ connection, updates, emit, openFile, manageUpdate, runAgentLoop: agentLoop, askAgent });
   const assets = new Map([
@@ -49,7 +49,7 @@ export async function startCockpitServer({ connection, updates, callOnboarding, 
           try { state = await host.state(); } catch (error) { state = await host.fallback(error); }
           html = renderCockpitHtml(state, { nonce, graphViewerScript: `/graph.js?token=${token}`, hostBridgeScript: `/bridge.js?token=${token}`, vitaminPlayCss: `/vitamin-play.css?token=${token}` });
         } else {
-          html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OneAgent · Welcome</title><script src="/bridge.js?token=${token}" defer></script></head><body><main id="onboarding"></main></body></html>`;
+          html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OneAgent · Welcome</title><link rel="stylesheet" href="/vitamin-play.css?token=${token}"><script src="/bridge.js?token=${token}" defer></script></head><body><main id="onboarding"></main></body></html>`;
         }
         html = html.replace("</head>", `<meta name="oneagent-token" content="${token}"><script src="/reload-ui.js?token=${token}" defer></script><link rel="stylesheet" href="/reload-ui.css?token=${token}"><link rel="stylesheet" href="/host.css?token=${token}"></head>`);
         return send(200, html, "text/html");
@@ -69,6 +69,12 @@ export async function startCockpitServer({ connection, updates, callOnboarding, 
       if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("JSON object required.");
       if (url.pathname === "/api/reload-ui") return send(200, guard.handle(data));
       if (url.pathname === "/api/update-retry" && retryUpdate) return send(200, retryUpdate());
+      if (url.pathname === "/api/update-banner") {
+        // "Later" hides the banner for this version until Copilot restarts OneAgent.
+        if (data.action === "later") { later = String(data.version ?? ""); return send(200, { available: false }); }
+        const result = typeof updates.available === "function" ? await updates.available() : { available: false, currentVersion: updates.currentVersion };
+        return send(200, result.available && result.latestVersion === later ? { ...result, available: false } : result);
+      }
       if (url.pathname === "/api/message") {
         if (!cockpitActions.has(data.type)) return send(400, { error: "Unknown action." });
         // Return before a possible human dialog. Never retry an uncertain write.

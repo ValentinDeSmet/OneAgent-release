@@ -108,33 +108,48 @@
   events.onopen = () => { if (connected) banner("Connection restored. Refresh to check the latest changes."); connected = true; };
   events.onerror = () => banner("Connection to the plugin interrupted. Writes are not retried automatically.", true);
   window.addEventListener("pagehide", () => events.close());
+  // The welcome page, before a memory exists: Vitamin Play classes set here, as the cockpit's enhancer is not loaded.
+  const field = (tag, className, containerClass) => {
+    const item = element(tag, undefined, className), container = element("div", undefined, containerClass);
+    container.append(item);
+    if (tag === "select") container.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" width="24" height="24" stroke-width="1.5" aria-hidden="true" class="vp-select-indicator" data-part="indicator"><path d="M6 9L12 15L18 9" stroke="currentColor"></path></svg>');
+    return { item, container };
+  };
   async function onboard() {
     const root = document.getElementById("onboarding");
     if (!root) return;
-    root.className = "oneagent-onboarding";
-    root.append(element("p", "ONEAGENT"), element("h1", "Welcome to your work memory"), element("p", "Find your graph, notes, tasks and priorities. Choose where to keep your memory on this Mac."));
+    root.className = "oneagent-onboarding vp-body-m";
+    root.append(element("p", "OneAgent", "vp-overline"), element("h1", "Welcome to your work memory", "vp-title-m"), element("p", "Find your graph, notes, tasks and priorities. Choose where to keep your memory on this Mac."));
     try {
       const status = await api("status");
       if (status.status === "ready") { location.reload(); return; }
-      const message = element("p", status.message); root.append(message);
+      // The generic welcome repeats the text above; any other message (a memory not found, a fixed configuration) shows.
+      const message = element("p", status.status === "needs_setup" ? "" : status.message, "oneagent-onboarding-message"); root.append(message);
       if (status.managed) return;
-      const form = element("form"), mode = element("select"), locationInput = element("input");
-      for (const [value, text] of [["create", "Create a memory"], ["connect", "Connect an existing memory (for example the VS Code one)"]]) { const option = element("option", text); option.value = value; mode.append(option); }
-      const modeLabel = element("label", "Memory"), pathLabel = element("label", "Local location"); modeLabel.append(mode); pathLabel.append(locationInput);
+      const form = element("form"), { item: mode, container: modeBox } = field("select", "vp-select", "vp-select-container"), { item: locationInput, container: locationBox } = field("input", "vp-input", "vp-input-container");
+      for (const [value, text] of [["create", "Create a memory"], ["connect", "Connect an existing memory"]]) { const option = element("option", text); option.value = value; mode.append(option); }
+      const modeLabel = element("label", "Memory", "vp-body-s"), pathLabel = element("label", "Local location", "vp-body-s"); modeLabel.append(modeBox); pathLabel.append(locationBox);
       locationInput.value = status.suggestedLocation || ""; locationInput.required = true;
-      const submit = element("button", "Continuer"); submit.type = "submit";
-      form.append(modeLabel, pathLabel, submit); root.append(form);
-      mode.addEventListener("change", () => { locationInput.value = mode.value === "create" ? status.suggestedLocation || "" : ""; });
+      // Who the user is, for a new memory: their card stays at the top of the graph, linked to their products.
+      const { item: nameInput, container: nameBox } = field("input", "vp-input", "vp-input-container"), { item: productsInput, container: productsBox } = field("input", "vp-input", "vp-input-container");
+      nameInput.value = status.suggestedName || ""; nameInput.autocomplete = "name"; productsInput.placeholder = "Home delivery, Click & Collect";
+      const nameLabel = element("label", "Your name", "vp-body-s"), productsLabel = element("label", "Your products", "vp-body-s"); nameLabel.append(nameBox); productsLabel.append(productsBox);
+      const about = element("fieldset", undefined, "oneagent-onboarding-about"); about.append(element("legend", "About you", "vp-body-s"), nameLabel, productsLabel, element("p", "Optional. Separate products with commas. The agent fills in the rest from your documents.", "vp-caption oneagent-onboarding-hint"));
+      const submit = element("button", "Continue", "vp-button"); submit.type = "submit";
+      form.append(modeLabel, pathLabel, about, submit); root.append(form);
+      root.append(element("p", "To restore a backup from GitHub, write “Set up OneAgent” in the chat and choose to restore.", "vp-body-s oneagent-onboarding-hint"));
+      mode.addEventListener("change", () => { locationInput.value = mode.value === "create" ? status.suggestedLocation || "" : ""; about.hidden = mode.value !== "create"; });
       form.addEventListener("submit", async (event) => {
         event.preventDefault(); submit.disabled = true;
         try {
           const plan = await api("setup", { name: "oneagent_prepare_memory", input: { mode: mode.value, location: locationInput.value } });
           const { dialog, content, actions } = modal("Set up this memory"); content.append(element("p", plan.message));
-          actions.append(button("Confirmer", async () => {
+          actions.append(button("Back", () => dialog.close()), button("Confirm", async () => {
             for (const item of actions.querySelectorAll("button")) item.disabled = true;
-            try { await api("setup", { name: "oneagent_finish_setup", input: { setupId: plan.setupId } }); location.reload(); }
+            const you = mode.value !== "create" ? {} : { ...(nameInput.value.trim() ? { name: nameInput.value.trim() } : {}), ...(productsInput.value.trim() ? { products: productsInput.value.split(",").map((item) => item.trim()).filter(Boolean) } : {}) };
+            try { await api("setup", { name: "oneagent_finish_setup", input: { setupId: plan.setupId, ...you } }); location.reload(); }
             catch (error) { content.append(element("p", error.message)); actions.replaceChildren(button("Close", () => dialog.close())); }
-          }), button("Back", () => dialog.close()));
+          }, "primary"));
         } catch (error) { message.textContent = error.message; }
         finally { submit.disabled = false; }
       });

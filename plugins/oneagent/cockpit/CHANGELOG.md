@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.192
+
+- Copilot 0.6.69 and VS Code 0.1.192: **OneAgent knows who you are, without you having to say it again.** When you tell the agent who you are (“I am Ana and these are my products”), in the chat or in a document, it marks that person card as you and links it to your products, without asking. A memory where this was not done yet is fixed at the next conversation: the agent finds your card, from what your documents say or from this computer's account name. Your card no longer waits in **To sort**: without a team, it stays at the top of the graph with its links to your products; other people without a team still wait there.
+- **Who you are, from the start.** When you create a memory, **About you** asks your name (filled in from this computer's account) and your products, both optional: your card is created as you, and your products are ticked as yours and linked to you. The agent asks the same when you set up OneAgent in the chat. **Settings → General → You** shows your card and lets you choose another one, or a new name.
+- **A banner says when a new version is out**, at the top of the cockpit, with **Update OneAgent** (the same update as Settings → Version) and **Later** (hidden for that version until OneAgent restarts). GitHub is asked at most every six hours on a computer; when it does not answer, no banner shows.
+- **A page proposal is no longer blocked by your own settings.** Ticking a product as yours (or renaming it) changed the top of its page, and the page proposal waiting in the Inbox could no longer be accepted, even though the text had not changed. These fields are written again from the card when the page is published, so they no longer block, proposals already waiting included. When the text itself changed, the agent prepares a new proposal that keeps both changes and removes the old one.
+- **The welcome page has the cockpit's look**: the page shown before a memory exists had no styles and some French words.
+
 ## 0.1.191
 
 - Copilot 0.6.68 and VS Code 0.1.191: **the GitHub backup can be set up in the Copilot app.** The buttons of the GitHub backup in Settings were refused with “Unknown action”. **Set up** now opens the guide (private repository, OneAgent Backup, sign-in with a code, then the repository and how often); Back up now, Turn off and Restore from GitHub answer too. The last messages that were still in French are in English.

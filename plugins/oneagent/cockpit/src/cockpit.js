@@ -1047,6 +1047,9 @@ ${VITAMIN_PLAY_TOKENS}
       .list-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--vp-semantic-spacing-s); }
       .settings-card { padding: var(--vp-semantic-spacing-s); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); }
       .my-products { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: var(--vp-semantic-spacing-xs); }
+      .you-field { display: flex; align-items: center; gap: var(--vp-semantic-spacing-xs); margin-top: var(--vp-semantic-spacing-xs); }
+      .you-field[hidden] { display: none; }
+      .you-field :is(.vp-select-container, .vp-input-container, select, input) { flex: 1; min-width: 0; }
       .my-product { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
       .settings-card strong { display: block; margin-bottom: var(--vp-semantic-spacing-2xs); font-size: var(--vp-typography-body-s-font-size); }
       .settings-card span { display: block; color: var(--muted); font-size: var(--vp-typography-caption-font-size); line-height: 1.5; overflow-wrap: anywhere; }
@@ -6838,7 +6841,7 @@ ${VITAMIN_PLAY_TOKENS}
         const self = (state.graph.nodes || []).some((node) => node.meta?.self);
         return '<p class="filter-preset-help"><strong>What concerns me</strong>: ' + (found ? escapeHtml(found) + "." : "nothing in this graph yet.") +
           ' Your tasks, your notes, your mission and its OKRs' + (self ? ", your perimeter and what you own or contribute to" : "") + '. Your one-to-ones and your review are in your mission card (Document tab) and in the table. Same as the search <code>me:</code>.' +
-          (self ? "" : '<br><span class="filter-preset-warn">Your identity is not declared in this memory: your personal perimeter is not included. Declare it with <code>wm me set &lt;your person card&gt;</code>.</span>') + '</p>';
+          (self ? "" : '<br><span class="filter-preset-warn">OneAgent does not know which person is you yet, so your perimeter is not included. Choose your card in Settings → General → You, or tell the agent who you are.</span>') + '</p>';
       }
 
       function graphFilterPresetState(types) {
@@ -11713,7 +11716,7 @@ ${VITAMIN_PLAY_TOKENS}
           system: "Runtime health, storage and scope."
         };
         let body = "";
-        if (settingsTab === "general") body = '<div class="list-grid">' + myProductsCard() + cards.version + githubBackupCard() + cards.help + quick + '</div>';
+        if (settingsTab === "general") body = '<div class="list-grid">' + youCard() + myProductsCard() + cards.version + githubBackupCard() + cards.help + quick + '</div>';
         else if (settingsTab === "taxonomy") body = '<section class="settings-section"><div class="side-head"><h2>Memory types</h2><span class="chip">workspace</span></div><div class="side-body" id="taxonomyBody"></div></section>';
         else if (settingsTab === "context") body = '<section class="settings-section"><div class="side-head"><h2>What the agent sees</h2><span class="chip" id="contextScopeStatus">' + escapeHtml(agentSeesNow().chip) + '</span></div><div class="side-body" id="contextScopeBody"></div></section>';
         else if (settingsTab === "system") body = '<div class="list-grid">' + cards.runtime + cards.storage + cards.scope + cards.graph + indexedFilesCard() + '</div>';
@@ -11734,6 +11737,15 @@ ${VITAMIN_PLAY_TOKENS}
         document.querySelectorAll("#settings [data-my-product]").forEach((input) => input.addEventListener("change", () => {
           vscode?.postMessage({ type: "updateEntityFocus", ref: input.dataset.myProduct, label: input.dataset.label || "", focusLevel: input.checked ? "primary" : "informational" });
         }));
+        const youSelect = document.querySelector("#settings [data-you-select]"), youNew = document.querySelector("#settings [data-you-new]"), youName = document.querySelector("#settings [data-you-name]");
+        youSelect?.addEventListener("change", () => {
+          youNew.hidden = youSelect.value !== "new";
+          if (youSelect.value === "new") youName?.focus();
+          else if (youSelect.value) vscode?.postMessage({ type: "setMe", ref: youSelect.value });
+        });
+        const saveYou = () => { const label = youName?.value.trim(); if (label) vscode?.postMessage({ type: "setMe", label }); };
+        document.querySelector("#settings [data-you-save]")?.addEventListener("click", saveYou);
+        youName?.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); saveYou(); } });
         document.querySelector("#openRuntimeActions")?.addEventListener("click", openSettingsDetail);
         renderTaxonomy();
       }
@@ -11745,6 +11757,20 @@ ${VITAMIN_PLAY_TOKENS}
           (sources.length ? '<details><summary>' + (sources.length === 1 ? 'See it' : 'See the ' + sources.length + ' files') + '</summary><ul class="indexed-files">' + sources.slice(0, 500).map((source) =>
             '<li><b>' + escapeHtml(source.title || source.id) + '</b><span>' + escapeHtml([source.sourceType || "source", source.status || "", (source.chunkCount || 0) + " chunks"].filter(Boolean).join(" · ")) + '</span><code>' + escapeHtml(source.rawPath || source.originUri || source.id) + '</code></li>').join("") +
             (sources.length > 500 ? '<li>and ' + (sources.length - 500) + ' more</li>' : '') + '</ul></details>' : '') + '</article>';
+      }
+
+      /** The person you are in the memory: one of its person cards, or a new one. The agent also sets it when you say who you are. */
+      function youCard() {
+        const people = (state.entities || []).filter((entity) => entity.kind === "person")
+          .sort((left, right) => String(left.label || left.id).localeCompare(String(right.label || right.id)));
+        const selfNode = (state.graph?.nodes || []).find((node) => node.meta?.self);
+        const self = selfNode ? entityRefForNode(selfNode) : "";
+        const options = (self ? "" : '<option value="" selected>Not chosen yet</option>') +
+          people.map((person) => '<option value="person:' + escapeAttr(person.id) + '"' + ("person:" + person.id === self ? " selected" : "") + '>' + escapeHtml(person.label || person.id) + '</option>').join("") +
+          '<option value="new">Someone new…</option>';
+        return '<article class="settings-card you-card"><strong>You</strong><span>The person you are in the memory. Your card stays at the top of the graph, linked to what you carry, and Me in the graph shows your perimeter. The agent also sets it when you tell it who you are.</span>' +
+          '<div class="you-field"><select class="control" data-you-select aria-label="You">' + options + '</select></div>' +
+          '<div class="you-field" data-you-new hidden><input class="control" data-you-name placeholder="Your name" aria-label="Your name"><button type="button" class="action" data-you-save>Save</button></div></article>';
       }
 
       /** The products of the memory, with the ones you carry (focus level primary) ticked. */

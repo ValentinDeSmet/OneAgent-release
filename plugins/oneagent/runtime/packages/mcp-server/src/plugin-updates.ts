@@ -197,6 +197,30 @@ export class PluginUpdates {
       releaseUrl: `https://github.com/${RELEASE_REPOSITORY}/releases`, checked: true };
   }
 
+  /**
+   * Whether a newer OneAgent is published, for the cockpit's banner. GitHub is asked at most every six hours
+   * on this computer (an hour after a failed check), so many cockpits behind one company address stay under
+   * GitHub's limit. A failure reads as no update: the banner never shows an error.
+   */
+  async available(now = Date.now()): Promise<{ available: boolean; currentVersion: string; latestVersion?: string }> {
+    const none = { available: false, currentVersion: this.currentVersion };
+    if (this.reloadRequired() || this.reload.installing()) return none; // The reload bar already speaks.
+    const file = path.join(this.reload.directory, "latest-version.json");
+    let saved: { checkedAt?: number; latestVersion?: string } = {};
+    try { saved = JSON.parse(fs.readFileSync(file, "utf8")); } catch { /* never checked */ }
+    const age = now - Number(saved.checkedAt ?? 0);
+    let latest = typeof saved.latestVersion === "string" ? saved.latestVersion : undefined;
+    if (age < 0 || age >= (latest ? 6 : 1) * 3600_000) {
+      try { latest = String((await this.check()).latestVersion); version(latest); }
+      catch { latest = undefined; }
+      try {
+        fs.mkdirSync(this.reload.directory, { recursive: true, mode: 0o700 });
+        fs.writeFileSync(file, JSON.stringify({ checkedAt: now, ...(latest ? { latestVersion: latest } : {}) }));
+      } catch { /* checked again next time */ }
+    }
+    return latest && newerVersion(latest, this.currentVersion) ? { available: true, currentVersion: this.currentVersion, latestVersion: latest } : none;
+  }
+
   async update(): Promise<Record<string, unknown>> {
     this.assertSessionCurrent();
     const end = this.reload.begin();

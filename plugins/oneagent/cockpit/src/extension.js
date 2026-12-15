@@ -3040,6 +3040,17 @@ async function handleCockpitMessage(cli, webview, message) {
         await postCockpitState(cli, webview);
       }
     }
+    if (message.type === "setMe") {
+      // Settings → You: an existing person card, or a new one from the name typed.
+      const ref = String(message.ref || "").trim(), label = String(message.label || "").trim();
+      const id = ref.startsWith("person:") ? ref.slice("person:".length)
+        : label.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+      if (id) {
+        await cli.run(["me", "set", id, ...(ref ? [] : ["--label", label])]);
+        await postOperation(webview, "success", ref ? "Saved: this card is you." : `Saved: ${label} is you.`);
+        await postCockpitState(cli, webview);
+      }
+    }
     if (message.type === "updateEntityFocus") {
       const ref = String(message.ref || "").trim();
       const [kind, ...idParts] = ref.split(":");

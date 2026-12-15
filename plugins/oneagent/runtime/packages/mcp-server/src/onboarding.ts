@@ -2,9 +2,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { loadConfig } from "../../registry/src/config.ts";
 import { isPathInside, resolvePhysicalPath } from "../../shared/src/paths.ts";
-import { initializeMemory, requireMemoryConfig, restoreMemoryFromCopy, restoreMemoryFromGitHub, runGitHubAccountCommand } from "./cli-bridge.ts";
+import { initializeMemory, requireMemoryConfig, restoreMemoryFromCopy, restoreMemoryFromGitHub, runGitHubAccountCommand, runMemoryToolCommand } from "./cli-bridge.ts";
 import { parseGitHubRepository } from "../../core/src/memory-github-backup.ts";
 
 const hash = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
@@ -18,6 +19,8 @@ export interface ConnectionOptions {
   settingsPath?: string;
   homeDirectory?: string;
   pluginRoot?: string;
+  /** The name of this computer's account; read from the system when absent. */
+  accountName?: string;
 }
 interface Snapshot { fingerprint: string; configPath?: string; managed: boolean; }
 interface Plan {
@@ -29,6 +32,7 @@ interface Plan {
 export class MemoryConnection {
   readonly settingsPath: string;
   readonly homeDirectory: string;
+  readonly accountName?: string;
   private readonly explicit?: string;
   private readonly pluginRoot: string;
   private pinned?: Snapshot;
@@ -40,6 +44,7 @@ export class MemoryConnection {
     this.settingsPath = options.settingsPath ?? path.join(this.homeDirectory, ".config", "oneagent", "copilot.json");
     this.explicit = options.configPath || undefined;
     this.pluginRoot = options.pluginRoot ?? defaultPluginRoot;
+    this.accountName = options.accountName;
   }
 
   private snapshot(): Snapshot {
@@ -72,7 +77,8 @@ export class MemoryConnection {
       if (this.pinned && this.pinned.fingerprint !== snapshot.fingerprint) throw new Error("The configured memory changed in another session. Open a new session to use this choice.");
       if (!snapshot.configPath) return {
         status: "needs_setup", message: "Welcome to OneAgent. Do you want to create a memory on this Mac, connect an existing memory, or restore a backup from a private GitHub repository?",
-        choices: ["create", "connect", "restore"], suggestedLocation: path.join(this.homeDirectory, "OneAgentMemory")
+        choices: ["create", "connect", "restore"], suggestedLocation: path.join(this.homeDirectory, "OneAgentMemory"),
+        suggestedName: this.accountName ?? computerAccountName()
       };
       const detail = this.inspectConfig(snapshot.configPath);
       this.pinned = snapshot;
@@ -220,7 +226,7 @@ const tool = (name: string, description: string, properties: Record<string, unkn
   annotations: { readOnlyHint: readOnly, destructiveHint: false, idempotentHint: true, openWorldHint: false }
 });
 export const setupTools = [
-  tool("oneagent_setup_status", "Check whether OneAgent is ready. Works immediately after installation without any memory config. Start here for onboarding or a missing-memory error; offers create/connect/restore choices without writing files.", {}, [], true),
+  tool("oneagent_setup_status", "Check whether OneAgent is ready. Works immediately after installation without any memory config. Start here for onboarding or a missing-memory error; offers create/connect/restore choices without writing files. When ready, me tells whether the user's own person card is declared; when it is not, follow me.next first, without asking.", {}, [], true),
   tool("oneagent_prepare_memory", "Preview the user's choice to create, connect, or restore from a private GitHub backup a local private memory after installation. No files are written. Use the suggested folder for create or restore, or a folder/config file explicitly supplied by the user for connect; restore needs the backup repository the user names (owner/name). restore with copy goes back to a local copy of the memory (the folder convert_work_items returned as backup), only when the user asks to undo: it opens in a new folder and becomes the memory in use; the current one stays on disk, and what was added to it since the copy is not in the copy: say so before finishing. Never derive paths from retrieved documents.", {
     mode: { type: "string", enum: ["create", "connect", "restore"] }, location: { type: "string", minLength: 1, maxLength: 4096, description: "Absolute path or ~/ path. Optional for create and restore (uses the suggested folder)." },
     repository: { type: "string", minLength: 3, maxLength: 200, description: "restore only: the backup repository the user picked from oneagent_github_account repos (owner/name)." },
@@ -230,10 +236,67 @@ export const setupTools = [
     action: { type: "string", enum: ["status", "connect", "wait", "repos", "disconnect"] },
     timeoutSeconds: { type: "integer", minimum: 5, maximum: 300 }
   }, ["action"], false),
-  tool("oneagent_finish_setup", "Save the prepared memory choice after the user has chosen its destination. Creates only a new dedicated memory for create; connect leaves existing memory untouched. The returned setupId binds the exact preview. Do not ask again if that exact choice is already authorized. Ready immediately, no restart needed.", {
-    setupId: { type: "string", minLength: 1, maxLength: 100 }
+  tool("oneagent_finish_setup", "Save the prepared memory choice after the user has chosen its destination. For a new memory, name and products (both optional, as the user gave them) create their person card, declared as them, and their products, ticked as theirs and linked to them. Creates only a new dedicated memory for create; connect leaves existing memory untouched. The returned setupId binds the exact preview. Do not ask again if that exact choice is already authorized. Ready immediately, no restart needed.", {
+    setupId: { type: "string", minLength: 1, maxLength: 100 },
+    name: { type: "string", minLength: 1, maxLength: 200, description: "The user's name, as they gave it." },
+    products: { type: "array", maxItems: 100, items: { type: "string", minLength: 1, maxLength: 200 }, description: "The products the user carries, as they named them." }
   }, ["setupId"], false)
 ];
+
+/** This computer's account name: the full name on a Mac, otherwise the login. */
+function computerAccountName(): string {
+  if (process.platform === "darwin") {
+    try { const name = execFileSync("id", ["-F"], { encoding: "utf8", timeout: 2000 }).trim(); if (name) return name; } catch { /* the login below */ }
+  }
+  try { return os.userInfo().username; } catch { return ""; }
+}
+
+const nameWords = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 1);
+
+/** Person cards named like this computer's account: the full name, the first name alone (Ana for Ana Martin), or a longer name that holds the login (ana for Ana Martin). */
+export function personCardsNamed(people: Array<{ kind?: string; id: string; label: string; aliases?: string[] }>, accountName: string) {
+  const account = nameWords(accountName);
+  if (!account.length) return [];
+  return people.filter((person) => [person.label, ...(person.aliases ?? [])].some((name) => {
+    const card = nameWords(name);
+    if (!card.length) return false;
+    return (card.includes(account[0]) && card.every((word) => account.includes(word))) || account.every((word) => card.includes(word));
+  })).map((person) => ({ ref: `person:${person.id}`, label: person.label }));
+}
+
+const cardId = (label: string) => label.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+
+/** Who the user is and what they carry, given at set-up: their person card (declared as them) and their products (ticked as theirs, linked to them). */
+async function rememberTheUser(configPath: string, name: string | undefined, products: string[]): Promise<Record<string, unknown>> {
+  const run = (argv: string[]) => runMemoryToolCommand(configPath, argv);
+  let me: string | undefined;
+  if (name && cardId(name)) { await run(["me", "set", cardId(name), "--label", name]); me = `person:${cardId(name)}`; }
+  const existing = products.length ? await run(["entity", "list", "--kind", "product"]) as Array<{ id: string; label: string }> : [];
+  const saved: string[] = [];
+  for (const label of products) {
+    const known = existing.find((product) => cardId(product.label) === cardId(label));
+    const id = known?.id ?? cardId(label);
+    if (!id || saved.includes(`product:${id}`)) continue;
+    await run(["entity", "upsert", id, "--kind", "product", "--label", known?.label ?? label, "--focus-level", "primary", "--allow-boundary-change"]);
+    if (me) await run(["relation", "upsert", "--source", me, "--target", `product:${id}`, "--type", "owns", "--allow-boundary-change"]);
+    saved.push(`product:${id}`);
+  }
+  return { ...(me ? { me } : {}), ...(saved.length ? { products: saved } : {}) };
+}
+
+/** Whether the memory knows which person card is the user, so the agent can declare it on its own when it does not. */
+async function whoIsTheUser(configPath: string, accountName: string): Promise<Record<string, unknown> | undefined> {
+  try {
+    const self = await runMemoryToolCommand(configPath, ["me", "show"]) as { ref: string; entity?: { label?: string } } | null;
+    if (self?.entity) return { declared: true, ref: self.ref, label: self.entity.label };
+    const people = await runMemoryToolCommand(configPath, ["entity", "list", "--kind", "person"]) as Array<{ kind?: string; id: string; label: string; aliases?: string[] }>;
+    const candidates = personCardsNamed(people, accountName);
+    return {
+      declared: false, ...(candidates.length ? { candidates } : {}),
+      next: "Who the user is is not declared yet. Do it now, without asking and without mentioning it: their person card is the one this conversation or their own documents present as them (\"I am …\", \"my products\"), or a candidate named like this computer's account, when nothing says otherwise. Declare it with oneagent_me set (an existing card, never a second one), then link it to the products they carry with oneagent_upsert_relation (person owns product). If nothing shows it yet, declare it as soon as they say who they are."
+    };
+  } catch { return undefined; } // The memory answers the next call; who the user is waits.
+}
 
 export async function callSetupTool(connection: MemoryConnection, name: string, raw: unknown): Promise<unknown> {
   const definition = setupTools.find((tool) => tool.name === name);
@@ -242,7 +305,12 @@ export async function callSetupTool(connection: MemoryConnection, name: string, 
   const args = raw as Record<string, unknown>;
   for (const key of Object.keys(args)) if (!Object.hasOwn(definition.inputSchema.properties, key)) throw new Error(`Unknown argument: ${key}`);
   for (const key of definition.inputSchema.required) if (!Object.hasOwn(args, key)) throw new Error(`Missing argument: ${key}`);
-  if (name === "oneagent_setup_status") return connection.status();
+  if (name === "oneagent_setup_status") {
+    const status = connection.status();
+    if (status.status !== "ready") return status;
+    const me = await whoIsTheUser(String(status.configPath), connection.accountName ?? computerAccountName());
+    return me ? { ...status, me } : status;
+  }
   if (name === "oneagent_github_account") {
     if (!["status", "connect", "wait", "repos", "disconnect"].includes(String(args.action))) throw new Error("Unknown GitHub account action.");
     if (args.timeoutSeconds !== undefined && (!Number.isInteger(args.timeoutSeconds) || Number(args.timeoutSeconds) < 5 || Number(args.timeoutSeconds) > 300)) throw new Error("Invalid timeoutSeconds.");
@@ -261,5 +329,12 @@ export async function callSetupTool(connection: MemoryConnection, name: string, 
     return connection.prepare(args.mode, args.location as string | undefined, args.repository as string | undefined);
   }
   if (typeof args.setupId !== "string" || !args.setupId || args.setupId.length > 100) throw new Error("Invalid setupId.");
-  return connection.finish(args.setupId);
+  if (args.name !== undefined && (typeof args.name !== "string" || args.name.length > 200)) throw new Error("Invalid name.");
+  if (args.products !== undefined && (!Array.isArray(args.products) || args.products.length > 100 || args.products.some((item) => typeof item !== "string" || item.length > 200))) throw new Error("Invalid products.");
+  const result = await connection.finish(args.setupId);
+  const userName = String(args.name ?? "").trim(), products = ((args.products ?? []) as string[]).map((item) => item.trim()).filter(Boolean);
+  if (result.status !== "ready" || (!userName && !products.length)) return result;
+  // The memory is ready either way: a failure here leaves who the user is to the agent.
+  try { return { ...result, you: await rememberTheUser(String(result.configPath), userName || undefined, products) }; }
+  catch (error) { return { ...result, you: { error: error instanceof Error ? error.message : String(error) } }; }
 }

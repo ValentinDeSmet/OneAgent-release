@@ -133,6 +133,10 @@ export const mcpTools: Tool[] = [
   tool("upsert_relation", "At the user's explicit request, connect two existing private-memory entities with an available relation type from get_taxonomy. Use source/target as exact kind:id values; scoped_to goes from the study/discovery/feature to the product. Preserves existing provenance; repeated identical endpoints/type reuse the same relation. No entity is created implicitly. An active context limited to a selection does not block a link the user asked for.", {
     source: entity, target: entity, type: { ...text(100), pattern: "^(?:[a-z][a-z0-9_-]*|custom:[a-z][a-z0-9_-]*)$" }, description: text(4000)
   }, ["source", "target", "type"], true),
+  tool("me", "Who the user is in the memory: the person card that \"I\" and \"me\" mean in their documents. Their own card stays at the top of the graph with its links, and \"Me\" filters on it. action status (read-only) gives the person declared, or null. action set, without asking, as soon as you know which card is the user: they say who they are, in the chat or in a document they give you (\"I am Ana\", \"I am the PM of Home delivery\"), or oneagent_setup_status me.next shows it: give their existing person card id from list_entities (never a second card for them); without one, give a new id and their name as label. Then link the card to what they carry with upsert_relation (for a product they are the PM of: person owns product). action clear forgets it. Never declare someone else.", {
+    action: { type: "string", enum: ["status", "set", "clear"] },
+    person: { ...id, description: "set: the person card id, with or without person:." }, label: { ...text(300), description: "set: their name, for a new card." }
+  }, ["action"], true),
   tool("memory_backup", "Private GitHub backup of the whole memory, so it survives a broken or replaced computer. action status (read-only) shows the backup repository, frequency, last result and next backup. Only when the user explicitly asks: setup binds the PRIVATE repository the user picked from oneagent_github_account repos (owner/name; never type or guess one; a public repository or one holding other files such as code is refused), with everyHours 1, 6, 12, 24, 72 or 168, and sends the first backup; run backs up now; enable or disable turns the automatic backup on or off (nothing is deleted from the repository). GitHub access is OneAgent's code sign-in (oneagent_github_account). Restoring onto a new computer is oneagent_prepare_memory with mode restore.", {
     action: { type: "string", enum: ["status", "setup", "run", "enable", "disable"] },
     repository: { ...text(200), pattern: "^(?!--)[^\\s]+$", description: "setup only: owner/name of the private backup repository named by the user." },
@@ -521,6 +525,13 @@ export async function callMemoryTool(configPath: string, name: string, raw: unkn
     }
     case "oneagent_delete_relation": return await run(["relation", "delete", String(args.relationId)]);
     case "oneagent_list_relations": return page(await run(["relation", "list", ...(args.entity ? ["--entity", String(args.entity)] : [])]));
+    case "oneagent_me": {
+      if (args.action === "status") return { self: await run(["me", "show"]) };
+      if (args.action === "clear") return run(["me", "clear"]);
+      if (!args.person) throw new Error("Give the person card id of the user.");
+      const person = String(args.person).replace(/^person:/, "");
+      return run(["me", "set", person, ...(args.label !== undefined ? ["--label", String(args.label)] : [])]);
+    }
     case "oneagent_upsert_relation": return { relation: await run(["relation", "upsert", "--source", String(args.source), "--target", String(args.target), "--type", String(args.type), ...ADDITION, ...(args.description !== undefined ? ["--description", String(args.description)] : [])]) };
     case "oneagent_search_memory": {
       if ((args.scope === "product") !== Boolean(args.productId)) throw new Error("Use product scope with productId, or portfolio scope without productId.");

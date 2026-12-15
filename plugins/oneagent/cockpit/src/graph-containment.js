@@ -101,7 +101,9 @@ function createGraphContainment() {
     };
     for (const id of nodes.keys()) if (!mark.get(id)) visit(id);
     const orphans = [], tops = [];
-    for (const id of nodes.keys()) if (!(parents.get(id) || []).length) (TOP_KINDS.has(typeOf(id)) ? tops : orphans).push(id);
+    // The user's own person ("me") never waits in To sort: without a team, it stays at the top level, with its links.
+    const atTop = (id) => TOP_KINDS.has(typeOf(id)) || Boolean(nodes.get(id) && nodes.get(id).meta && nodes.get(id).meta.self);
+    for (const id of nodes.keys()) if (!(parents.get(id) || []).length) (atTop(id) ? tops : orphans).push(id);
     const orphanSet = new Set(orphans);
     const parentsOf = (id) => ((parents.get(id) || []).length ? parents.get(id) : orphanSet.has(id) ? [TO_SORT] : []);
     const kidsOf = (id) => (id === TO_SORT ? orphans : kids.get(id) || []);
