@@ -1,6 +1,6 @@
 # OneAgent
 
-OneAgent is a work memory for product managers, inside the **GitHub Copilot app**. It keeps what you learn from meetings, documents, mail and chat (your work items, products, people, decisions, tasks and notes) in a private memory on your Mac. The Copilot agent uses it to answer you with the context of your work, and you see it all in the OneAgent cockpit.
+OneAgent is a work memory for product managers, inside the **GitHub Copilot app**. It keeps what you learn from meetings, documents, mail and chat (your topics, products, people, decisions, tasks and notes) in a private memory on your Mac. The Copilot agent uses it to answer you with the context of your work, and you see it all in the OneAgent cockpit.
 
 You decide what goes in: what the agent learns from a document waits in the Inbox until you accept it.
 
@@ -59,7 +59,7 @@ The cockpit opens in a tab of the Copilot app. Its menu on the left:
 | --- | --- |
 | **Today** | What waits on you today, what you planned this quarter, who waits for an answer, what is new |
 | **Memory** | Explore everything, as a graph or a table, with a search |
-| **Product** | Your work items: *Waiting on me*, *All work items*, Board, Matrix, Roadmap, Goals, Shared sheets |
+| **Product** | Your topics and their sub-topics: *All topics*, Board, Matrix, Roadmap, Goals, Shared sheets |
 | **My mission** | Your objectives, one-to-ones and annual review |
 | **Tasks** | Your actions |
 | **Notes** | Quick thoughts and open questions |
@@ -72,9 +72,11 @@ The cockpit opens in a tab of the Copilot app. Its menu on the left:
 1. **Pick your products.** Open **Settings → General → My products** and tick the products you carry. Filters and groups then show your work first.
 2. **Give OneAgent a meeting.** Paste meeting notes or attach a document in the chat, and write *“Save this meeting in OneAgent.”* The agent reads it and writes everything in English, even when the meeting was in another language.
 3. **Review it in the Inbox.** Each proposal shows what it adds or changes. Correct a text right where it is shown, then accept or refuse the proposal. What the agent learned goes into your memory only when you accept it.
-4. **Open your work items.** In **Product**, open a work item. Click a step to mark it done or in progress, or right-click it for more choices. The documents and tickets it is about show under the steps.
+4. **Open your topics.** In **Product**, open a topic. Click a step to mark it done or in progress, or right-click it for more choices. The documents and tickets it is about show under the steps.
 5. **Ask what comes next.** Write *“What should I work on next?”* The agent answers with two or three suggestions, each with its reason.
-6. **Collect what is new.** In the Inbox, **Collect what’s new** asks the agent to look in your meetings, mail and chat since the last time, with the tools you connected to Copilot.
+6. **Bring in what is new.** In the Inbox, **Ingest information** gives the agent a file, a text or a link, or asks it to look in your meetings, mail and chat since the last time (with the Decathlon SDLC plugin in Copilot).
+
+To see what each page is for, take the guided tour: **Take the tour** in *Get started* on Today, or **Settings → General → Guided tour**.
 
 ## 5. Back up your memory to GitHub
 
