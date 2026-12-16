@@ -1,7 +1,7 @@
-import { PM_CLOSURES, PM_PROBLEM_STATES, PM_ROUTES, PM_SOLUTION_CHOICES, pmIndicatorsOf, PM_WORK_ITEM_KINDS, STUDY_TEMPLATES, STUDY_TEMPLATE_PARTS, type PmClosure, type PmMetadata, type PmProblemState, type PmWorkItemKind } from "./taxonomy.ts";
+import { PM_CLOSURES, PM_PROBLEM_STATES, PM_ROUTES, PM_SOLUTION_CHOICES, pmIndicatorsOf, PM_ITEM_KINDS, STUDY_TEMPLATES, STUDY_TEMPLATE_PARTS, type PmClosure, type PmMetadata, type PmProblemState, type PmItemKind } from "./taxonomy.ts";
 
 /**
- * Product workflows: the path a work item follows (a problem, a request, a bug
+ * Product workflows: the path a topic follows (a problem, a request, a bug
  * or a commitment), drawn as a graph. Nodes are a start, steps (someone acts:
  * you, the agent, OneAgent, BMAD), decisions (several labelled answers, each
  * decided by the user or by the data), waits and ends (the item closes). Edges
@@ -176,8 +176,8 @@ export interface PmWorkflow {
   label: string;
   description?: string;
   whenToUse?: string;
-  /** Work item kinds that can follow this workflow. */
-  appliesTo: PmWorkItemKind[];
+  /** Topic kinds that can follow this workflow. */
+  appliesTo: PmItemKind[];
   /** Kept for the items already on it, no longer offered for new ones. */
   retired?: boolean;
   nodes: PmWorkflowNode[];
@@ -196,7 +196,8 @@ export interface PmWorkflow {
 export type PmWorkflowStep = PmWorkflowNode;
 
 /** The workflow a new item of each kind starts with. */
-export const PM_DEFAULT_WORKFLOWS: Record<PmWorkItemKind, string> = {
+export const PM_DEFAULT_WORKFLOWS: Record<PmItemKind, string> = {
+  topic: "path",
   problem: "full",
   feature_request: "request",
   bug: "bug",
@@ -217,14 +218,14 @@ const edges = (list: Array<[string, string, string]>): PmWorkflowEdge[] => list.
 
 const BASE_PM_WORKFLOWS: readonly PmWorkflow[] = [
   {
-    // The one path of every work item. Its step is read from what the item holds (work-item.ts), never moved here.
+    // The one path of every topic. Its step is read from what the item holds (topic.ts), never moved here.
     id: "path",
-    label: "Work item",
-    description: "Every work item walks the same path, with the steps it needs. Its step is read from what is filled in.",
-    whenToUse: "Every work item.",
-    appliesTo: ["problem", "feature"],
+    label: "Topic",
+    description: "Every topic walks the same path, with the steps it needs. Its step is read from what is filled in.",
+    whenToUse: "Every topic.",
+    appliesTo: ["topic"],
     nodes: [
-      start(0, 100, "A work item"),
+      start(0, 100, "A topic"),
       step("problem", 260, 100, "Problem", "you", "qualifying", [], "What goes wrong, and for whom. One sentence is enough for a small item.", "Search the memory for related items, documents and people, and propose what it is, with your reason. Ask about a fact only when it changes what to do next."),
       step("study", 500, 100, "Study", "you", "discovery", [], "Find out what you do not know yet, with the template that fits.", "Help fill the study from the evidence, never invent figures. Propose the expected outcome and the possible solutions."),
       step("solution", 740, 100, "Solution", "you", "defined", [], "What you will do about it, or what is decided for each part.", "Prepare the decision: value, effort, what it waits on, and what is already planned in each quarter. Never record the decision yourself."),
@@ -717,10 +718,10 @@ export function normalizePmWorkflow(raw: unknown): PmWorkflow {
   });
   const description = text(input.description, "description");
   const whenToUse = text(input.whenToUse, "when to use");
-  // Workflows stored before work item kinds existed applied to problems only.
+  // Workflows stored before topic kinds existed applied to problems only.
   const rawKinds = input.appliesTo === undefined || input.appliesTo === null ? ["problem"] : input.appliesTo;
-  if (!Array.isArray(rawKinds) || !rawKinds.length) throw new Error("A workflow applies to at least one kind: problem (a work item) or feature (a sub-item).");
-  const appliesTo = [...new Set(rawKinds.map((kind) => choice(kind, "kind", PM_WORK_ITEM_KINDS)))];
+  if (!Array.isArray(rawKinds) || !rawKinds.length) throw new Error("A workflow applies to at least one kind: topic.");
+  const appliesTo = [...new Set(rawKinds.map((kind) => choice(kind, "kind", PM_ITEM_KINDS)))];
   if (input.retired !== undefined && typeof input.retired !== "boolean") throw new Error("Workflow retired must be true or false.");
   return { id, label, ...(description ? { description } : {}), ...(whenToUse ? { whenToUse } : {}), appliesTo, ...(input.retired ? { retired: true } : {}), nodes, edges: edgeList };
 }

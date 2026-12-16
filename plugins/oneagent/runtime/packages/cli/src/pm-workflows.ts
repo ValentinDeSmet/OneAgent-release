@@ -9,9 +9,10 @@ import {
   type StudyTemplateSettings,
   PM_DEFAULT_WORKFLOWS,
   PM_HORIZONS,
-  PM_WORK_ITEM_KINDS,
+  PM_ITEM_KINDS,
+  TOPIC_KIND,
   formerRefs,
-  isPmWorkItemKind,
+  isPmItemKind,
   mergePmMetadata,
   normalizeEntityId,
   normalizePmWorkflow,
@@ -32,34 +33,36 @@ import {
   type PmMetadata,
   type PmProblemSnapshot,
   type PmWorkflow,
-  type PmWorkItemKind
+  type PmItemKind
 } from "../../shared/src/index.ts";
 import type { TaskRecord, WorkMemoryDatabase } from "../../storage/src/index.ts";
 import { isPriorityTask, listPriorities, priorityType } from "../../tasks/src/priorities.ts";
-import { ONE_PATH, isOldFormat, leftToConvert, leftToRead, proposeWorkItem, readItem, relatives, settleWorkItems, stepLabel, titleKey, updateItem, type WorkItemProposalInput } from "./work-items.ts";
-export { acceptWorkItemProposal, createWorkItem, filledFromTexts, normalizeWorkItemProposal, pointWorkItemProposal, proposeReread, proposeWorkItem, takeOnPreview, withWorkItemProposal, type TakeOnChange, type WorkItemProposalInput } from "./work-items.ts";
+import { ONE_PATH, isOldFormat, leftToConvert, leftToRead, proposeTopic, readItem, relatives, settleTopics, stepLabel, titleKey, updateItem, type TopicProposalInput } from "./topics.ts";
+export { acceptTopicProposal, createTopic, filledFromTexts, normalizeTopicProposal, pointTopicProposal, proposeReread, proposeTopic, takeOnPreview, withTopicProposal, type TakeOnChange, type TopicProposalInput } from "./topics.ts";
 
 /**
- * Product workflows and work items. Workflow templates are stored in ui_state,
+ * Product workflows and topics. Workflow templates are stored in ui_state,
  * so they live in the memory database and follow its backups; built-ins are
- * code and editing one stores an override that "reset" removes. A work item is
+ * code and editing one stores an override that "reset" removes. A topic is
  * a problem, a request, a bug, a commitment or a dependency: it follows one workflow, sits at
  * one step and, once planned, has a quarter and a priority level (and an order
  * its order inside it).
  */
 export const PM_WORKFLOWS_UI_KEY = "pmWorkflows";
-export const WORK_ITEM_PROPOSAL_TYPE = "work_item_proposal";
+export const TOPIC_PROPOSAL_TYPE = "topic_proposal";
+/** Why the conversion to topics did not run, the last time a command opened the memory. */
+export const TOPIC_CONVERSION_UI_KEY = "topicConversion";
 const EVIDENCE_KINDS = new Set(["insight", "feature_request", "bug", "decision", "question", "risk", "concept"]);
 const SOLUTION_KINDS = new Set(["feature", "project", "initiative"]);
 const REQUESTER_RELATIONS = new Set(["requested_by", "reported_by"]);
-const KIND_LABELS: Record<PmWorkItemKind, string> = { problem: "Problem", feature_request: "Request", bug: "Bug", commitment: "Commitment", dependency: "Dependency", feature: "Solution" };
+const KIND_LABELS: Record<PmItemKind, string> = { topic: "Topic", problem: "Problem", feature_request: "Request", bug: "Bug", commitment: "Commitment", dependency: "Dependency", feature: "Solution" };
 
 interface Store { version: 1; items: PmWorkflow[] }
 
 function store(db: WorkMemoryDatabase): Store {
   const value = db.getUiState<Store>(PM_WORKFLOWS_UI_KEY) ?? { version: 1, items: [] };
   if (value.version !== 1 || !Array.isArray(value.items) || value.items.length > 100) throw new Error("Stored workflows are invalid; they were not replaced.");
-  // Workflows stored as a list of steps, or before work item kinds existed, are read as graphs for problems.
+  // Workflows stored as a list of steps, or before topic kinds existed, are read as graphs for problems.
   return { version: 1, items: value.items.flatMap((item) => {
     try { return [{ ...normalizePmWorkflow({ ...item, builtIn: undefined, modified: undefined, usedBy: undefined }), ...(item.createdAt ? { createdAt: item.createdAt } : {}), ...(item.updatedAt ? { updatedAt: item.updatedAt } : {}) }]; }
     catch { return []; }
@@ -68,12 +71,21 @@ function store(db: WorkMemoryDatabase): Store {
 
 const builtIn = (id: string) => BUILT_IN_PM_WORKFLOWS.find((workflow) => workflow.id === id);
 
-export function workItems(db: WorkMemoryDatabase): EntityRecord[] {
-  return PM_WORK_ITEM_KINDS.flatMap((kind) => kind === "feature" ? db.listEntities(kind).filter((feature) => isSolutionWork(db, feature)) : db.listEntities(kind));
+export function topicItems(db: WorkMemoryDatabase): EntityRecord[] {
+  return PM_ITEM_KINDS.flatMap((kind) => kind === "feature" ? db.listEntities(kind).filter((feature) => isSolutionWork(db, feature)) : db.listEntities(kind));
 }
 
+/** The topic a sub-topic is part of: a topic holds its sub-topics, one level deep. */
+export function parentTopic(db: WorkMemoryDatabase, item: Pick<EntityRecord, "kind" | "id">): EntityRecord | undefined {
+  if (item.kind !== TOPIC_KIND) return undefined;
+  const link = db.listEntityRelations({ kind: item.kind, id: item.id })
+    .find((relation) => relation.relationType === "part_of" && relation.sourceKind === TOPIC_KIND && relation.sourceId === item.id && relation.targetKind === TOPIC_KIND && relation.targetId !== item.id);
+  return link ? db.getEntity(TOPIC_KIND, link.targetId) : undefined;
+}
+export const isSubTopic = (db: WorkMemoryDatabase, item: Pick<EntityRecord, "kind" | "id">): boolean => Boolean(parentTopic(db, item));
+
 /**
- * A feature is a work item (a solution) once it is worked on: it follows a workflow, a
+ * A feature is a topic (a solution) once it is worked on: it follows a workflow, a
  * problem's decision chose it, it is planned, or it addresses a problem or a commitment. Other features
  * stay plain memory (a capability described in BMAD, for example).
  */
@@ -149,7 +161,7 @@ export function listPmWorkflows(db: WorkMemoryDatabase): Array<PmWorkflow & { us
   const stored = store(db).items;
   const settings = workflowSettings(db);
   const usage = new Map<string, number>();
-  for (const item of workItems(db)) {
+  for (const item of topicItems(db)) {
     const id = pmOf(item).workflow;
     if (id && isOpen(item)) usage.set(id, (usage.get(id) ?? 0) + 1);
   }
@@ -170,7 +182,7 @@ export function getPmWorkflow(db: WorkMemoryDatabase, id: string): PmWorkflow | 
 /** Open items a new definition would strand: at a removed step, or of a kind it no longer applies to. */
 function stranded(db: WorkMemoryDatabase, workflow: PmWorkflow): string[] {
   const steps = new Set(workflow.nodes.filter((node) => node.type !== "start").map((node) => node.id));
-  return workItems(db).filter((item) => {
+  return topicItems(db).filter((item) => {
     const pm = pmOf(item);
     return pm.workflow === workflow.id && isOpen(item) && ((pm.step && !steps.has(pm.step) && !pmResolveStep(workflow, pm.step)) || !(workflow.appliesTo as string[]).includes(item.kind));
   }).map(refOf);
@@ -219,7 +231,7 @@ export function removePmWorkflow(db: WorkMemoryDatabase, id: string, mode: "dele
       throw new Error(`Workflow ${id} does not exist.`);
     }
     if (mode === "delete") {
-      const used = workItems(db).filter((item) => pmOf(item).workflow === id && isOpen(item));
+      const used = topicItems(db).filter((item) => pmOf(item).workflow === id && isOpen(item));
       if (used.length) throw new Error(`${used.length} open item(s) follow this workflow. Move them to another workflow first.`);
     } else {
       const blocked = stranded(db, original!);
@@ -242,11 +254,11 @@ function neighbours(db: WorkMemoryDatabase, item: EntityRecord): Neighbour[] {
 
 const HOLDING_RELATIONS = new Set(["scoped_to", "part_of"]);
 const HOLDS_RELATIONS = new Set(["contains", "owns"]);
-const HOLDER_KINDS = new Set(["feature", "project", "problem", "discovery", "initiative"]);
+const HOLDER_KINDS = new Set(["topic", "feature", "project", "problem", "discovery", "initiative"]);
 
 /**
- * The products a work item belongs to: the one it is scoped to or part of, directly or through the
- * feature, project or problem that holds it (the same rule as the graph). Other linked products,
+ * The products a topic belongs to: the one it is scoped to or part of, directly or through the
+ * topic, feature or project that holds it (the same rule as the graph). Other linked products,
  * such as a product it impacts, only "also concern" it.
  */
 export function pmItemProducts(db: WorkMemoryDatabase, item: EntityRecord): { main: string[]; others: string[] } {
@@ -264,7 +276,7 @@ export function pmItemProducts(db: WorkMemoryDatabase, item: EntityRecord): { ma
   return { main: [...main], others: [...others] };
 }
 
-/** Evidence, solutions, discoveries, requesters and attached problems of a work item, read from the memory. */
+/** Evidence, solutions, discoveries, requesters and attached problems of a topic, read from the memory. */
 export function pmWorkSnapshot(db: WorkMemoryDatabase, item: EntityRecord): PmProblemSnapshot & { discoveryRefs: string[]; problemRefs: string[]; requesterRefs: string[]; productRefs: string[]; otherProductRefs: string[] } {
   const evidence = new Set<string>(), solutions = new Set<string>(), requesters = new Set<string>();
   const discoveries = new Map<string, { phase?: string; outcome?: string; hypotheses?: number }>();
@@ -280,7 +292,14 @@ export function pmWorkSnapshot(db: WorkMemoryDatabase, item: EntityRecord): PmPr
     } else if (link.kind === "problem" && item.kind !== "problem" && !problems.has(link.ref)) {
       const problem = db.getEntity("problem", link.id);
       problems.set(link.ref, { state: problem ? pmOf(problem).state ?? "to_qualify" : undefined, ...(problem && pmOf(problem).decision?.at ? { decided: true } : {}) });
-    } else if (EVIDENCE_KINDS.has(link.kind) && item.kind === "problem") evidence.add(link.ref);
+    } else if (EVIDENCE_KINDS.has(link.kind) && (item.kind === TOPIC_KIND || item.kind === "problem")) evidence.add(link.ref);
+    else if (item.kind === TOPIC_KIND && link.kind === TOPIC_KIND) {
+      // Its sub-topics are its solutions; the topic it is part of, or one it is only linked to, is not.
+      if (link.relation !== "part_of" || link.outgoing || solutionStates.has(link.ref)) continue;
+      const solution = db.getEntity(TOPIC_KIND, link.id), spm = solution ? pmOf(solution) : {};
+      solutions.add(link.ref);
+      solutionStates.set(link.ref, { ...(spm.choice ? { choice: spm.choice } : {}), state: spm.state ?? "to_qualify", ...(spm.closure ? { closure: spm.closure } : {}) });
+    }
     else if (SOLUTION_KINDS.has(link.kind)) {
       solutions.add(link.ref);
       if (item.kind === "problem" && link.kind === "feature" && !solutionStates.has(link.ref)) {
@@ -317,11 +336,11 @@ export function pmWorkSnapshot(db: WorkMemoryDatabase, item: EntityRecord): PmPr
   };
 }
 
-/** The agent's view of a work item in its workflow: current step, instructions, criteria and next step. */
-export function pmWorkItemStatus(db: WorkMemoryDatabase, item: EntityRecord) {
+/** The agent's view of a topic in its workflow: current step, instructions, criteria and next step. */
+export function pmTopicStatus(db: WorkMemoryDatabase, item: EntityRecord) {
   const snapshot = pmWorkSnapshot(db, item);
-  if (["problem", "feature"].includes(item.kind) && !isOldFormat(item)) {
-    const view = pathView(db, item, today()), node = getPmWorkflow(db, ONE_PATH)!.nodes.find((candidate) => candidate.id === view.step.id), pm = snapshot.pm, part = item.kind === "feature";
+  if (item.kind === TOPIC_KIND && !isOldFormat(item)) {
+    const view = pathView(db, item, today()), node = getPmWorkflow(db, ONE_PATH)!.nodes.find((candidate) => candidate.id === view.step.id), pm = snapshot.pm, part = isSubTopic(db, item);
     return {
       item: refOf(item), label: item.label, part, state: view.step.state, ...(pm.closure ? { closure: pm.closure } : {}),
       step: { id: view.step.id, label: view.step.label, description: node?.description ?? "", ...(node?.agentInstructions ? { agentInstructions: node.agentInstructions } : {}) },
@@ -363,7 +382,7 @@ export function pmWorkItemStatus(db: WorkMemoryDatabase, item: EntityRecord) {
     requesters: snapshot.requesterRefs,
     evidenceCount: snapshot.evidenceCount,
     solutionCount: snapshot.solutionCount,
-    ...(position ? {} : { choices: listPmWorkflows(db).filter((choice) => pmWorkflowFits(choice, item.kind, pm.workflow)).map((choice) => ({ id: choice.id, label: choice.label, whenToUse: choice.whenToUse ?? "", default: PM_DEFAULT_WORKFLOWS[item.kind as PmWorkItemKind] === choice.id })) })
+    ...(position ? {} : { choices: listPmWorkflows(db).filter((choice) => pmWorkflowFits(choice, item.kind, pm.workflow)).map((choice) => ({ id: choice.id, label: choice.label, whenToUse: choice.whenToUse ?? "", default: PM_DEFAULT_WORKFLOWS[item.kind as PmItemKind] === choice.id })) })
   };
 }
 
@@ -404,45 +423,46 @@ export function datesInQuarter(start: string, end: string, quarter: string): { s
   return { start: addDays(newEnd, -length), end: newEnd };
 }
 
-/** Validate and apply a product-field change: on a work item, or the why and the horizon of another subject. */
-export function updateWorkItemFields(db: WorkMemoryDatabase, entity: EntityRecord, change: Record<string, unknown>, day = today()): EntityRecord {
+/** Validate and apply a product-field change: on a topic, or the why and the horizon of another subject. */
+export function updateTopicFields(db: WorkMemoryDatabase, entity: EntityRecord, change: Record<string, unknown>, day = today()): EntityRecord {
   const beyond = Object.keys(change).filter((key) => !["why", "horizon"].includes(key) && change[key] !== null && change[key] !== undefined && change[key] !== "");
-  // A feature that is not worked on is a capability: its why does not make it a work item.
-  if (isPmWorkItemKind(entity.kind) && (entity.kind !== "feature" || beyond.length || isSolutionWork(db, entity))) return updateItem(db, entity, change, day);
-  if (beyond.length) throw new Error(`Only a work item carries ${beyond.join(", ")}; give other subjects a why or a horizon.`);
+  // A feature that is not worked on is a capability: its why does not make it a topic.
+  if (isPmItemKind(entity.kind) && (entity.kind !== "feature" || beyond.length || isSolutionWork(db, entity))) return updateItem(db, entity, change, day);
+  if (beyond.length) throw new Error(`Only a topic carries ${beyond.join(", ")}; give other subjects a why or a horizon.`);
   return db.upsertEntity({ id: entity.id, kind: entity.kind, metadata: mergePmMetadata(entity.metadata, change) ?? null });
 }
 
 export interface SolutionChoiceInput { ref: string; choice: string; quarter?: string | null; level?: string | null }
 
 /**
- * Record the decision on a problem: for each of its solutions, go (with its quarter and
- * priority), study it first, later, or drop. Each solution moves to the step that follows
- * from it; the problem keeps the day and the reason, then waits for its chosen solutions.
+ * Record the decision on a topic: for each of its sub-topics (its possible solutions), go
+ * (with its quarter and priority), study it first, later, or drop. Each sub-topic moves to
+ * the step that follows from it; the topic keeps the day and the reason, then waits for its
+ * chosen sub-topics.
  */
-export function decideProblem(db: WorkMemoryDatabase, problemRef: string, raw: unknown, day = today()) {
-  const [kind, ...rest] = String(problemRef || "").split(":");
-  if (kind !== "problem" || !rest.length) throw new Error("Give the problem to decide on: problem:<id>.");
-  const problem = db.getEntity("problem", rest.join(":"));
-  if (!problem) throw new Error(`Problem does not exist: ${problemRef}`);
+export function decideTopic(db: WorkMemoryDatabase, topicRef: string, raw: unknown, day = today()) {
+  const [kind, ...rest] = String(topicRef || "").split(":");
+  if (kind !== TOPIC_KIND || !rest.length) throw new Error("Give the topic to decide on: topic:<id>.");
+  const problem = db.getEntity(TOPIC_KIND, rest.join(":"));
+  if (!problem) throw new Error(`Topic does not exist: ${topicRef}`);
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Give the decision as { choices: [{ ref, choice, quarter?, level? }], reason? }.");
   const input = raw as { choices?: unknown; reason?: unknown };
-  if (!Array.isArray(input.choices) || !input.choices.length) throw new Error("A decision needs at least one solution and its choice (go, study, later or drop).");
+  if (!Array.isArray(input.choices) || !input.choices.length) throw new Error("A decision needs at least one sub-topic and its choice (go, study, later or drop).");
   const reason = typeof input.reason === "string" ? input.reason.trim().slice(0, 2000) : "";
-  const linked = new Set(neighbours(db, problem).filter((link) => link.kind === "feature").map((link) => link.ref));
+  const linked = new Set(neighbours(db, problem).filter((link) => link.kind === TOPIC_KIND && link.relation === "part_of" && !link.outgoing).map((link) => link.ref));
   const choices = (input.choices as SolutionChoiceInput[]).map((entry, index) => {
     if (!entry || typeof entry !== "object") throw new Error(`Choice ${index + 1} must be { ref, choice }.`);
     const ref = String(entry.ref || "");
-    if (!linked.has(ref)) throw new Error(`${ref || "Choice " + (index + 1)} is not a solution of this problem: link it first.`);
+    if (!linked.has(ref)) throw new Error(`${ref || "Choice " + (index + 1)} is not a sub-topic of this topic: make it one first.`);
     if (!["go", "study", "later", "drop"].includes(String(entry.choice))) throw new Error(`Unknown choice for ${ref}: ${String(entry.choice)}. Use go, study, later or drop.`);
     return { ref, choice: entry.choice as "go" | "study" | "later" | "drop", quarter: entry.quarter ?? undefined, level: entry.level ?? undefined };
   });
-  if (new Set(choices.map((choice) => choice.ref)).size !== choices.length) throw new Error("Each solution is decided once.");
-  if (isOldFormat(problem)) throw new Error(`${problem.label} is still in the old format: convert the work items first.`);
+  if (new Set(choices.map((choice) => choice.ref)).size !== choices.length) throw new Error("Each sub-topic is decided once.");
+  if (isOldFormat(problem)) throw new Error(`${problem.label} is still in the old format: it becomes a topic by itself the next time OneAgent starts, and Product says why it did not yet.`);
   return db.runInImmediateTransaction(() => {
     const results = choices.map((entry) => {
-      const part = db.getEntity("feature", entry.ref.slice("feature:".length))!, pm = pmOf(part);
-      const updated = updateWorkItemFields(db, part, {
+      const part = db.getEntity(TOPIC_KIND, entry.ref.slice(`${TOPIC_KIND}:`.length))!, pm = pmOf(part);
+      const updated = updateTopicFields(db, part, {
         choice: entry.choice, choiceAt: day,
         ...(entry.choice === "go" && entry.quarter !== undefined ? { quarter: entry.quarter } : {}),
         ...(["go", "study"].includes(entry.choice) && entry.level !== undefined ? { level: entry.level } : {}),
@@ -453,8 +473,8 @@ export function decideProblem(db: WorkMemoryDatabase, problemRef: string, raw: u
       }, day), after = pmOf(updated);
       return { ref: entry.ref, label: updated.label, choice: entry.choice, step: after.step ?? null, state: after.state ?? null, ...(after.quarter ? { quarter: after.quarter } : {}), ...(after.level ? { level: after.level } : {}) };
     });
-    const updated = updateWorkItemFields(db, db.getEntity("problem", problem.id)!, { decision: { at: day, ...(reason ? { reason } : {}) } }, day);
-    return { problem: problemRef, decision: pmOf(updated).decision, step: pmOf(updated).step ?? null, solutions: results, requesters: pmWorkSnapshot(db, updated).requesterRefs };
+    const updated = updateTopicFields(db, db.getEntity(TOPIC_KIND, problem.id)!, { decision: { at: day, ...(reason ? { reason } : {}) } }, day);
+    return { topic: topicRef, decision: pmOf(updated).decision, step: pmOf(updated).step ?? null, solutions: results, requesters: pmWorkSnapshot(db, updated).requesterRefs };
   });
 }
 
@@ -474,14 +494,14 @@ export interface WorkListOptions {
 }
 
 /**
- * The read model of the Product space: every work item with its step, who acts
+ * The read model of the Product space: every topic with its step, who acts
  * next, its roadmap position and deadline, plus the user's open tasks. Items
  * waiting on the user are flagged with the reasons, and `order` is the order the
  * agent follows to answer "what should I work on next?".
  */
 export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) {
   const day = options.today ?? today();
-  if (options.kind && !isPmWorkItemKind(options.kind)) throw new Error(`Unknown work item kind: ${options.kind}. Use problem (a work item) or feature (a sub-item).`);
+  if (options.kind && !isPmItemKind(options.kind)) throw new Error(`Unknown kind: ${options.kind}. What the user works on is a topic.`);
   const workflows = new Map(listPmWorkflows(db).map((workflow) => [workflow.id, workflow]));
   const entities = new Map(db.listEntities().map((entity) => [refOf(entity), entity]));
   const tasks = db.listTasks().filter((task) => task.assignee === "me" && task.status !== "done" && task.status !== "archived" && !task.archivedAt);
@@ -503,7 +523,7 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
   const readFrom = new Map<string, Set<string>>();
   for (const entry of db.listInbox()) {
     const captureId = (entry.payload?.proposal as { captureId?: string } | undefined)?.captureId, ref = (entry.payload?.accepted as { item?: string } | undefined)?.item;
-    if (entry.type !== WORK_ITEM_PROPOSAL_TYPE || entry.status !== "accepted" || !captureId || !ref) continue;
+    if (entry.type !== TOPIC_PROPOSAL_TYPE || entry.status !== "accepted" || !captureId || !ref) continue;
     if (!readFrom.has(ref)) readFrom.set(ref, new Set());
     readFrom.get(ref)!.add(captureId);
   }
@@ -516,7 +536,7 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
       ...(capture.origin?.url ? { url: capture.origin.url } : {}), date: (capture.origin?.date ?? capture.createdAt).slice(0, 10)
     })).sort((a, b) => b.date.localeCompare(a.date));
   };
-  const items = workItems(db)
+  const items = topicItems(db)
     .filter((item) => item.status !== "archived" && pmOf(item).tracked !== false && (options.includeClosed || pmOf(item).state !== "closed"))
     .filter((item) => !options.kind || item.kind === options.kind)
     .map((item) => {
@@ -532,7 +552,7 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
       const overdue = !closed && daysLeft !== undefined && daysLeft < 0;
       const dueSoon = !closed && daysLeft !== undefined && daysLeft >= 0 && daysLeft <= 7;
       const actor = position?.step.actor;
-      const path = isOldFormat(item) || !["problem", "feature"].includes(item.kind) ? undefined : pathView(db, item, day);
+      const path = isOldFormat(item) || item.kind !== TOPIC_KIND ? undefined : pathView(db, item, day);
       const reasons: string[] = path && !closed ? [...path.reasons] : [];
       // Without a workflow the item was never taken on: it waits in "To triage", not on the user.
       const triage = !closed && !pm.workflow && !path;
@@ -562,7 +582,7 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
       return {
         ref: refOf(item),
         kind: item.kind,
-        typeLabel: path ? (item.kind === "feature" ? "Sub-item" : "Work item") : KIND_LABELS[item.kind as PmWorkItemKind],
+        typeLabel: path ? ("partOf" in path.fields ? "Sub-topic" : "Topic") : KIND_LABELS[item.kind as PmItemKind],
         ...(path ? path.fields : { oldFormat: true }),
         label: item.label,
         ...(item.description ? { description: item.description } : {}),
@@ -586,7 +606,7 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
         ...(measureAtOf(pm) ? { measureAt: measureAtOf(pm) } : {}),
         ...(pm.choice ? { choice: pm.choice } : {}),
         ...(pm.decision ? { decision: pm.decision } : {}),
-        ...(item.kind === "problem" && snapshot.solutions?.length ? { solutionsProgress: solutionsProgress(snapshot.solutions) } : {}),
+        ...(item.kind === TOPIC_KIND && snapshot.solutions?.length ? { solutionsProgress: solutionsProgress(snapshot.solutions) } : {}),
         ...(pm.source ? { source: pm.source } : {}),
         ...(extra?.fields ?? {}),
         overdue,
@@ -627,9 +647,9 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
     || (a.rank ?? 1e6) - (b.rank ?? 1e6)
     || (a.dueDay ?? "9999").localeCompare(b.dueDay ?? "9999")
     || String(b.updatedAt).localeCompare(String(a.updatedAt)));
-  const attached = new Set(links.map((link) => link.taskId).filter((id) => [...(taskTargets.get(id) ?? [])].some((ref) => isPmWorkItemKind(ref.split(":")[0]))));
+  const attached = new Set(links.map((link) => link.taskId).filter((id) => [...(taskTargets.get(id) ?? [])].some((ref) => isPmItemKind(ref.split(":")[0]))));
   const looseTasks = tasks.filter((task) => !attached.has(task.id) && task.tracking?.inPriorities !== true).map(taskView);
-  const toRead = leftToRead(db);
+  const toRead = leftToRead(db), oldFormat = leftToConvert(db).length;
   const shown = options.waitingOnMe ? sorted.filter((item) => item.waitingOnMe) : sorted;
   return {
     today: day,
@@ -637,8 +657,9 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
     // The effort points the user plans per quarter (low 1, medium 2, high 3, very high 5).
     capacity: roadmapCapacity(db),
     items: shown,
-    // Written before there was one kind of work item: the user converts them once, from Product.
-    toConvert: leftToConvert(db).length,
+    // Written before topics: converted by themselves when the memory opens. Some are left only when that failed, and why.
+    toConvert: oldFormat,
+    ...(oldFormat ? { conversionFailed: db.getUiState<{ failedAt?: string; reason?: string }>(TOPIC_CONVERSION_UI_KEY) ?? {} } : {}),
     // Converted, and not read again by the agent yet: it can sort their texts and people when the user asks.
     toRead,
     order: shown.filter((item) => item.state !== "closed" && !item.triage).map((item) => item.ref),
@@ -750,7 +771,7 @@ export function reorderRoadmap(db: WorkMemoryDatabase, quarterOrHorizon: string,
       return entity;
     });
     const plannedIn = (entity: EntityRecord) => (pmOf(entity).quarter ?? pmQuarterFromHorizon(pmOf(entity).horizon, day)) === quarter;
-    const others = [...workItems(db), ...[...SOLUTION_KINDS].flatMap((kind) => db.listEntities(kind))]
+    const others = [...topicItems(db), ...[...SOLUTION_KINDS].flatMap((kind) => db.listEntities(kind))]
       .filter((entity) => plannedIn(entity) && !refs.includes(refOf(entity)))
       .sort((a, b) => (pmOf(a).rank ?? 1e6) - (pmOf(b).rank ?? 1e6) || a.label.localeCompare(b.label));
     const ordered = [...chosen, ...others];
@@ -765,14 +786,14 @@ export function reorderRoadmap(db: WorkMemoryDatabase, quarterOrHorizon: string,
   });
 }
 
-/** Attaches one of the user's tasks to a work item, keeping the task's other links. */
-export function attachTaskToWorkItem(db: WorkMemoryDatabase, taskId: string, ref: string) {
+/** Attaches one of the user's tasks to a topic, keeping the task's other links. */
+export function attachTaskToTopic(db: WorkMemoryDatabase, taskId: string, ref: string) {
   const [kind, ...rest] = String(ref || "").split(":"), id = rest.join(":");
-  if (!isPmWorkItemKind(kind) || !id) throw new Error("Give a work item as kind:id: problem:… for a work item, feature:… for a sub-item.");
+  if (!isPmItemKind(kind) || !id) throw new Error("Give a topic as topic:<id>.");
   if (!db.getEntity(kind, id)) throw new Error(`Entity does not exist: ${ref}`);
   const task = db.getTask(String(taskId || ""));
   if (!task) throw new Error(`Task not found: ${taskId}`);
-  db.upsertTaskLink({ taskId: task.id, relationType: "about", targetKind: kind, targetId: id, metadata: { workItem: true } });
+  db.upsertTaskLink({ taskId: task.id, relationType: "about", targetKind: kind, targetId: id, metadata: { topic: true } });
   return { task: task.id, item: `${kind}:${id}` };
 }
 
@@ -788,17 +809,17 @@ function priorityCounts(db: WorkMemoryDatabase, tasks: TaskRecord[], links: Retu
     prioritiesRefused: subjects.filter((task) => proposal(task) === "rejected").length
   };
 }
-/** The Inbox id of the proposal that moves a Priorities row (see proposeWorkItem). */
+/** The Inbox id of the proposal that moves a Priorities row (see proposeTopic). */
 export const priorityProposalId = (taskId: string) => `inbox_work_${normalizeEntityId(`task:${taskId}`).slice(0, 80)}`;
 
 /**
- * Work items moved from Priorities before they had a source field kept the
+ * Topics moved from Priorities before they had a source field kept the
  * origin as a "Source: https://…" paragraph of their description. Move it into
  * the structured field (once: an item that has a source is left alone).
  */
-export function recoverWorkItemSources(db: WorkMemoryDatabase): { recovered: string[] } {
+export function recoverTopicSources(db: WorkMemoryDatabase): { recovered: string[] } {
   const recovered: string[] = [];
-  for (const item of workItems(db)) {
+  for (const item of topicItems(db)) {
     if (pmOf(item).source || !item.description) continue;
     const paragraphs = item.description.split(/\n{2,}/);
     const index = paragraphs.findIndex((paragraph) => /^Source: https:\/\/\S+$/.test(paragraph.trim()));
@@ -815,18 +836,18 @@ export function recoverWorkItemSources(db: WorkMemoryDatabase): { recovered: str
 const PRIORITY_TO_LEVEL: Record<string, string> = { critical: "p1", high: "p2", medium: "p3", low: "p4" };
 
 /**
- * Propose every open Priorities subject as a work item in the Inbox. Nothing
+ * Propose every open Priorities subject as a topic in the Inbox. Nothing
  * changes until the user validates each proposal; the original task then leaves
  * Priorities and stays attached to the new item. The proposed type only reads
  * the row's structured fields, never its wording: the user confirms it.
  */
 export function migratePriorities(db: WorkMemoryDatabase, options: { dryRun?: boolean; matches?: Record<string, string> } = {}) {
-  // The agent's matches: a Priorities row (task id) that is the same subject as an existing work item.
+  // The agent's matches: a Priorities row (task id) that is the same subject as an existing topic.
   const matched = new Map<string, EntityRecord>();
   for (const [taskId, target] of Object.entries(options.matches ?? {})) {
     const [kind, ...rest] = String(target).split(":");
-    const entity = isPmWorkItemKind(kind) ? db.getEntity(kind, rest.join(":")) : undefined;
-    if (!entity) throw new Error(`Match for ${taskId}: ${String(target)} is not an existing work item (problem:…) or sub-item (feature:…).`);
+    const entity = isPmItemKind(kind) ? db.getEntity(kind, rest.join(":")) : undefined;
+    if (!entity) throw new Error(`Match for ${taskId}: ${String(target)} is not an existing topic (topic:…).`);
     matched.set(String(taskId), entity);
   }
   const rows: Array<Record<string, any>> = [];
@@ -836,7 +857,7 @@ export function migratePriorities(db: WorkMemoryDatabase, options: { dryRun?: bo
     if (page.nextOffset === null) break;
   }
   const people = db.listEntities("person");
-  const proposals: Array<{ taskId: string; title: string; proposal: WorkItemProposalInput; inboxId?: string; created?: boolean; updated?: boolean; error?: string }> = [];
+  const proposals: Array<{ taskId: string; title: string; proposal: TopicProposalInput; inboxId?: string; created?: boolean; updated?: boolean; error?: string }> = [];
   const ranks: Record<string, number> = {};
   for (const row of rows) {
     if (row.itemType !== "subject" || row.status === "done") continue;
@@ -847,7 +868,7 @@ export function migratePriorities(db: WorkMemoryDatabase, options: { dryRun?: bo
     // A row the agent matched with an item, or about an item with the same title, updates it. A row
     // only linked to an item is another subject: it becomes its own item, linked to it.
     const byAgent = matched.get(String(row.id));
-    const existing = byAgent ?? (targetEntity && isPmWorkItemKind(targetEntity.kind) && titleKey(targetEntity.label) === titleKey(String(row.title)) ? targetEntity : undefined);
+    const existing = byAgent ?? (targetEntity && isPmItemKind(targetEntity.kind) && titleKey(targetEntity.label) === titleKey(String(row.title)) ? targetEntity : undefined);
     const level = PRIORITY_TO_LEVEL[row.priority] ?? "p3";
     const requester = row.requester ? people.find((person) => person.label.trim().toLowerCase() === String(row.requester).trim().toLowerCase()) : undefined;
     const at = ({ discovery: "study", technical_study: "solution", implementation: "delivery", validation: "follow_up" } as const)[String(row.workType)];
@@ -861,7 +882,7 @@ export function migratePriorities(db: WorkMemoryDatabase, options: { dryRun?: bo
       ...related.filter((ref) => ref !== target && db.getEntity(ref.split(":")[0], ref.split(":").slice(1).join(":"))).map((ref) => ({ type: "related_to", target: ref }))
     ];
     const quarter = due ? pmQuarterOf(pmDueDay(due)!) : undefined;
-    const proposal: WorkItemProposalInput = {
+    const proposal: TopicProposalInput = {
       label: existing ? existing.label : String(row.title).slice(0, 300),
       ...(existing ? { existing: refOf(existing) } : {}),
       ...(text && !existing ? { problem: text } : {}),
@@ -880,7 +901,7 @@ export function migratePriorities(db: WorkMemoryDatabase, options: { dryRun?: bo
     };
     if (options.dryRun) { proposals.push({ taskId: String(row.id), title: String(row.title), proposal }); continue; }
     try {
-      const result = proposeWorkItem(db, proposal);
+      const result = proposeTopic(db, proposal);
       proposals.push({ taskId: String(row.id), title: String(row.title), proposal, inboxId: result.item.id, created: result.created, ...(result.updated ? { updated: true } : {}) });
     } catch (error) {
       proposals.push({ taskId: String(row.id), title: String(row.title), proposal, error: error instanceof Error ? error.message : String(error) });

@@ -8,7 +8,7 @@ Notes are yours. In the chat, the agent creates one only when you ask for a note
 
 1. Open **Notes** and click the box at the top: *What's on your mind?*
 2. Write the first line: it becomes the title. Press Enter to write the rest, if you want.
-3. Type **@** to link a product, a work item, a person or anything in your memory: ↑ ↓ to choose, Enter or Tab to link. Under the text, **Looks related** suggests what your note names; click one to link it. A note without a link is fine: the agent finds what it concerns.
+3. Type **@** to link a product, a topic, a person or anything in your memory: ↑ ↓ to choose, Enter or Tab to link. Under the text, **Looks related** suggests what your note names; click one to link it. A note without a link is fine: the agent finds what it concerns.
 4. Choose **Note** or **Question**. **Show in Today** brings a note back to Today; a question stays in Today until it is answered.
 5. Select **Save note** or press ⌘↵ (Ctrl+Enter). The box empties and stays ready for the next thought.
 

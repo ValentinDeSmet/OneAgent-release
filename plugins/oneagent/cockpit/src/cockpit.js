@@ -15,6 +15,7 @@ const { prioritiesBootstrap } = require("./priorities-view.js");
 const { documentReviewBootstrap } = require("./inbox-documents.js");
 const { createInboxReviewWindow } = require("./inbox-review-window.js");
 const { createBoardView } = require("./board-view.js");
+const { createGuidedTour } = require("./guided-tour.js");
 const { createDetailWindows } = require("./detail-windows.js");
 const { vitaminPlayHead, vitaminPlayEnhancer, VITAMIN_PLAY_TOKENS } = require("./vitamin-play-ui.js");
 
@@ -723,6 +724,12 @@ ${VITAMIN_PLAY_TOKENS}
       #inbox .ibx-origin { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: var(--vp-semantic-color-background-alternative); font-size: 12.5px; color: var(--muted); }
       #inbox .ibx-newsub { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--vp-semantic-color-border-quiet); border-radius: 12px; font-size: 13px; }
       #inbox .pm-col-target { max-width: 320px; font-size: 13px; }
+      #inbox .pm-col-plugin { display: block; margin-top: 2px; }
+      #inbox .pm-col-plugin b { font-weight: 600; color: var(--vp-semantic-color-content-neutral); }
+      #inbox .pm-col-doc { display: inline-flex; align-items: center; gap: 4px; max-width: 320px; }
+      #inbox .pm-col-doc > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #inbox .pm-col-doc-x { border: 0; background: none; padding: 0 2px; cursor: pointer; color: inherit; font: inherit; }
+      #inbox .pm-col-paste { display: grid; gap: 6px; margin-top: 6px; }
       #inbox .ibx-tabs { display: flex; gap: 2px; max-width: 100%; overflow-x: auto; padding: 3px; border-radius: var(--vp-semantic-border-radius-full); background: var(--hover); }
       #inbox .ibx-tab { flex: none; border: 0; border-radius: var(--vp-semantic-border-radius-full); padding: 5px 12px; background: none; color: var(--text); font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
       #inbox .ibx-tab[aria-pressed="true"] { background: var(--panel); box-shadow: 0 1px 3px #0002; font-weight: 600; }
@@ -748,7 +755,7 @@ ${VITAMIN_PLAY_TOKENS}
       #inbox .ibx-ic.ibx-fam-link, #inbox .ibx-fam-tag.ibx-fam-link { background: var(--hover); color: var(--vp-semantic-color-content-neutral); }
       #inbox .ibx-ic.ibx-fam-create, #inbox .ibx-ic.ibx-fam-update, #inbox .ibx-ic.ibx-fam-link { font-weight: 700; font-size: 13px; }
       #inbox .ibx-fam-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: var(--vp-semantic-border-radius-full); font-size: 12px; font-weight: 600; white-space: nowrap; }
-      /* A proposed work item: what it is, where it goes, its context, what accepting does. */
+      /* A proposed topic: what it is, where it goes, its context, what accepting does. */
       #inbox .ibx-wk { display: grid; gap: 18px; margin-top: 12px; }
       #inbox .ibx-d-head.ibx-d-head-wk { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
       #inbox .ibx-d-head.ibx-d-head-wk .ibx-meta { flex: 1 1 260px; }
@@ -865,11 +872,15 @@ ${VITAMIN_PLAY_TOKENS}
       #inbox .ibx-doc-foot { display: flex; flex-wrap: wrap; gap: 8px 18px; padding-top: 10px; border-top: 1px solid var(--vp-semantic-color-border-quiet); }
       #inbox .ibx-danger { color: var(--vp-semantic-color-status-negative, #c92a2a); }
       @container (max-width: 640px) { #inbox .ibx-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } #inbox .ibx-fact { border-right: 1px solid var(--vp-semantic-color-border-quiet) !important; border-bottom: 1px solid var(--vp-semantic-color-border-quiet) !important; } #inbox .ibx-ch { grid-template-columns: minmax(0, 1fr) auto; } #inbox .ibx-ch-k { grid-column: 1 / -1; } }
-      /* The work items a document brings, first: the rest of what it learned feeds them. */
+      /* The topics a document brings, first: the rest of what it learned feeds them. */
       #inbox .ibx-wi-sec { display: grid; gap: 8px; margin: 14px 0 6px; padding: 12px 14px; border: 1.5px solid var(--vp-semantic-color-border-brand); border-radius: 14px; }
       #inbox .ibx-wi-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--vp-semantic-color-border-quiet); }
       #inbox .ibx-wi-sec .ibx-lbl + .ibx-wi-card { border-top: 0; }
       #inbox .ibx-wi-b { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+      #inbox .ibx-wi-act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+      #inbox .ibx-wi-like { grid-column: 2 / -1; font-size: var(--vp-typography-caption-font-size); color: var(--muted); }
+      #inbox .ibx-wi-fix .ibx-title-in { font-size: var(--vp-typography-body-l-font-size, 17px); }
+      #inbox .ibx-wi-fix { grid-column: 1 / -1; margin-top: 6px; padding: 4px 14px 10px; border-radius: 12px; background: var(--vp-semantic-color-background-alternative); }
       #inbox .ibx-feeds { margin: 10px 0 4px; }
       #inbox .ibx-sols { display: grid; gap: 6px; }
       #inbox .ibx-sol { display: flex; flex-wrap: nowrap; gap: 8px 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--vp-semantic-color-border-quiet); border-radius: 10px; cursor: pointer; }
@@ -1018,6 +1029,28 @@ ${VITAMIN_PLAY_TOKENS}
       }
       .inbox-history { margin-top: var(--vp-semantic-spacing-xl); border-top: 1px solid var(--border); padding-top: var(--vp-semantic-spacing-m); }
       .inbox-history > summary { cursor: pointer; color: var(--muted); font-size: var(--vp-typography-body-s-font-size); }
+      /* Getting started: the set-up (a Vitamin Play modal) and its way back in the top bar. */
+      .setup-entry { margin-left: var(--vp-semantic-spacing-s); gap: 6px; }
+      .setup-dialog { width: min(620px, calc(100vw - 32px)); }
+      .setup-dialog header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; font-weight: 400; }
+      .setup-dialog h2:focus { outline: none; }
+      .setup-body { list-style: none; margin: 0; padding: 0 32px; }
+      .setup-check { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; padding: 16px 0; border-top: 1px solid var(--border); }
+      .setup-check:first-child { border-top: 0; padding-top: 4px; }
+      .setup-mark { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--border-strong); color: var(--muted); font-size: 12px; font-weight: 700; }
+      .setup-check[data-done="true"] .setup-mark { border-color: var(--green); background: var(--green); color: var(--bg); }
+      .setup-check b { font-size: 14px; }
+      .setup-check p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+      .setup-control { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+      .setup-control label { display: inline-flex; align-items: center; }
+      .setup-control .vp-select-container { min-width: 240px; }
+      .setup-new { display: flex; gap: 8px; align-items: center; }
+      .setup-new .vp-input-container { width: 240px; }
+      .setup-control .setup-hint { flex-basis: 100%; margin: 0; font-size: 12px; }
+      .setup-control .setup-none { flex-basis: 100%; }
+      .setup-value { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+      .setup-dialog footer { display: flex; align-items: center; gap: 8px; }
+      .setup-count { margin-right: auto; color: var(--muted); font-size: 12.5px; }
       .inbox-review-dialog { width: min(1040px, calc(100vw - 48px)); max-width: none; height: min(900px, calc(100dvh - 48px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-s); background: var(--overlay); color: var(--text); box-shadow: 0 24px 80px rgba(0,0,0,.3); overflow: hidden; }
       .inbox-review-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
       .inbox-review-dialog::backdrop { background: var(--vp-semantic-color-alpha-neutral-xl); }
@@ -1046,7 +1079,14 @@ ${VITAMIN_PLAY_TOKENS}
       .metadata-json { margin: var(--vp-semantic-spacing-2xs) 0 0; padding: var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--overlay); color: var(--text-soft); font-family: var(--vscode-editor-font-family); font-size: var(--vp-typography-caption-font-size); line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
       .list-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--vp-semantic-spacing-s); }
       .settings-card { padding: var(--vp-semantic-spacing-s); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); }
-      .my-products { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: var(--vp-semantic-spacing-xs); }
+      .my-products { display: grid; justify-items: start; gap: 4px; margin-top: var(--vp-semantic-spacing-xs); }
+      .settings-card .my-spec { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: -2px 0 6px 24px; font-size: var(--vp-typography-caption-font-size); color: var(--muted); }
+      .settings-card .my-spec span { display: inline; }
+      .settings-card .my-spec b { color: var(--text); font-weight: 600; }
+      .settings-card .my-spec .vp-link { padding: 0; min-height: 0; overflow-wrap: anywhere; text-align: left; }
+      .settings-card .my-spec .my-spec-quiet { color: var(--muted); }
+      .settings-card .my-spec-form { width: calc(100% - 24px); }
+      .settings-card .my-spec-form input { flex: 1; min-width: 180px; }
       .you-field { display: flex; align-items: center; gap: var(--vp-semantic-spacing-xs); margin-top: var(--vp-semantic-spacing-xs); }
       .you-field[hidden] { display: none; }
       .you-field :is(.vp-select-container, .vp-input-container, select, input) { flex: 1; min-width: 0; }
@@ -1097,9 +1137,9 @@ ${VITAMIN_PLAY_TOKENS}
       .tasks-head-actions { display: grid; justify-items: end; gap: 6px; max-width: 420px; }
       .tasks-head-actions .summary { margin: 0; text-align: end; }
       .task-ask-copy { width: 100%; box-sizing: border-box; font: inherit; font-size: 12px; }
-      .task-work-item { display: grid; gap: 4px; margin: 10px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); font-size: 12.5px; }
-      .task-work-item > span { color: var(--muted); line-height: 1.45; }
-      .task-work-item .detail-actions { margin-top: 4px; }
+      .task-topic { display: grid; gap: 4px; margin: 10px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); font-size: 12.5px; }
+      .task-topic > span { color: var(--muted); line-height: 1.45; }
+      .task-topic .detail-actions { margin-top: 4px; }
       .bv-step { color: var(--muted); }
       .ac-wrap { display: grid; gap: 14px; max-width: 860px; container-type: inline-size; }
       .ac-now { margin: 0; padding: 10px 14px; border-radius: var(--vp-semantic-border-radius-main); background: var(--hover); font-size: 13.5px; line-height: 1.5; }
@@ -1181,7 +1221,7 @@ ${VITAMIN_PLAY_TOKENS}
       .td-add > summary::-webkit-details-marker { display: none; }
       .td-add[open] { display: grid; gap: var(--vp-semantic-spacing-xs); padding: 10px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-s); }
       .td-notes-l { color: var(--muted); font-size: 13px; margin-top: 6px; }
-      .td .task-work-item { margin: 6px 0 0; }
+      .td .task-topic { margin: 6px 0 0; }
       .td-meta { margin: 4px 0 0; color: var(--dim); font-size: 12px; }
       .td-meta:empty { display: none; }
       .td-foot { display: flex; align-items: center; gap: var(--vp-semantic-spacing-m); flex-wrap: wrap; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--border); }
@@ -1776,6 +1816,7 @@ ${VITAMIN_PLAY_TOKENS}
       ${require("node:fs").readFileSync(require("node:path").join(__dirname,"board-view.css"),"utf8")}
       ${require("node:fs").readFileSync(require("node:path").join(__dirname,"product-page.css"),"utf8")}
       ${require("node:fs").readFileSync(require("node:path").join(__dirname,"notes-page.css"),"utf8")}
+      ${require("node:fs").readFileSync(require("node:path").join(__dirname,"guided-tour.css"),"utf8")}
       ${assets.vitaminPlayCss ? "}" : ""}
     </style>
   </head>
@@ -1787,7 +1828,7 @@ ${VITAMIN_PLAY_TOKENS}
           <button data-view="today" title="Today">★</button>
           <button class="active" data-view="map" title="Memory · graph and list">⌘</button>
           <button data-view="priorities" title="Priorities" aria-label="Priorities">!</button>
-          <button data-view="product" title="Product · work items, roadmap, shared sheets" aria-label="Product">◆</button>
+          <button data-view="product" title="Product · topics, roadmap, shared sheets" aria-label="Product">◆</button>
           <button data-view="career" title="My mission · one-to-ones and review" aria-label="My mission">◎</button>
           <button data-view="tasks" title="Tasks">✓</button>
           <button data-view="notes" title="Notes">✎</button>
@@ -1800,7 +1841,7 @@ ${VITAMIN_PLAY_TOKENS}
       <section class="shell">
         <header class="topbar map-active">
           <div id="agentAccessBanner" class="agent-access" role="status" hidden><span id="agentAccessText"></span><button type="button" class="memory-button" id="agentAccessReset" title="Clear the filters and give the agent access to the whole memory again">Whole memory</button></div>
-          <div class="brand"><strong>OneAgent</strong><span id="scope"></span></div>
+          <div class="brand"><strong>OneAgent</strong><span id="scope"></span><button type="button" class="vp-button vp-button--small vp-button--tertiary setup-entry" id="setupEntry" data-vp="1" hidden>Finish setup <span class="vp-sticker vp-sticker--small vp-sticker--warning" id="setupEntryCount"></span></button></div>
           <div class="toolbar map-toolbar">
             <div class="view-preset" id="graphViewControls">
               <select class="control" id="graphViewPreset" title="Saved graph views — presets of every graph filter for a task or topic"><option value="">View: none</option></select>
@@ -1868,6 +1909,7 @@ ${VITAMIN_PLAY_TOKENS}
 
         </div>
       </section>
+      <dialog id="setupDialog" class="vp-modal setup-dialog" data-vp-native aria-labelledby="setupDialogTitle"></dialog>
       <dialog id="detailWindow" class="inbox-review-dialog detail-window" aria-labelledby="detailWindowTitle">
         <header class="inbox-review-header"><h2 id="detailWindowTitle">Detail</h2><button type="button" class="action" id="detailWindowClose">Close ×</button></header>
         <div class="inbox-review-body"><div class="detail-panes">
@@ -1909,7 +1951,15 @@ ${VITAMIN_PLAY_TOKENS}
     <script nonce="${escapeHtmlAttribute(nonce)}">
       ${vitaminPlayEnhancer()}
       const hostApi = typeof acquireVsCodeApi === "function" ? acquireVsCodeApi() : undefined;
-      const vscode = hostApi ? { postMessage: message => hostApi.postMessage({ ...message, cockpitPage: activeCockpitView }) } : undefined;
+      // A decision in the Inbox also ticks step 2 of Getting started: the extension saves it, the page shows it at once.
+      const INBOX_DECISIONS = new Set(["acceptInboxItems", "rejectInbox", "reviewCurationPackage", "reviewObservation"]);
+      const vscode = hostApi ? { postMessage: message => {
+        hostApi.postMessage({ ...message, cockpitPage: activeCockpitView });
+        if (INBOX_DECISIONS.has(message.type) && !state.onboarding?.steps?.inbox) {
+          const onboarding = state.onboarding && typeof state.onboarding === "object" ? state.onboarding : {};
+          state.onboarding = { ...onboarding, steps: { ...(onboarding.steps || {}), inbox: true } };
+        }
+      } } : undefined;
       let state = ${data};
       let memoryExplorer;
       let memoryViewRequest = 0, memoryViewPending;
@@ -2017,16 +2067,18 @@ ${VITAMIN_PLAY_TOKENS}
       let inboxAutoOpen = false;
       let inboxAskSeq = 0;
       let inboxHeightTimer;
-      // The type and title chosen in the Inbox for a proposed work item, sent when it is accepted.
+      // The type and title chosen in the Inbox for a proposed topic, sent when it is accepted.
       const inboxWorkEdits = {};
       // The proposal being added to an item you have ({ id, query }), and the ones asked for: id → item, or "" for a new one.
       let inboxPointing;
       const inboxPointed = new Map();
       const inboxCtxOpen = new Set();
-      // The texts of a proposed work item, written where they are shown (made with the Inbox).
+      // The texts of a proposed topic, written where they are shown (made with the Inbox).
       let ibxTexts;
       const inboxCaptureText = {};
       const inboxCorrect = {};
+      // The topics of a document opened in place, to correct them before deciding.
+      const inboxTopicOpen = new Set();
       const inboxEdits = {};
       const inboxLinkEdits = {};
       const inboxHelpDraft = {};
@@ -2036,8 +2088,9 @@ ${VITAMIN_PLAY_TOKENS}
       let inboxUse = undefined;
       const inboxObsBusy = new Map();
       const inboxDetailRequested = new Set();
-      // Collect what's new: the panel's choices while it is open, and the requests sent to the chat.
+      // Ingest information: the panel's choices, the documents given while it is open, and the requests sent to the chat.
       let inboxCollect = undefined;
+      let inboxGuideClosed = false;
       let inboxCollectNotice = "";
       let inboxCollectSeq = 0;
       const inboxCollectAsks = {};
@@ -2049,7 +2102,7 @@ ${VITAMIN_PLAY_TOKENS}
         ["chat", "Chat", "message", "direct messages and mentions", "Chat (direct messages and mentions)", "Chat"],
         ["drive", "Drive", "file", "", "Drive", "Drive"]
       ];
-      const IBX_WORK_KINDS = ["problem", "feature"];
+      const IBX_WORK_KINDS = ["topic"];
       const IBX_COLLECT_STALE_MS = 6 * 3600e3;
 
       let pendingInboxDetailId = undefined;
@@ -2098,7 +2151,7 @@ ${VITAMIN_PLAY_TOKENS}
       const DEFAULT_GRAPH_SHAPES = {
         domain: "hexagon", subdomain: "hexagon", team: "octagon", oneagent: "octagon", person: "circle",
         product: "square", repository: "square", project: "square", initiative: "square", task: "square",
-        problem: "diamond", feature: "diamond",
+        topic: "diamond", feature: "diamond",
         discovery: "triangle", insight: "star", concept: "star", mission: "pentagon", okr: "pentagon", kpi: "pentagon", practice: "pentagon"
       };
       const GRAPH_SHAPE_CHOICES = ["circle", "square", "diamond", "hexagon", "octagon", "triangle", "pentagon", "star"];
@@ -2108,9 +2161,9 @@ ${VITAMIN_PLAY_TOKENS}
          graph canvas each time the theme changes. */
       const THEMES = { light: { mode: "light" }, dark: { mode: "dark" } };
       let colors = {};
-      const BASE_RAW_TYPE_ORDER = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "problem", "feature", "practice", "mission", "okr", "kpi", "person", "oneagent", "capture", "insight", "concept", "decision", "question", "risk", "task", "source"];
-      const BASE_TYPE_ORDER = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "problem", "feature", "practice", "mission", "okr", "kpi", "person", "oneagent", "insight", "concept", "decision", "question", "risk", "task", "source"];
-      const BASE_ENTITY_NODE_KINDS = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "problem", "feature", "practice", "mission", "okr", "kpi", "insight", "person", "oneagent"];
+      const BASE_RAW_TYPE_ORDER = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "topic", "feature", "practice", "mission", "okr", "kpi", "person", "oneagent", "capture", "insight", "concept", "decision", "question", "risk", "task", "source"];
+      const BASE_TYPE_ORDER = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "topic", "feature", "practice", "mission", "okr", "kpi", "person", "oneagent", "insight", "concept", "decision", "question", "risk", "task", "source"];
+      const BASE_ENTITY_NODE_KINDS = ["domain", "subdomain", "team", "product", "repository", "project", "discovery", "initiative", "topic", "feature", "practice", "mission", "okr", "kpi", "insight", "person", "oneagent"];
       let rawTypeOrder = BASE_RAW_TYPE_ORDER.slice();
       let typeOrder = BASE_TYPE_ORDER.slice();
       let ENTITY_NODE_KINDS = BASE_ENTITY_NODE_KINDS.slice();
@@ -2256,8 +2309,8 @@ ${VITAMIN_PLAY_TOKENS}
       renderContextScopePanel();
 
       function graphViewTypeForType(type) {
-        // Items not converted yet show as the one kind of work item.
-        return type === "capture" ? "source" : ["feature_request", "bug", "commitment", "dependency"].includes(type) ? "problem" : type;
+        // Items not converted yet show as topics.
+        return type === "capture" ? "source" : ["problem", "feature_request", "bug", "commitment", "dependency"].includes(type) ? "topic" : type;
       }
 
       function graphViewType(node) {
@@ -2348,13 +2401,26 @@ ${VITAMIN_PLAY_TOKENS}
           inboxCaptureText[event.data.id] = { content: typeof event.data.content === "string" ? event.data.content : "", title: event.data.title, error: event.data.error };
           renderInbox();
         }
+        if (event.data?.type === "tourPicture") guidedTour.received(event.data);
+        if (event.data?.type === "importSaved" && inboxImports[event.data.requestId]) {
+          const upload = inboxImports[event.data.requestId];
+          if (event.data.error || !inboxCollect) { delete inboxImports[event.data.requestId]; if (inboxCollect) { inboxCollect.importing = false; inboxCollect.error = event.data.error || ""; } renderInbox(); return; }
+          if (!event.data.path) { upload.index += 1; ibxImportNext(event.data.requestId); return; }
+          delete inboxImports[event.data.requestId];
+          inboxCollect.importing = false;
+          inboxCollect.docs.push({ kind: upload.kind, name: upload.kind === "text" ? "Pasted text" : upload.name, path: event.data.path });
+          ibxCollectDocsAdded(inboxCollect);
+          renderInbox();
+          return;
+        }
         if (event.data?.type === "collectAsked" && event.data.requestId && inboxCollectAsks[event.data.requestId]) {
+          const asked = inboxCollectAsks[event.data.requestId];
           delete inboxCollectAsks[event.data.requestId];
           if (event.data.cleared) { renderInbox(); return; }
           if (inboxCollect) {
             inboxCollect.busy = false;
             if (event.data.error) inboxCollect.error = event.data.error;
-            else if (event.data.sent) { inboxCollect = undefined; inboxCollectNotice = "Sent to the chat: the agent searches, then shows you its list before importing anything."; }
+            else if (event.data.sent) { inboxCollect = undefined; inboxCollectNotice = asked && asked.docsOnly ? "Sent to the chat: the agent reads your document, then what it proposes waits here for your decision." : "Sent to the chat: the agent searches, then shows you its list before importing anything."; }
             else { inboxCollect.message = true; inboxCollect.text = event.data.prompt || inboxCollect.text; inboxCollect.error = "The chat could not be opened: copy the message and paste it in the chat."; }
           }
           renderInbox();
@@ -2812,16 +2878,16 @@ ${VITAMIN_PLAY_TOKENS}
         openWorkflows: id => { settingsTab = "workflows"; setActiveView("settings"); workflowsPage.showSection("workflows"); workflowsPage.mount(); workflowsPage.openWorkflow(id); },
         openView: view => { if (view.startsWith("inbox:")) openInboxAt(view.slice(6)); else setActiveView(view); },
         icons: ${JSON.stringify(PRODUCT_PAGE_ICONS).replace(/</g, "\\u003c")} });
-      // Today: the same page, as the PM's day; a work item opens in Product.
+      // Today: the same page, as the PM's day; a topic opens in Product.
       const todayPage = (${createProductPage.toString()})({ document, rootSelector: "#today", mode: "today",
         postMessage: message => vscode?.postMessage(message), getState: () => state, refOf: node => node.id.startsWith("capture:") ? node.id : entityRefForNode(node),
         openNode: id => { const node = (state.graph?.nodes || []).find(candidate => candidate.id === id); if (node) selectNode(node, { restore: true }); },
         openTask: id => { setActiveView("tasks"); if (activeCockpitView === "tasks") openTaskDetail(id); },
         openProduct: ref => { setActiveView("product"); productPage.open(ref); },
-        openView: view => { if (["mine", "list", "board", "matrix", "roadmap", "goals", "sheets"].includes(view)) { setActiveView("product"); productPage.showView(view); } else if (view.startsWith("inbox:")) openInboxAt(view.slice(6)); else setActiveView(view); },
+        openView: view => { if (view === "tour") guidedTour.open(); else if (["list", "board", "matrix", "roadmap", "goals", "sheets"].includes(view.split(":")[0])) { setActiveView("product"); productPage.showView(view); } else if (view.startsWith("inbox:")) openInboxAt(view.slice(6)); else setActiveView(view); },
         extraHtml: folds => todayExtraHtml(folds), afterRender: root => bindTodayExtra(root), scopeLabel: () => todayScopeLabel(),
         icons: ${JSON.stringify(PRODUCT_PAGE_ICONS).replace(/</g, "\\u003c")} });
-      // Settings → Work item steps: the same page, reduced to its settings.
+      // Settings → Topic steps: the same page, reduced to its settings.
       const workflowsPage = (${createProductPage.toString()})({ document, rootSelector: "#workflowSettings", mode: "workflows",
         postMessage: message => vscode?.postMessage(message), getState: () => state, refOf: node => node.id.startsWith("capture:") ? node.id : entityRefForNode(node),
         openNode: () => undefined, icons: ${JSON.stringify(PRODUCT_PAGE_ICONS).replace(/</g, "\\u003c")} });
@@ -2833,6 +2899,13 @@ ${VITAMIN_PLAY_TOKENS}
       });
       window.addEventListener("oneagent-career-collect", event => { if (!detailWindows.requestClose()) return; void careerPage.collect(event.detail || {}); });
       const submitDetail = message => detailWindows.submit(message, value => vscode?.postMessage(value));
+      // The guided tour (guided-tour.js): once right after the set-up, then from Get started and Settings → General.
+      const guidedTour = (${createGuidedTour.toString()})({ document, esc: value => escapeHtml(value),
+        post: message => vscode?.postMessage(message),
+        go: view => { if (view.startsWith("product:")) { setActiveView("product"); productPage.showView(view.slice(8)); } else setActiveView(view); },
+        ingest: () => openInboxAt("collect"),
+        hasDocuments: () => (Array.isArray(state.captures) ? state.captures : []).length > 0,
+        seen: () => { if (!onboardingState().tourSeen) saveOnboarding({ tourSeen: localDay() }); } });
       const notesPage = (${createNotesPage.toString()})({ document, storage: (() => { try { return window.localStorage; } catch { return undefined; } })(),
         getState: () => state, getNotes: () => manualNotes(), noteStatus: note => manualNoteStatus(note),
         noteContent: note => { const detail = noteDetailCache[note.id]; if (manualNoteDetailFailures[note.id] || detail?.detailError) return { error: true }; return detail ? { content: String(detail.content || "") } : undefined; },
@@ -2923,6 +2996,7 @@ ${VITAMIN_PLAY_TOKENS}
         if (visible("today")) renderToday();
         if (activeCockpitView === "product") productPage.render();
         renderTaskDetail(); renderNoteDetail(); renderInboxDetail(); renderSettingsDetail();
+        renderSetup();
         if (visible("settings")) renderDiagnostics();
         renderOperation();
         cockpitRendered = true;
@@ -3528,7 +3602,7 @@ ${VITAMIN_PLAY_TOKENS}
 
       function containmentKindLabel(type, count) {
         if (count !== 1) return typeLabel(type).toLowerCase();
-        const singular = { person: "person", problem: "work item", feature: "sub-item", source: "source", repository: "repository", discovery: "discovery", capture: "capture", group: "group" };
+        const singular = { person: "person", topic: "topic", feature: "feature", source: "source", repository: "repository", discovery: "discovery", capture: "capture", group: "group" };
         return singular[type] || String(type || "item").replace(/_/g, " ");
       }
 
@@ -4183,8 +4257,8 @@ ${VITAMIN_PLAY_TOKENS}
           project: "Projects",
           discovery: "Discoveries",
           initiative: "Initiatives",
-          problem: "Work items",
-          feature: "Sub-items",
+          topic: "Topics",
+          feature: "Features",
           practice: "Practices",
           mission: "Missions",
           okr: "OKRs",
@@ -5710,24 +5784,25 @@ ${VITAMIN_PLAY_TOKENS}
       // Entity card (prototypes/ui-proposals.html, screen 3): one structure for
       // every kind (header, Summary, Links, Activity, Document, counters) and a
       // block specific to the kind at the top of the synthesis.
-      const CARD_KIND_LABELS = { domain: "Domain", subdomain: "Subdomain", team: "Team", person: "Person", product: "Product", repository: "Repository", project: "Project", discovery: "Discovery", initiative: "Initiative", problem: "Work item", feature: "Sub-item", practice: "Practice", mission: "Mission", okr: "OKR", kpi: "KPI", insight: "Insight", oneagent: "OneAgent" };
+      const CARD_KIND_LABELS = { domain: "Domain", subdomain: "Subdomain", team: "Team", person: "Person", product: "Product", repository: "Repository", project: "Project", discovery: "Discovery", initiative: "Initiative", topic: "Topic", feature: "Feature", practice: "Practice", mission: "Mission", okr: "OKR", kpi: "KPI", insight: "Insight", oneagent: "OneAgent" };
       const CARD_STATUS_LABELS = { active: "Active", inactive: "Inactive", candidate: "To validate", archived: "Archived" };
       const CARD_BLOCKS = {
         domain: [["Organization", ["subdomain", "team"]], ["Products", ["product"]]],
         subdomain: [["Teams", ["team"]], ["Products", ["product"]]],
-        team: [["Owns", ["product", "project", "problem", "feature", "initiative", "repository"]], ["Members", ["person"]]],
-        person: [["Teams", ["team", "subdomain", "domain"]], ["Subjects", ["product", "project", "problem", "feature", "initiative", "okr", "mission", "discovery"]]],
-        product: [["Team", ["team"]], ["Repositories", ["repository"]], ["Work items", ["problem"]], ["Projects", ["project", "initiative"]]],
-        repository: [["Product", ["product"]], ["Work items", ["problem", "feature"]]],
-        project: [["Team", ["team"]], ["Concerns", ["product", "problem", "feature"]], ["People", ["person"]]],
+        team: [["Owns", ["product", "project", "topic", "feature", "initiative", "repository"]], ["Members", ["person"]]],
+        person: [["Teams", ["team", "subdomain", "domain"]], ["Subjects", ["product", "project", "topic", "feature", "initiative", "okr", "mission", "discovery"]]],
+        product: [["Team", ["team"]], ["Repositories", ["repository"]], ["Topics", ["topic"]], ["Features", ["feature"]], ["Projects", ["project", "initiative"]]],
+        repository: [["Product", ["product"]], ["Topics", ["topic"]], ["Features", ["feature"]]],
+        project: [["Team", ["team"]], ["Concerns", ["product", "topic", "feature"]], ["People", ["person"]]],
         initiative: [["Projects", ["project"]], ["Objectives", ["okr", "kpi", "mission"]]],
-        problem: [["Product", ["product"]], ["Asked by", ["person", "team"], ["requested_by", "reported_by"]], ["Sub-items", ["feature"]], ["Study", ["discovery"]], ["Evidence", ["insight"]], ["Project", ["project", "initiative"]], ["Goal", ["kpi", "okr"]]],
-        feature: [["Part of", ["problem"]], ["Product", ["product"]], ["Study", ["discovery"]], ["Project", ["project", "initiative"]]],
+        // A sub-topic is a topic part_of another one: its topic first, a topic's sub-topics after who asked.
+        topic: [["Part of", ["topic"], ["part_of"], "outgoing"], ["Product", ["product"]], ["Asked by", ["person", "team"], ["requested_by", "reported_by"]], ["Sub-topics", ["topic"], ["part_of"], "incoming"], ["Study", ["discovery"]], ["Evidence", ["insight"]], ["Features", ["feature"]], ["Project", ["project", "initiative"]], ["Goal", ["kpi", "okr"]]],
+        feature: [["Product", ["product"]], ["Topics", ["topic"]], ["Study", ["discovery"]], ["Project", ["project", "initiative"]]],
         mission: [["KPI", ["kpi"]]],
         okr: [["Mission", ["mission"]], ["KPI", ["kpi"]]],
-        kpi: [["Measures", ["okr", "product", "project", "problem", "feature"]]],
+        kpi: [["Measures", ["okr", "product", "project", "topic", "feature"]]],
         practice: [["Applied by", ["team", "product", "project", "person"]]],
-        insight: [["Informs", ["product", "problem", "feature"]], ["Reported by", ["person"]]],
+        insight: [["Informs", ["product", "topic", "feature"]], ["Reported by", ["person"]]],
         oneagent: []
       };
       const CARD_RELATIONS = { part_of: ["Part of", "Contains"], contains: ["Contains", "Part of"], owns: ["Owns", "Owned by"], owned_by: ["Owned by", "Owns"], depends_on: ["Depends on", "Required by"], related_to: ["Related to", "Related to"], measured_by: ["Measured by", "Measures"], contributes_to: ["Contributes to", "Contributions"], implements: ["Implements", "Implemented by"], requested_by: ["Requested by", "Requested"], reported_by: ["Reported by", "Reported"], scoped_to: ["Attached to", "Groups"], has_okr: ["OKR", "OKR of"], has_repository: ["Repositories", "Repository of"], supports: ["Supports", "Supported by"], blocks: ["Blocks", "Blocked by"], impacts: ["Impacts", "Impacted by"], drives: ["Drives", "Driven by"], informs: ["Informs", "Informed by"], informs_mission: ["Informs the mission", "Informed by"], owner: ["Responsible for", "Responsible"], manager: ["Manages", "Manager"], reviewer: ["Reviews", "Reviewers"], stakeholder_of: ["Stakeholder of", "Stakeholders"], contributor_to: ["Contributes to", "Contributors"], expert_on: ["Expert on", "Experts"], contact_for: ["Contact for", "Contacts"], decision_maker_for: ["Decides for", "Decision makers"], validates: ["Validates", "Validated by"], supersedes: ["Supersedes", "Superseded by"], addresses: ["Addresses", "Solutions"], applies_practice: ["Applies", "Applied by"], tracks_progress_for: ["Tracks", "Tracked by"], discussed_in: ["Discussed in", "Discusses"], subject: ["Subject of", "Subject"] };
@@ -5890,9 +5965,9 @@ ${VITAMIN_PLAY_TOKENS}
         if (kind === "okr") html += cardKeyResultsHtml(ctx);
         if (kind === "kpi") html += cardKpiHtml(ctx);
         if (kind === "mission") html += cardMissionHtml(ctx);
-        if (["problem", "feature", "project", "discovery", "insight", "initiative"].includes(graphViewTypeForType(kind))) html += cardNeedHtml(wikiPages);
-        for (const [title, kinds, relations] of CARD_BLOCKS[graphViewTypeForType(kind)] || []) {
-          const entries = related.filter((entry) => kinds.includes(graphViewTypeForType(entry.kind)) && (!relations || relations.includes(entry.relation)) && !used.has(entry.kind + ":" + entry.id));
+        if (["topic", "feature", "project", "discovery", "insight", "initiative"].includes(graphViewTypeForType(kind))) html += cardNeedHtml(wikiPages);
+        for (const [title, kinds, relations, direction] of CARD_BLOCKS[graphViewTypeForType(kind)] || []) {
+          const entries = related.filter((entry) => kinds.includes(graphViewTypeForType(entry.kind)) && (!relations || relations.includes(entry.relation)) && (!direction || entry.direction === direction) && !used.has(entry.kind + ":" + entry.id));
           if (!entries.length) continue;
           entries.forEach((entry) => used.add(entry.kind + ":" + entry.id));
           html += '<div class="ec-sec"><p class="ep-sec-title">' + escapeHtml(title) + ' · ' + entries.length + '</p>' + cardChips(entries, 10) + '</div>';
@@ -6079,7 +6154,7 @@ ${VITAMIN_PLAY_TOKENS}
         html += discoveryEntitiesSectionHtml("Products", discovery.products);
         html += discoveryEntitiesSectionHtml("Projects", discovery.projects);
         html += discoveryEntitiesSectionHtml("Insights", discovery.insights);
-        html += discoveryEntitiesSectionHtml("Work items", discovery.workItems);
+        html += discoveryEntitiesSectionHtml("Topics", discovery.topicItems);
         html += discoveryEntitiesSectionHtml("Participants & contributors", discovery.people);
         if ((ctx.entity.ownerIds || []).length || (ctx.entity.contributorIds || []).length) {
           html += '<div class="ep-sec"><p class="ep-sec-title">Ownership</p><p class="summary" style="margin:0">' +
@@ -6170,7 +6245,7 @@ ${VITAMIN_PLAY_TOKENS}
       // "this entity · link · other entity", ⇄ to swap the direction.
       const LINK_VERBS = { part_of: "is part of", contains: "contains", owns: "owns", owned_by: "is owned by", scoped_to: "is attached to", depends_on: "depends on", related_to: "is related to", contributor_to: "is a member of", manager: "manages", contact_for: "is the contact for", requested_by: "is requested by", reported_by: "is reported by", informs: "informs", informs_mission: "informs the mission", contributes_to: "contributes to", drives: "drives", supports: "supports", blocks: "blocks", impacts: "impacts", implements: "implements", owner: "is responsible for", expert_on: "is an expert on", stakeholder_of: "is a stakeholder of", decision_maker_for: "decides for", reviewer: "reviews", has_okr: "has the OKR", has_repository: "has the repository", measured_by: "is measured by", validates: "validates", supersedes: "supersedes", applies_practice: "applies", tracks_progress_for: "tracks", discussed_in: "is discussed in", development_area: "has the development area", subject: "has the subject" };
       const linkVerb = (type) => LINK_VERBS[type] || String(type || "").replace(/_/g, " ");
-      const LINK_WORK_KINDS = ["project", "problem", "feature", "initiative", "discovery"];
+      const LINK_WORK_KINDS = ["project", "topic", "feature", "initiative", "discovery"];
 
       /** Usual links between two kinds, from this entity's point of view: [label, predicate, this entity is the source]. */
       function usualLinks(selfKind, targetKind) {
@@ -6178,8 +6253,8 @@ ${VITAMIN_PLAY_TOKENS}
         const add = (label, type, out) => { if (!links.some((link) => link[1] === type && link[2] === out)) links.push([label, type, out]); };
         if (["domain", "subdomain"].includes(selfKind) && ["subdomain", "team", "product"].includes(targetKind)) add("contains", "contains", true);
         if (["domain", "subdomain"].includes(targetKind)) add("is part of", "part_of", true);
-        if (["person", "team"].includes(targetKind) && ["problem", "feature"].includes(selfKind)) add("asked by", "requested_by", true);
-        if (["person", "team"].includes(selfKind) && ["problem", "feature"].includes(targetKind)) add("asked for", "requested_by", false);
+        if (["person", "team"].includes(targetKind) && selfKind === "topic") add("asked by", "requested_by", true);
+        if (["person", "team"].includes(selfKind) && targetKind === "topic") add("asked for", "requested_by", false);
         if (targetKind === "person") {
           if (selfKind === "team") { add("has the member", "contributor_to", false); add("has the manager", "manager", false); }
           if (selfKind === "insight") add("reported by", "reported_by", true);
@@ -6782,11 +6857,11 @@ ${VITAMIN_PLAY_TOKENS}
       // groups, types and values; presets; types as chips grouped by family,
       // with › to pick values; relations and focus folded away.
       // Types by level, from the coarsest to the most detailed. A level is not a container: a hidden
-      // level is see-through, so a sub-item moves up to its product when Work items is off.
+      // level is see-through, so a sub-topic moves up to its product when Topics is off.
       const FILTER_GROUPS = [
         ["1 · Organization", ["domain", "subdomain", "team", "person", "oneagent"]],
         ["2 · Products", ["product", "repository", "project"]],
-        ["3 · Work items", ["problem", "feature"]],
+        ["3 · Topics", ["topic", "feature"]],
         ["4 · Discovery & evidence", ["discovery", "insight"]],
         ["Goals & steering", ["initiative", "okr", "kpi", "mission", "practice"]],
         ["Follow-up", null]
@@ -6794,10 +6869,10 @@ ${VITAMIN_PLAY_TOKENS}
       // The presets keep their own type lists, whatever the grouping above.
       const FILTER_PRESET_TYPES = {
         org: ["domain", "subdomain", "team", "person", "oneagent"],
-        product: ["product", "repository", "problem", "feature", "project", "discovery"],
+        product: ["product", "repository", "topic", "feature", "project", "discovery"],
         steer: ["initiative", "okr", "kpi", "mission", "practice"]
       };
-      const FILTER_TYPE_LABELS = { domain: "Domains", subdomain: "Subdomains", team: "Teams", person: "People", oneagent: "OneAgent", product: "Products", repository: "Repositories", problem: "Work items", feature: "Sub-items", project: "Projects", discovery: "Discoveries", initiative: "Initiatives", okr: "OKRs", kpi: "KPIs", mission: "Missions", practice: "Practices", insight: "Insights", concept: "Concepts", decision: "Decisions", question: "Questions", risk: "Risks", task: "Tasks", source: "Sources and captures" };
+      const FILTER_TYPE_LABELS = { domain: "Domains", subdomain: "Subdomains", team: "Teams", person: "People", oneagent: "OneAgent", product: "Products", repository: "Repositories", topic: "Topics", feature: "Features", project: "Projects", discovery: "Discoveries", initiative: "Initiatives", okr: "OKRs", kpi: "KPIs", mission: "Missions", practice: "Practices", insight: "Insights", concept: "Concepts", decision: "Decisions", question: "Questions", risk: "Risks", task: "Tasks", source: "Sources and captures" };
       const QUIET_FILTER_TYPES = ["source", "question", "concept", "discovery"];
       let graphFilterQuery = "";
       let graphFilterValuesType = "";
@@ -8028,6 +8103,8 @@ ${VITAMIN_PLAY_TOKENS}
         return !mine.length || mine.includes(ref);
       }
       let myProductsMemo = {};
+      // Settings → My products: the product whose spec repository is being linked.
+      let specEditing = undefined;
       function myProductRefs() {
         if (myProductsMemo.refs && myProductsMemo.entities === state.entities && myProductsMemo.graph === state.graph) return myProductsMemo.refs;
         const refs = [];
@@ -8108,7 +8185,7 @@ ${VITAMIN_PLAY_TOKENS}
             const chip = (ref, out) => '<span class="ac-chip' + (out ? ' out' : '') + '">' + escapeHtml(ibxEntityName(ref)) + '<button type="button" class="ac-x" data-ac-remove="' + escapeAttr(ref) + '" aria-label="Remove ' + escapeAttr(ibxEntityName(ref)) + '">×</button></span>';
             detail += '<div class="ac-pick">' + (refs.length ? '<div class="ac-chips">' + refs.map((ref) => chip(ref, false)).join("") + '</div>' : '<p class="ac-quiet">Nothing picked yet.</p>') +
               (left.length ? '<div class="ac-chips"><span class="ac-quiet">Left out:</span>' + left.map((ref) => chip(ref, true)).join("") + '</div>' : '') +
-              '<div class="ac-add"><input class="ac-input" data-vp-native list="acEntities" autocomplete="off" placeholder="Add a product, a work item, a person…" data-ac-add-input aria-label="Add an entity">' +
+              '<div class="ac-add"><input class="ac-input" data-vp-native list="acEntities" autocomplete="off" placeholder="Add a product, a topic, a person…" data-ac-add-input aria-label="Add an entity">' +
               '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ac-add>Add</button>' +
               ((state.graph?.nodes || []).length ? '<button type="button" class="ac-link" data-ac-seed>Take what the Memory page shows</button>' : '') + '</div>' +
               '<datalist id="acEntities">' + (state.entities || []).map((entity) => '<option value="' + escapeAttr(ibxEntityText(entity.kind + ":" + entity.id)) + '"></option>').join("") + '</datalist></div>';
@@ -8124,9 +8201,9 @@ ${VITAMIN_PLAY_TOKENS}
           '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ac-cancel>Cancel changes</button><span class="ac-quiet">Not applied yet: the agent still works as described above.</span></div>' : '';
         body.innerHTML = '<div class="ac-wrap"><p class="ac-now' + (now.active ? ' on' : '') + '" role="status">' + escapeHtml(now.text) + '</p>' +
           '<div class="ac-choices" role="group" aria-label="What the agent sees">' +
-          card("all", "All of your memory", "Every product, work item, note and document.") +
+          card("all", "All of your memory", "Every product, topic, note and document.") +
           card("products", "My products", mine.length ? escapeHtml(agentSeesNames(mine)) + ", with what is linked to " + (mine.length > 1 ? "them." : "it.") : "The products you ticked as yours.") +
-          card("selection", "A selection", "The products, work items or people you pick.") + '</div>' +
+          card("selection", "A selection", "The products, topics or people you pick.") + '</div>' +
           detail + actions +
           '<p class="ac-quiet ac-foot">It applies to every chat with the agent, from its next message. A saved view and the packs prepared for one task are on the Memory page, in Context. <button type="button" class="ac-link" data-help-guide="context">How the agent context works</button></p></div>';
         body.onclick = (event) => {
@@ -8517,12 +8594,12 @@ ${VITAMIN_PLAY_TOKENS}
         const root = document.querySelector("#tasks");
         if (!root) return;
         const allTasks = state.tasks || [];
-        // The product of a task linked to a work item comes from the work list: read it once.
+        // The product of a task linked to a topic comes from the work list: read it once.
         if (typeof productPage !== "undefined") productPage.loadWorkOnce(() => { if (activeCockpitView === "tasks") renderTasks(); });
         const tasks = tasksBoard.apply(allTasks);
         const scrollLeft = root.querySelector(".bv-scroll")?.scrollLeft || 0;
-        root.innerHTML = '<div class="title-row"><div><h1>Tasks</h1><p>What you have to do, from every work item, product and note.</p></div>' +
-          '<div class="tasks-head-actions"><button type="button" class="vp-button vp-button--small vp-button--secondary" id="tasksWorkItems"' + (taskAskState.list?.pending ? ' disabled' : '') + ' title="The agent looks for the tasks that are really work items and asks you about each one">Find the tasks that are work items</button>' +
+        root.innerHTML = '<div class="title-row"><div><h1>Tasks</h1><p>What you have to do, from every topic, product and note.</p></div>' +
+          '<div class="tasks-head-actions"><button type="button" class="vp-button vp-button--small vp-button--secondary" id="tasksTopics"' + (taskAskState.list?.pending ? ' disabled' : '') + ' title="The agent looks for the tasks that are really topics and asks you about each one">Find the tasks that are topics</button>' +
           taskAskNotice("list", "Sent to the agent: it asks you about each task in the chat.") + '</div></div>' +
           '<div class="bv-bar">' + tasksBoard.controlsHtml(allTasks, tasksBoard.searchHtml("Search tasks…") + tasksBoard.filtersHtml(allTasks)) +
           '<button type="button" class="action primary bv-new" id="addTask">+ Add task</button></div>' +
@@ -8530,7 +8607,7 @@ ${VITAMIN_PLAY_TOKENS}
         const scroller = root.querySelector(".bv-scroll");
         if (scroller) scroller.scrollLeft = scrollLeft;
         root.querySelector("#addTask").addEventListener("click", () => openTaskDetail("__new__"));
-        root.querySelector("#tasksWorkItems")?.addEventListener("click", () => taskAskAgent("list", tasksWorkItemsPrompt()));
+        root.querySelector("#tasksTopics")?.addEventListener("click", () => taskAskAgent("list", tasksTopicsPrompt()));
         tasksBoard.bind(root);
       }
 
@@ -8553,13 +8630,13 @@ ${VITAMIN_PLAY_TOKENS}
         const toSunday = (7 - new Date().getDay()) % 7;
         return n < 0 ? "late" : n === 0 ? "today" : n <= toSunday ? "week" : n <= toSunday + 7 ? "next" : "later";
       }
-      // What a task is for: a work item or a study first, then any entity but a source.
-      const TASK_FOR_FIRST = ["problem", "feature", "discovery"];
+      // What a task is for: a topic or a study first, then any entity but a source.
+      const TASK_FOR_FIRST = ["topic", "discovery"];
       function taskMainRef(task) {
         const refs = taskEntityRefs(task);
         return refs.find((ref) => TASK_FOR_FIRST.includes(graphViewTypeForType(ref.split(":")[0]))) || refs.find((ref) => !ref.startsWith("source:")) || refs[0];
       }
-      // A task's product: one it is linked to, else the product of the work item it serves (once the work list is read).
+      // A task's product: one it is linked to, else the product of the topic it serves (once the work list is read).
       // Only your products (Settings → My products) make a group: the others gather under Other products.
       const TASK_OTHER_PRODUCTS = "other-products";
       function taskProductRefs(task) {
@@ -8587,8 +8664,8 @@ ${VITAMIN_PLAY_TOKENS}
         const graphNode = (state.graph?.nodes || []).find((node) => entityRefForNode(node) === ref || node.id === ref);
         return graphNode?.label || id;
       }
-      const TASK_FOR_KINDS = { problem: "the work item", feature: "the sub-item", discovery: "the study", product: "the product", person: "", team: "the team", project: "the project", okr: "the OKR", mission: "your mission" };
-      // A work item's current step, once its steps are read.
+      const TASK_FOR_KINDS = { topic: "the topic", feature: "the feature", discovery: "the study", product: "the product", person: "", team: "the team", project: "the project", okr: "the OKR", mission: "your mission" };
+      // A topic's current step, once its steps are read.
       function taskForStep(ref) {
         // The entity list holds every entity; the graph only the level the Memory page shows.
         const [kind, ...rest] = String(ref).split(":"), id = rest.join(":");
@@ -8638,7 +8715,7 @@ ${VITAMIN_PLAY_TOKENS}
           status: { label: "Status", hint: "Drag a card to change its status", values: listValues(TASK_STATUSES), of: taskColumn, drop: (id, column) => moveTaskToStatus(id, column === "todo" ? "open" : column) },
           due: { label: "Due date", hint: "Drag a card to give it a date", values: listValues(TASK_DUE), of: taskDueBucket, drop: (id, bucket) => setTaskDue(id, bucket), canDrop: (bucket) => ["today", "week", "next", "none"].includes(bucket) },
           priority: { label: "Priority", hint: "Drag a card to change its priority", values: listValues(TASK_PRIORITIES), of: taskPriority, drop: (id, priority) => updateTaskField(id, { priority }) },
-          linked: { label: "What it is for", hint: "The work item, product or person it serves", values: (tasks) => taskRefValues(tasks, taskMainRef, "Nothing yet"), of: (task) => taskMainRef(task) || "none" }
+          linked: { label: "What it is for", hint: "The topic, product or person it serves", values: (tasks) => taskRefValues(tasks, taskMainRef, "Nothing yet"), of: (task) => taskMainRef(task) || "none" }
         },
         rows: {
           product: { label: "Product", values: taskProductValues, of: (task) => taskProductRef(task) || "none" },
@@ -8745,20 +8822,20 @@ ${VITAMIN_PLAY_TOKENS}
         if (ask.sent) return '<p class="summary" role="status">' + escapeHtml(sentText) + '</p>';
         return '<p class="summary" role="status">The chat could not be opened. Paste this into it:</p><textarea class="task-ask-copy" readonly rows="4">' + escapeHtml(ask.prompt || "") + '</textarea>';
       }
-      const TASK_WORK_ITEM_RULE = "A task is an action someone does. A work item is something you follow in Product until it is done: a problem to solve, what someone asked, what you promised, what you wait for, a bug.";
-      function taskWorkItemPrompt(task) {
-        return "In OneAgent, the task “" + task.title + "” (task id " + task.id + ") may really be a work item rather than an action. " + TASK_WORK_ITEM_RULE +
-          " Read the task and what it is linked to, then ask me one short question: whether it should be one and why, or say it is a real task. On my yes, create the work item in English with the task's description, its links (product, people, other items) and what is good to know (asked by, promised to, waiting on, bug), then archive the task and tell me what you did. Change nothing before my answer.";
+      const TASK_TOPIC_RULE = "A task is an action someone does. A topic is something you follow in Product until it is done: a problem to solve, what someone asked, what you promised, what you wait for, a bug.";
+      function taskTopicPrompt(task) {
+        return "In OneAgent, the task “" + task.title + "” (task id " + task.id + ") may really be a topic rather than an action. " + TASK_TOPIC_RULE +
+          " Read the task and what it is linked to, then ask me one short question: whether it should be one and why, or say it is a real task. On my yes, create the topic in English with the task's description, its links (product, people, other items) and what is good to know (asked by, promised to, waiting on, bug), then archive the task and tell me what you did. Change nothing before my answer.";
       }
-      function tasksWorkItemsPrompt() {
-        return "In OneAgent, go through my open tasks and find the ones that are really work items rather than actions. " + TASK_WORK_ITEM_RULE +
-          " Take them one at a time: for each, ask me one short question (whether it should be one and why). On my yes, create the work item in English with the task's description, its links and what is good to know (asked by, promised to, waiting on, bug), archive the task, then go on to the next one. On my no, leave it as a task. Change nothing before my answer, and stop when I say so.";
+      function tasksTopicsPrompt() {
+        return "In OneAgent, go through my open tasks and find the ones that are really topics rather than actions. " + TASK_TOPIC_RULE +
+          " Take them one at a time: for each, ask me one short question (whether it should be one and why). On my yes, create the topic in English with the task's description, its links and what is good to know (asked by, promised to, waiting on, bug), archive the task, then go on to the next one. On my no, leave it as a task. Change nothing before my answer, and stop when I say so.";
       }
-      function taskWorkItemHtml(task) {
+      function taskTopicHtml(task) {
         if (task.status === "archived") return "";
-        return '<div class="task-work-item"><b>Is it a work item?</b><span>' + escapeHtml(TASK_WORK_ITEM_RULE) + '</span>' +
-          '<div class="detail-actions"><button class="action" id="taskWorkItem" type="button"' + (taskAskState["item:" + task.id]?.pending ? ' disabled' : '') + '>Ask the agent to turn it into one</button></div>' +
-          '<p class="summary" id="taskWorkItemNotice" role="status"></p>' + taskAskNotice("item:" + task.id, "Sent to the agent: answer its question in the chat.") + '</div>';
+        return '<div class="task-topic"><b>Is it a topic?</b><span>' + escapeHtml(TASK_TOPIC_RULE) + '</span>' +
+          '<div class="detail-actions"><button class="action" id="taskTopic" type="button"' + (taskAskState["item:" + task.id]?.pending ? ' disabled' : '') + '>Ask the agent to turn it into one</button></div>' +
+          '<p class="summary" id="taskTopicNotice" role="status"></p>' + taskAskNotice("item:" + task.id, "Sent to the agent: answer its question in the chat.") + '</div>';
       }
 
       // The task card: its title and description written in place, its properties as one-click
@@ -8789,7 +8866,7 @@ ${VITAMIN_PLAY_TOKENS}
           '<div class="td-prop td-prop-for"><span class="td-l">What it is for</span><div class="td-for">' +
           '<div class="td-links" id="' + escapeAttr(prefix) + 'TaskLinkChips"></div>' +
           '<input type="hidden" id="' + escapeAttr(prefix) + 'TaskLinks" value="' + escapeAttr(taskLinksToText(values.links || [])) + '">' +
-          '<details class="td-add" data-td-add="' + escapeAttr(prefix) + '"><summary>+ Link it to a work item, a product or a person</summary>' +
+          '<details class="td-add" data-td-add="' + escapeAttr(prefix) + '"><summary>+ Link it to a topic, a product or a person</summary>' +
           customMenuHtml(prefix + "TaskRelation", "How it is linked", TASK_RELATION_TYPES, "concerns") +
           taskLinkEntityPickerHtml(prefix, captureEntities()) +
           '<div class="detail-actions"><button type="button" class="action" id="' + escapeAttr(prefix) + 'AddTaskLink">Add the link</button></div>' +
@@ -8843,7 +8920,7 @@ ${VITAMIN_PLAY_TOKENS}
             title: task.title, body: task.body || "", status: taskColumn(task) === "todo" ? "open" : taskColumn(task), priority: task.priority || "medium",
             assignee: task.assignee || "me", deadline: task.deadline || "", notes: task.notes || "", links: taskEditableLinks(task)
           }) +
-          taskWorkItemHtml(task) +
+          taskTopicHtml(task) +
           '<p class="td-meta">' + escapeHtml(taskMetaText(task)) + '</p>' +
           '<div class="td-foot"><button type="button" class="vp-link vp-link--small td-quiet" data-career-ref="task:' + escapeAttr(task.id) + '">To highlight in a one-to-one</button>' +
           '<button type="button" class="vp-link vp-link--small td-quiet" id="archiveTask">Archive</button>' +
@@ -8852,12 +8929,12 @@ ${VITAMIN_PLAY_TOKENS}
         bindTaskForm(document.querySelector("#taskDetail"), "edit");
         const draftSnapshot = () => JSON.stringify(["taskTitle", "taskBody", "taskStatus", "taskPriority", "taskAssignee", "taskDeadline", "taskNotes", "editTaskLinks"].map(id => document.querySelector("#" + id)?.value || ""));
         const originalDraft = draftSnapshot();
-        document.querySelector("#taskWorkItem")?.addEventListener("click", () => {
+        document.querySelector("#taskTopic")?.addEventListener("click", () => {
           if (draftSnapshot() !== originalDraft) {
-            document.querySelector("#taskWorkItemNotice").textContent = "Save the card’s changes first.";
+            document.querySelector("#taskTopicNotice").textContent = "Save the card’s changes first.";
             return;
           }
-          taskAskAgent("item:" + task.id, taskWorkItemPrompt(task));
+          taskAskAgent("item:" + task.id, taskTopicPrompt(task));
         });
         document.querySelector("#saveTask").addEventListener("click", () => {
           submitDetail({
@@ -9096,8 +9173,8 @@ ${VITAMIN_PLAY_TOKENS}
       }
       function notesProposalSummary(proposal) {
         return proposal.existing
-          ? { family: "update", title: ibxEntityName(proposal.existing), what: "update of a work item", meta: "From this note" }
-          : { family: "create", title: String(proposal.label || ""), what: "new work item", meta: "From this note" };
+          ? { family: "update", title: ibxEntityName(proposal.existing), what: "update of a topic", meta: "From this note" }
+          : { family: "create", title: String(proposal.label || ""), what: "new topic", meta: "From this note" };
       }
       // Opens the Inbox on what a note brought, when something is left to decide.
       function openInboxForNote(captureId) {
@@ -9331,10 +9408,10 @@ ${VITAMIN_PLAY_TOKENS}
         ["changes", "Proposed changes", "Changes proposed by the agent"],
         ["help", "Needs your help", "Needs your help"]
       ];
-      const IBX_LIKE_NOTE = (n) => '<b>' + n + '</b> ' + (n === 1 ? 'looks like an item you already have: open it' : 'look like items you already have: open them') + ' to add ' + (n === 1 ? 'it' : 'them') + ' there, or create ' + (n === 1 ? 'it' : 'them') + ' on ' + (n === 1 ? 'its' : 'their') + ' own.';
+      const IBX_LIKE_NOTE = (n) => '<b>' + n + '</b> ' + (n === 1 ? 'looks like a topic you already have: open it' : 'look like topics you already have: open them') + ' to add ' + (n === 1 ? 'it' : 'them') + ' there, or create ' + (n === 1 ? 'it' : 'them') + ' on ' + (n === 1 ? 'its' : 'their') + ' own.';
       const IBX_SORTS = [["group", "By group"], ["newest", "Newest first"], ["oldest", "Oldest first"], ["level", "Highest priority first"], ["title", "Title, A to Z"]];
       const IBX_FILTERS = [["type", "Type"], ["product", "Product"], ["level", "Priority"], ["facts", "Good to know"]];
-      // Everything that waits, one line per row, in its group. A work item found in a document goes with it.
+      // Everything that waits, one line per row, in its group. A topic found in a document goes with it.
       function ibxLines(groups = ibxGroups()) {
         const line = (group, item, parent) => ({ group, key: "item:" + item.id, item, parent });
         const learned = groups.learned.flatMap((detail) => {
@@ -9371,7 +9448,7 @@ ${VITAMIN_PLAY_TOKENS}
           line.info = { title, type, product: ibxProductKeys([subject]), level: "", facts: [], at: Date.parse(record.createdAt || "") || 0,
             text: [title, origin?.title, type, subject ? ibxEntityName(subject) : "", ...ibxObservations(line.detail).map((observation) => observation.title)] };
         } else {
-          const item = line.item, payload = item.payload || {}, work = payload.proposalKind === "work_item", proposal = work ? payload.proposal || {} : {};
+          const item = line.item, payload = item.payload || {}, work = payload.proposalKind === "topic", proposal = work ? payload.proposal || {} : {};
           const facts = work ? ibxFactsOf(item) : {}, title = work ? ibxWorkTitle(item) : item.title, type = line.group === "help" ? "Unfinished reading" : inboxProposalKind(item).label;
           const products = [proposal.product, proposal.existing, proposal.partOf, typeof payload.primaryEntity === "string" ? payload.primaryEntity : "", item.productId ? "product:" + item.productId : ""];
           line.info = { title, type, product: ibxProductKeys(products, item.takeOn?.item?.products), level: String(proposal.level || "").toUpperCase(), facts: Object.keys(facts), at: Date.parse(item.createdAt || "") || 0,
@@ -9473,7 +9550,7 @@ ${VITAMIN_PLAY_TOKENS}
       function ibxFamily(item) {
         const payload = item?.payload || {}, kind = String(payload.proposalKind || ""), action = String(item?.previewAction || "");
         if (item?.type === "sheet_review") return "update";
-        if (kind === "work_item") return payload.proposal?.existing ? "update" : "create";
+        if (kind === "topic") return payload.proposal?.existing ? "update" : "create";
         if (kind === "entity_created") return "create";
         if (kind === "relation_created" || kind === "organization_link_created") return "link";
         if (kind === "graph_change") {
@@ -9496,15 +9573,15 @@ ${VITAMIN_PLAY_TOKENS}
         if (kind === "curation_review") return "✓";
         return "✎";
       }
-      const ibxFromPriorities = (item) => item?.payload?.proposalKind === "work_item" && Boolean(item.payload.proposal?.sourceTaskId);
+      const ibxFromPriorities = (item) => item?.payload?.proposalKind === "topic" && Boolean(item.payload.proposal?.sourceTaskId);
       // What the agent sorted in an item it read again after the conversion.
-      const ibxReread = (item) => item?.payload?.proposalKind === "work_item" && item.payload.proposal?.reread === true;
+      const ibxReread = (item) => item?.payload?.proposalKind === "topic" && item.payload.proposal?.reread === true;
       function ibxChangeItem(item) {
         const payload = item.payload || {};
         if (ibxFromPriorities(item)) {
           const proposal = payload.proposal || {}, edit = inboxWorkEdits[item.id] || {};
           const takeOn = item.takeOn, changed = (takeOn?.changes || []).filter((change) => change.action !== "keep").length;
-          const meta = [proposal.existing ? "Updates this work item" + (changed ? " · " + changed + " " + ibxPlural("change", changed) : "") : "New work item", proposal.level ? String(proposal.level).toUpperCase() : "", proposal.due ? "due " + proposal.due : "", ibxDate(item.createdAt)].filter(Boolean).join(" · ");
+          const meta = [proposal.existing ? "Updates this topic" + (changed ? " · " + changed + " " + ibxPlural("change", changed) : "") : "New topic", proposal.level ? String(proposal.level).toUpperCase() : "", proposal.due ? "due " + proposal.due : "", ibxDate(item.createdAt)].filter(Boolean).join(" · ");
           return ibxListItem("item:" + item.id, ibxChangeIcon(item), proposal.existing ? (takeOn?.item?.label || proposal.label || item.title) : edit.label || proposal.label || item.title, meta, proposal.existing ? "" : ibxFactKinds(item), 'data-inspect="' + escapeAttr(item.id) + '"', ibxFamily(item));
         }
         if (item.type === "sheet_review") {
@@ -9512,7 +9589,7 @@ ${VITAMIN_PLAY_TOKENS}
           return ibxListItem("item:" + item.id, ibxChangeIcon(item), item.title, ["Shared sheet", n ? n + " to review" : "", ibxDate(item.createdAt)].filter(Boolean).join(" · "), "", "", "update");
         }
         const where = payload.targetPath || (typeof payload.primaryEntity === "string" && payload.primaryEntity ? ibxEntityName(payload.primaryEntity) : "") || inboxCaptureLabel(item);
-        const work = payload.proposalKind === "work_item", proposal = payload.proposal || {};
+        const work = payload.proposalKind === "topic", proposal = payload.proposal || {};
         const title = work ? ibxWorkTitle(item) : item.title;
         return ibxListItem("item:" + item.id, ibxChangeIcon(item), title, [inboxProposalKind(item).label, work && proposal.existing ? "" : where, ibxDate(item.createdAt)].filter(Boolean).join(" · "), work && !proposal.existing ? ibxFactKinds(item) : "", 'data-inspect="' + escapeAttr(item.id) + '"', ibxFamily(item));
       }
@@ -9520,17 +9597,19 @@ ${VITAMIN_PLAY_TOKENS}
       function openInboxAt(group) {
         inboxMode = "decide";
         ibxFindReset();
+        // Getting started: “Or ingest information” opens the Inbox with Ingest information ready.
+        if (group === "collect") { inboxCollect = inboxCollect || ibxCollectOpen(); inboxCollectNotice = ""; group = ""; }
         const first = group && ibxLines().find((line) => line.group === group);
         inboxTab = first ? group : "all";
         if (first) { inboxPick = undefined; inboxPickExplicit = false; }
         setActiveView("inbox");
         renderInbox();
       }
-      // A work item proposed from a document, right under it: what the document is mainly for.
+      // A topic proposed from a document, right under it: what the document is mainly for.
       function ibxSubjectItem(item) {
         const proposal = item.payload?.proposal || {}, family = ibxFamily(item);
         const solutions = Array.isArray(proposal.solutions) ? proposal.solutions.length : 0;
-        const meta = [family === "update" ? "Update of a work item" : "New work item", solutions ? solutions + " " + (solutions === 1 ? "solution" : "solutions") : "", "from this document"].filter(Boolean).join(" · ");
+        const meta = [family === "update" ? "Update of a topic" : "New topic", solutions ? solutions + " " + (solutions === 1 ? "solution" : "solutions") : "", "from this document"].filter(Boolean).join(" · ");
         return '<div class="ibx-nested">' + ibxListItem("item:" + item.id, IBX_FAMILY[family || "create"][0], ibxWorkTitle(item), meta, family === "update" ? "" : ibxFactKinds(item), 'data-inspect="' + escapeAttr(item.id) + '"', family || "create") + '</div>';
       }
       function ibxHelpItem(item) {
@@ -9556,7 +9635,7 @@ ${VITAMIN_PLAY_TOKENS}
       // Where a document is: being read, not read, failed, with proposals to decide, or decided.
       function ibxDocState(doc) {
         const open = ibxDocOpenReading(doc), obs = doc.observations || {};
-        const workOpen = (doc.workItems || []).filter((item) => item.status === "pending").length;
+        const workOpen = (doc.topicItems || []).filter((item) => item.status === "pending").length;
         const toReview = Number(obs.proposed || 0) + workOpen;
         if (ibxDocAsked(doc) || (open && open.status === "requested")) {
           return /conversation agent/i.test(String(doc.curationSummary || "")) ? { key: "reading", label: "With the agent in the chat" } : { key: "reading", label: (doc.readings || []).some((reading) => reading.status === "done") ? "Waiting to be read again" : "Waiting for the agent" };
@@ -9565,8 +9644,8 @@ ${VITAMIN_PLAY_TOKENS}
         if (doc.curationStatus === "failed") return { key: "failed", label: "Reading failed" };
         if (!(doc.readings || []).length && doc.curationStatus !== "curated") return { key: "unread", label: /conversation agent/i.test(String(doc.curationSummary || "")) ? "With the agent in the chat" : "Not read yet" };
         if (toReview) return { key: "review", label: toReview + " to review" };
-        const kept = Number(obs.accepted || 0) + (doc.workItems || []).filter((item) => item.status === "accepted").length;
-        const refused = Number(obs.rejected || 0) + (doc.workItems || []).filter((item) => item.status === "rejected").length;
+        const kept = Number(obs.accepted || 0) + (doc.topicItems || []).filter((item) => item.status === "accepted").length;
+        const refused = Number(obs.rejected || 0) + (doc.topicItems || []).filter((item) => item.status === "rejected").length;
         return { key: "decided", label: kept || refused ? [kept ? kept + " kept" : "", refused ? refused + " refused" : ""].filter(Boolean).join(" · ") : "Nothing proposed" };
       }
       function ibxDocSubject(doc) { return doc.primaryEntityKind && doc.primaryEntityId && doc.primaryEntityKind !== "oneagent" ? doc.primaryEntityKind + ":" + doc.primaryEntityId : ""; }
@@ -9618,7 +9697,7 @@ ${VITAMIN_PLAY_TOKENS}
           (all.length ? '<button type="button" class="ibx-linkish" data-ibx-doc-select>' + (inboxDocSelecting ? 'Done selecting' : 'Select several') + '</button>' : '') + '</span></div>' +
           (inboxDocSelecting ? '<div class="ibx-doc-selbar"><span>' + inboxDocSelected.size + ' selected</span><button type="button" class="ibx-linkish" data-ibx-doc-all>' + (shown.length && shown.every((doc) => inboxDocSelected.has(doc.id)) ? 'Unselect the ' + shown.length + ' shown' : 'Select the ' + shown.length + ' shown') + '</button>' +
             '<button type="button" class="vp-button vp-button--small" data-ibx-reread-sel' + (inboxDocSelected.size ? '' : ' disabled') + '>Read again…</button></div>' : '') + '</div>';
-        if (!all.length) return tools + '<p class="ibx-empty">No document yet. Give OneAgent meeting notes, a file or a pasted text, or use Collect what’s new: each document shows here with what the agent learned from it.</p>';
+        if (!all.length) return tools + '<p class="ibx-empty">No document yet. Use Ingest information to give the agent a file, a text, a link or what your tools hold: each document shows here with what the agent learned from it.</p>';
         if (!shown.length) return tools + '<p class="ibx-empty">No document matches.</p>';
         const groups = [];
         for (const doc of shown) {
@@ -9644,7 +9723,7 @@ ${VITAMIN_PLAY_TOKENS}
           if (status === "rejected") counts[index].rejected += 1;
         };
         for (const entry of doc.observations?.times || []) place(entry.at, entry.status);
-        for (const item of doc.workItems || []) place(item.createdAt, item.status);
+        for (const item of doc.topicItems || []) place(item.createdAt, item.status);
         const rows = readings.map((reading, index) => {
           const when = ibxDate(reading.finishedAt || reading.requestedAt, true);
           const c = counts[index];
@@ -9687,15 +9766,15 @@ ${VITAMIN_PLAY_TOKENS}
           : st.key === "failed" ? '<p class="ibx-doc-banner ibx-doc-banner-failed">The last reading failed' + (doc.curationSummary ? ': ' + escapeHtml(doc.curationSummary) : '') + '. Read it again to try once more.</p>'
           : st.key === "unread" ? '<p class="ibx-doc-banner">The agent has not read it yet.</p>' : '';
         const panel = inboxReadAgain && inboxReadAgain.ids[0] === doc.id ? ibxReadAgainPanel([doc.id]) : '';
-        const decidedWork = (doc.workItems || []).filter((item) => item.status !== "pending");
-        const work = decidedWork.length ? '<section class="ibx-sec"><div class="ibx-lbl">Work items it brought · ' + decidedWork.length + '</div><div class="ibx-done-list">' + decidedWork.map((item) => {
+        const decidedWork = (doc.topicItems || []).filter((item) => item.status !== "pending");
+        const work = decidedWork.length ? '<section class="ibx-sec"><div class="ibx-lbl">Topics it brought · ' + decidedWork.length + '</div><div class="ibx-done-list">' + decidedWork.map((item) => {
           const ok = item.status === "accepted";
-          return '<div class="ibx-done"><span class="' + (ok ? 'ibx-ok' : 'ibx-no') + '">' + (ok ? '✓' : '✕') + '</span><span class="ibx-done-t"><b>' + (item.existing ? 'Update of a work item' : 'New work item') + '</b> · ' + escapeHtml(item.existing ? ibxEntityName(item.existing) : item.label || "") + '</span><span class="ibx-quiet ibx-push">' + (ok ? 'Accepted' : 'Refused') + '</span></div>';
+          return '<div class="ibx-done"><span class="' + (ok ? 'ibx-ok' : 'ibx-no') + '">' + (ok ? '✓' : '✕') + '</span><span class="ibx-done-t"><b>' + (item.existing ? 'Update of a topic' : 'New topic') + '</b> · ' + escapeHtml(item.existing ? ibxEntityName(item.existing) : item.label || "") + '</span><span class="ibx-quiet ibx-push">' + (ok ? 'Accepted' : 'Refused') + '</span></div>';
         }).join("") + '</div></section>' : '';
         const foot = '<div class="ibx-doc-foot">' + (subject ? '<button type="button" class="ibx-linkish" data-ibx-doc-graph="' + escapeAttr(subject) + '">Show in the graph</button>' : '') +
           (absolute ? '<button type="button" class="ibx-linkish" data-ibx-open-file="' + escapeAttr(doc.path) + '">Open the file ↗</button>' : '') +
           (doc.status === "archived" ? '<button type="button" class="ibx-linkish" data-ibx-doc-restore="' + escapeAttr(doc.id) + '">Restore it</button>'
-            : (doc.observations?.total || (doc.workItems || []).length) ? '<button type="button" class="ibx-linkish" data-ibx-doc-archive="' + escapeAttr(doc.id) + '">Archive it</button>'
+            : (doc.observations?.total || (doc.topicItems || []).length) ? '<button type="button" class="ibx-linkish" data-ibx-doc-archive="' + escapeAttr(doc.id) + '">Archive it</button>'
             : '<button type="button" class="ibx-linkish ibx-danger" data-ibx-doc-delete="' + escapeAttr(doc.id) + '" data-ibx-doc-title="' + escapeAttr(doc.title || "") + '">Delete it</button>') + '</div>';
         const meta = '<div class="ibx-meta"><span class="ibx-pill ibx-doc">' + escapeHtml(ibxDocKind(doc)) + '</span><span>' + escapeHtml(ibxDate(ibxOriginOf(doc)?.date || doc.createdAt, true)) + '</span>' + (subject ? ibxPill(subject) : '') + '</div>';
         if (inboxNotesFor === inboxPick) return back + ibxNotesView(doc.id, doc.title || "", meta, detail ? ibxObservations(detail) : [], doc.path, "← Back");
@@ -9703,7 +9782,7 @@ ${VITAMIN_PLAY_TOKENS}
         if (detail) return back + ibxPackageView(detail, { actions: readButton, afterHead: extra }) + work + foot;
         return back + '<div class="ibx-d-head"><div>' + meta + '<h2>' + escapeHtml(doc.title || doc.id) + '</h2></div><div class="ibx-d-actions">' + readButton +
           '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-notes="' + escapeAttr(inboxPick) + '">▤ Read the text</button></div></div>' + extra +
-          (ibxNewSubjects(doc.id).length ? '<section class="ibx-wi-sec" aria-label="Work items"><div class="ibx-lbl">Work items from this document · ' + ibxNewSubjects(doc.id).length + '</div>' + ibxNewSubjects(doc.id).map(ibxWorkItemCard).join("") + '</section>' : '') +
+          (ibxNewSubjects(doc.id).length ? '<section class="ibx-wi-sec" aria-label="Topics"><div class="ibx-lbl">Topics from this document · ' + ibxNewSubjects(doc.id).length + '</div>' + ibxNewSubjects(doc.id).map(ibxTopicCard).join("") + '</section>' : '') +
           (Number(doc.observations?.total || 0) ? '<p class="ibx-alldone">It learned ' + doc.observations.total + ' ' + (doc.observations.total === 1 ? 'thing' : 'things') + ' from it: ' + [doc.observations.accepted ? doc.observations.accepted + ' kept' : '', doc.observations.rejected ? doc.observations.rejected + ' refused' : '', doc.observations.proposed ? doc.observations.proposed + ' to review' : ''].filter(Boolean).join(', ') + '.</p>'
             : read && !banner ? '<p class="ibx-alldone">The agent proposed nothing else from this document.</p>' : '') + work + foot;
       }
@@ -9758,8 +9837,8 @@ ${VITAMIN_PLAY_TOKENS}
         const sort = !IBX_SORTS.some(([id]) => id === inboxSort) ? (inboxTab === "all" ? "group" : "newest") : inboxSort === "group" && inboxTab !== "all" ? "newest" : inboxSort;
         const row = (line) => line.detail ? ibxPackageItem(line.detail) : line.group === "help" ? ibxHelpItem(line.item) : ibxChangeItem(line.item);
         // What can be accepted together: only the rows shown.
-        const together = { priorities: ['Accept the ones you want to follow: each becomes a work item and leaves Priorities. ' + IBX_FAMILY.update[0] + ' updates an item that already exists, ' + IBX_FAMILY.create[0] + ' creates one.'],
-          reread: ['Your work items, each with its texts sorted into problem and solution and the people it names. Open one to see what it replaces.'] };
+        const together = { priorities: ['Accept the ones you want to follow: each becomes a topic and leaves Priorities. ' + IBX_FAMILY.update[0] + ' updates a topic that already exists, ' + IBX_FAMILY.create[0] + ' creates one.'],
+          reread: ['Your topics, each with its texts sorted into problem and solution and the people it names. Open one to see what it replaces.'] };
         // A row that looks like an item the user has waits for an answer of its own.
         const note = (id, total) => { const like = shown.filter((line) => line.group === id && line.item?.sameSubject).length, n = total - like; return together[id] && !n ? '<p class="ibx-g-note">' + IBX_LIKE_NOTE(like) + '</p>' : noteOf(id, n) + (together[id] && like ? '<p class="ibx-g-note">' + IBX_LIKE_NOTE(like) + '</p>' : ''); };
         const noteOf = (id, n) => together[id] ? '<p class="ibx-g-note">' + together[id][0] + ' <button type="button" class="ibx-linkish" data-ibx-all="' + id + '">' + (n === 1 ? 'Accept it' : 'Accept the ' + n + (finding ? ' shown' : '')) + '</button></p>' : '';
@@ -9791,7 +9870,7 @@ ${VITAMIN_PLAY_TOKENS}
         else {
           if (lines.length > 1 || finding) list += ibxFindHtml(lines, sort);
           if (sort === "group") {
-            // A work item shows right under the document it was found in, when both are shown.
+            // A topic shows right under the document it was found in, when both are shown.
             const keys = new Set(shown.map((line) => line.key));
             list += groupLines.map((section) => group(section.title, section.lines.length, note(section.id, section.lines.length) + section.lines.map((line) => line.parent && keys.has(line.parent) ? ibxSubjectItem(line.item) : row(line)).join(""), section.id)).join("");
           } else if (sorted.length) {
@@ -9826,11 +9905,16 @@ ${VITAMIN_PLAY_TOKENS}
           '<div class="ibx-tools">' + modes + (docMode ? '' : '<div class="ibx-tabs" role="group" aria-label="Show">' + tabs.map(([id, label]) =>
             '<button type="button" class="ibx-tab" aria-pressed="' + (inboxTab === id) + '" data-ibx-tab="' + id + '">' + label + '<b>' + tabCount(id) + '</b></button>').join("") + '</div>') +
           (ibxHowHidden() && !docMode ? '<button type="button" class="ibx-linkish" data-ibx-how="show">How it works</button>' : '') +
-          '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-collect aria-expanded="' + Boolean(inboxCollect) + '">' + (IBX_ICONS.sparkles || "✦") + ' Collect what’s new</button></div></header>';
-        const how = ibxHowHidden() || docMode ? '' : '<div class="ibx-how" id="inboxHow">' +
+          '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-collect aria-expanded="' + Boolean(inboxCollect) + '">' + (IBX_ICONS.sparkles || "✦") + ' Ingest information</button></div></header>';
+        // Getting started, step 2: while the guide runs and nothing is decided yet, it says what the page is for.
+        const gs = docMode ? undefined : todayPage.guide?.();
+        const guideBar = gs && gs.active && gs.done[0] && !gs.done[1] && !inboxGuideClosed ? '<div class="pm-gs-bar" role="note"><span class="pm-gs-num">2</span><div><b>Get started · step 2 of 4: review what the agent proposes</b><ul>' +
+          '<li>Open a proposal and read the sentence it comes from.</li><li>Accept it to put it in your memory, or reject it: it then stays in its document only.</li><li>Accepted topics go to their product: that is step 3.</li></ul></div>' +
+          '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-gs="back">Back to the guide</button><button type="button" class="ibx-x" data-ibx-gs="close" aria-label="Hide" title="Hide">×</button></div>' : '';
+        const how = guideBar ? '' : ibxHowHidden() || docMode ? '' : '<div class="ibx-how" id="inboxHow">' +
           '<div><span class="ibx-n">1</span><b>You give OneAgent a document</b>Meeting notes, a pasted text, a file or a Google Doc. It is kept as is: nothing is rewritten.</div>' +
           '<div><span class="ibx-n">2</span><b>The agent reads it</b>It proposes what it learned (decisions, insights, requests, tasks, links…), each with the exact sentence it comes from, and where it would go.</div>' +
-          '<div><span class="ibx-n">3</span><b>You decide here</b>Accepted, it enriches the entity (a product, a work item…); refused, it stays in the document only. Page edits, new entities and links wait here too.</div>' +
+          '<div><span class="ibx-n">3</span><b>You decide here</b>Accepted, it enriches the entity (a product, a topic…); refused, it stays in the document only. Page edits, new entities and links wait here too.</div>' +
           '<button type="button" class="ibx-x" data-ibx-how="hide" aria-label="Hide how it works" title="Hide">×</button></div>';
         // A refresh keeps what was being typed, and where.
         const active = document.activeElement;
@@ -9849,7 +9933,7 @@ ${VITAMIN_PLAY_TOKENS}
         window.clearTimeout(inboxHeightTimer);
         inboxHeightTimer = window.setTimeout(() => { root.style.minHeight = ""; }, 1500);
         const popTop = root.querySelector("[data-ibx-fpop]")?.scrollTop || 0;
-        root.innerHTML = head + collect + ibxFrenchNotice() + how + '<div class="ibx-split' + (inboxPickExplicit || (docMode && inboxReadAgain && inboxReadAgain.ids.length > 1) ? ' has-pick' : '') + (docMode ? ' ibx-docs' : '') + '"><nav class="ibx-list" aria-label="' + (docMode ? 'Documents' : 'To review') + '">' + list + '</nav>' +
+        root.innerHTML = guideBar + head + collect + ibxFrenchNotice() + how + '<div class="ibx-split' + (inboxPickExplicit || (docMode && inboxReadAgain && inboxReadAgain.ids.length > 1) ? ' has-pick' : '') + (docMode ? ' ibx-docs' : '') + '"><nav class="ibx-list" aria-label="' + (docMode ? 'Documents' : 'To review') + '">' + list + '</nav>' +
           '<section class="ibx-detail" aria-label="Detail">' + (docMode ? ibxDocDetailHtml() : ibxDetailHtml(groups)) + '</section></div>';
         scrollers.forEach((element, index) => { if (element.scrollTop !== kept[index]) element.scrollTop = kept[index]; });
         if (popTop) root.querySelector("[data-ibx-fpop]").scrollTop = popTop;
@@ -9922,10 +10006,10 @@ ${VITAMIN_PLAY_TOKENS}
         const originRow = origin ? '<div class="ibx-origin"><span>Collected ' + escapeHtml(ibxDate(origin.collectedAt || capture.createdAt, true)) +
           (origin.collectedFor && origin.collectedFor !== "my_work" ? ' for ' + escapeHtml(ibxEntityName(origin.collectedFor)) : ' · what’s new') + (origin.title && origin.title !== capture.title ? ' · original title “' + escapeHtml(origin.title) + '”' : '') + '</span>' +
           (origin.url ? '<button type="button" class="ibx-linkish" data-ibx-external="' + escapeAttr(origin.url) + '">Open the original ↗</button>' : '') + '</div>' : '';
-        // The work items it brings come first: they are what the document is for; the rest feeds them.
+        // The topics it brings come first: they are what the document is for; the rest feeds them.
         const subjects = ibxNewSubjects(captureId);
-        const newSubjects = subjects.length ? '<section class="ibx-wi-sec" aria-label="Work items"><div class="ibx-lbl">Work items from this document · ' + subjects.length + '</div>' + subjects.map(ibxWorkItemCard).join("") + '</section>' +
-          (open.length ? '<div class="ibx-lbl ibx-feeds">What it learned · ' + open.length + ' <span class="ibx-lbl-q">· feeds these work items or the product</span></div>' : '') : '';
+        const newSubjects = subjects.length ? '<section class="ibx-wi-sec" aria-label="Topics"><div class="ibx-lbl">Topics from this document · ' + subjects.length + '</div>' + subjects.map(ibxTopicCard).join("") + '</section>' +
+          (open.length ? '<div class="ibx-lbl ibx-feeds">What it learned · ' + open.length + ' <span class="ibx-lbl-q">· feeds these topics or the product</span></div>' : '') : '';
         return '<div class="ibx-d-head"><div>' + ibxPackageMeta(detail) + '<h2>' + escapeHtml(capture.title || record.title || source.title || record.id) + '</h2></div>' + actions + '</div>' + (options.afterHead || '') + originRow + newSubjects +
           (readOnly ? '<div class="inbox-problems"><strong>Read only</strong><span>The detail of this document could not be loaded again: what you see may be out of date, and nothing can be decided on it.</span></div>' : '') +
           (record.summary ? '<p class="ibx-summary">' + escapeHtml(record.summary) + '</p>' : '') + progress +
@@ -9935,14 +10019,29 @@ ${VITAMIN_PLAY_TOKENS}
           (needsList || (inboxUse?.pkg === record.id && inboxUse.kind === "wiki") || decided.some((observation) => inboxDoneOpen[observation.id] === "fix") ? ibxEntityDatalist() : '');
       }
 
-      function ibxWorkItemCard(item) {
+      function ibxTopicCard(item) {
         const proposal = item.payload?.proposal || {}, family = ibxFamily(item) || "create", id = escapeAttr(item.id), known = ibxFactsOf(item);
         const busy = inboxQuickBusy.get(item.id), solutions = Array.isArray(proposal.solutions) ? proposal.solutions : [];
-        const title = family === "update" ? (item.takeOn?.item?.label || ibxEntityName(proposal.existing)) : proposal.label || item.title || "";
-        const facts = [solutions.length ? (solutions.length === 1 ? "1 solution: " : solutions.length + " solutions: ") + solutions.map((solution) => solution.label).join(", ") : "", ...IBX_FACTS.filter(([key]) => known[key]).map(([key]) => ibxFactText(key, known[key])), proposal.product ? ibxEntityName(proposal.product) : ""].filter(Boolean);
-        return '<div class="ibx-wi-card">' + ibxFamTag(family, family === "update" ? "Update of a work item" : "New work item") +
+        const title = family === "update" ? (item.takeOn?.item?.label || ibxEntityName(proposal.existing)) : (inboxWorkEdits[item.id] || {}).label ?? proposal.label ?? item.title ?? "";
+        const facts = [solutions.length ? (solutions.length === 1 ? "1 solution: " : solutions.length + " solutions: ") + solutions.map((solution) => solution.label).join(", ") : "", ...IBX_FACTS.filter(([key]) => known[key]).map(([key]) => ibxFactText(key, known[key])), proposal.product ? ibxEntityName(proposal.product) : "", proposal.quarter || ""].filter(Boolean);
+        const open = inboxTopicOpen.has(item.id), quick = inboxQuickActions(item), pending = item.status === "pending", like = family !== "update" && item.sameSubject;
+        const actions = busy ? '<span class="ibx-busy" role="status">' + escapeHtml(busy) + '</span>' : !pending ? '' :
+          (quick.accept ? '<button type="button" class="vp-button vp-button--small" data-quick-accept="' + id + '">' + escapeHtml(ibxTopicAcceptLabel(item)) + '</button>' : '') +
+          '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-topic-fix="' + id + '" aria-expanded="' + open + '">✎ ' + (open ? 'Close' : 'Correct') + '</button>' +
+          (quick.reject ? '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-quick-reject="' + id + '">✕ Refuse</button>' : '');
+        return '<div class="ibx-wi-card' + (open ? ' ibx-wi-open' : '') + '" data-ibx-topic="' + id + '">' + ibxFamTag(family, family === "update" ? "Update of a topic" : "New topic") +
           '<div class="ibx-wi-b"><b>' + escapeHtml(title) + '</b>' + (facts.length ? '<span class="ibx-said">' + escapeHtml(facts.join(" · ")) + '</span>' : '') + '</div>' +
-          '<div class="ibx-wi-act">' + (busy ? '<span class="ibx-busy" role="status">' + escapeHtml(busy) + '</span>' : '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-pick="item:' + id + '">Review →</button>') + '</div></div>';
+          '<div class="ibx-wi-act">' + actions + '</div>' +
+          (like && !open ? '<div class="ibx-wi-like">≈ It looks like <button type="button" class="ibx-linkish" data-ibx-open-item="' + escapeAttr(like.ref) + '">' + escapeHtml(like.label) + '</button>: Correct adds it to that one instead.</div>' : '') +
+          (open ? '<div class="ibx-wi-fix">' + ibxWorkView(item, { inline: true }) + '</div>' : '') + '</div>';
+      }
+      /** What accepting a proposed topic does, on its button. */
+      function ibxTopicAcceptLabel(item) {
+        const proposal = item.payload?.proposal || {};
+        if (proposal.existing) return "✓ Update the topic";
+        const solutions = Array.isArray(proposal.solutions) ? proposal.solutions : [], off = new Set((inboxWorkEdits[item.id] || {}).solutionsOff || []);
+        const kept = solutions.filter((_, index) => !off.has(index)).length;
+        return "✓ Create the topic" + (kept ? " and " + (kept === 1 ? "its solution" : "its " + kept + " solutions") : "");
       }
 
       function ibxEntityDatalist() {
@@ -10286,7 +10385,7 @@ ${VITAMIN_PLAY_TOKENS}
           (absolute ? '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-open-file="' + escapeAttr(path) + '">↗ Open the file</button>' : '') + '</div></div>' + body;
       }
 
-      // A proposed work item, new or an update of one you have: what it says, what is good to know,
+      // A proposed topic, new or an update of one you have: what it says, what is good to know,
       // where it goes and what accepting does. An update shows the item and what changes on it.
       // Several facts can be true at once, and none is fine.
       const IBX_FACTS = [["askedBy", "Asked by", "#7a5af8"], ["promisedTo", "Promised to", "#1971c2"], ["waitingOn", "Waiting on", "#f08c00"], ["bug", "Bug", "#e03131"]];
@@ -10362,14 +10461,14 @@ ${VITAMIN_PLAY_TOKENS}
       function ibxAlready(item) {
         if (item.status !== "pending") return "";
         const id = escapeAttr(item.id), open = inboxPointing && inboxPointing.id === item.id, like = item.sameSubject;
-        if (!open && like) return '<div class="ibx-sec ibx-like"><span class="ibx-lbl">Already in your items?</span><span>It looks like <button type="button" class="ibx-linkish" data-ibx-open-item="' + escapeAttr(like.ref) + '">' + escapeHtml(like.label) + '</button>: ' + escapeHtml(like.why) + '.</span><div class="ibx-row-wrap"><button type="button" class="vp-button vp-button--small" data-ibx-into="' + id + '" data-ref="' + escapeAttr(like.ref) + '">↻ Add it to that one</button><button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-already="' + id + '">Another one…</button><span class="ibx-thint">You see what changes on it before you accept. Creating it keeps two items.</span></div></div>';
-        if (!open) return '<div class="ibx-sec"><span class="ibx-lbl">Already in your items?</span><div class="ibx-row-wrap"><button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-already="' + id + '">↻ Add it to one I have</button><span class="ibx-thint">You see what changes on it before you accept.</span></div></div>';
+        if (!open && like) return '<div class="ibx-sec ibx-like"><span class="ibx-lbl">Already one of your topics?</span><span>It looks like <button type="button" class="ibx-linkish" data-ibx-open-item="' + escapeAttr(like.ref) + '">' + escapeHtml(like.label) + '</button>: ' + escapeHtml(like.why) + '.</span><div class="ibx-row-wrap"><button type="button" class="vp-button vp-button--small" data-ibx-into="' + id + '" data-ref="' + escapeAttr(like.ref) + '">↻ Add it to that one</button><button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-already="' + id + '">Another one…</button><span class="ibx-thint">You see what changes on it before you accept. Creating it keeps two items.</span></div></div>';
+        if (!open) return '<div class="ibx-sec"><span class="ibx-lbl">Already one of your topics?</span><div class="ibx-row-wrap"><button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-already="' + id + '">↻ Add it to one I have</button><span class="ibx-thint">You see what changes on it before you accept.</span></div></div>';
         const words = ibxWords((inboxWorkEdits[item.id] || {}).label ?? item.payload?.proposal?.label), query = inboxPointing.query.trim().toLowerCase();
         const near = (entity) => [...ibxWords(entity.label)].filter((word) => words.has(word)).length;
-        const items = (state.entities || []).filter((entity) => ["problem", "feature"].includes(entity.kind) && entity.status !== "archived" && (!query || String(entity.label || entity.id).toLowerCase().includes(query)))
+        const items = (state.entities || []).filter((entity) => entity.kind === "topic" && entity.status !== "archived" && (!query || String(entity.label || entity.id).toLowerCase().includes(query)))
           .map((entity) => ({ entity, score: near(entity) })).sort((left, right) => right.score - left.score || String(left.entity.label).localeCompare(String(right.entity.label)));
-        return '<div class="ibx-sec"><span class="ibx-lbl">Already in your items?</span><input type="search" class="vp-input vp-input--small" data-vp-native data-ibx-already-q="' + id + '" value="' + escapeAttr(inboxPointing.query) + '" placeholder="Search your work items…" aria-label="Search your work items">' +
-          '<div class="ibx-row-wrap">' + (items.slice(0, 8).map(({ entity }) => '<button type="button" class="ibx-chip-b" data-ibx-into="' + id + '" data-ref="' + escapeAttr(entity.kind + ":" + entity.id) + '">' + escapeHtml(entity.label || entity.id) + '</button>').join("") || '<span class="ibx-thint">No work item with this name.</span>') +
+        return '<div class="ibx-sec"><span class="ibx-lbl">Already one of your topics?</span><input type="search" class="vp-input vp-input--small" data-vp-native data-ibx-already-q="' + id + '" value="' + escapeAttr(inboxPointing.query) + '" placeholder="Search your topics…" aria-label="Search your topics">' +
+          '<div class="ibx-row-wrap">' + (items.slice(0, 8).map(({ entity }) => '<button type="button" class="ibx-chip-b" data-ibx-into="' + id + '" data-ref="' + escapeAttr(entity.kind + ":" + entity.id) + '">' + escapeHtml(entity.label || entity.id) + '</button>').join("") || '<span class="ibx-thint">No topic with this name.</span>') +
           '<button type="button" class="ibx-linkish" data-ibx-already="">Cancel</button></div></div>';
       }
       const ibxFact = (label, html, empty) => '<div class="ibx-fact"><span class="ibx-fk">' + escapeHtml(label) + '</span><span class="ibx-fv' + (html ? '' : ' ibx-fv-empty') + '">' + (html || escapeHtml(empty || "—")) + '</span></div>';
@@ -10389,7 +10488,7 @@ ${VITAMIN_PLAY_TOKENS}
         const indicators = (outcome.indicators || []).map((indicator) => "- " + indicator.label + ([indicator.baseline, indicator.target].some(Boolean) ? ": " + [indicator.baseline, indicator.target].filter(Boolean).join(" → ") : "") + (indicator.measureAt ? " (" + indicator.measureAt + ")" : ""));
         return [outcome.summary, indicators.join("\\n"), (outcome.guardrails || []).length ? "Must not get worse: " + outcome.guardrails.join(", ") : ""].filter(Boolean).join("\\n\\n");
       }
-      // The texts of a new work item the reader can write before accepting it.
+      // The texts of a new topic the reader can write before accepting it.
       const IBX_WRITTEN = ["problem", "solution", "impact"];
       /** What was written in place of a text: its links and next actions stay as they were. */
       function ibxWrite(item, key, value) {
@@ -10413,7 +10512,8 @@ ${VITAMIN_PLAY_TOKENS}
           (parts.links.length ? '<div class="ibx-links">' + parts.links.map((url) => '<button type="button" class="vp-chip vp-chip--small" data-ibx-external="' + escapeAttr(url) + '" title="' + escapeAttr(url) + '">' + escapeHtml(ibxLinkName(url)) + ' ↗</button>').join("") + '</div>' : '') +
           parts.next.map((text) => '<div class="ibx-next"><b>Next action</b><span>' + escapeHtml(text) + '</span></div>').join("") + '</div>';
       }
-      function ibxWorkView(item) {
+      function ibxWorkView(item, options = {}) {
+        const head = (...args) => options.inline ? "" : ibxWorkHead(...args);
         const payload = item.payload || {}, proposal = payload.proposal || {}, edit = inboxWorkEdits[item.id] || {}, id = escapeAttr(item.id), reason = String(proposal.reason || "");
         const origin = proposal.sourceTaskId ? "From the old Priorities page" : proposal.reread ? "Read again by the agent" : proposal.captureId ? "From a document" : "Proposed by the agent";
         if (proposal.existing) {
@@ -10428,14 +10528,14 @@ ${VITAMIN_PLAY_TOKENS}
           const shown = rows
             ? '<div class="ibx-changes">' + rows + '<div class="ibx-ch ibx-ch-keep"><span class="ibx-ch-k">' + (moves ? 'Title' : 'Title, step') + '</span><span class="ibx-ch-v">' + (moves ? 'stays as it is' : 'stay as they are') + '</span><span class="vp-sticker vp-sticker--small vp-sticker--quiet">unchanged</span></div></div>'
             : '<p class="ibx-thint">Nothing changes on it: it already has all of this. Accepting only records the proposal as handled.</p>';
-          const why = proposal.reread ? "The agent sorted what was already written on it. What it replaces is crossed out." : takeOn.replaces ? "From the old Priorities page, your real follow-up: its values replace the item’s." : changes.some((change) => change.action === "keep") ? "What the item already has stays: only empty fields are filled." : "";
-          return ibxWorkHead(item, ibxFamTag("update", "Update of a work item"), proposal.sourceTaskId && matched ? "Matched by the agent with a Priorities row" : origin, "✓ Update the work item") +
+          const why = proposal.reread ? "The agent sorted what was already written on it. What it replaces is crossed out." : takeOn.replaces ? "From the old Priorities page, your real follow-up: its values replace the topic’s." : changes.some((change) => change.action === "keep") ? "What the topic already has stays: only empty fields are filled." : "";
+          return head(item, ibxFamTag("update", "Update of a topic"), proposal.sourceTaskId && matched ? "Matched by the agent with a Priorities row" : origin, ibxTopicAcceptLabel(item)) +
             '<div class="ibx-wk">' +
             '<div class="ibx-title"><div class="ibx-title-h">' + escapeHtml(target.label || "") + ' <button type="button" class="ibx-linkish" data-ibx-open-item="' + escapeAttr(target.ref || proposal.existing) + '">Open it ↗</button></div>' +
               '<span class="ibx-said">' + escapeHtml([target.products && target.products.length ? "In " + target.products.join(", ") : "", target.step ? "at " + target.step : "", moves ? "" : "its step does not move"].filter(Boolean).join(" · ")) + '</span></div>' +
-            (reason ? '<div class="ibx-sec"><span class="ibx-lbl">' + (matched ? 'Why the agent thinks it is the same' : proposal.reread ? 'Why' : 'Why it is this item') + '</span><div class="ibx-card">' + escapeHtml(reason) + '</div></div>' : '') +
+            (reason ? '<div class="ibx-sec"><span class="ibx-lbl">' + (matched ? 'Why the agent thinks it is the same' : proposal.reread ? 'Why' : 'Why it is this topic') + '</span><div class="ibx-card">' + escapeHtml(reason) + '</div></div>' : '') +
             '<div class="ibx-sec"><span class="ibx-lbl">What changes on it</span>' + shown + (why ? '<span class="ibx-thint">' + escapeHtml(why) + '</span>' : '') + '</div>' +
-            (item.status === "pending" && !proposal.reread ? '<div class="ibx-sec"><span class="ibx-lbl">Not the same after all?</span><div class="ibx-row-wrap"><button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-asnew="' + id + '">＋ Make it a new work item</button><span class="ibx-thint">It keeps everything the agent found, and you check it before you create it.</span></div></div>' : '') +
+            (item.status === "pending" && !proposal.reread ? '<div class="ibx-sec"><span class="ibx-lbl">Not the same after all?</span><div class="ibx-row-wrap"><button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-asnew="' + id + '">＋ Make it a new topic</button><span class="ibx-thint">It keeps everything the agent found, and you check it before you create it.</span></div></div>' : '') +
             '</div>';
         }
         // ＋ A new item.
@@ -10461,18 +10561,18 @@ ${VITAMIN_PLAY_TOKENS}
         const unknown = [...new Set(IBX_FACTS.flatMap(([key]) => ibxWho(key, facts[key])).filter((value) => value !== proposal.requesterText && !parseEntityRefString(String(value)) && !people.has(String(value).toLowerCase())))];
         const next = ibxContextParts(proposal.problem).next.length;
         const bullets = [
-          'A work item <b>' + escapeHtml(label || "…") + '</b>' + (proposal.partOf ? ', a part of ' + escapeHtml(ibxEntityName(proposal.partOf)) : '') + (proposal.product ? ', in ' + escapeHtml(ibxEntityName(proposal.product)) : '') + '.',
+          'A topic <b>' + escapeHtml(label || "…") + '</b>' + (proposal.partOf ? ', a part of ' + escapeHtml(ibxEntityName(proposal.partOf)) : '') + (proposal.product ? ', in ' + escapeHtml(ibxEntityName(proposal.product)) : '') + '.',
           proposal.quarter && level ? 'Planned in ' + escapeHtml(proposal.quarter) + ' with priority ' + escapeHtml(level) + '.' : level ? 'Priority ' + escapeHtml(level) + ', not planned in a quarter yet.' : proposal.quarter ? 'Planned in ' + escapeHtml(proposal.quarter) + '.' : '',
           linked.length ? 'It is linked to ' + linked.map((ref) => escapeHtml(ibxEntityName(ref))).join(", ") + '.' : '',
           'It moves from step to step on its own, as it is filled in. You can add or leave out a step at any time.',
           proposal.verbatim ? 'Their words stay on it.' : '',
           unknown.length ? escapeHtml(unknown.join(", ")) + (unknown.length === 1 ? ' is' : ' are') + ' added to your people.' : '',
-          keptSolutions.length === 1 && !proposal.solution ? 'Its solution <b>' + escapeHtml(keptSolutions[0].label) + '</b> is written on it.' : keptSolutions.length ? (keptSolutions.length === 1 ? 'Its solution ' : 'Its ' + keptSolutions.length + ' solutions ') + keptSolutions.map((solution) => '<b>' + escapeHtml(solution.label) + '</b>').join(", ") + (keptSolutions.length === 1 ? ' is' : ' are') + ' added as ' + (keptSolutions.length === 1 ? 'a sub-item' : 'sub-items, to choose from') + '.' : '',
+          keptSolutions.length === 1 && !proposal.solution ? 'Its solution <b>' + escapeHtml(keptSolutions[0].label) + '</b> is written on it.' : keptSolutions.length ? (keptSolutions.length === 1 ? 'Its solution ' : 'Its ' + keptSolutions.length + ' solutions ') + keptSolutions.map((solution) => '<b>' + escapeHtml(solution.label) + '</b>').join(", ") + (keptSolutions.length === 1 ? ' is' : ' are') + ' added as ' + (keptSolutions.length === 1 ? 'a sub-topic' : 'sub-topics, to choose from') + '.' : '',
           proposal.sourceTaskId ? 'The row leaves Priorities and stays attached as a task' + (next ? ', with its next action' : '') + '.' : '',
           proposal.captureId ? 'It stays linked to the document it comes from.' : ''
         ].filter(Boolean);
         const solutionsHtml = solutions.length ? '<div class="ibx-sec"><span class="ibx-lbl">Solutions it brings · ' + solutions.length + '</span><div class="ibx-sols">' + solutions.map((solution, index) => '<label class="ibx-sol"><input type="checkbox" data-ibx-sol="' + id + '" data-index="' + index + '"' + (solutionsOff.has(index) ? '' : ' checked') + (item.status === "pending" ? '' : ' disabled') + '><span class="ibx-sol-t"><b>' + escapeHtml(solution.label) + '</b>' + (solution.description ? '<span class="ibx-said">' + escapeHtml(solution.description) + '</span>' : '') + '</span><span class="ibx-fam-tag ibx-fam-create">＋ Solution</span></label>').join("") + '</div><span class="ibx-thint">Untick a solution you do not want created with it.</span></div>' : '';
-        return ibxWorkHead(item, ibxFamTag("create", "New work item"), origin, "✓ Create the work item" + (keptSolutions.length ? " and " + (keptSolutions.length === 1 ? "its solution" : "its " + keptSolutions.length + " solutions") : "")) +
+        return head(item, ibxFamTag("create", "New topic"), origin, ibxTopicAcceptLabel(item)) +
           '<div class="ibx-wk">' +
           '<div class="ibx-title"><textarea class="ibx-title-in" data-vp-native rows="1" id="ibxWiLabel-' + id + '" maxlength="300" data-ibx-wlabel="' + id + '" aria-label="Title"' + (item.status === "pending" ? '' : ' readonly') + '>' + escapeHtml(label) + '</textarea>' +
             (proposal.sourceTaskId ? '<span class="ibx-said">As written in Priorities: <b>“' + escapeHtml(proposal.rowTitle || proposal.label || "") + '”</b> · titles are in English: change it here before creating.</span>' : '<span class="ibx-said">Change the title here before creating.</span>') + '</div>' +
@@ -10496,7 +10596,7 @@ ${VITAMIN_PLAY_TOKENS}
         const list = (values, more) => values.map((value) => escapeHtml(value)).join(", ") + (more > 0 ? ", …" : "");
         let rows = "";
         if (found) {
-          if (found.links.length) rows += row("update", '<b>' + plural(found.links.length + (found.moreLinks || 0), 'row is an item you already have', 'rows are items you already have') + '</b><ul class="ibx-srl">' + found.links.map((link) => '<li>' + escapeHtml(link.title) + ' <span class="ibx-quiet">→</span> ' + '<b>' + escapeHtml(link.item.label) + '</b></li>').join("") + (found.moreLinks ? '<li class="ibx-quiet">and ' + found.moreLinks + ' more</li>' : '') + '</ul>', "check them");
+          if (found.links.length) rows += row("update", '<b>' + plural(found.links.length + (found.moreLinks || 0), 'row is a topic you already have', 'rows are topics you already have') + '</b><ul class="ibx-srl">' + found.links.map((link) => '<li>' + escapeHtml(link.title) + ' <span class="ibx-quiet">→</span> ' + '<b>' + escapeHtml(link.item.label) + '</b></li>').join("") + (found.moreLinks ? '<li class="ibx-quiet">and ' + found.moreLinks + ' more</li>' : '') + '</ul>', "check them");
           if (found.mine.count) rows += row("create", '<b>' + plural(found.mine.count, 'new row for you', 'new rows for you') + '</b> · ' + list(found.mine.titles, found.mine.count - found.mine.titles.length), "to create");
           if (found.awaited.count) rows += row("create", '<b>' + plural(found.awaited.count, 'row you wait on', 'rows you wait on') + '</b>' + (found.awaited.owners.length ? ' · from ' + list(found.awaited.owners, 0) : ''), "waiting on them");
           if (found.changed.count) rows += row("update", '<b>' + plural(found.changed.count, 'row changed', 'rows changed') + '</b> · ' + list(found.changed.titles, found.changed.count - found.changed.titles.length), "dates, status");
@@ -10513,7 +10613,7 @@ ${VITAMIN_PLAY_TOKENS}
           '<div class="ibx-d-actions"><button type="button" class="vp-button vp-button--small" data-ibx-sheet="' + escapeAttr(String(payload.sheet || "")) + '">Review and apply ↗</button></div></div>' +
           '<div class="ibx-wk"><div class="ibx-title"><div class="ibx-title-h">' + escapeHtml(payload.label || item.title || "") + '</div><span class="ibx-said">' + follows + '</span></div>' +
           '<div class="ibx-sec"><span class="ibx-lbl">What the read found</span><div class="ibx-srows">' + rows + '</div>' +
-          '<span class="ibx-thint">Each row says what it would become: an update of an item you have, a new item, or nothing. You choose there, then apply; the sheet itself is never written from the review.</span></div></div>';
+          '<span class="ibx-thint">Each row says what it would become: an update of a topic you have, a new topic, or nothing. You choose there, then apply; the sheet itself is never written from the review.</span></div></div>';
       }
 
       function ibxChangeView(item, automatic) {
@@ -10526,7 +10626,7 @@ ${VITAMIN_PLAY_TOKENS}
         const date = ibxDate(item.createdAt, true);
         const primary = typeof payload.primaryEntity === "string" && payload.primaryEntity ? payload.primaryEntity : "";
         if (item.type === "sheet_review") return ibxSheetView(item);
-        if (payload.proposalKind === "work_item") return ibxWorkView(item);
+        if (payload.proposalKind === "topic") return ibxWorkView(item);
         const family = ibxFamily(item);
         const meta = '<div class="ibx-meta">' + (family ? ibxFamTag(family, kind.label) : '<span class="ibx-pill ibx-doc">' + escapeHtml(kind.label) + '</span>') + (date ? '<span>' + escapeHtml(date) + '</span>' : '') + (primary ? ibxPill(primary) : '') + '</div>';
         const actions = '<div class="ibx-d-actions">' + (busy ? '<span class="ibx-busy" role="status">' + escapeHtml(busy) + '</span>' :
@@ -10756,7 +10856,7 @@ ${VITAMIN_PLAY_TOKENS}
       }
       function ibxNewSubjects(captureId) {
         if (!captureId) return [];
-        return (state.inbox || []).filter((item) => item.status === "pending" && item.payload?.proposalKind === "work_item" && item.payload?.proposal?.captureId === captureId);
+        return (state.inbox || []).filter((item) => item.status === "pending" && item.payload?.proposalKind === "topic" && item.payload?.proposal?.captureId === captureId);
       }
       function ibxIsoDay(date) { return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0"); }
       function ibxDaysAgo(days) { return ibxIsoDay(new Date(Date.now() - days * 864e5)); }
@@ -10768,13 +10868,15 @@ ${VITAMIN_PLAY_TOKENS}
         const searched = Object.keys(saved.lastAt || {}).filter((key) => saved.lastAt[key]);
         collect.since = searched.length ? "last" : "7";
         collect.sources = { meetings: true, mail: true, chat: true, drive: false };
+        // A document given here (a file, a text or a link) is read alone, without searching the tools.
+        if ((collect.docs || []).length) IBX_COL_SOURCES.forEach(([id]) => { collect.sources[id] = false; });
         if (searched.length) IBX_COL_SOURCES.forEach(([id]) => { collect.sources[id] = searched.includes(id); });
         collect.lookFor = saved.lookFor || "";
         collect.text = undefined;
         collect.error = "";
       }
       function ibxCollectOpen() {
-        const collect = { about: "my_work", target: "", date: ibxDaysAgo(7), message: false };
+        const collect = { about: "my_work", target: "", date: ibxDaysAgo(7), message: false, docs: [], paste: undefined };
         ibxCollectReset(collect);
         return collect;
       }
@@ -10786,7 +10888,22 @@ ${VITAMIN_PLAY_TOKENS}
           return { id, label: mine ? long : short, start, never: collect.since === "last" && !last };
         });
       }
+      // Ingest information: each document the user gives, as the agent must read it.
+      function ibxCollectDocLines(collect) {
+        return (collect.docs || []).map((doc) => doc.kind === "link"
+          ? "Read this link I gave: " + doc.url + " (a Google Doc or a Drive file comes through the Decathlon SDLC plugin). Import it with oneagent_import_document, verbatim; no list to approve first, I chose it."
+          : "Read the " + (doc.kind === "text" ? "text I pasted" : "file I imported, “" + doc.name + "”") + ": " + doc.path + ". Keep it in OneAgent with oneagent_ingest_document, its text verbatim; no list to approve first, I chose it.").join("\\n");
+      }
       function ibxCollectMessage(collect) {
+        const docs = ibxCollectDocLines(collect), chosen = IBX_COL_SOURCES.some(([id]) => collect.sources[id]);
+        if (docs && !chosen) {
+          const subject = ibxCollectSubject(collect);
+          return "Ingest information in OneAgent.\\n" + docs + "\\n" + (subject && subject !== "my_work" ? "It is about “" + ibxEntityName(subject) + "” (" + subject + ").\\n" : "") +
+            "Then analyse each document (resolve_entities, propose_observation, propose_topic with its captureId, finish_curation) and show me what you propose: it waits in my Inbox for my decision.";
+        }
+        return ibxCollectSearchMessage(collect) + (docs ? "\\nAlso:\\n" + docs : "");
+      }
+      function ibxCollectSearchMessage(collect) {
         const subject = ibxCollectSubject(collect), byStart = new Map();
         for (const entry of ibxCollectStarts(collect)) {
           const key = entry.start + (entry.never ? " (never searched before)" : "");
@@ -10796,10 +10913,10 @@ ${VITAMIN_PLAY_TOKENS}
         const when = [...byStart.entries()].map(([start, names]) => names.join(", ") + " after " + start).join("; ");
         const look = collect.lookFor.trim() ? "Look for: " + collect.lookFor.trim() + "\\n" : "";
         if (subject === "my_work") {
-          return "Collect what’s new for my work in OneAgent (my_work).\\nSearch " + when + ".\\n" + look +
+          return "Ingest information for my work in OneAgent (my_work).\\nSearch " + when + ".\\n" + look +
             "Follow the OneAgent Collect rules: start with oneagent_collect_status for my_work, search only after these dates, narrow by yourself without a subject (mail written to me, without lists, newsletters or notifications; chat direct messages and mentions), read titles first and open only what concerns my work, keep every document that brings something new and nothing else, and before importing anything show me two groups, possible new subjects and what adds to the items I follow (with the item), then what you left out by reason. Then import, analyse and record the collection.";
         }
-        const what = subject.startsWith("product:") ? "the product" : "the work item";
+        const what = subject.startsWith("product:") ? "the product" : "the topic";
         return "Collect evidence for " + what + " “" + ibxEntityName(subject) + "” (" + subject + ") in OneAgent.\\nSearch " + when + ".\\n" + look +
           "Follow the OneAgent Collect rules: start with oneagent_collect_status for " + subject + ", search only after these dates and with the people, spaces and words given, read titles first and open only what looks related, keep every document that brings something new about it and nothing else, and show me what you would import (with why) and what you left out (by reason) before importing anything. Then import, analyse and record the collection.";
       }
@@ -10814,10 +10931,10 @@ ${VITAMIN_PLAY_TOKENS}
         const followed = items.filter((entity) => entity.metadata?.pm?.tracked !== false);
         const mineProducts = products.filter((entity) => entity.focusLevel === "primary" || entity.focusLevel === "supporting").map((entity) => entity.label || entity.id);
         const options = collect.about === "product" ? products : collect.about === "item" ? items : [];
-        const target = mine ? '' : '<select class="vp-select pm-col-target" data-vp-native data-ibx-col-target aria-label="' + (collect.about === "product" ? "Product" : "Work item") + '"><option value="">' + (collect.about === "product" ? "Choose a product…" : "Choose a work item…") + '</option>' +
+        const target = mine ? '' : '<select class="vp-select pm-col-target" data-vp-native data-ibx-col-target aria-label="' + (collect.about === "product" ? "Product" : "Topic") + '"><option value="">' + (collect.about === "product" ? "Choose a product…" : "Choose a topic…") + '</option>' +
           options.map((entity) => { const ref = entity.kind + ":" + entity.id; return '<option value="' + escapeAttr(ref) + '"' + (collect.target === ref ? ' selected' : '') + '>' + escapeHtml(entity.label || entity.id) + '</option>'; }).join("") + '</select>';
-        const aboutNote = mine ? 'My work: ' + (mineProducts.length ? mineProducts.slice(0, 4).join(" and ") + ', ' : '') + 'the ' + followed.length + ' item' + (followed.length === 1 ? '' : 's') + ' you follow and the people you work with.'
-          : 'From a work item, you can also use Collect evidence on its page.';
+        const aboutNote = mine ? 'My work: ' + (mineProducts.length ? mineProducts.slice(0, 4).join(" and ") + ', ' : '') + 'the ' + followed.length + ' topic' + (followed.length === 1 ? '' : 's') + ' you follow and the people you work with.'
+          : 'From a topic, you can also use Collect evidence on its page.';
         const sinceOptions = (last ? [["last", "Last collection · " + ibxDate(last)]] : []).concat([["7", "7 days"], ["30", "30 days"], ["date", "Pick a date"]]);
         const sinceNote = collect.since === "last" ? "Only what arrived after the last collection is searched." : collect.since === "date" ? "From the date you pick." : "Documents already imported are skipped.";
         const sources = IBX_COL_SOURCES.map(([id, text, glyph, scope]) => {
@@ -10825,36 +10942,86 @@ ${VITAMIN_PLAY_TOKENS}
           const sub = mine ? (scope ? " · " + scope : "") : collect.since === "last" && collect.sources[id] ? (lastAt ? " · since " + ibxDate(lastAt) : " · new: 30 days") : "";
           return chip('data-ibx-col-src="' + id + '"', collect.sources[id], '<span class="pm-col-src pm-col-' + id + '">' + (IBX_ICONS[glyph] || "") + '</span>' + escapeHtml(text) + (sub ? '<span class="pm-col-since">' + escapeHtml(sub) + '</span>' : ''));
         }).join("");
-        const chosen = IBX_COL_SOURCES.filter(([id]) => collect.sources[id]);
-        const ready = chosen.length && (mine || collect.target);
+        const chosen = IBX_COL_SOURCES.filter(([id]) => collect.sources[id]), docs = collect.docs || [];
+        const ready = Boolean(!collect.importing && ((chosen.length && (mine || collect.target)) || docs.length));
         const starts = ready ? ibxCollectStarts(collect).map((entry) => Date.parse(entry.start)).filter((time) => !Number.isNaN(time)) : [];
         const span = starts.length ? Math.max(1, Math.ceil((Date.now() - Math.min(...starts)) / 864e5)) : 0;
         const text = ready ? (collect.text ?? ibxCollectMessage(collect)) : "";
         return '<div class="pm-col ibx-col" data-ibx-col-panel>' +
-          '<div class="pm-col-h"><div><b>' + (IBX_ICONS.sparkles || "✦") + ' Collect what’s new</b><p class="pm-caption">The agent looks through your tools since the last collection, keeps what concerns your work and sorts it: evidence for an item you already follow, or a possible new subject. You see its list in the chat before anything is imported.</p></div>' +
+          '<div class="pm-col-h"><div><b>' + (IBX_ICONS.sparkles || "✦") + ' Ingest information</b><p class="pm-caption">Give the agent your context: it reads the document you give or searches your tools, keeps what concerns your work and sorts it. You see its list in the chat, and nothing enters your memory before you accept it in the Inbox.</p></div>' +
           '<button type="button" class="vp-icon-button vp-icon-button--small vp-icon-button--tertiary pm-col-x" data-ibx-collect aria-label="Close">×</button></div>' +
           '<div class="pm-col-f"><span class="pm-col-lab">About</span><div class="pm-col-opts"><div class="pm-col-chips">' +
-          [["my_work", "My work"], ["product", "A product…"], ["item", "A work item…"]].map(([id, label]) => chip('data-ibx-col-about="' + id + '"', collect.about === id, escapeHtml(label))).join("") + target + '</div>' +
+          [["my_work", "My work"], ["product", "A product…"], ["item", "A topic…"]].map(([id, label]) => chip('data-ibx-col-about="' + id + '"', collect.about === id, escapeHtml(label))).join("") + target + '</div>' +
           '<span class="pm-caption">' + escapeHtml(aboutNote) + '</span></div></div>' +
           '<div class="pm-col-f"><span class="pm-col-lab">Since</span><div class="pm-col-opts"><div class="pm-col-chips">' +
           sinceOptions.map(([id, label]) => chip('data-ibx-col-since="' + id + '"', collect.since === id, escapeHtml(label))).join("") +
           (collect.since === "date" ? '<input type="date" class="vp-input pm-col-date" data-vp-native data-ibx-col-date value="' + escapeAttr(collect.date) + '" max="' + escapeAttr(ibxIsoDay(new Date())) + '" aria-label="Search from">' : '') + '</div>' +
           '<span class="pm-caption">' + escapeHtml(sinceNote) + '</span></div></div>' +
           '<div class="pm-col-f"><span class="pm-col-lab">Search in</span><div class="pm-col-opts"><div class="pm-col-chips">' + sources + '</div>' +
-          '<span class="pm-caption">' + escapeHtml(mine ? "Without a subject, the agent narrows by itself: mail written to you (no lists, no notifications), chats where you are addressed. Name a space or a list below to add it." : "Each source keeps its own date.") + '</span></div></div>' +
+          '<span class="pm-caption">' + escapeHtml(mine ? "Without a subject, the agent narrows by itself: mail written to you (no lists, no notifications), chats where you are addressed. Name a space or a list below to add it." : "Each source keeps its own date.") + '</span>' +
+          '<span class="pm-caption pm-col-plugin"><b>Google meetings, mail, chat and Drive:</b> the agent needs the Decathlon SDLC plugin in Copilot.</span></div></div>' +
           '<div class="pm-col-f"><span class="pm-col-lab">Look for</span><div class="pm-col-opts"><textarea class="vp-textarea pm-col-look" data-vp-native data-ibx-col-look rows="2" maxlength="2000" aria-label="What to look for" placeholder="' + escapeAttr(mine ? "Optional. For example: also the OneFF squad space; skip the all-hands and the newsletters." : "Optional. For example: mails with Julien and Tom; the chat space of the E2E tests (paste its link).") + '">' + escapeHtml(collect.lookFor) + '</textarea>' +
           '<span class="pm-caption">People, a chat space or a mail thread link, words: the agent searches with them first.' + (saved.lookFor ? ' Kept from the last collection.' : '') + '</span></div></div>' +
+          ibxCollectDocsField(collect) +
           (collect.message && ready ? '<div class="pm-col-msg"><span class="pm-caption">The message sent to the agent. You can change it before sending.</span><textarea class="vp-textarea pm-col-text" data-vp-native data-ibx-col-text rows="7" maxlength="8000" aria-label="Message to the agent">' + escapeHtml(text) + '</textarea></div>' : '') +
           (collect.error ? '<p class="pm-error" role="alert">' + escapeHtml(collect.error) + '</p>' : '') +
           '<div class="pm-col-foot"><button type="button" class="vp-button vp-button--small" data-ibx-col-send' + (ready && !collect.busy ? '' : ' disabled') + '>' + (collect.busy ? 'Sending…' : 'Send to the agent') + '</button>' +
           '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-col-msg' + (ready ? '' : ' disabled') + '>' + (collect.message ? 'Hide the message' : 'See the message') + '</button>' +
-          '<span class="pm-caption pm-push pm-col-budget">' + escapeHtml(!chosen.length ? "Choose at least one source" : !ready ? "Choose what to collect for" : span + " day" + (span > 1 ? "s" : "") + " · " + chosen.length + " source" + (chosen.length > 1 ? "s" : "")) + '</span></div></div>';
+          '<span class="pm-caption pm-push pm-col-budget">' + escapeHtml(collect.importing ? "Importing the file…" : !chosen.length && !docs.length ? "Choose a source or give a document" : !ready ? "Choose what to collect for" : [chosen.length ? span + " day" + (span > 1 ? "s" : "") + " · " + chosen.length + " source" + (chosen.length > 1 ? "s" : "") : "", docs.length ? docs.length + " document" + (docs.length > 1 ? "s" : "") : ""].filter(Boolean).join(" · ")) + '</span></div></div>';
+      }
+      // A document you have: a file copied into the memory for the agent to read, a pasted text, or a link.
+      function ibxCollectDocsField(collect) {
+        const docs = collect.docs || [];
+        const chips = docs.map((doc, index) => '<span class="vp-chip vp-chip--small pm-col-doc"><span>' + escapeHtml(doc.kind === "link" ? doc.url : doc.name) + '</span><button type="button" class="pm-col-doc-x" data-ibx-col-doc-x="' + index + '" aria-label="Remove ' + escapeAttr(doc.kind === "link" ? doc.url : doc.name) + '">×</button></span>').join("");
+        const paste = collect.paste !== undefined ? '<div class="pm-col-paste"><textarea class="vp-textarea" data-vp-native data-ibx-col-paste rows="4" aria-label="A text or a link" placeholder="Paste a text, or the link to a Google Doc or a page">' + escapeHtml(collect.paste) + '</textarea>' +
+          '<div class="pm-col-chips"><button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-col-paste-add' + (collect.paste.trim() ? '' : ' disabled') + '>Add</button><button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-col-paste-open>Cancel</button></div></div>' : '';
+        return '<div class="pm-col-f pm-col-docs"><span class="pm-col-lab">A document</span><div class="pm-col-opts"><div class="pm-col-chips">' + chips +
+          '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-col-file' + (collect.importing ? ' disabled' : '') + '>' + (collect.importing ? 'Importing…' : 'Import a file') + '</button>' +
+          '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-col-paste-open aria-expanded="' + (collect.paste !== undefined) + '">Paste a text or a link</button>' +
+          '<input type="file" hidden data-ibx-col-file-input></div>' + paste +
+          '<span class="pm-caption">A product vision, an org chart, a spec, meeting notes: a file, a text or a Google Doc link. The agent reads it with the sources above, or alone.</span></div></div>';
+      }
+      // A file goes to the host in pieces small enough for any host; the host puts them together in the memory.
+      const IBX_IMPORT_CHUNK = 1024 * 1024;
+      const inboxImports = {};
+      function ibxImportFile(file) {
+        if (!file || !inboxCollect) return;
+        const reader = new FileReader();
+        inboxCollect.importing = true; inboxCollect.error = ""; renderInbox();
+        reader.onerror = () => { if (inboxCollect) { inboxCollect.importing = false; inboxCollect.error = "The file could not be read."; } renderInbox(); };
+        reader.onload = () => {
+          const data = String(reader.result || "").replace(/^data:[^,]*,/, ""), requestId = "import-" + (++inboxCollectSeq);
+          inboxImports[requestId] = { name: file.name, data, index: 0, kind: "file" };
+          ibxImportNext(requestId);
+        };
+        reader.readAsDataURL(file);
+      }
+      function ibxImportNext(requestId) {
+        const upload = inboxImports[requestId];
+        if (!upload) return;
+        const start = upload.index * IBX_IMPORT_CHUNK, chunk = upload.data.slice(start, start + IBX_IMPORT_CHUNK);
+        vscode?.postMessage({ type: "saveImport", requestId, name: upload.name, index: upload.index, chunk, last: start + IBX_IMPORT_CHUNK >= upload.data.length });
+      }
+      function ibxPasteAdd() {
+        const collect = inboxCollect, value = String(collect?.paste || "").trim();
+        if (!value) return;
+        if (/^https?:\\/\\/\\S+$/.test(value)) { collect.docs.push({ kind: "link", url: value }); ibxCollectDocsAdded(collect); renderInbox(); return; }
+        const requestId = "import-" + (++inboxCollectSeq);
+        inboxImports[requestId] = { name: "Pasted text", kind: "text" };
+        collect.importing = true; collect.error = "";
+        vscode?.postMessage({ type: "saveImport", requestId, name: "pasted-text.md", text: value });
+        renderInbox();
+      }
+      function ibxCollectDocsAdded(collect) {
+        // The first document given: the agent reads it alone, unless the user also ticks a source.
+        if (collect.docs.length === 1 && !collect.sourcesTouched) IBX_COL_SOURCES.forEach(([id]) => { collect.sources[id] = false; });
+        collect.paste = undefined; collect.text = undefined;
       }
       function ibxCollectRunning() {
         const subjects = (state.collections && state.collections.subjects) || {};
         return Object.entries(subjects).filter(([, saved]) => saved.pending && Date.now() - Date.parse(saved.pending.at) < IBX_COLLECT_STALE_MS).map(([subject, saved]) => {
           const time = new Date(saved.pending.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-          return '<div class="pm-col-run"><span class="pm-col-pulse" aria-hidden="true"></span><div><b>' + escapeHtml(subject === "my_work" ? "Collecting what’s new" : "Collecting for " + ibxEntityName(subject)) + ' · follow it in the chat</b>' +
+          return '<div class="pm-col-run"><span class="pm-col-pulse" aria-hidden="true"></span><div><b>' + escapeHtml(subject === "my_work" ? "Ingesting information" : "Collecting for " + ibxEntityName(subject)) + ' · follow it in the chat</b>' +
             '<span class="pm-caption">Sent at ' + escapeHtml(time) + '. The date moves only when the agent has finished.</span></div>' +
             '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-collect-cancel="' + escapeAttr(subject) + '">Cancel</button></div>';
         }).join("");
@@ -10863,12 +11030,12 @@ ${VITAMIN_PLAY_TOKENS}
         const collect = inboxCollect;
         if (!collect || collect.busy) return;
         const subject = ibxCollectSubject(collect);
-        const sources = IBX_COL_SOURCES.filter(([id]) => collect.sources[id]).map(([id]) => id);
-        if (!subject || !sources.length) return;
+        const sources = IBX_COL_SOURCES.filter(([id]) => collect.sources[id]).map(([id]) => id), docs = collect.docs || [];
+        if (collect.importing || (!docs.length && (!subject || !sources.length))) return;
         const requestId = "collect-" + (++inboxCollectSeq);
-        inboxCollectAsks[requestId] = subject;
+        inboxCollectAsks[requestId] = { subject, docsOnly: !sources.length };
         collect.busy = true; collect.error = "";
-        vscode?.postMessage({ type: "collectAsk", requestId, input: { subject, lookFor: collect.lookFor, sources, text: collect.text ?? ibxCollectMessage(collect) } });
+        vscode?.postMessage({ type: "collectAsk", requestId, input: { subject: subject || "my_work", lookFor: collect.lookFor, sources, text: collect.text ?? ibxCollectMessage(collect) } });
         renderInbox();
       }
 
@@ -10965,19 +11132,30 @@ ${VITAMIN_PLAY_TOKENS}
           if (data.ibxCollect !== undefined) { inboxCollect = inboxCollect ? undefined : ibxCollectOpen(); inboxCollectNotice = ""; renderInbox(); return; }
           if (data.ibxColAbout && inboxCollect) { inboxCollect.about = data.ibxColAbout; inboxCollect.target = ""; ibxCollectReset(inboxCollect); renderInbox(); return; }
           if (data.ibxColSince && inboxCollect) { inboxCollect.since = data.ibxColSince; inboxCollect.text = undefined; renderInbox(); return; }
-          if (data.ibxColSrc && inboxCollect) { inboxCollect.sources[data.ibxColSrc] = !inboxCollect.sources[data.ibxColSrc]; inboxCollect.text = undefined; renderInbox(); return; }
+          if (data.ibxColSrc && inboxCollect) { inboxCollect.sources[data.ibxColSrc] = !inboxCollect.sources[data.ibxColSrc]; inboxCollect.sourcesTouched = true; inboxCollect.text = undefined; renderInbox(); return; }
+          if (data.ibxColFile !== undefined && inboxCollect) { root.querySelector("[data-ibx-col-file-input]")?.click(); return; }
+          if (data.ibxColPasteOpen !== undefined && inboxCollect) { inboxCollect.paste = inboxCollect.paste === undefined ? "" : undefined; renderInbox(); root.querySelector("[data-ibx-col-paste]")?.focus(); return; }
+          if (data.ibxColPasteAdd !== undefined && inboxCollect) { ibxPasteAdd(); return; }
+          if (data.ibxColDocX !== undefined && inboxCollect) { inboxCollect.docs.splice(Number(data.ibxColDocX), 1); inboxCollect.text = undefined; renderInbox(); return; }
           if (data.ibxColMsg !== undefined && inboxCollect) { inboxCollect.message = !inboxCollect.message; renderInbox(); return; }
           if (data.ibxColSend !== undefined) { ibxCollectSend(); return; }
           if (data.ibxCollectCancel) { const requestId = "collect-" + (++inboxCollectSeq); inboxCollectAsks[requestId] = data.ibxCollectCancel; vscode?.postMessage({ type: "collectAsk", requestId, input: { subject: data.ibxCollectCancel, clear: true } }); return; }
           if (data.ibxExternal) { vscode?.postMessage({ type: "openExternal", url: data.ibxExternal }); return; }
           if (data.ibxHow) { ibxSetHowHidden(data.ibxHow === "hide"); renderInbox(); return; }
+          if (data.ibxGs) { if (data.ibxGs === "back") setActiveView("today"); else { inboxGuideClosed = true; renderInbox(); } return; }
           if (data.ibxPick) {
-            if (inboxPick !== data.ibxPick) { inboxNotesFor = undefined; inboxCurrentObs = undefined; }
-            inboxPick = data.ibxPick;
+            // A topic read from a document opens in that document, unfolded: it is decided there, with the rest of it.
+            const nested = data.ibxPick.startsWith("item:") ? ibxLines().find((line) => line.key === data.ibxPick && line.parent) : undefined;
+            const pick = nested ? nested.parent : data.ibxPick;
+            if (inboxPick !== pick) { inboxNotesFor = undefined; inboxCurrentObs = undefined; }
+            inboxPick = pick;
             inboxPickExplicit = true;
+            if (nested) inboxTopicOpen.add(nested.item.id);
             renderInbox();
+            if (nested) root.querySelector('[data-ibx-topic="' + cssEscape(nested.item.id) + '"]')?.scrollIntoView?.({ block: "start" });
             return;
           }
+          if (data.ibxTopicFix) { if (inboxTopicOpen.has(data.ibxTopicFix)) inboxTopicOpen.delete(data.ibxTopicFix); else inboxTopicOpen.add(data.ibxTopicFix); renderInbox(); return; }
           if (data.ibxBack !== undefined) { inboxPickExplicit = false; if (inboxReadAgain && inboxReadAgain.ids.length > 1) inboxReadAgain = undefined; renderInbox(); return; }
           if (data.ibxSheet !== undefined) { setActiveView("product"); productPage.openSheet(data.ibxSheet); return; }
           if (data.ibxFact) {
@@ -11080,10 +11258,12 @@ ${VITAMIN_PLAY_TOKENS}
             if (message) message.value = ibxCollectMessage(inboxCollect);
           }
           if (data.ibxColText !== undefined && inboxCollect) inboxCollect.text = value;
+          if (data.ibxColPaste !== undefined && inboxCollect) { inboxCollect.paste = value; const add = root.querySelector("[data-ibx-col-paste-add]"); if (add) add.disabled = !value.trim(); }
         });
         root.addEventListener("change", (event) => {
           const data = event.target.dataset || {}, value = event.target.value;
           if (data.ibxDocCheck) { if (event.target.checked) inboxDocSelected.add(data.ibxDocCheck); else inboxDocSelected.delete(data.ibxDocCheck); renderInbox(); return; }
+          if (event.target.matches?.("[data-ibx-col-file-input]")) { ibxImportFile(event.target.files && event.target.files[0]); event.target.value = ""; return; }
           if (data.ibxF) {
             const at = data.ibxF.indexOf("|"), group = data.ibxF.slice(0, at), key = data.ibxF.slice(at + 1);
             inboxFilters[group] = event.target.checked ? [...inboxFilters[group], key] : inboxFilters[group].filter((other) => other !== key);
@@ -11227,10 +11407,10 @@ ${VITAMIN_PLAY_TOKENS}
       }
 
       const ibxWorkEdit = (id, change) => { inboxWorkEdits[id] = { ...(inboxWorkEdits[id] || {}), ...change }; };
-      /** What the reader changed on a proposed work item: only what differs from the proposal. */
+      /** What the reader changed on a proposed topic: only what differs from the proposal. */
       function ibxWorkSet(item) {
         const proposal = item?.payload?.proposal || {}, edit = inboxWorkEdits[item?.id] || {}, set = {};
-        if (item?.payload?.proposalKind !== "work_item" || proposal.existing) return undefined;
+        if (item?.payload?.proposalKind !== "topic" || proposal.existing) return undefined;
         if (Object.keys(edit.facts || {}).length) {
           const facts = ibxFactsOf(item);
           // A name only written on a row stays written: it never becomes a person by itself.
@@ -11248,13 +11428,13 @@ ${VITAMIN_PLAY_TOKENS}
       function ibxPoint(id, existing) {
         inboxPointing = undefined;
         inboxPointed.set(id, existing);
-        inboxQuickBusy.set(id, existing ? "Reading what changes on it…" : "Making it a new work item…");
+        inboxQuickBusy.set(id, existing ? "Reading what changes on it…" : "Making it a new topic…");
         delete inboxWorkEdits[id];
         renderInbox();
         vscode?.postMessage({ type: "pointInbox", id, existing });
         window.setTimeout(() => { if (inboxPointed.delete(id)) { inboxQuickBusy.delete(id); renderInbox(); } }, 20000);
       }
-      /** Accepts several work items at once, each with what was changed on it here. */
+      /** Accepts several topics at once, each with what was changed on it here. */
       function ibxAcceptAll(items) {
         const chosen = items.filter((item) => !inboxQuickBusy.has(item.id));
         if (!chosen.length) return;
@@ -11279,10 +11459,10 @@ ${VITAMIN_PLAY_TOKENS}
       function runInboxAction(type, id) {
         const item = findInboxItem(id);
         if (!documentReview.allowAction(type, item)) return;
-        // A work item is created with what the reader changed on it: the title typed here wins.
+        // A topic is created with what the reader changed on it: the title typed here wins.
         let set;
-        if (type === "acceptInbox" && item?.payload?.proposalKind === "work_item") {
-          const title = String(document.querySelector("#workItemLabel")?.value || "").trim();
+        if (type === "acceptInbox" && item?.payload?.proposalKind === "topic") {
+          const title = String(document.querySelector("#topicLabel")?.value || "").trim();
           if (title && !item.payload.proposal?.existing && title !== item.payload.proposal?.label) ibxWorkEdit(id, { label: title });
           set = ibxWorkSet(item);
         }
@@ -11377,7 +11557,7 @@ ${VITAMIN_PLAY_TOKENS}
       // Accept / Reject actually do — review-after-write is not obvious.
       function inboxKindExplainer(payload) {
         const kind = String(payload?.proposalKind || "");
-        if (kind === "work_item") {
+        if (kind === "topic") {
           return "Something to follow in Product. Check its title, change it if needed, then accept. It moves from step to step on its own, as it is filled in.";
         }
         if (kind === "curation_review") {
@@ -11420,7 +11600,7 @@ ${VITAMIN_PLAY_TOKENS}
         const documentContent = documentReview.render(item);
         if (documentContent !== null) return documentContent;
         const payload = item?.payload || {};
-        if (payload.proposalKind === "work_item") {
+        if (payload.proposalKind === "topic") {
           const proposal = payload.proposal || {}, pending = item.status === "pending", known = ibxFactsOf(item);
           const facts = [
             ["Updates", proposal.existing ? inboxEntityRefLabel(proposal.existing) : ""],
@@ -11432,7 +11612,7 @@ ${VITAMIN_PLAY_TOKENS}
             ["From Priorities", proposal.sourceTaskId ? "yes: the row leaves Priorities and stays a task attached to the item" : ""]
           ].filter(([, value]) => value);
           const text = (label, value) => value ? '<div class="field"><label>' + label + '</label><textarea readonly>' + escapeHtml(value) + '</textarea></div>' : '';
-          return '<div class="field"><label for="workItemLabel">Title</label><input id="workItemLabel" maxlength="300" value="' + escapeAttr(inboxWorkEdits[item.id]?.label ?? proposal.label ?? "") + '"' + (pending && !proposal.existing ? "" : " readonly") + '></div>' +
+          return '<div class="field"><label for="topicLabel">Title</label><input id="topicLabel" maxlength="300" value="' + escapeAttr(inboxWorkEdits[item.id]?.label ?? proposal.label ?? "") + '"' + (pending && !proposal.existing ? "" : " readonly") + '></div>' +
             text("As it was said", proposal.verbatim) + text("Problem", proposal.problem) + text("Solution", proposal.solution) +
             text("Solutions", (proposal.solutions || []).map((solution) => solution.label + (solution.description ? ": " + solution.description : "")).join("\\n\\n")) +
             (facts.length ? '<div class="metrics">' + facts.map(([name, value]) => '<div class="metric"><span>' + escapeHtml(name) + '</span><strong>' + escapeHtml(String(value)) + '</strong></div>').join("") + '</div>' : '');
@@ -11577,9 +11757,9 @@ ${VITAMIN_PLAY_TOKENS}
         const proposalKind = String(payload.proposalKind || "");
         const previewAction = String(detail?.preview?.action || item?.previewAction || "");
         if (proposalKind === "graph_change") return { label: "Graph change", className: "link" };
-        if (proposalKind === "work_item") return payload.proposal?.existing
-          ? { label: "Update of a work item", className: "update" }
-          : { label: "New work item", className: "create" };
+        if (proposalKind === "topic") return payload.proposal?.existing
+          ? { label: "Update of a topic", className: "update" }
+          : { label: "New topic", className: "create" };
         if (item?.type === "sheet_review") return { label: "Updates from a shared sheet", className: "update" };
         if (proposalKind === "entity_created") return { label: "Entity creation", className: "create" };
         if (proposalKind === "relation_created") return { label: "Link creation", className: "link" };
@@ -11695,8 +11875,8 @@ ${VITAMIN_PLAY_TOKENS}
         const diagnostics = state.diagnostics || {};
         const counts = diagnostics.counts || {};
         const version = state.extensionVersion || "unknown";
-        // One section at a time: General, Work item steps, Memory types, Agent context, System.
-        const tabs = [["general", "General"], ["workflows", "Work item steps"], ["studies", "Study templates"], ["taxonomy", "Memory types"], ["context", "Agent context"], ["system", "System"]];
+        // One section at a time: General, Topic steps, Memory types, Agent context, System.
+        const tabs = [["general", "General"], ["workflows", "Topic steps"], ["studies", "Study templates"], ["taxonomy", "Memory types"], ["context", "Agent context"], ["system", "System"]];
         if (!tabs.some(([id]) => id === settingsTab)) settingsTab = "general";
         const cards = {
           version: '<article class="settings-card"><strong>Version</strong><span>OneAgent ' + escapeHtml(version) + '</span><span>Installed extension package</span><div class="proposal-actions"><button class="action" data-setting-action="checkForUpdates">Check for updates</button></div></article>',
@@ -11709,14 +11889,14 @@ ${VITAMIN_PLAY_TOKENS}
         const quick = '<article class="settings-card"><strong>Quick actions</strong><span>Common actions — use Actions and diagnostics for the complete set</span><div class="proposal-actions"><button class="action" data-setting-action="upsertEntity">Add entity</button><button class="action" data-setting-action="showCaptureForm">Capture memory</button><button class="action" data-setting-action="refresh">Refresh</button></div></article>';
         const intros = {
           general: "Version, backup of your memory and help.",
-          workflows: "The steps a work item goes through, and what the agent does at each.",
+          workflows: "The steps a topic goes through, and what the agent does at each.",
           studies: "The parts of each study template: the ones you use, in your order, and your own.",
           taxonomy: "The types of what your memory holds, and of the links between them.",
           context: "The part of your memory the agent works with, in every chat.",
           system: "Runtime health, storage and scope."
         };
         let body = "";
-        if (settingsTab === "general") body = '<div class="list-grid">' + youCard() + myProductsCard() + cards.version + githubBackupCard() + cards.help + quick + '</div>';
+        if (settingsTab === "general") body = '<div class="list-grid">' + youCard() + myProductsCard() + cards.version + githubBackupCard() + gettingStartedCard() + tourCard() + cards.help + quick + '</div>';
         else if (settingsTab === "taxonomy") body = '<section class="settings-section"><div class="side-head"><h2>Memory types</h2><span class="chip">workspace</span></div><div class="side-body" id="taxonomyBody"></div></section>';
         else if (settingsTab === "context") body = '<section class="settings-section"><div class="side-head"><h2>What the agent sees</h2><span class="chip" id="contextScopeStatus">' + escapeHtml(agentSeesNow().chip) + '</span></div><div class="side-body" id="contextScopeBody"></div></section>';
         else if (settingsTab === "system") body = '<div class="list-grid">' + cards.runtime + cards.storage + cards.scope + cards.graph + indexedFilesCard() + '</div>';
@@ -11725,7 +11905,7 @@ ${VITAMIN_PLAY_TOKENS}
           '<div class="vp-tabs settings-tabs"><div class="vp-tabs__list" role="tablist">' + tabs.map(([id, text]) => '<button type="button" class="vp-tabs__trigger" role="tab" data-settings-tab="' + id + '"' + (id === settingsTab ? ' data-selected aria-selected="true"' : ' aria-selected="false"') + '>' + escapeHtml(text) + '</button>').join("") + '</div></div>' +
           body;
         const workflowsWrap = document.querySelector("#workflowSettingsWrap");
-        // Work item steps and study templates share one page, the Product page reduced to its settings.
+        // Topic steps and study templates share one page, the Product page reduced to its settings.
         if (workflowsWrap) workflowsWrap.hidden = settingsTab !== "workflows" && settingsTab !== "studies";
         document.querySelectorAll("[data-settings-tab]").forEach((button) => button.addEventListener("click", () => {
           settingsTab = button.dataset.settingsTab;
@@ -11735,8 +11915,20 @@ ${VITAMIN_PLAY_TOKENS}
         }));
         bindSettingsActions(document.querySelector("#settings"));
         document.querySelectorAll("#settings [data-my-product]").forEach((input) => input.addEventListener("change", () => {
-          vscode?.postMessage({ type: "updateEntityFocus", ref: input.dataset.myProduct, label: input.dataset.label || "", focusLevel: input.checked ? "primary" : "informational" });
+          vscode?.postMessage({ type: "setMyProduct", ref: input.dataset.myProduct, label: input.dataset.label || "", mine: input.checked });
         }));
+        document.querySelectorAll("#settings [data-spec-edit]").forEach((button) => button.addEventListener("click", () => { specEditing = button.dataset.specEdit; renderSettings(); document.querySelector("#settings [data-spec-input]")?.focus(); }));
+        document.querySelectorAll("#settings [data-spec-open]").forEach((button) => button.addEventListener("click", () => vscode?.postMessage({ type: "openExternal", url: button.dataset.specOpen })));
+        document.querySelectorAll("#settings [data-spec-remove]").forEach((button) => button.addEventListener("click", () => vscode?.postMessage({ type: "linkSpecRepository", product: button.dataset.specRemove, repository: "" })));
+        const specInput = document.querySelector("#settings [data-spec-input]");
+        const specSave = () => { const value = specInput?.value.trim(); if (!value || !specEditing) return; vscode?.postMessage({ type: "linkSpecRepository", product: specEditing, repository: value }); specEditing = undefined; renderSettings(); };
+        const specCancel = () => { specEditing = undefined; renderSettings(); };
+        document.querySelector("#settings [data-spec-save]")?.addEventListener("click", specSave);
+        document.querySelector("#settings [data-spec-cancel]")?.addEventListener("click", specCancel);
+        specInput?.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); specSave(); } else if (event.key === "Escape") specCancel(); });
+        document.querySelector("#settings [data-gs-show]")?.addEventListener("click", () => { saveOnboarding({ guideHidden: null, guideClosed: null }); setActiveView("today"); });
+        document.querySelector("#settings [data-tour-open]")?.addEventListener("click", () => guidedTour.open());
+        document.querySelector("#settings [data-setup-open]")?.addEventListener("click", () => openSetupDialog());
         const youSelect = document.querySelector("#settings [data-you-select]"), youNew = document.querySelector("#settings [data-you-new]"), youName = document.querySelector("#settings [data-you-name]");
         youSelect?.addEventListener("change", () => {
           youNew.hidden = youSelect.value !== "new";
@@ -11774,7 +11966,8 @@ ${VITAMIN_PLAY_TOKENS}
       }
 
       /** The products of the memory, with the ones you carry (focus level primary) ticked. */
-      function myProductsCard() {
+      /** Every product of the memory, with the ones the user carries (focus level primary). */
+      function productChoices() {
         const products = new Map();
         for (const entity of state.entities || []) if (entity.kind === "product") products.set("product:" + entity.id, { label: entity.label || entity.id, mine: entity.focusLevel === "primary" });
         for (const node of state.graph?.nodes || []) {
@@ -11784,10 +11977,249 @@ ${VITAMIN_PLAY_TOKENS}
           const known = products.get(ref);
           products.set(ref, { label: known?.label || node.label || ref, mine: Boolean(known?.mine || node.meta?.focusLevel === "primary") });
         }
+        return products;
+      }
+      // A product's specification repository: a repository inside the product, tagged specs.
+      function specRepositoryOf(productId) {
+        return (state.entities || []).find((entity) => entity.kind === "repository" && entity.status !== "archived" && entity.parentId === productId && (entity.tags || []).includes("specs"));
+      }
+      function specRepositoryUrl(repository) {
+        const written = String(repository.description || "").match(/https?:\\/\\/\\S+/);
+        if (written) return written[0].replace(/[.,;)]+$/, "");
+        return /^[\\w.-]+\\/[\\w.-]+$/.test(repository.label || "") ? "https://github.com/" + repository.label : "";
+      }
+      function specRepositoryLine(ref) {
+        const id = ref.slice("product:".length), repository = specRepositoryOf(id);
+        if (specEditing === ref) return '<div class="my-spec my-spec-form"><input class="vp-input" data-vp-native data-spec-input aria-label="Spec repository" placeholder="owner/name or the repository link" value="' + escapeAttr(repository ? repository.label || "" : "") + '">' +
+          '<button type="button" class="vp-button vp-button--small" data-spec-save>Save</button><button type="button" class="vp-button vp-button--small vp-button--tertiary" data-spec-cancel>Cancel</button></div>';
+        if (!repository) return '<div class="my-spec"><button type="button" class="vp-link vp-link--small" data-spec-edit="' + escapeAttr(ref) + '">+ Link a spec repository</button></div>';
+        const url = specRepositoryUrl(repository);
+        return '<div class="my-spec"><span>Specs:</span>' + (url ? '<button type="button" class="vp-link vp-link--small" data-spec-open="' + escapeAttr(url) + '">' + escapeHtml(repository.label || repository.id) + ' ↗</button>' : '<b>' + escapeHtml(repository.label || repository.id) + '</b>') +
+          '<button type="button" class="vp-link vp-link--small my-spec-quiet" data-spec-edit="' + escapeAttr(ref) + '">Change</button><button type="button" class="vp-link vp-link--small my-spec-quiet" data-spec-remove="' + escapeAttr(ref) + '">Remove</button></div>';
+      }
+      function myProductsCard() {
+        const products = productChoices();
         const rows = [...products.entries()].sort((left, right) => Number(right[1].mine) - Number(left[1].mine) || String(left[1].label).localeCompare(String(right[1].label)))
-          .map(([ref, product]) => '<label class="my-product"><input type="checkbox" data-my-product="' + escapeAttr(ref) + '" data-label="' + escapeAttr(product.label) + '"' + (product.mine ? " checked" : "") + '><span>' + escapeHtml(product.label) + '</span></label>').join("");
-        return '<article class="settings-card my-products-card"><strong>My products</strong><span>The products you carry. In Product, Tasks and Notes, filters and groups by product show only them; the rest gathers under Other products. The Memory page is for exploring: it keeps every product, and there Me with Products only shows just yours.</span>' +
+          .map(([ref, product]) => '<label class="my-product"><input type="checkbox" data-my-product="' + escapeAttr(ref) + '" data-label="' + escapeAttr(product.label) + '"' + (product.mine ? " checked" : "") + '><span>' + escapeHtml(product.label) + '</span></label>' + (product.mine && ref.startsWith("product:") ? specRepositoryLine(ref) : '')).join("");
+        return '<article class="settings-card my-products-card"><strong>My products</strong><span>The products you carry. In Product, Tasks and Notes, filters and groups by product show only them; the rest gathers under Other products. The Memory page is for exploring: it keeps every product, and there Me with Products only shows just yours. Link each of yours to its spec repository: the agent reads its briefs, PRDs and architecture when it works on that product.</span>' +
           (rows ? '<div class="my-products">' + rows + '</div>' : '<span>No product in the memory yet.</span>') + '</article>';
+      }
+
+      // ---------------------------------------------------------------- Getting started: the set-up
+      // What OneAgent needs to work for the user, checked on the memory itself: who they are, their
+      // products, a backup. The set-up opens with the cockpit while one is missing, unless the user put
+      // it off until tomorrow (Later); the top bar keeps a way back to it. Each choice is saved at once.
+      let setupUi = { other: "", adding: false, me: "", products: {}, added: [] }, setupAutoChecked = false;
+      function onboardingState() { return state.onboarding && typeof state.onboarding === "object" ? state.onboarding : {}; }
+      function saveOnboarding(patch) {
+        const current = onboardingState();
+        state.onboarding = { ...current, ...patch, steps: { ...(current.steps || {}), ...(patch.steps || {}) } };
+        for (const key of Object.keys(state.onboarding)) if (state.onboarding[key] === null) delete state.onboarding[key];
+        vscode?.postMessage({ type: "saveOnboarding", patch });
+      }
+      function localDay(offset = 0) {
+        const date = new Date(); date.setDate(date.getDate() + offset);
+        return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
+      }
+      const cardSlug = (label) => String(label || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+      function selfRef() { const node = (state.graph?.nodes || []).find((candidate) => candidate.meta?.self); return node ? entityRefForNode(node) : ""; }
+      function setupPeople() {
+        return (state.entities || []).filter((entity) => entity.kind === "person").sort((left, right) => String(left.label || left.id).localeCompare(String(right.label || right.id)));
+      }
+      /** The person card named like this computer's account: the same rule as personCardsNamed (onboarding.ts). */
+      function suggestedSelf() {
+        const words = (value) => String(value || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 1);
+        const account = words(state.accountName);
+        if (!account.length) return undefined;
+        const found = setupPeople().filter((person) => [person.label, ...(person.aliases || [])].some((name) => {
+          const card = words(name);
+          return card.length && ((card.includes(account[0]) && card.every((word) => account.includes(word))) || account.every((word) => card.includes(word)));
+        }));
+        return found.length === 1 ? { ref: "person:" + found[0].id, label: found[0].label || found[0].id } : undefined;
+      }
+      /** The products, with the choices just made shown before the memory answers. */
+      function setupProducts() {
+        const products = productChoices();
+        for (const added of setupUi.added) if (!products.has(added.ref)) products.set(added.ref, { label: added.label, mine: true });
+        for (const [ref, mine] of Object.entries(setupUi.products)) {
+          const product = products.get(ref);
+          if (!product) continue;
+          if (product.mine === mine) delete setupUi.products[ref]; else product.mine = mine;
+        }
+        return [...products.entries()].map(([ref, product]) => ({ ref, ...product })).sort((left, right) => String(left.label).localeCompare(String(right.label)));
+      }
+      function setupChecks() {
+        if (setupUi.me && setupUi.me === selfRef()) setupUi.me = "";
+        const me = setupUi.me || selfRef(), products = setupProducts(), mine = products.filter((product) => product.mine);
+        const backup = Boolean(state.githubBackup?.configured), skipped = Boolean(onboardingState().backupSkipped);
+        // A project manager or a manager may work on no product: saying so is enough.
+        const noProduct = !mine.length && Boolean(onboardingState().noProduct);
+        return { me, products, mine, noProduct, backup, skipped, left: [!me, !mine.length && !noProduct, !backup && !skipped].filter(Boolean).length };
+      }
+      function setupRow(done, title, text, control) {
+        return '<li class="setup-check" data-done="' + done + '"><span class="setup-mark" aria-hidden="true">' + (done ? "✓" : "") + '</span><div><b>' + escapeHtml(title) + '</b><p>' + escapeHtml(text) + '</p><div class="setup-control">' + control + '</div></div></li>';
+      }
+      function renderSetupDialog() {
+        const dialog = document.querySelector("#setupDialog");
+        if (!dialog) return;
+        const checks = setupChecks(), people = setupPeople(), suggestion = suggestedSelf();
+        const nameOf = (ref) => { const person = people.find((candidate) => "person:" + candidate.id === ref); return person?.label || person?.id || ref.replace(/^person:/, ""); };
+        const other = setupUi.other || (!people.length ? "new" : "");
+        let me;
+        if (checks.me && !other) me = '<div class="setup-value"><span>' + escapeHtml(nameOf(checks.me)) + '</span><button type="button" class="vp-link vp-link--small" data-setup="me-other">Change</button></div>';
+        else if (suggestion && !other) me = '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-setup="me" data-ref="' + escapeAttr(suggestion.ref) + '">I am ' + escapeHtml(suggestion.label) + '</button>' +
+          '<button type="button" class="vp-link vp-link--small" data-setup="me-other">Someone else</button><p class="setup-hint">Found from this computer’s account name.</p>';
+        else me = (people.length ? '<select data-setup-me aria-label="Your card"><option value="">Choose your card</option>' +
+            people.map((person) => '<option value="person:' + escapeAttr(person.id) + '"' + ("person:" + person.id === checks.me ? " selected" : "") + '>' + escapeHtml(person.label || person.id) + '</option>').join("") +
+            '<option value="new"' + (other === "new" ? " selected" : "") + '>Someone new…</option></select>' : '') +
+          (other === "new" ? '<span class="setup-new"><input type="text" data-setup-name placeholder="Your name" aria-label="Your name"><button type="button" class="vp-button vp-button--small" data-setup="me-new">Save</button></span>' : '');
+        const boxes = checks.products.map((product) => '<label><input type="checkbox" data-setup-product="' + escapeAttr(product.ref) + '" data-label="' + escapeAttr(product.label) + '"' + (product.mine ? " checked" : "") + '> ' + escapeHtml(product.label) + '</label>').join("");
+        const add = setupUi.adding || !checks.products.length
+          ? '<span class="setup-new"><input type="text" data-setup-product-name placeholder="Home delivery, Click & Collect" aria-label="Your products"><button type="button" class="vp-button vp-button--small vp-button--secondary" data-setup="product-add">Add</button></span>' +
+            (checks.products.length ? '' : '<p class="setup-hint">Separate products with commas.</p>')
+          : '<button type="button" class="vp-link vp-link--small" data-setup="product-adding">Add a product</button>';
+        const none = checks.mine.length ? '' : '<label class="setup-none"><input type="checkbox" data-setup-no-product' + (checks.noProduct ? ' checked' : '') + '> I don’t work on a product</label>' +
+          (checks.noProduct ? '<p class="setup-hint">Everything in your memory is shown. Tick a product here or in Settings → General when you have one.</p>' : '');
+        const backup = checks.backup ? '<div class="setup-value"><span>Backed up to a private GitHub repository.</span></div>'
+          : checks.skipped ? '<div class="setup-value"><span class="vp-sticker vp-sticker--small vp-sticker--neutral">Not now</span><button type="button" class="vp-link vp-link--small" data-setup="backup-unskip">Set it up after all</button></div>'
+          : '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-setup="backup">Set up the backup</button><button type="button" class="vp-link vp-link--small" data-setup="backup-skip">Not now</button>' +
+            '<p class="setup-hint">A private GitHub repository keeps a copy of your memory, so nothing is lost with this computer. About five minutes.</p>';
+        const focused = document.activeElement && dialog.contains(document.activeElement) ? document.activeElement : undefined;
+        const typing = focused?.matches?.("input[type=text]") ? { key: focused.hasAttribute("data-setup-name") ? "data-setup-name" : "data-setup-product-name", value: focused.value } : undefined;
+        dialog.innerHTML = '<header class="vp-modal__header"><div><h2 id="setupDialogTitle" class="vp-subtitle-l" tabindex="-1">Set up OneAgent</h2><p>A few settings help OneAgent work for you. Each one is saved at once, and you can change it later in Settings → General.</p></div></header>' +
+          '<div class="vp-modal__body"><ol class="setup-checks setup-body">' +
+          setupRow(Boolean(checks.me) && !other, "Who you are", "Your card in the memory. The agent links you to your products and your work, and Me in the graph shows your perimeter.", me) +
+          setupRow(checks.mine.length > 0 || checks.noProduct, "Your products", "The products you work on. Today, the filters and the agent’s proposals start from them. The others stay in the memory.", boxes + add + none) +
+          setupRow(checks.backup || checks.skipped, "Back up your memory", "Your memory lives on this computer only until you back it up.", backup) +
+          '</ol></div><footer class="vp-modal__footer"><span class="setup-count">' + (checks.left ? (3 - checks.left) + " of 3 done" : "All set") + '</span>' +
+          (checks.left ? '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-setup="later">Later</button>' : '<button type="button" class="vp-button vp-button--small" data-setup="done">Done</button>') + '</footer>';
+        if (typing) { const field = dialog.querySelector("[" + typing.key + "]"); if (field) { field.value = typing.value; field.focus(); } }
+      }
+      function renderSetupEntry() {
+        const entry = document.querySelector("#setupEntry");
+        if (!entry) return;
+        const left = state.documentationOnly ? 0 : setupChecks().left;
+        entry.hidden = !left;
+        const count = document.querySelector("#setupEntryCount");
+        if (count) count.textContent = left + " to do";
+      }
+      function openSetupDialog() {
+        const dialog = document.querySelector("#setupDialog");
+        if (!dialog) return;
+        setupUi = { other: "", adding: false, me: "", products: {}, added: [] };
+        renderSetupDialog();
+        if (!dialog.open) { if (typeof dialog.showModal === "function") dialog.showModal(); else dialog.setAttribute("open", ""); }
+        dialog.setAttribute("data-open", "");
+        dialog.querySelector("h2")?.focus();
+      }
+      function closeSetupDialog() {
+        const dialog = document.querySelector("#setupDialog");
+        if (!dialog) return;
+        dialog.removeAttribute("data-open");
+        if (typeof dialog.close === "function") { if (dialog.open) dialog.close(); } else dialog.removeAttribute("open");
+      }
+      /** On each render: the top bar's way back, the open set-up kept up to date, and its first opening. */
+      function renderSetup() {
+        renderSetupEntry();
+        const dialog = document.querySelector("#setupDialog");
+        if (dialog?.open) { renderSetupDialog(); return; }
+        if (setupAutoChecked || state.documentationOnly || !Array.isArray(state.entities) || !state.graph || !("githubBackup" in state)) return;
+        setupAutoChecked = true;
+        const later = onboardingState().laterUntil;
+        if (setupChecks().left && !(later && later > localDay())) openSetupDialog();
+      }
+      function setupAddProducts() {
+        const field = document.querySelector("#setupDialog [data-setup-product-name]");
+        const labels = String(field?.value || "").split(",").map((label) => label.trim()).filter(Boolean);
+        if (!labels.length) return;
+        const known = setupProducts();
+        for (const label of labels) {
+          const same = known.find((product) => cardSlug(product.label) === cardSlug(label));
+          const ref = same ? same.ref : "product:" + cardSlug(label);
+          if (ref === "product:") continue;
+          if (!same) setupUi.added.push({ ref, label });
+          setupUi.products[ref] = true;
+          if (onboardingState().noProduct) saveOnboarding({ noProduct: null });
+          vscode?.postMessage({ type: "setMyProduct", ref: same ? ref : "", label: same ? same.label : label, mine: true });
+        }
+        setupUi.adding = false;
+        renderSetupDialog();
+        renderSetupEntry();
+      }
+      function setupSaveName() {
+        const label = String(document.querySelector("#setupDialog [data-setup-name]")?.value || "").trim();
+        if (!cardSlug(label)) return;
+        setupUi.me = "person:" + cardSlug(label);
+        setupUi.other = "";
+        vscode?.postMessage({ type: "setMe", label });
+        renderSetupDialog();
+        renderSetupEntry();
+      }
+      document.querySelector("#setupEntry")?.addEventListener("click", () => openSetupDialog());
+      {
+        const dialog = document.querySelector("#setupDialog");
+        dialog?.addEventListener("click", (event) => {
+          const button = event.target.closest?.("[data-setup]");
+          if (!button) return;
+          const action = button.dataset.setup;
+          if (action === "me") { setupUi.me = button.dataset.ref; setupUi.other = ""; vscode?.postMessage({ type: "setMe", ref: button.dataset.ref }); }
+          else if (action === "me-other") setupUi.other = "select";
+          else if (action === "me-new") { setupSaveName(); return; }
+          else if (action === "product-adding") setupUi.adding = true;
+          else if (action === "product-add") { setupAddProducts(); return; }
+          else if (action === "backup") { closeSetupDialog(); settingsTab = "general"; setActiveView("settings"); requestAnimationFrame(() => document.querySelector("#githubBackupCard")?.scrollIntoView({ block: "center" })); return; }
+          else if (action === "backup-skip") saveOnboarding({ backupSkipped: true });
+          else if (action === "backup-unskip") saveOnboarding({ backupSkipped: null });
+          else if (action === "later") { saveOnboarding({ laterUntil: localDay(1) }); closeSetupDialog(); renderSetupEntry(); return; }
+          else if (action === "done") { closeSetupDialog(); renderSetupEntry(); if (!onboardingState().tourSeen) guidedTour.open(); return; }
+          renderSetupDialog();
+          renderSetupEntry();
+          if (action === "me-other" || action === "product-adding") dialog.querySelector(action === "me-other" ? "[data-setup-me]" : "[data-setup-product-name]")?.focus();
+        });
+        dialog?.addEventListener("change", (event) => {
+          const box = event.target.closest?.("[data-setup-product]");
+          if (box) {
+            setupUi.products[box.dataset.setupProduct] = box.checked;
+            if (box.checked && onboardingState().noProduct) saveOnboarding({ noProduct: null });
+            vscode?.postMessage({ type: "setMyProduct", ref: box.dataset.setupProduct, label: box.dataset.label || "", mine: box.checked });
+            renderSetupDialog(); renderSetupEntry();
+            return;
+          }
+          const none = event.target.closest?.("[data-setup-no-product]");
+          if (none) { saveOnboarding({ noProduct: none.checked ? true : null }); renderSetupDialog(); renderSetupEntry(); return; }
+          const select = event.target.closest?.("[data-setup-me]");
+          if (!select) return;
+          if (select.value === "new") setupUi.other = "new";
+          else if (select.value) { setupUi.me = select.value; setupUi.other = ""; vscode?.postMessage({ type: "setMe", ref: select.value }); }
+          renderSetupDialog(); renderSetupEntry();
+          if (setupUi.other === "new") dialog.querySelector("[data-setup-name]")?.focus();
+        });
+        dialog?.addEventListener("keydown", (event) => {
+          if (event.key !== "Enter") return;
+          if (event.target.matches?.("[data-setup-name]")) { event.preventDefault(); setupSaveName(); }
+          if (event.target.matches?.("[data-setup-product-name]")) { event.preventDefault(); setupAddProducts(); }
+        });
+        // Escape puts the set-up off, like Later.
+        dialog?.addEventListener("cancel", (event) => {
+          event.preventDefault();
+          if (setupChecks().left) saveOnboarding({ laterUntil: localDay(1) });
+          closeSetupDialog(); renderSetupEntry();
+        });
+      }
+      /** Settings → General: the guided tour, to take again. */
+      function tourCard() {
+        return '<article class="settings-card" id="tourCard"><strong>Guided tour</strong><span>Why each page exists and how to use it, on pictures of the real pages.</span>' +
+          '<div class="proposal-actions"><button type="button" class="vp-button vp-button--small vp-button--secondary" data-tour-open>Take the tour</button></div></article>';
+      }
+      /** Settings → General: the set-up and the Getting started guide, again. */
+      function gettingStartedCard() {
+        const ob = onboardingState(), left = setupChecks().left, hidden = Boolean(ob.guideHidden || ob.guideClosed);
+        if (!left && !hidden) return "";
+        return '<article class="settings-card"><strong>Getting started</strong><span>' +
+          (left ? escapeHtml(left === 1 ? "One setting is still to do." : left + " settings are still to do.") + ' ' : '') +
+          (hidden ? 'The Getting started guide on Today walks from your first document to your first topic.' : '') + '</span>' +
+          '<div class="proposal-actions">' + (left ? '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-setup-open>Finish the set-up</button>' : '') +
+          (hidden ? '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-gs-show>Show the guide on Today</button>' : '') + '</div></article>';
       }
 
       // Colours offered to custom entity kinds: the extended palette of Vitamin Play,
@@ -11888,19 +12320,19 @@ ${VITAMIN_PLAY_TOKENS}
 
       // Settings → Memory types: the built-in types grouped by what they are for, in plain words.
       const TAXONOMY_KIND_GROUPS = [
-        ["Work items", "What you follow in Product. Each moves from step to step on its own, as it is filled in.", ["problem", "feature"]],
-        ["Products and organisation", "What your work belongs to, and who you work with.", ["product", "repository", "project", "team", "domain", "subdomain", "person"]],
+        ["Topics", "What you follow in Product. Each moves from step to step on its own, as it is filled in.", ["topic"]],
+        ["Products and organisation", "What your work belongs to, and who you work with.", ["product", "feature", "repository", "project", "team", "domain", "subdomain", "person"]],
         ["Objectives and progress", "What you aim for and how it is measured.", ["mission", "okr", "kpi", "practice"]],
         ["Knowledge", "What you learn and keep.", ["discovery", "insight", "oneagent"]]
       ];
       // Older built-ins: reading a document no longer proposes them. Existing entities keep working.
       const TAXONOMY_OLDER_KINDS = ["initiative"];
       const TAXONOMY_KIND_INFO = {
-        problem: ["Work item", "Something you follow until it is done: its problem, its solution, and what is good to know, such as who asked or who you wait for."],
-        feature: ["Sub-item", "A part of a work item, with its own solution and its own delivery."],
+        topic: ["Topic", "Something you follow until it is done: its problem, its solution, and what is good to know, such as who asked or who you wait for. A sub-topic is a part of a topic, with its own solution and its own delivery."],
+        feature: ["Feature", "A capability of a product, as its specs describe it."],
         product: ["Product", "A product you or your teams carry."],
         repository: ["Repository", "A code repository of a product."],
-        project: ["Project", "A cross-product effort, often another team's, that products and work items contribute to."],
+        project: ["Project", "A cross-product effort, often another team's, that products and topics contribute to."],
         team: ["Team", "A team, with its members and what it owns."],
         domain: ["Domain", "A business domain that groups subdomains and products."],
         subdomain: ["Subdomain", "A part of a domain."],
@@ -12688,7 +13120,7 @@ ${VITAMIN_PLAY_TOKENS}
       // The memory list reads the graph: the same Filters as the graph, and for each row where it
       // lives, what holds it, its status, its people and its links. Computed once per graph.
       const LIST_LEVELS = [["org", "1 · Organization", ["domain", "subdomain", "team", "person", "oneagent"]], ["prod", "2 · Products", ["product", "repository", "project"]],
-        ["work", "3 · Work items", ["problem", "feature"]], ["disc", "4 · Discovery & evidence", ["discovery", "insight"]],
+        ["work", "3 · Topics", ["topic", "feature"]], ["disc", "4 · Discovery & evidence", ["discovery", "insight"]],
         ["goals", "Goals & steering", ["initiative", "okr", "kpi", "mission", "practice"]], ["docs", "Documents & follow-up", null]];
       const LIST_STATES = { to_qualify: ["Problem", "warn"], qualifying: ["Problem", "warn"], discovery: ["Study", "info"], defined: ["Solution", "info"], planned: ["Plan", "info"], solution_design: ["Spec", "info"], delivery: ["Delivery", "info"], measuring: ["Follow-up", "ok"], closed: ["Closed", "quiet"] };
       const LIST_PHASES = { framing: "Framing", planning: "Planning", collecting: "Collecting", synthesizing: "Synthesizing", concluded: "Concluded" };
@@ -12731,11 +13163,11 @@ ${VITAMIN_PLAY_TOKENS}
           path = chain.map(containmentLabel).join(" › ");
           const holder = [...chain].reverse().find((id) => graphViewType(cx.nodes.get(id)) === "product") || [...chain].reverse().find((id) => graphViewType(cx.nodes.get(id)) === "team");
           if (holder) belongs = [{ label: containmentLabel(holder), kind: graphViewType(cx.nodes.get(holder)) }];
-          // A work item, a feature or a document may also concern other products; an organisation entity does not belong to what it owns.
+          // A topic, a feature or a document may also concern other products; an organisation entity does not belong to what it owns.
           const others = ["domain", "subdomain", "team", "person", "product", "project", "repository"].includes(kind) ? [] : (ix.around.get(node.id) || []).map((link) => ix.byId.get(link.id)).filter((other) => other && graphViewType(other) === "product" && other.id !== holder);
           for (const other of others) if (!belongs.some((item) => item.label === other.label)) belongs.push({ label: other.label, kind: "product", also: true });
         }
-        // Without a holder in the graph, a document or a work item names the products it mentions; an organisation entity names none.
+        // Without a holder in the graph, a document or a topic names the products it mentions; an organisation entity names none.
         const organisation = ["domain", "subdomain", "team", "person", "oneagent", "product"].includes(kind);
         if (!belongs.length && !organisation) belongs = (entry.refs || []).map((ref, index) => ref.startsWith("product:") ? { label: entry.labels?.[index] || ref.slice(8), kind: "product" } : undefined).filter(Boolean);
         if (!path && !node) path = (entry.labels || []).slice(0, 2).join(" · ");
@@ -12829,9 +13261,13 @@ ${VITAMIN_PLAY_TOKENS}
       }, (api) => (${createMemoryTable.toString()})(api, ${createTableColumns.toString()}));
       memoryExplorer.apply({ ...state.graphFilters?.memory, layout: activeGraphViewId ? state.graphFilters?.memory?.layout || "graph" : "list" });
       const documentationLaunch = state.documentation?.launchState || {};
-      const initialView = state.documentationOnly || documentationLaunch.showWelcome || documentationLaunch.isFirstWorkspaceUse
-        ? "help"
-        : "today";
+      // A new memory opens on Today: the set-up and Getting started take the place of the welcome guide.
+      const initialView = state.documentationOnly ? "help" : "today";
+      if (!state.documentationOnly && (documentationLaunch.showWelcome || documentationLaunch.isFirstWorkspaceUse)) {
+        documentationWelcomeAcknowledged = Boolean(documentationLaunch.showWelcome) || documentationWelcomeAcknowledged;
+        documentationWorkspaceAcknowledged = Boolean(documentationLaunch.isFirstWorkspaceUse) || documentationWorkspaceAcknowledged;
+        vscode?.postMessage({ type: "documentationShown", welcome: Boolean(documentationLaunch.showWelcome), releaseNotes: false, workspace: Boolean(documentationLaunch.isFirstWorkspaceUse) });
+      }
       render();
       setActiveView(initialView);
     </script>

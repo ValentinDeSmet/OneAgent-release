@@ -51,7 +51,7 @@ const quote = (value: string): string => `"${value.replaceAll('"', '""')}"`;
 export const KNOWN_UI_STATE = new Set([
   "agentContextScope", "activeContextView", "graphViewPresets", "graphFilters", "cockpitTheme", "privateExportCoverage", PRIORITY_VIEWS_UI_KEY,
   "pmWorkflows", "pmWorkflowSettings", "studyTemplateSettings", "pmCapacity", "sharedSheets", "collections",
-  "todayLayout", "tasksBoard", "productBoard", "appVersions"
+  "todayLayout", "tasksBoard", "productBoard", "appVersions", "onboarding", "topics-apart", "topicConversion"
 ]);
 const DERIVED = new Set(["source_chunks_fts", "entities_fts", "observations_fts", "source_chunk_embeddings"]);
 

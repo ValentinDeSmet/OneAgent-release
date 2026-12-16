@@ -1,18 +1,18 @@
 import {
   PM_DEFAULT_WORKFLOWS, PM_FORMER_KINDS, PM_PROBLEM_STATES, PM_SEVERITIES, USUAL_STEPS, SUB_ITEM_STEPS, WAITED_STEPS, WORK_STEPS, WORK_STEP_LABELS,
-  STEP_WORDS, convertWorkItem, isFormerWorkKind, isPmWorkItemKind, mergePmMetadata, normalizeEntityId, normalizePmMetadata, pmIndicatorsOf, pmQuarterFromHorizon, pmQuarterOf, pmSourceUrl, readWorkItem, saidDates, saidQuarter, workHas,
-  type EntityRecord, type InboxItem, type PmMetadata, type PmOutcome, type PmProblemState, type PmWorkItemKind, type StepWord, type WorkContent, type WorkStep
+  STEP_WORDS, TOPIC_KIND, convertOldItem, isFormerWorkKind, isPmItemKind, mergePmMetadata, normalizeEntityId, normalizePmMetadata, pmIndicatorsOf, pmQuarterFromHorizon, pmQuarterOf, pmSourceUrl, readTopic, saidDates, saidQuarter, workHas,
+  type EntityRecord, type InboxItem, type PmMetadata, type PmOutcome, type PmProblemState, type PmItemKind, type StepWord, type WorkContent, type WorkStep
 } from "../../shared/src/index.ts";
 import type { TaskRecord, WorkMemoryDatabase } from "../../storage/src/index.ts";
 import { reviewObservation } from "../../source-intake/src/observations.ts";
-import { WORK_ITEM_PROPOSAL_TYPE, getPmWorkflow, plannedChange, pmOf, pmWorkSnapshot, workItems } from "./pm-workflows.ts";
+import { TOPIC_PROPOSAL_TYPE, getPmWorkflow, isSubTopic, parentTopic, plannedChange, pmOf, pmWorkSnapshot, topicItems } from "./pm-workflows.ts";
 
 /**
- * One kind of work item. It is stored as `problem` (its description is the
- * problem, its `why` the solution); a part of it as `feature` (its description
- * is the solution), linked to it with `addresses`. What used to be a type is a
- * fact: asked by (a requested_by link), promised to, waiting on, bug. Only the
- * title is needed: what is not known stays empty, and is never asked for.
+ * What the user works on is a topic (its description is the problem, its `why`
+ * the solution). A sub-topic is a topic part_of another one (its description is
+ * its solution). What used to be a type is a fact: asked by (a requested_by
+ * link), promised to, waiting on, bug. Only the title is needed: what is not
+ * known stays empty, and is never asked for.
  */
 export const ONE_PATH = "path";
 const refOf = (entity: Pick<EntityRecord, "kind" | "id">) => `${entity.kind}:${entity.id}`;
@@ -22,19 +22,21 @@ export const localDay = () => { const now = new Date(); return `${now.getFullYea
 /** A title as compared with another: no accents, case or punctuation. */
 export const titleKey = (title: string) => title.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
-/** Written before there was one kind of work item: the conversion takes it. An item no one ever filled in has nothing to convert. */
-export function isOldFormat(item: EntityRecord): boolean {
+/** Written with the types, before one kind of item (0.1.189): the conversion reads it whole. An item no one ever filled in has nothing to convert. */
+export function isFormerFormat(item: EntityRecord): boolean {
   const pm = pmOf(item);
   return isFormerWorkKind(item.kind) || (pm.workflow ? pm.workflow !== ONE_PATH : Boolean(pm.why || pm.impact));
 }
-export const leftToConvert = (db: WorkMemoryDatabase): string[] => workItems(db).filter(isOldFormat).map(refOf);
-const convertFirst = (item: EntityRecord) => new Error(`${item.label} is still in the old format: convert the work items first (work convert, or Convert my work items in Product).`);
+/** Written before topics: the conversion takes it. */
+export const isOldFormat = (item: EntityRecord): boolean => item.kind !== TOPIC_KIND || isFormerFormat(item);
+export const leftToConvert = (db: WorkMemoryDatabase): string[] => topicItems(db).filter(isOldFormat).map(refOf);
+const convertFirst = (item: EntityRecord) => new Error(`${item.label} is still in the old format: it becomes a topic by itself the next time OneAgent starts, and Product says why it did not yet.`);
 
 /* ── Reading the step ─────────────────────────────────────────────────── */
 
 /** What an item holds, read from the memory. */
 export function workContent(db: WorkMemoryDatabase, item: EntityRecord): WorkContent {
-  const snapshot = pmWorkSnapshot(db, item), sub = item.kind === "feature";
+  const snapshot = pmWorkSnapshot(db, item), sub = isSubTopic(db, item);
   return {
     pm: pmOf(item), sub,
     problem: !sub && Boolean(item.description?.trim()),
@@ -43,14 +45,14 @@ export function workContent(db: WorkMemoryDatabase, item: EntityRecord): WorkCon
     studies: snapshot.discoveries.map((study) => ({ concluded: study.phase === "concluded" }))
   };
 }
-export const readItem = (db: WorkMemoryDatabase, item: EntityRecord) => readWorkItem(workContent(db, item));
+export const readItem = (db: WorkMemoryDatabase, item: EntityRecord) => readTopic(workContent(db, item));
 
-/** The parts of an item, and the item a part belongs to. */
+/** The sub-topics of a topic, and the topic a sub-topic is part of. */
 export function relatives(db: WorkMemoryDatabase, item: EntityRecord): { parts: EntityRecord[]; of: EntityRecord[] } {
-  const others = (kind: string) => [...new Set(db.listEntityRelations({ kind: item.kind, id: item.id })
-    .map((link) => link.sourceKind === item.kind && link.sourceId === item.id ? `${link.targetKind}:${link.targetId}` : `${link.sourceKind}:${link.sourceId}`)
-    .filter((ref) => ref.startsWith(`${kind}:`)))].flatMap((ref) => entityOf(db, ref) ?? []);
-  return { parts: item.kind === "problem" ? others("feature") : [], of: item.kind === "feature" ? others("problem") : [] };
+  if (item.kind !== TOPIC_KIND) return { parts: [], of: [] };
+  const links = db.listEntityRelations({ kind: item.kind, id: item.id }).filter((link) => link.relationType === "part_of" && link.sourceKind === TOPIC_KIND && link.targetKind === TOPIC_KIND && link.sourceId !== link.targetId);
+  const ids = (list: string[]) => [...new Set(list)].flatMap((id) => db.getEntity(TOPIC_KIND, id) ?? []);
+  return { parts: ids(links.filter((link) => link.targetId === item.id).map((link) => link.sourceId)), of: ids(links.filter((link) => link.sourceId === item.id).map((link) => link.targetId)) };
 }
 
 /**
@@ -58,10 +60,11 @@ export function relatives(db: WorkMemoryDatabase, item: EntityRecord): { parts: 
  * item reads them. Writes only what changed. Without a list, every item.
  * keepDates: the same step read another way is not a move, its start date stays.
  */
-export function settleWorkItems(db: WorkMemoryDatabase, day = localDay(), only?: EntityRecord[], options: { keepDates?: boolean } = {}): string[] {
+export function settleTopics(db: WorkMemoryDatabase, day = localDay(), only?: EntityRecord[], options: { keepDates?: boolean } = {}): string[] {
   const changed: string[] = [];
-  const mine = (only ?? workItems(db)).filter((item) => !isOldFormat(item) && ["problem", "feature"].includes(item.kind) && pmOf(item).tracked !== false);
-  for (const listed of [...mine.filter((item) => item.kind === "feature"), ...mine.filter((item) => item.kind !== "feature")]) {
+  const mine = (only ?? topicItems(db)).filter((item) => !isOldFormat(item) && pmOf(item).tracked !== false);
+  const sub = new Set(mine.filter((item) => isSubTopic(db, item)).map(refOf));
+  for (const listed of [...mine.filter((item) => sub.has(refOf(item))), ...mine.filter((item) => !sub.has(refOf(item)))]) {
     const item = db.getEntity(listed.kind, listed.id)!, pm = pmOf(item), read = readItem(db, item);
     const trail = read.trail, stale = Boolean(pm.pin && !read.pinned), todo = read.todo.filter((step) => !pm.progress?.[step]);
     if (pm.workflow === ONE_PATH && pm.step === read.step && pm.state === read.state && JSON.stringify(pm.trail ?? []) === JSON.stringify(trail) && JSON.stringify(pm.todo ?? []) === JSON.stringify(todo) && !stale) continue;
@@ -76,7 +79,7 @@ export function settleWorkItems(db: WorkMemoryDatabase, day = localDay(), only?:
   }
   return changed;
 }
-const settleAround = (db: WorkMemoryDatabase, item: EntityRecord, day: string) => { const near = relatives(db, item); settleWorkItems(db, day, [item, ...near.parts, ...near.of]); return db.getEntity(item.kind, item.id)!; };
+const settleAround = (db: WorkMemoryDatabase, item: EntityRecord, day: string) => { const near = relatives(db, item); settleTopics(db, day, [item, ...near.parts, ...near.of]); return db.getEntity(item.kind, item.id)!; };
 
 /* ── People ───────────────────────────────────────────────────────────── */
 
@@ -102,7 +105,7 @@ function resolvePeople(db: WorkMemoryDatabase, names: string[] = [], captureId?:
     if (captureId) for (const observation of db.listObservations({ captureId, validationStatuses: ["captured", "proposed"] })) {
       const proposed = (observation.metadata as Record<string, any> | undefined)?.newEntity;
       if (!proposed || !["person", "team"].includes(String(proposed.kind)) || titleKey(String(proposed.label)) !== titleKey(person.label)) continue;
-      try { reviewObservation(db, observation.id, "accepted", "Accepted with the work item it asked for."); } catch { /* left for the user */ }
+      try { reviewObservation(db, observation.id, "accepted", "Accepted with the topic it asked for."); } catch { /* left for the user */ }
     }
     return refOf(person);
   });
@@ -126,12 +129,12 @@ const ITEM_FIELDS = new Set(["label", "problem", "solution", "why", "horizon", "
  */
 export function updateItem(db: WorkMemoryDatabase, entity: EntityRecord, raw: Record<string, unknown>, day = localDay()): EntityRecord {
   if (isOldFormat(entity)) throw convertFirst(entity);
-  for (const key of Object.keys(raw)) if (!ITEM_FIELDS.has(key) && raw[key] !== null && raw[key] !== "" && raw[key] !== undefined) throw new Error(`A work item does not carry ${key}.`);
-  if (raw.workflow && raw.workflow !== ONE_PATH) throw new Error("Every work item follows the same path: choose the steps it needs (steps) instead of a workflow.");
+  for (const key of Object.keys(raw)) if (!ITEM_FIELDS.has(key) && raw[key] !== null && raw[key] !== "" && raw[key] !== undefined) throw new Error(`A topic does not carry ${key}.`);
+  if (raw.workflow && raw.workflow !== ONE_PATH) throw new Error("Every topic follows the same path: choose the steps it needs (steps) instead of a workflow.");
   return db.runInImmediateTransaction(() => {
-    const { label, problem, solution, ...rest } = raw, sub = entity.kind === "feature", text = (value: unknown) => String(value ?? "").trim();
-    if (sub && given(problem)) throw new Error("A sub-item has its problem on the item it belongs to: give its solution.");
-    if (label !== undefined && (!text(label) || text(label).length > 300)) throw new Error("A work item needs a title of at most 300 characters.");
+    const { label, problem, solution, ...rest } = raw, sub = isSubTopic(db, entity), text = (value: unknown) => String(value ?? "").trim();
+    if (sub && given(problem)) throw new Error("A sub-topic has its problem on the topic it belongs to: give its solution.");
+    if (label !== undefined && (!text(label) || text(label).length > 300)) throw new Error("A topic needs a title of at most 300 characters.");
     const description = sub ? solution : problem;
     if (label !== undefined || description !== undefined) entity = db.upsertEntity({ id: entity.id, kind: entity.kind, ...(label !== undefined ? { label: text(label) } : {}), ...(description !== undefined ? { description: text(description) || null } : {}) } as Parameters<WorkMemoryDatabase["upsertEntity"]>[0]);
     if (!sub && solution !== undefined) rest.why = text(solution) || null;
@@ -170,7 +173,7 @@ export function updateItem(db: WorkMemoryDatabase, entity: EntityRecord, raw: Re
     let metadata = mergePmMetadata(entity.metadata, { ...change, workflow: ONE_PATH });
     if (!closing && step !== undefined) {
       if (step !== null && step !== "open" && !(WORK_STEPS as readonly unknown[]).includes(step)) throw new Error(`Unknown step: ${String(step)}. Use ${WORK_STEPS.join(", ")} or closed.`);
-      const read = readWorkItem(workContent(db, { ...entity, metadata })).read;
+      const read = readTopic(workContent(db, { ...entity, metadata })).read;
       metadata = mergePmMetadata(metadata, {
         pin: step && step !== "open" && step !== read ? { step, seen: read } : null,
         // A step it did not have: holding it there adds it.
@@ -225,7 +228,7 @@ function progressChange(db: WorkMemoryDatabase, entity: EntityRecord, change: Re
 /** People are given by name or kind:id: someone met in a document may not exist yet. */
 export interface ProposedFacts { askedBy?: string[]; promisedTo?: string[]; waitingOn?: { who: string[]; what?: string; due?: string }; bug?: true }
 
-export interface WorkItemProposalInput {
+export interface TopicProposalInput {
   label: string;
   /** What goes wrong, and for whom. */
   problem?: string;
@@ -289,27 +292,27 @@ const given = (value: unknown) => value !== undefined && value !== null && value
 
 /** The kind the old types converge on: a problem for an item, unless the proposal says otherwise. */
 export const stepOfState = (state: PmProblemState | undefined): WorkStep | undefined => {
-  const from = convertWorkItem({ kind: "problem", pm: state ? { state } : {}, who: [] }).from;
+  const from = convertOldItem({ kind: "problem", pm: state ? { state } : {}, who: [] }).from;
   return from === "new" || from === "closed" || from === "problem" ? undefined : from;
 };
 
 /**
- * A proposal written with the old types, as the one kind of work item holds it.
+ * A proposal written with the old types, as the one kind of topic holds it.
  * It checks nothing and drops nothing: a proposal already in the new form comes
  * back as it is.
  */
-export function asOneWorkItem(db: WorkMemoryDatabase, raw: Record<string, unknown>): Record<string, unknown> {
+export function asOneTopic(db: WorkMemoryDatabase, raw: Record<string, unknown>): Record<string, unknown> {
   if (!OLD_FIELDS.some((key) => given(raw[key]))) return raw;
   const text = (key: string) => typeof raw[key] === "string" && (raw[key] as string).trim() ? (raw[key] as string).trim() : undefined;
   const existing = text("existing"), known = existing ? entityOf(db, existing) : undefined;
-  const kind = (isPmWorkItemKind(String(raw.kind ?? "")) ? String(raw.kind) : known && isPmWorkItemKind(known.kind) ? known.kind : "problem") as PmWorkItemKind;
+  const kind = (isPmItemKind(String(raw.kind ?? "")) ? String(raw.kind) : known && isPmItemKind(known.kind) ? known.kind : "problem") as PmItemKind;
   const relations = (Array.isArray(raw.relations) ? raw.relations : []) as Array<{ type: string; target: string }>;
   const asks = relations.filter((relation) => ASKS.has(String(relation?.type)) && /^(person|team):/.test(String(relation?.target)));
   const who = [...new Set([...(text("requester") ? [text("requester")!] : []), ...(Array.isArray(raw.requesters) ? raw.requesters.map(String) : []), ...asks.map((relation) => relation.target)])];
-  const parent = relations.find((relation) => /^problem:/.test(String(relation?.target)) && ((kind === "feature" && ["addresses", "implements", "informs"].includes(relation.type)) || (kind === "feature_request" && relation.type === "informs" && !who.length && !text("requesterText"))));
+  const parent = relations.find((relation) => /^(problem|topic):/.test(String(relation?.target)) && ((kind === "feature" && ["addresses", "implements", "informs", "part_of"].includes(relation.type)) || (kind === TOPIC_KIND && relation.type === "part_of") || (kind === "feature_request" && relation.type === "informs" && !who.length && !text("requesterText"))));
   const step = text("step"), workflow = text("workflow") ?? (known && pmOf(known).workflow) ?? PM_DEFAULT_WORKFLOWS[kind];
   const state = step ? getPmWorkflow(db, workflow)?.nodes.find((node) => node.id === step)?.state : undefined;
-  const read = convertWorkItem({
+  const read = convertOldItem({
     kind, ...(raw.sourceTaskId ? { typeIsDefault: true } : {}), description: text("description"),
     pm: { ...(text("why") ? { why: text("why") } : {}), ...(text("due") ? { due: text("due") } : {}), ...(text("severity") ? { severity: text("severity") as PmMetadata["severity"] } : {}) },
     who, ...(parent ? { partOf: parent.target } : {})
@@ -349,12 +352,12 @@ function checkRef(db: WorkMemoryDatabase, value: unknown, field: string, kinds?:
 }
 
 /** Check a proposal, whichever form it was written in. Only its title is needed. */
-export function normalizeWorkItemProposal(db: WorkMemoryDatabase, raw: unknown): WorkItemProposalInput {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("A work item proposal must be a JSON object.");
+export function normalizeTopicProposal(db: WorkMemoryDatabase, raw: unknown): TopicProposalInput {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("A topic proposal must be a JSON object.");
   const written = raw as Record<string, unknown>;
-  if (given(written.kind) && !isPmWorkItemKind(String(written.kind))) throw new Error("There is one kind of work item: leave kind out, and give its problem, solution and facts.");
-  const input = asOneWorkItem(db, written);
-  for (const key of Object.keys(input)) if (!FIELDS.includes(key) && given(input[key])) throw new Error(`Unknown work item field: ${key}.`);
+  if (given(written.kind) && !isPmItemKind(String(written.kind))) throw new Error("There is one kind of topic: leave kind out, and give its problem, solution and facts.");
+  const input = asOneTopic(db, written);
+  for (const key of Object.keys(input)) if (!FIELDS.includes(key) && given(input[key])) throw new Error(`Unknown topic field: ${key}.`);
   const text = (key: string, max = 20000) => {
     const value = input[key];
     if (!given(value)) return undefined;
@@ -372,13 +375,13 @@ export function normalizeWorkItemProposal(db: WorkMemoryDatabase, raw: unknown):
     return name;
   });
   const existingRef = given(input.existing) ? checkRef(db, input.existing, "existing") : undefined, existing = existingRef ? entityOf(db, existingRef)! : undefined;
-  if (existing && !isPmWorkItemKind(existing.kind)) throw new Error("existing must be a work item.");
+  if (existing && !isPmItemKind(existing.kind)) throw new Error("existing must be a topic.");
   if (input.reread === true && !existing) throw new Error("reread is about an item the user has: give it as existing.");
   const emptied = input.reread === true ? ["problem", "solution"].filter((key) => !given(input[key]) && (input[key] === "" || list(input.emptied, "emptied").includes(key))) : [];
   // Words move from one text to the other: they are never only erased.
   if (emptied.length && !["problem", "solution"].some((key) => given(input[key]))) throw new Error("A re-reading that empties a text gives the other one, with its words.");
   const label = String(input.label ?? existing?.label ?? "").trim();
-  if (!label || label.length > 300) throw new Error("A work item needs a title of at most 300 characters.");
+  if (!label || label.length > 300) throw new Error("A topic needs a title of at most 300 characters.");
 
   const said = input.facts === undefined || input.facts === null ? {} : input.facts as Record<string, any>;
   if (typeof said !== "object" || Array.isArray(said)) throw new Error("facts must be an object: askedBy, promisedTo, waitingOn, bug.");
@@ -404,7 +407,7 @@ export function normalizeWorkItemProposal(db: WorkMemoryDatabase, raw: unknown):
   });
   const relations = list(input.relations, "relations").map((entry) => {
     const type = String((entry as Record<string, unknown>)?.type ?? "");
-    if (!RELATION_TYPES.has(type)) throw new Error(`Relation type not supported in a work item proposal: ${type}.`);
+    if (!RELATION_TYPES.has(type)) throw new Error(`Relation type not supported in a topic proposal: ${type}.`);
     return { type, target: checkRef(db, (entry as Record<string, unknown>).target, "relation target") };
   });
   const taskIds = list(input.taskIds, "taskIds").map((id) => { if (!db.getTask(String(id))) throw new Error(`Task not found: ${String(id)}`); return String(id); });
@@ -420,7 +423,8 @@ export function normalizeWorkItemProposal(db: WorkMemoryDatabase, raw: unknown):
   };
   // Field values go through the same checks as an edit.
   mergePmMetadata(undefined, { ...Object.fromEntries(Object.entries(plan).filter(([, value]) => value !== undefined)), ...(facts.waitingOn?.due ? { facts: { waitingOn: { due: facts.waitingOn.due } } } : {}) });
-  const partOf = given(input.partOf) ? checkRef(db, input.partOf, "partOf", ["problem"]) : undefined;
+  const partOf = given(input.partOf) ? checkRef(db, input.partOf, "partOf", [TOPIC_KIND]) : undefined;
+  if (partOf && isSubTopic(db, entityOf(db, partOf)!)) throw new Error("partOf is a sub-topic: a topic and its sub-topics are the only two levels. Give the topic it belongs to.");
   const proposal: Record<string, unknown> = {
     label, problem: text("problem"), solution: text("solution"), solutions, partOf, ...(Object.keys(facts).length ? { facts } : {}),
     verbatim: text("verbatim"), severity, steps: WORK_STEPS.filter((step) => steps.includes(step)), inProgress: WORK_STEPS.filter((step) => inProgress.includes(step)), stepsWhy: text("stepsWhy", 300), at: text("at", 20), ...plan,
@@ -429,15 +433,15 @@ export function normalizeWorkItemProposal(db: WorkMemoryDatabase, raw: unknown):
     sourceTaskId: given(input.sourceTaskId) ? String(input.sourceTaskId) : undefined, rowTitle: text("rowTitle", 300), taskIds, existing: existingRef, ...(input.reread === true ? { reread: true, emptied } : {})
   };
   for (const key of Object.keys(proposal)) if (!given(proposal[key])) delete proposal[key];
-  return proposal as unknown as WorkItemProposalInput;
+  return proposal as unknown as TopicProposalInput;
 }
 
 export const FACT_LABELS = { askedBy: "Asked by", promisedTo: "Promised to", waitingOn: "Waiting on", bug: "Bug" } as const;
 const nameOf = (db: WorkMemoryDatabase, who: string) => entityOf(db, who)?.label ?? who;
 const namesOf = (db: WorkMemoryDatabase, who: string[] = []) => who.map((entry) => nameOf(db, entry)).join(", ");
 
-export const proposalTitle = (proposal: Pick<WorkItemProposalInput, "label" | "existing" | "partOf" | "reread">) => proposal.existing ? `Update: ${proposal.label}` : `New work item: ${proposal.label}`;
-export function proposalBody(db: WorkMemoryDatabase, proposal: WorkItemProposalInput): string {
+export const proposalTitle = (proposal: Pick<TopicProposalInput, "label" | "existing" | "partOf" | "reread">) => proposal.existing ? `Update: ${proposal.label}` : proposal.partOf ? `New sub-topic: ${proposal.label}` : `New topic: ${proposal.label}`;
+export function proposalBody(db: WorkMemoryDatabase, proposal: TopicProposalInput): string {
   const facts = proposal.facts ?? {};
   return [
     proposal.reason ?? "",
@@ -450,7 +454,7 @@ export function proposalBody(db: WorkMemoryDatabase, proposal: WorkItemProposalI
   ].filter(Boolean).join("\n");
 }
 
-const isReread = (item: InboxItem, ref: string) => item.type === WORK_ITEM_PROPOSAL_TYPE && (item.payload?.proposal as WorkItemProposalInput | undefined)?.reread === true && (item.payload!.proposal as WorkItemProposalInput).existing === ref;
+const isReread = (item: InboxItem, ref: string) => item.type === TOPIC_PROPOSAL_TYPE && (item.payload?.proposal as TopicProposalInput | undefined)?.reread === true && (item.payload!.proposal as TopicProposalInput).existing === ref;
 /** One re-reading of an item waits at a time; once answered, a later one is another proposal. */
 function rereadId(db: WorkMemoryDatabase, ref: string): string {
   const filed = db.listInbox().filter((item) => isReread(item, ref)), base = `inbox_work_reread_${normalizeEntityId(ref).slice(0, 80)}`;
@@ -462,27 +466,27 @@ function markRead(db: WorkMemoryDatabase, item: EntityRecord, day: string): void
 }
 /** The open items converted from the old types that the agent has not read again: their texts and people are as they were filed. */
 export function leftToRead(db: WorkMemoryDatabase): string[] {
-  const open = workItems(db).filter((item) => pmOf(item).converted && !pmOf(item).converted!.readAt && pmOf(item).state !== "closed" && pmOf(item).tracked !== false).map(refOf);
+  const open = topicItems(db).filter((item) => pmOf(item).converted && !pmOf(item).converted!.readAt && pmOf(item).state !== "closed" && pmOf(item).tracked !== false).map(refOf);
   if (!open.length) return [];
-  const proposed = new Set(db.listInbox().filter((item) => item.type === WORK_ITEM_PROPOSAL_TYPE).map((item) => item.payload?.proposal as WorkItemProposalInput | undefined).filter((proposal) => proposal?.reread).map((proposal) => proposal!.existing));
+  const proposed = new Set(db.listInbox().filter((item) => item.type === TOPIC_PROPOSAL_TYPE).map((item) => item.payload?.proposal as TopicProposalInput | undefined).filter((proposal) => proposal?.reread).map((proposal) => proposal!.existing));
   return open.filter((ref) => !proposed.has(ref));
 }
 
 /** An existing item read again: what it would sort waits in the Inbox; when there is nothing to sort, it is only marked as read. */
 export function proposeReread(db: WorkMemoryDatabase, raw: Record<string, unknown>) {
-  const proposal = normalizeWorkItemProposal(db, { ...raw, reread: true }), item = entityOf(db, proposal.existing!)!;
+  const proposal = normalizeTopicProposal(db, { ...raw, reread: true }), item = entityOf(db, proposal.existing!)!;
   if (isOldFormat(item)) throw convertFirst(item);
-  if (takeOnPlan(db, item, proposal).preview.some((change) => change.action !== "keep")) return { ...proposeWorkItem(db, proposal), left: leftToRead(db).length };
+  if (takeOnPlan(db, item, proposal).preview.some((change) => change.action !== "keep")) return { ...proposeTopic(db, proposal), left: leftToRead(db).length };
   markRead(db, item, localDay());
   return { unchanged: true as const, label: item.label, left: leftToRead(db).length };
 }
 
-/** Put a work item proposal in the Inbox. The same proposal is never filed twice. */
-export function proposeWorkItem(db: WorkMemoryDatabase, raw: unknown) {
-  const proposal = normalizeWorkItemProposal(db, raw);
+/** Put a topic proposal in the Inbox. The same proposal is never filed twice. */
+export function proposeTopic(db: WorkMemoryDatabase, raw: unknown) {
+  const proposal = normalizeTopicProposal(db, raw);
   const inboxId = (key: string) => `inbox_work_${normalizeEntityId(key).slice(0, 80)}`;
   const id = proposal.reread ? rereadId(db, proposal.existing!) : inboxId(proposal.sourceTaskId ? `task:${proposal.sourceTaskId}` : `item:${normalizeEntityId(proposal.label)}:${proposal.captureId ?? ""}`);
-  // Filed before there was one kind of work item, its id starts with its type.
+  // Filed before there was one kind of topic, its id starts with its type.
   const existing = db.getInboxItem(id) ?? (proposal.sourceTaskId ? undefined : ["problem", "feature", ...PM_FORMER_KINDS].map((kind) => db.getInboxItem(inboxId(`${kind}:${normalizeEntityId(proposal.label)}:${proposal.captureId ?? ""}`))).find(Boolean));
   if (existing) {
     // A pending proposal filed again takes the newer shape.
@@ -495,22 +499,23 @@ export function proposeWorkItem(db: WorkMemoryDatabase, raw: unknown) {
   }
   const productId = proposal.product?.startsWith("product:") ? proposal.product.slice("product:".length) : undefined;
   db.insertInboxItem({
-    id, type: WORK_ITEM_PROPOSAL_TYPE as InboxItem["type"], title: proposalTitle(proposal), body: proposalBody(db, proposal), status: "pending",
-    ...(productId ? { productId } : {}), payload: { proposalKind: "work_item", schemaVersion: 2, proposal: proposal as unknown as Record<string, unknown> }
+    id, type: TOPIC_PROPOSAL_TYPE as InboxItem["type"], title: proposalTitle(proposal), body: proposalBody(db, proposal), status: "pending",
+    ...(productId ? { productId } : {}), payload: { proposalKind: "topic", schemaVersion: 2, proposal: proposal as unknown as Record<string, unknown> }
   });
   return { item: db.getInboxItem(id)!, created: true };
 }
 
-function uniqueEntityId(db: WorkMemoryDatabase, kind: string, label: string): string {
-  const base = normalizeEntityId(label).slice(0, 60).replace(/-+$/g, "") || "work-item";
+/** The id a title gives: in the words of the title, numbered when another entity of the kind has it. */
+export function uniqueEntityId(db: WorkMemoryDatabase, kind: string, label: string): string {
+  const base = normalizeEntityId(label).slice(0, 60).replace(/-+$/g, "") || "topic";
   let id = base;
   for (let n = 2; db.getEntity(kind, id); n += 1) id = `${base}-${n}`;
   return id;
 }
 
-function attachTasks(db: WorkMemoryDatabase, proposal: WorkItemProposalInput, item: EntityRecord) {
+function attachTasks(db: WorkMemoryDatabase, proposal: TopicProposalInput, item: EntityRecord) {
   for (const taskId of new Set([...(proposal.taskIds ?? []), ...(proposal.sourceTaskId ? [proposal.sourceTaskId] : [])])) {
-    db.upsertTaskLink({ taskId, relationType: "about", targetKind: item.kind, targetId: item.id, metadata: { workItem: true } });
+    db.upsertTaskLink({ taskId, relationType: "about", targetKind: item.kind, targetId: item.id, metadata: { topic: true } });
   }
   if (!proposal.sourceTaskId) return;
   // The former Priorities row leaves Priorities and stays a task attached to the item.
@@ -519,16 +524,16 @@ function attachTasks(db: WorkMemoryDatabase, proposal: WorkItemProposalInput, it
 }
 const solutionText = (solution: { label: string; description?: string }, title?: string) => joined(titleKey(solution.label) === titleKey(title ?? "") ? undefined : solution.label, solution.description) ?? solution.label;
 /** The parts a proposal brings, each linked to its item. */
-const createParts = (db: WorkMemoryDatabase, proposal: WorkItemProposalInput, parent: string, parts: Array<{ label: string; description?: string }>, day: string): string[] => parts.map((part) => createWorkItem(db, {
+const createParts = (db: WorkMemoryDatabase, proposal: TopicProposalInput, parent: string, parts: Array<{ label: string; description?: string }>, day: string): string[] => parts.map((part) => createTopic(db, {
   label: part.label, solution: part.description, partOf: parent, product: proposal.product, source: proposal.source, evidence: proposal.evidence
 }, day).item);
 
-/** Create a work item from a proposal, or update the one it is about: its content, its links and its tasks. */
-export function createWorkItem(db: WorkMemoryDatabase, raw: unknown, day = localDay()): { item: string; entity: EntityRecord; existing?: true; solutions?: string[] } {
-  const proposal = normalizeWorkItemProposal(db, raw);
-  if (proposal.existing) return takeOnWorkItem(db, proposal, day);
+/** Create a topic from a proposal, or update the one it is about: its content, its links and its tasks. */
+export function createTopic(db: WorkMemoryDatabase, raw: unknown, day = localDay()): { item: string; entity: EntityRecord; existing?: true; solutions?: string[] } {
+  const proposal = normalizeTopicProposal(db, raw);
+  if (proposal.existing) return takeOnTopic(db, proposal, day);
   return db.runInImmediateTransaction(() => {
-    const { facts = {}, captureId } = proposal, sub = Boolean(proposal.partOf), kind = sub ? "feature" : "problem";
+    const { facts = {}, captureId } = proposal, sub = Boolean(proposal.partOf), kind = TOPIC_KIND;
     // A free text that names someone known is that person; otherwise it stays written, and nobody is made up.
     const named = proposal.requesterText ? findPerson(db, proposal.requesterText) : undefined;
     const asked = resolvePeople(db, [...(facts.askedBy ?? []), ...(named ? [refOf(named)] : [])], captureId);
@@ -549,7 +554,7 @@ export function createWorkItem(db: WorkMemoryDatabase, raw: unknown, day = local
       }) ?? null
     }), ref = refOf(entity);
     for (const person of asked) link(db, ref, person, "requested_by");
-    if (proposal.partOf) link(db, ref, proposal.partOf, "addresses");
+    if (proposal.partOf) link(db, ref, proposal.partOf, "part_of");
     if (proposal.product) link(db, ref, proposal.product, "scoped_to");
     for (const evidence of proposal.evidence ?? []) link(db, evidence, ref, "informs");
     for (const relation of proposal.relations ?? []) link(db, ref, relation.target, relation.type);
@@ -587,8 +592,8 @@ export interface TakeOnChange { field: string; label: string; from?: string; to:
  * Priorities page: the user's real follow-up, so its level, quarter and
  * deadline replace the item's. People and facts are added.
  */
-function takeOnPlan(db: WorkMemoryDatabase, entity: EntityRecord, proposal: WorkItemProposalInput) {
-  const pm = pmOf(entity), snapshot = pmWorkSnapshot(db, entity), ref = refOf(entity), sub = entity.kind === "feature", facts = proposal.facts ?? {};
+function takeOnPlan(db: WorkMemoryDatabase, entity: EntityRecord, proposal: TopicProposalInput) {
+  const pm = pmOf(entity), snapshot = pmWorkSnapshot(db, entity), ref = refOf(entity), sub = isSubTopic(db, entity), facts = proposal.facts ?? {};
   const wins = Boolean(proposal.sourceTaskId), change: Record<string, unknown> = {}, preview: TakeOnChange[] = [], links: Array<[string, string, string]> = [];
   let description: string | null | undefined, parts = proposal.solutions ?? [];
   const field = (key: string, label: string, from: unknown, to: unknown, show: (value: string) => string = (value) => value, replaces = wins) => {
@@ -657,7 +662,7 @@ function takeOnPlan(db: WorkMemoryDatabase, entity: EntityRecord, proposal: Work
 /** What accepting this proposal would change on the item it updates (for the Inbox), or nothing for a new item. */
 export function takeOnPreview(db: WorkMemoryDatabase, raw: Record<string, unknown> | undefined) {
   if (!given(raw?.existing)) return undefined;
-  const proposal = normalizeWorkItemProposal(db, raw), entity = entityOf(db, proposal.existing!)!, pm = pmOf(entity);
+  const proposal = normalizeTopicProposal(db, raw), entity = entityOf(db, proposal.existing!)!, pm = pmOf(entity);
   const step = isOldFormat(entity) ? undefined : readItem(db, entity).step;
   const products = pmWorkSnapshot(db, entity).productRefs.map((ref) => nameOf(db, ref));
   return {
@@ -668,7 +673,7 @@ export function takeOnPreview(db: WorkMemoryDatabase, raw: Record<string, unknow
 }
 export const stepLabel = (step: string) => step === "open" ? "Open" : step === "closed" ? "Closed" : WORK_STEP_LABELS[step as WorkStep] ?? step;
 
-function takeOnWorkItem(db: WorkMemoryDatabase, proposal: WorkItemProposalInput, day: string) {
+function takeOnTopic(db: WorkMemoryDatabase, proposal: TopicProposalInput, day: string) {
   return db.runInImmediateTransaction(() => {
     const entity = entityOf(db, proposal.existing!)!;
     if (isOldFormat(entity)) throw convertFirst(entity);
@@ -694,34 +699,34 @@ function takeOnWorkItem(db: WorkMemoryDatabase, proposal: WorkItemProposalInput,
   });
 }
 
-/** A proposal as the Inbox shows it: one written with the old types reads as the one kind of work item. */
-export function withWorkItemProposal(db: WorkMemoryDatabase, item: InboxItem): InboxItem {
-  const proposal = asOneWorkItem(db, (item.payload?.proposal ?? {}) as Record<string, unknown>);
-  return { ...item, title: proposalTitle(proposal as unknown as WorkItemProposalInput), payload: { ...item.payload, proposal } };
+/** A proposal as the Inbox shows it: one written with the old types reads as the one kind of topic. */
+export function withTopicProposal(db: WorkMemoryDatabase, item: InboxItem): InboxItem {
+  const proposal = asOneTopic(db, (item.payload?.proposal ?? {}) as Record<string, unknown>);
+  return { ...item, title: proposalTitle(proposal as unknown as TopicProposalInput), payload: { ...item.payload, proposal } };
 }
 
 /**
  * The same proposal, about an item the user already has (its changes show before
  * they accept), or as a new item again. Nothing else in it changes.
  */
-export function pointWorkItemProposal(db: WorkMemoryDatabase, item: InboxItem, existing?: string) {
-  if (item.type !== WORK_ITEM_PROPOSAL_TYPE || item.status !== "pending") throw new Error("Only a work item proposal waiting in the Inbox can be added to an item.");
-  const raw = asOneWorkItem(db, (item.payload?.proposal ?? {}) as Record<string, unknown>), { existing: before, ...rest } = raw;
+export function pointTopicProposal(db: WorkMemoryDatabase, item: InboxItem, existing?: string) {
+  if (item.type !== TOPIC_PROPOSAL_TYPE || item.status !== "pending") throw new Error("Only a topic proposal waiting in the Inbox can be added to an item.");
+  const raw = asOneTopic(db, (item.payload?.proposal ?? {}) as Record<string, unknown>), { existing: before, ...rest } = raw;
   const written = rest.rowTitle ?? /row “(.+?)” \(/.exec(String(rest.reason ?? ""))?.[1] ?? rest.label;
   if (before && !existing) delete rest.reason;
-  const proposal = normalizeWorkItemProposal(db, { ...rest, ...(existing ? { existing, rowTitle: written, label: undefined } : { label: written }) });
+  const proposal = normalizeTopicProposal(db, { ...rest, ...(existing ? { existing, rowTitle: written, label: undefined } : { label: written }) });
   db.updateInboxPayload(item.id, { ...item.payload, schemaVersion: 2, proposal: proposal as unknown as Record<string, unknown> });
   db.updateInboxText(item.id, proposalTitle(proposal), proposalBody(db, proposal));
   return { itemId: item.id, ...(proposal.existing ? { existing: proposal.existing } : {}), label: proposal.label };
 }
 
 /**
- * Accept a work item proposal from the Inbox, with the reviewer's changes:
+ * Accept a topic proposal from the Inbox, with the reviewer's changes:
  * its title, facts, steps, the item it belongs to (existing), or a new item
  * after all (asNew, then titled as the row was written).
  */
-export function acceptWorkItemProposal(db: WorkMemoryDatabase, item: InboxItem, raw: Record<string, unknown> = {}) {
-  const { asNew, solutionsOff, ...overrides } = raw, asked = asOneWorkItem(db, (item.payload?.proposal ?? {}) as Record<string, unknown>);
+export function acceptTopicProposal(db: WorkMemoryDatabase, item: InboxItem, raw: Record<string, unknown> = {}) {
+  const { asNew, solutionsOff, ...overrides } = raw, asked = asOneTopic(db, (item.payload?.proposal ?? {}) as Record<string, unknown>);
   const apart = asNew === true && Boolean(asked.existing), merged: Record<string, unknown> = { ...asked, ...overrides };
   if (apart) {
     delete merged.existing;
@@ -730,7 +735,7 @@ export function acceptWorkItemProposal(db: WorkMemoryDatabase, item: InboxItem, 
   // Solutions unticked in the Inbox are not created.
   const off = new Set((Array.isArray(solutionsOff) ? solutionsOff : []).map(Number));
   if (off.size && Array.isArray(merged.solutions)) merged.solutions = merged.solutions.filter((_, index) => !off.has(index));
-  const created = createWorkItem(db, merged), changed = { ...(apart ? { asNew } : {}), ...overrides };
+  const created = createTopic(db, merged), changed = { ...(apart ? { asNew } : {}), ...overrides };
   db.updateInboxPayload(item.id, { ...item.payload, accepted: { item: created.item, at: new Date().toISOString(), ...(created.solutions ? { solutions: created.solutions } : {}), ...(Object.keys(changed).length ? { overrides: changed } : {}) } });
   db.updateInboxStatus(item.id, "accepted");
   return { itemId: item.id, status: "accepted", created: created.item, ...(created.solutions ? { solutions: created.solutions } : {}) };

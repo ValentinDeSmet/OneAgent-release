@@ -14,25 +14,23 @@ export const ENTITY_KINDS = [
   // not delivery. Captures such as interviews are attached to the discovery.
   "discovery",
   "initiative",
+  // What the user works on: a discovery, a project, a feature someone asked for,
+  // a bug, a promise or something waited for. It holds its problem (its
+  // description) and its solution (metadata.pm.why), its facts, steps and plan;
+  // studies, evidence and requests sit inside it. A sub-topic is a topic part_of
+  // another one: one way to solve it, or a piece of it (its description is its
+  // solution).
+  "topic",
+  // A capability of a product (described in BMAD, for example). Worked on, it is a topic.
   "feature",
   // A user/stakeholder ask. Distinct from "feature" (built or planned capability):
   // requests can be rejected, or converge into one feature via feature implements
   // feature_request. Typically status candidate + requested_by the person.
   "feature_request",
-  // A problem worth solving in the user's perimeter.
-  // Groups the evidence (insights, requests, captures that inform it), carries the
-  // product workflow state and the expected outcome in metadata.pm; solutions and
-  // discoveries "address" it. Created only when the problem needs a choice: other
-  // work keeps a one-line "why" (metadata.pm.why) and can be promoted later.
+  // Kinds written before topics: read by the conversion, never created.
   "problem",
-  // Something that does not work as expected (reported_by the person). Follows
-  // the Bug workflow: triage, fix, verify, inform the reporters.
   "bug",
-  // The user's part in someone else's project where they are on the critical
-  // path (requested_by the other team or person, contributes_to their project).
   "commitment",
-  // The reverse of a commitment: what another team or person owes the user
-  // (owned_by them); the user's own work depends_on it. Followed until received.
   "dependency",
   "practice",
   "mission",
@@ -159,16 +157,20 @@ export type PmRequestAnswer = (typeof PM_REQUEST_ANSWERS)[number];
 export const PM_LEVELS = ["low", "medium", "high", "very_high"] as const;
 export type PmLevel = (typeof PM_LEVELS)[number];
 /**
- * Entity kinds the user works on in the Product space: each follows a workflow.
- * A "feature" is a solution: what is done to solve a problem (it addresses it),
- * planned, specified in BMAD and delivered.
+ * What the user works on in the Product space is a topic. The other kinds were
+ * written before topics: a problem was the main item, a feature worked on was
+ * one of its solutions, and the four others were types that became facts. They
+ * are read by the conversion, never created.
  */
-export const PM_WORK_ITEM_KINDS = ["problem", "feature_request", "bug", "commitment", "dependency", "feature"] as const;
-export type PmWorkItemKind = (typeof PM_WORK_ITEM_KINDS)[number];
-/** What used to be a type and is now a fact of the one kind of work item: read for the conversion, never created. */
+export const TOPIC_KIND = "topic" as const;
+export const PM_ITEM_KINDS = [TOPIC_KIND, "problem", "feature_request", "bug", "commitment", "dependency", "feature"] as const;
+export type PmItemKind = (typeof PM_ITEM_KINDS)[number];
+/** What used to be a type and is now a fact of a topic: read for the conversion, never created. */
 export const PM_FORMER_KINDS = ["feature_request", "bug", "commitment", "dependency"] as const;
 export const isFormerWorkKind = (kind: unknown): boolean => (PM_FORMER_KINDS as readonly unknown[]).includes(kind);
-export const FORMER_KIND_MESSAGE = "There is one kind of work item: create it as a work item (propose_work_item, or work create) and say who asked, who it is promised to, who it waits on or that it is a bug as facts.";
+/** Written before topics, never created again: the four former types, and the problem that was the main item. */
+export const isRetiredWorkKind = (kind: unknown): boolean => kind === "problem" || isFormerWorkKind(kind);
+export const FORMER_KIND_MESSAGE = "What the user works on is a topic: create it as a topic (propose_topic, or topic create) with its problem and solution, and say who asked, who it is promised to, who it waits on or that it is a bug as facts.";
 /** What the decision on a problem says about one of its solutions: do it, study it first, later, or drop it. */
 export const PM_SOLUTION_CHOICES = ["go", "study", "later", "drop"] as const;
 export type PmSolutionChoice = (typeof PM_SOLUTION_CHOICES)[number];
@@ -206,7 +208,7 @@ export function pmQuarterFromHorizon(horizon: string | undefined, today: string)
   return undefined;
 }
 export type PmRoute = (typeof PM_ROUTES)[number];
-export const isPmWorkItemKind = (kind: unknown): kind is PmWorkItemKind => typeof kind === "string" && (PM_WORK_ITEM_KINDS as readonly string[]).includes(kind);
+export const isPmItemKind = (kind: unknown): kind is PmItemKind => typeof kind === "string" && (PM_ITEM_KINDS as readonly string[]).includes(kind);
 /** A deadline is a day (exact) or a quarter (approximate): 2027-03-31 or 2027-Q1. */
 export function pmDueKind(value: string | undefined): "exact" | "quarter" | undefined {
   if (!value) return undefined;
@@ -335,7 +337,7 @@ export interface PmMetadata {
   asked?: PmAsked[];
   /** The items on the same subject merged into this one, with the text that was not kept. */
   merged?: PmMerged[];
-  /** What it was before there was one kind of work item. */
+  /** What it was before there was one kind of topic. */
   converted?: PmConverted;
 }
 
@@ -1011,7 +1013,7 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
     outcome = Object.keys(next).length ? next : undefined;
   }
   const fields = {
-    // The solution of a work item is written here: as long as its problem can be.
+    // The solution of a topic is written here: as long as its problem can be.
     why: pmText(input.why, "why", 20000),
     horizon: pmChoice(input.horizon, "horizon", PM_HORIZONS),
     answer: pmChoice(input.answer, "answer", PM_REQUEST_ANSWERS),

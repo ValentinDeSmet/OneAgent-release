@@ -9,7 +9,7 @@ For a note or capture, analysis can propose sourced information such as:
 - a factual claim or insight;
 - a decision;
 - an open question;
-- a task or a work item;
+- a task or a topic;
 - a risk, metric, or relationship.
 
 Each item should include an exact source excerpt. Analysis does not rewrite the original source.
@@ -19,8 +19,8 @@ Regular captures may be analyzed automatically when automatic curation is enable
 ## How the Inbox works
 
 1. **You give OneAgent a document**: meeting notes, a pasted text, a file or a Google Doc. It is kept as is; nothing is rewritten.
-2. **The agent reads it** and proposes what it learned (work items, decisions, insights, tasks, links, new people…), each with the exact sentence it comes from and where it would go.
-3. **You decide in the Inbox.** Accepted, it enriches the entity (a product, a work item…); refused, it stays in the document only. Page edits, new entities and links wait here too.
+2. **The agent reads it** and proposes what it learned (topics, decisions, insights, tasks, links, new people…), each with the exact sentence it comes from and where it would go.
+3. **You decide in the Inbox.** Accepted, it enriches the entity (a product, a topic…); refused, it stays in the document only. Page edits, new entities and links wait here too.
 
 These three steps show at the top of the Inbox until you hide them with ×; **How it works** brings them back.
 
@@ -28,8 +28,8 @@ These three steps show at the top of the Inbox until you hide them with ×; **Ho
 
 Instead of downloading a meeting report and giving it to OneAgent, ask the agent to fetch it. This works in the Copilot app when the agent also has a tool for your Google Workspace (for example the company plugin): OneAgent never reads your mail or chat itself, the agent does, and only on your request.
 
-- **Collect what’s new**, at the top of the Inbox, looks for what concerns your work: your products, the items you follow, the people you work with. Without a subject the agent narrows the search by itself: the meetings you attended, mail written to you (lists, newsletters and notifications are set aside by their sender, unopened), chat direct messages and mentions. **About** can also target one product or one work item.
-- **Collect evidence**, in **How it got here** on a work item, looks for that item only.
+- **Ingest information**, at the top of the Inbox, gives the agent your context. **A document** takes a file (**Import a file**: OneAgent keeps a copy in the memory for the agent to read) or a text or a link (**Paste a text or a link**): a product vision, an org chart, a spec, meeting notes. Given alone, it is read alone; with sources ticked, the agent also searches them. Meetings, mail, chat and Drive are read from Google: the agent needs the Decathlon SDLC plugin in Copilot. Without a document, it looks for what concerns your work: your products, the items you follow, the people you work with. Without a subject the agent narrows the search by itself: the meetings you attended, mail written to you (lists, newsletters and notifications are set aside by their sender, unopened), chat direct messages and mentions. **About** can also target one product or one topic.
+- **Collect evidence**, in **How it got here** on a topic, looks for that item only.
 
 Both panels have the same settings:
 
@@ -40,17 +40,17 @@ Both panels have the same settings:
 
 The agent then works in the chat. It reads the subject line and first lines of everything, opens only what looks related, and keeps every document that brings something new (a decision, a request, a date, a figure, a risk, a commitment, someone’s position), with no fixed number. Before importing anything it shows you its list: what it found, opened and kept, each kept document with why, and what it left out grouped by reason. From the Inbox, the list has two groups: **possible new subjects** and documents that **add to items you follow**. You answer in the chat; only then does it import each kept document as it is (never a summary), analyse it, and record the collection, so the next one starts from there. While it works, the panel shows **Collecting · follow it in the chat**; **Cancel** clears that if nothing comes back.
 
-A collected document shows where it comes from in the Inbox (meeting, mail thread, chat or document, with its date and people) and **Open the original ↗**. A possible new subject arrives as a proposed work item, never created on its own: **Review it →** opens it where you create it, attach it to an item you already follow, or refuse it. The same document is never imported twice; a thread with new messages brings only what is new.
+A collected document shows where it comes from in the Inbox (meeting, mail thread, chat or document, with its date and people) and **Open the original ↗**. A possible new subject arrives as a proposed topic, never created on its own: **Review it →** opens it where you create it, attach it to an item you already follow, or refuse it. The same document is never imported twice; a thread with new messages brings only what is new.
 
 ## Find what needs review
 
 The Inbox is split in two: the list on the left, the picked item on the right. Each proposal shows what it does to your memory, with its sign and colour: **↻ an update** of something that already exists (blue), **＋ something new** (green), **⇄ a link** (neutral). An update is never shown like a creation. The list is grouped by where things come from; the group changed last comes first, and each group lists its rows newest first:
 
-- **Moved from Priorities**: the rows of the old Priorities page, each proposed as a work item with its priority and deadline. A row that is the same subject as an item you already have (the agent matches them, even with another title or language) is an update of that item; the others are new items. A row marked **≈** looks like an item you have: open it and choose **Add it to that one**, or create it on its own. These rows are left out when you accept the others at once. **Open the Inbox**, on the banner of **Waiting on me**, opens this group. Accepted, a row leaves Priorities and stays a task attached to its work item.
+- **Moved from Priorities**: the rows of the old Priorities page, each proposed as a topic with its priority and deadline. A row that is the same subject as an item you already have (the agent matches them, even with another title or language) is an update of that item; the others are new items. A row marked **≈** looks like an item you have: open it and choose **Add it to that one**, or create it on its own. These rows are left out when you accept the others at once. **Open the Inbox**, on the banner of **Waiting on me**, opens this group. Accepted, a row leaves Priorities and stays a task attached to its topic.
 - **From your shared sheets**: the updates the agent read from a shared sheet (“Updates from DKT FF sync”). It lists what the read found: the rows that are items you already have (with their title, to check), your new rows and what you wait on. **Review and apply ↗** opens their review in **Product → Shared sheets**, where you choose and apply them.
-- **Read again**: the work items the agent sorted again into problem and solution at your request, shown with what changes.
+- **Read again**: the topics the agent sorted again into problem and solution at your request, shown with what changes.
 - **Learned from your documents**: one row per document, with what was found in it (“2 decisions · 3 insights · 1 link”) and how much is decided.
-- **Changes proposed by the agent**: page edits, graph changes, new work items, entities and links proposed outside a document.
+- **Changes proposed by the agent**: page edits, graph changes, new topics, entities and links proposed outside a document.
 - **Needs your help**: a reading the agent could not finish, explained in plain words.
 
 Checks the agent did on its own and that bring nothing new to decide fold into one line, “N checks done automatically”; **See them** lists them and **Mark them all as seen** clears them. Documents already decided are in **All documents**; **Already decided**, at the bottom of the list, keeps the graph changes that come from no document.
@@ -59,7 +59,7 @@ Checks the agent did on its own and that bring nothing new to decide fold into o
 
 - **The groups, at the top**: **All**, then each group that holds something, with its number. Pick one to see only that group.
 - **Search**: a title, a product, a person, a word of the text, or the original title of a document.
-- **Filter**: by type (meeting, mail, new work item, update…), product, priority, and what is good to know (asked by, promised to, waiting on, bug). Several choices in one column add up; several columns narrow the list. Each choice shows below as a label: click it to remove it, or **Clear all**.
+- **Filter**: by type (meeting, mail, new topic, update…), product, priority, and what is good to know (asked by, promised to, waiting on, bug). Several choices in one column add up; several columns narrow the list. Each choice shows below as a label: click it to remove it, or **Clear all**.
 - **Sort**: by group (the usual order), newest first, oldest first, highest priority first, or by title. OneAgent keeps your choice.
 
 While you search or filter, the numbers at the top count what matches, and **Accept the N shown** accepts only the rows you see.
@@ -74,9 +74,9 @@ The first item opens beside the list. A document is reviewed there entirely. For
 
 ## Review what was learned
 
-A document opens on the **work items** it brings, first: they are what you manage, and the rest of what it learned feeds them. **Work items from this document** lists each one (a new one, with its problem, the solution the meeting sketched and the people who asked, or an update of an item you already have); **Review →** opens it to decide. When the meeting gave several possible solutions, each becomes a sub-item; untick the ones you do not want. Everything the meeting says about it is filled in, and shown before you accept: the quarter, the deadline, the priority, the impact, the expected outcome, the value, the effort, the spec. The people who asked are linked when you accept, found by their name or created when your memory does not have them yet (their card from the same document is accepted with it).
+A document opens on the **topics** it brings, first: they are what you manage, and the rest of what it learned feeds them. **Topics from this document** lists each one (a new one, with its problem, the solution the meeting sketched and the people who asked, or an update of a topic you already have), and each is decided right there, without leaving the document: **✓ Create the topic** (or **✓ Update the topic**), **✕ Refuse**, or **✎ Correct**, which unfolds it in its card as the agent understood it: change its title, product, planning, problem or solution in place, or say it is a topic you already have, then create it. A topic chosen in the list on the left opens in its document, unfolded. When the meeting gave several possible solutions, each becomes a sub-topic; untick the ones you do not want. Everything the meeting says about it is filled in, and shown before you accept: the quarter, the deadline, the priority, the impact, the expected outcome, the value, the effort, the spec. The people who asked are linked when you accept, found by their name or created when your memory does not have them yet (their card from the same document is accepted with it).
 
-Below come its cards, one per thing learned, which feed these work items or the product. Each card shows its type, the statement, the exact quote from the document, and where it goes: **Adds to** an entity, **Creates a link** between two entities, or **Creates the person** (or team, product…) when the memory does not have it yet.
+Below come its cards, one per thing learned, which feed these topics or the product. Each card shows its type, the statement, the exact quote from the document, and where it goes: **Adds to** an entity, **Creates a link** between two entities, or **Creates the person** (or team, product…) when the memory does not have it yet.
 
 - **✓ Accept**: the information enriches the entity, with the quote as its source. An accepted link is created between the two entities; an accepted new entity is created.
 - **✕ Refuse**: it stays in the document only, and the agent does not propose it again.
@@ -107,7 +107,7 @@ When the chat cannot be opened, the message is shown to copy into it.
 
 ## Review change proposals
 
-A change opens beside the list in plain words: a page edit shows only its changed lines (“2 lines changed · nothing else on the page moves”), a graph change lists its links, a new work item opens as what it holds and where it goes: its title (from the old Priorities page, with how it was written there), its **Problem**, its **Solution** and its **Impact**, each written where it is shown (click it, write, leave it; Esc gives it back), what is **Good to know** (asked by, promised to, waiting on, bug) and its steps, with the ones still in progress, **Where it goes** (product, project, who asked, quarter, priority, deadline, its documents and tickets), its **Context** folded (**Show all**), with its links as chips and its **Next action** apart, and **When you create it**, what accepting does. An update of a work item names the item (**Open it ↗**) and shows, field by field, what it has **now** and what it has **after**: added, replaced, or kept when yours stays. A row from the old Priorities page replaces the item's priority, quarter and deadline (it was your real follow-up); an update found in a document only fills what the item does not have yet. The item's step never moves. **Not the same after all?** creates a new item instead, titled as the row was written. **✓ Apply** or **✓ Accept** decides it; **✕ Refuse** on a graph change opens the full review, where a reason is required. Everything on a new work item can be changed right there, before you create it. What the document does not say stays empty. The words people said are kept with the item. After a conversion, **Read again by the agent** gathers your own items with their texts sorted; **Accept the …** takes them all at once.
+A change opens beside the list in plain words: a page edit shows only its changed lines (“2 lines changed · nothing else on the page moves”), a graph change lists its links, a new topic opens as what it holds and where it goes: its title (from the old Priorities page, with how it was written there), its **Problem**, its **Solution** and its **Impact**, each written where it is shown (click it, write, leave it; Esc gives it back), what is **Good to know** (asked by, promised to, waiting on, bug) and its steps, with the ones still in progress, **Where it goes** (product, project, who asked, quarter, priority, deadline, its documents and tickets), its **Context** folded (**Show all**), with its links as chips and its **Next action** apart, and **When you create it**, what accepting does. An update of a topic names the item (**Open it ↗**) and shows, field by field, what it has **now** and what it has **after**: added, replaced, or kept when yours stays. A row from the old Priorities page replaces the item's priority, quarter and deadline (it was your real follow-up); an update found in a document only fills what the item does not have yet. The item's step never moves. **Not the same after all?** creates a new item instead, titled as the row was written. **✓ Apply** or **✓ Accept** decides it; **✕ Refuse** on a graph change opens the full review, where a reason is required. Everything on a new topic can be changed right there, before you create it. What the document does not say stays empty. The words people said are kept with the item. After a conversion, **Read again by the agent** gathers your own items with their texts sorted; **Accept the …** takes them all at once.
 
 A wiki page is optional. OneAgent should suggest one only when a durable synthesis is useful and accepted evidence supports it.
 
@@ -123,13 +123,13 @@ When the chat cannot be opened, the message to the agent is shown instead, with 
 
 Each row says where the document is: **Not read yet**, **The agent is reading it**, **Waiting to be read again**, **With the agent in the chat**, **N to review**, **N kept · M refused**, **Nothing proposed** or **Reading failed**, and how many times it was read. Search by title, kind or product; the chips keep only the documents to review, not read, being read, decided, failed or archived. **Last read before** keeps those the agent last read with an older version of OneAgent.
 
-A document opens on what the agent learned from it, decided or not: what waits is decided here as in **To decide**, and the work items it brought are listed with what you decided. **Readings** lists each time the agent read it, newest first: the date, the version of OneAgent, the instruction you gave, and what that reading proposed (kept, refused, to review). **Archive it** sets aside a document that brought something; a document that brought nothing can be deleted.
+A document opens on what the agent learned from it, decided or not: what waits is decided here as in **To decide**, and the topics it brought are listed with what you decided. **Readings** lists each time the agent read it, newest first: the date, the version of OneAgent, the instruction you gave, and what that reading proposed (kept, refused, to review). **Archive it** sets aside a document that brought something; a document that brought nothing can be deleted.
 
 ### Read a document again
 
-OneAgent improves: it may now propose things it could not before (work items with their problem and solution, the people who asked…). **↻ Read again** asks the agent to read a document once more:
+OneAgent improves: it may now propose things it could not before (topics with their problem and solution, the people who asked…). **↻ Read again** asks the agent to read a document once more:
 
-1. Write, if you want, what it should do differently: “OneAgent can now propose work items with their problem and their solution: look for them, and say who asked.”
+1. Write, if you want, what it should do differently: “OneAgent can now propose topics with their problem and their solution: look for them, and say who asked.”
 2. **Read it again**. The row shows **Waiting to be read again**, then the new proposals come to **To decide** and to the document.
 
 The agent gets what it already proposed from the document and what you decided, your instruction, and what changed in OneAgent since it last read it (the headlines of the release notes). It proposes only what is new or better now: what you refused stays refused unless your instruction asks otherwise, and what you kept comes back as an update, never twice. A document never read is simply read (**Read it**).

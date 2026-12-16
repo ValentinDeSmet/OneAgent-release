@@ -12,13 +12,13 @@ const pageLoads = {
   notes: ["manualNotes", "entities", "contextScope", "curationPackageState", "noteProposals"],
   map: ["graph", "memoryIndex", "tasks", "manualNotes", "entities", "graphFilters", "contextScope", "graphViews", "taxonomy", "captures"],
   workspace: ["entities", "tasks", "manualNotes", "contextScope"],
-  inbox: ["inbox", "graphChangeHistoryState", "curationPackageState", "captures", "documents", "entities", "contextScope", "collections", "inboxFrench"],
-  today: ["today", "manualNotes", "entities", "contextScope", "graph", "tasks", "inbox", "captures", "todayLayout"],
-  settings: ["graph", "diagnostics", "taxonomy", "entities", "cockpitTheme", "contextScope", "githubBackup", "sources"],
+  inbox: ["inbox", "graphChangeHistoryState", "curationPackageState", "captures", "documents", "entities", "contextScope", "collections", "inboxFrench", "onboarding"],
+  today: ["today", "manualNotes", "entities", "contextScope", "graph", "tasks", "inbox", "captures", "todayLayout", "onboarding"],
+  settings: ["graph", "diagnostics", "taxonomy", "entities", "cockpitTheme", "contextScope", "githubBackup", "sources", "onboarding"],
   help: ["documentation", "documentationState"],
   career: [],
   priorities: [],
-  product: ["graph", "entities", "contextScope", "productBoard", "collections"]
+  product: ["graph", "entities", "contextScope", "productBoard", "collections", "onboarding"]
 };
 
 const { readMemoryLocations } = require("./memory-location.js");
@@ -1296,7 +1296,7 @@ async function useFixtureConfig(cli) {
 }
 
 // `initiative` remains readable for legacy workspaces, but new work is always a project.
-const ENTITY_KINDS = ["oneagent", "domain", "subdomain", "team", "product", "repository", "project", "discovery", "problem", "feature", "practice", "mission", "insight", "person"];
+const ENTITY_KINDS = ["oneagent", "domain", "subdomain", "team", "product", "repository", "project", "discovery", "topic", "feature", "practice", "mission", "insight", "person"];
 const ORG_ENTITY_KINDS = new Set(["domain", "subdomain", "team"]);
 const OUTCOME_ENTITY_KINDS = new Set(["okr", "kpi"]);
 const ENTITY_STATUSES = ["active", "inactive", "candidate", "archived"];
@@ -2359,6 +2359,60 @@ async function attachCockpitWebview(cli, webview, options = {}) {
   });
 }
 
+/** The id of a new card from its name: "Zoé Petit" → zoe-petit. */
+const INBOX_DECISIONS = new Set(["acceptInboxItems", "rejectInbox", "reviewCurationPackage", "reviewObservation"]);
+const onboardingStepsMarked = new WeakMap();
+/** Getting started: a step the user went through, saved once in the memory's onboarding state. */
+async function markOnboardingStep(cli, step) {
+  const marked = onboardingStepsMarked.get(cli) || new Set();
+  onboardingStepsMarked.set(cli, marked);
+  const key = step;
+  if (marked.has(key)) return;
+  marked.add(key);
+  try {
+    const current = await cli.json(["ui-state", "get", "onboarding", "--json"]).catch(() => null) || {};
+    if (current.steps?.[step]) return;
+    const next = { ...current, steps: { ...(current.steps || {}), [step]: true } };
+    await cli.run(["ui-state", "set", "onboarding", "--stdin", "--json"], { input: JSON.stringify(next), logOutput: false });
+  } catch { marked.delete(key); } // Marked again at the next decision.
+}
+
+/** One picture of the guided tour, with the parts its moments point at; only the pictures its index names. */
+function tourPicture(extensionPath, id) {
+  const folder = path.join(extensionPath, "media", "tour");
+  const index = JSON.parse(fs.readFileSync(path.join(folder, "tour.json"), "utf8"));
+  const name = String(id || "");
+  if (!Object.hasOwn(index.pictures || {}, name)) throw new Error(`No picture “${name}” in the tour.`);
+  // VS Code ships the picture itself; the Copilot plugin, published as text, its base64 text.
+  const file = path.join(folder, `${name}.webp`);
+  const data = fs.existsSync(file) ? fs.readFileSync(file).toString("base64") : fs.readFileSync(`${file}.b64`, "utf8").trim();
+  return { src: `data:image/webp;base64,${data}`, marks: index.pictures[name].marks || {}, width: index.width, height: index.height };
+}
+
+/** A spec repository as the user writes it: owner/name, a GitHub link (https or git@), or another link. */
+function specRepositoryFrom(text) {
+  const value = String(text || "").trim().replace(/\.git$/i, "").replace(/\/+$/, "");
+  const github = value.match(/^(?:https?:\/\/)?(?:www\.)?github\.com[/:]([\w.-]+)\/([\w.-]+)/i) || value.match(/^git@github\.com:([\w.-]+)\/([\w.-]+)$/i) || value.match(/^([\w.-]+)\/([\w.-]+)$/);
+  if (github) return { label: `${github[1]}/${github[2]}`, url: `https://github.com/${github[1]}/${github[2]}`, name: github[2] };
+  if (/^https?:\/\/\S+$/i.test(value)) {
+    const url = new URL(value), name = url.pathname.split("/").filter(Boolean).pop() || url.hostname;
+    return { label: `${url.hostname}${url.pathname}`, url: value, name };
+  }
+  throw new Error("Write the repository as owner/name, or paste its link.");
+}
+
+function cardIdOf(label) {
+  return String(label || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+}
+
+/** The full name of this computer's account (Ana Martin), else its login. */
+function computerAccountName() {
+  if (process.platform === "darwin") {
+    try { const name = cp.execFileSync("id", ["-F"], { encoding: "utf8", timeout: 2000 }).trim(); if (name) return name; } catch { /* the login below */ }
+  }
+  try { return os.userInfo().username; } catch { return ""; }
+}
+
 async function postCockpitState(cli, webview, options = {}) {
   const page = options.refreshGraphify ? undefined : options.page || cockpitPages.get(webview);
   if (page && !options.readOnly) await webview.postMessage({ type: "cockpitInvalidated", except: [page] });
@@ -2480,6 +2534,8 @@ async function cancelContextBoundaryChange(webview) {
 async function handleCockpitMessage(cli, webview, message) {
   if (Object.hasOwn(pageLoads, message.cockpitPage || "")) cockpitPages.set(webview, message.cockpitPage);
   if (message.type === "cockpitPageChanged") return;
+  // A first decision in the Inbox is step 2 of Getting started, kept in the memory before the page reloads.
+  if (INBOX_DECISIONS.has(message.type)) await markOnboardingStep(cli, "inbox");
   let editorWriteConfirmed = false;
   const confirmEditorWrite = async () => {
     editorWriteConfirmed = true;
@@ -3041,15 +3097,84 @@ async function handleCockpitMessage(cli, webview, message) {
       }
     }
     if (message.type === "setMe") {
-      // Settings → You: an existing person card, or a new one from the name typed.
+      // Settings → You and the set-up: an existing person card, or a new one from the name typed.
       const ref = String(message.ref || "").trim(), label = String(message.label || "").trim();
-      const id = ref.startsWith("person:") ? ref.slice("person:".length)
-        : label.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+      const id = ref.startsWith("person:") ? ref.slice("person:".length) : cardIdOf(label);
       if (id) {
         await cli.run(["me", "set", id, ...(ref ? [] : ["--label", label])]);
+        // The products already ticked as theirs are linked to them.
+        const entities = await cli.json(["entity", "list", "--kind", "product", "--json"]).catch(() => []);
+        for (const product of Array.isArray(entities) ? entities : []) {
+          if (product.focusLevel === "primary") await cli.run(["relation", "upsert", "--source", `person:${id}`, "--target", `product:${product.id}`, "--type", "owns", "--allow-boundary-change"]).catch(() => undefined);
+        }
         await postOperation(webview, "success", ref ? "Saved: this card is you." : `Saved: ${label} is you.`);
         await postCockpitState(cli, webview);
       }
+    }
+    if (message.type === "setMyProduct") {
+      // Settings → My products and the set-up: a product ticked is the user's (focus level primary,
+      // linked to their card by owns); unticked, it stays in the memory, without the link.
+      const ref = String(message.ref || "").trim(), label = String(message.label || "").trim();
+      const id = ref.startsWith("product:") ? ref.slice("product:".length) : cardIdOf(label);
+      if (id) {
+        const mine = message.mine !== false;
+        await cli.run(["entity", "upsert", id, "--kind", "product", "--focus-level", mine ? "primary" : "informational", ...(label ? ["--label", label] : []), "--allow-boundary-change"]);
+        const self = await cli.json(["me", "show", "--json"]).catch(() => undefined);
+        const selfRef = typeof self?.ref === "string" ? self.ref : "";
+        if (selfRef) {
+          if (mine) await cli.run(["relation", "upsert", "--source", selfRef, "--target", `product:${id}`, "--type", "owns", "--allow-boundary-change"]).catch(() => undefined);
+          else {
+            const relations = await cli.json(["relation", "list", "--entity", `product:${id}`, "--json"]).catch(() => []);
+            for (const relation of Array.isArray(relations) ? relations : []) {
+              if (relation.relationType === "owns" && `${relation.sourceKind}:${relation.sourceId}` === selfRef && relation.targetId === id) await cli.run(["relation", "delete", relation.id, "--allow-boundary-change"]).catch(() => undefined);
+            }
+          }
+        }
+        await postOperation(webview, "success", mine ? `Saved: ${label || ref} is one of your products.` : `Saved: ${label || ref} is no longer one of your products.`);
+        await postCockpitState(cli, webview);
+      }
+    }
+    if (message.type === "tourPicture") {
+      // The guided tour's pictures (media/tour, an example memory), sent as data: both hosts' pages show it.
+      let reply;
+      try { reply = tourPicture(cli.context.extensionPath, message.id); } catch (failure) { reply = { error: failure instanceof Error ? failure.message : String(failure) }; }
+      await webview.postMessage({ type: "tourPicture", id: String(message.id || ""), ...reply });
+      return;
+    }
+    if (message.type === "linkSpecRepository") {
+      // Settings → My products: a product's specification repository (its briefs, PRDs, architecture),
+      // a repository entity inside the product, tagged specs, that the agent reads. A product has one:
+      // linking another one replaces it; empty, the link goes and the repository stays in the memory, archived.
+      const ref = String(message.product || "").trim();
+      if (!ref.startsWith("product:")) throw new Error("Choose a product.");
+      const productId = ref.slice("product:".length);
+      const products = await cli.json(["entity", "list", "--kind", "product", "--json"]).catch(() => []);
+      const productLabel = String((Array.isArray(products) ? products : []).find((product) => product.id === productId)?.label || productId);
+      const written = String(message.repository || "").trim();
+      const wanted = written ? specRepositoryFrom(written) : undefined;
+      const repositories = await cli.json(["entity", "list", "--kind", "repository", "--json"]).catch(() => []);
+      const linked = (Array.isArray(repositories) ? repositories : []).filter((repository) => repository.parentId === productId && repository.status !== "archived" && (repository.tags || []).includes("specs"));
+      for (const repository of linked) {
+        if (wanted && repository.label === wanted.label) continue;
+        await cli.run(["entity", "upsert", repository.id, "--kind", "repository", "--status", "archived", "--allow-boundary-change"]);
+      }
+      if (wanted) {
+        const taken = (Array.isArray(repositories) ? repositories : []).find((repository) => repository.id === cardIdOf(wanted.name));
+        const id = !taken || taken.parentId === productId ? cardIdOf(wanted.name) : cardIdOf(`${productId}-${wanted.name}`);
+        await cli.run(["entity", "upsert", id, "--kind", "repository", "--label", wanted.label, "--description", `Specification repository of ${productLabel}: ${wanted.url}`, "--parent", productId, "--tags", "specs", "--status", "active", "--allow-boundary-change"]);
+        await cli.run(["relation", "upsert", "--source", ref, "--target", `repository:${id}`, "--type", "owns", "--allow-boundary-change"]);
+      }
+      await postOperation(webview, "success", wanted ? `Saved: the specs of ${productLabel} are in ${wanted.label}.` : `Saved: ${productLabel} has no spec repository any more.`);
+      await postCockpitState(cli, webview);
+    }
+    if (message.type === "saveOnboarding") {
+      // Getting started: what the user put off, skipped or went through, kept in the memory.
+      const patch = message.patch && typeof message.patch === "object" ? message.patch : {};
+      const current = await cli.json(["ui-state", "get", "onboarding", "--json"]).catch(() => null) || {};
+      const next = { ...current, ...patch, steps: { ...(current.steps || {}), ...(patch.steps || {}) } };
+      for (const key of Object.keys(next)) if (next[key] === null) delete next[key];
+      // The page already shows the change: nothing to send back.
+      await cli.run(["ui-state", "set", "onboarding", "--stdin", "--json"], { input: JSON.stringify(next), logOutput: false });
     }
     if (message.type === "updateEntityFocus") {
       const ref = String(message.ref || "").trim();
@@ -3156,14 +3281,14 @@ async function handleCockpitMessage(cli, webview, message) {
       const review = await confirmInboxAcceptance(cli, message.id, "Proposal", message.revision);
       if (!review.confirmed) return;
       const args = ["inbox", "accept", message.id, "--context-scope", "active"], { workProposalSet } = require("./product-workflow.js");
-      if (review.item.type === "work_item_proposal") args.push(...workProposalSet(message.set));
+      if (review.item.type === "topic_proposal") args.push(...workProposalSet(message.set));
       if (review.item.revision) args.push("--revision", review.item.revision);
       if (review.allowBoundaryChange === true) args.push("--allow-boundary-change");
       await cli.run(args);
       await postCockpitState(cli, webview);
     }
     if (message.type === "acceptInboxItems") {
-      // Several proposed work items at once: one that fails never holds the others back.
+      // Several proposed topics at once: one that fails never holds the others back.
       const failed = [], { workProposalSet } = require("./product-workflow.js");
       let accepted = 0;
       const chosen = (Array.isArray(message.items) ? message.items : []).filter((item) => typeof item?.id === "string");
@@ -3171,18 +3296,18 @@ async function handleCockpitMessage(cli, webview, message) {
         try {
           const review = await confirmInboxAcceptance(cli, item.id, "Proposal");
           if (!review.confirmed) continue;
-          if (review.item.type !== "work_item_proposal") throw new Error("Only work items are accepted together.");
+          if (review.item.type !== "topic_proposal") throw new Error("Only topics are accepted together.");
           await cli.run(["inbox", "accept", item.id, "--context-scope", "active", ...workProposalSet(item.set)], { logOutput: false });
           accepted += 1;
         } catch (error) { failed.push(error instanceof Error ? error.message : String(error)); }
       }
       await postCockpitState(cli, webview);
       await postOperation(webview, failed.length ? "error" : "success", failed.length
-        ? `${accepted} of ${chosen.length} work items were accepted. ${[...new Set(failed)].join(" ")}`
+        ? `${accepted} of ${chosen.length} topics were accepted. ${[...new Set(failed)].join(" ")}`
         : `${accepted} work ${accepted === 1 ? "item" : "items"} accepted.`);
     }
     if (message.type === "pointInbox") {
-      await cli.json(["work", "point", String(message.id || ""), ...(message.existing ? ["--existing", String(message.existing)] : ["--new"]), "--json"]);
+      await cli.json(["topic", "point", String(message.id || ""), ...(message.existing ? ["--existing", String(message.existing)] : ["--new"]), "--json"]);
       await postCockpitState(cli, webview);
     }
     if (message.type === "rejectInbox") {
@@ -3229,6 +3354,12 @@ async function handleCockpitMessage(cli, webview, message) {
           await webview.postMessage({ type: "inboxCapture", id, error: error instanceof Error ? error.message : String(error) });
         }
       }
+    }
+    if (message.type === "saveImport") {
+      let reply;
+      try { reply = saveImportPiece(cli, message); } catch (failure) { reply = { error: failure instanceof Error ? failure.message : String(failure) }; }
+      await webview.postMessage({ type: "importSaved", requestId: message.requestId, ...reply });
+      return;
     }
     if (message.type === "collectAsk") {
       let payload, error;
@@ -3798,13 +3929,13 @@ async function readDocumentsAgain(cli, webview, message) {
   await postCockpitState(cli, webview);
 }
 
-// The work items the agent proposed from a note and that wait in the Inbox: the Notes page counts
+// The topics the agent proposed from a note and that wait in the Inbox: the Notes page counts
 // them with the note's observations (what is left to decide).
 async function loadNoteProposals(cli) {
   try {
     const inbox = await cli.json(["inbox", "--json", "--scope", "portfolio", "--context-scope", "active"]);
     return (Array.isArray(inbox) ? inbox : [])
-      .filter((item) => item?.status === "pending" && item.payload?.proposalKind === "work_item" && item.payload?.proposal?.captureId)
+      .filter((item) => item?.status === "pending" && item.payload?.proposalKind === "topic" && item.payload?.proposal?.captureId)
       .map((item) => ({ id: item.id, captureId: item.payload.proposal.captureId, label: item.payload.proposal.label, existing: item.payload.proposal.existing }));
   } catch (error) {
     cli.output?.appendLine?.(`Notes: the Inbox proposals could not be read: ${error instanceof Error ? error.message : String(error)}`);
@@ -3858,7 +3989,11 @@ async function loadCockpitState(cli, options = {}) {
       documentation: () => options.includeDocumentation || options.page === "help" ? cli.documentationPayload() : undefined,
       documentationState: () => cli.documentationState(),
       githubBackup: () => cli.json(["memory", "github-backup", "status", "--json"]).catch(error => ({ configured: false, error: error.message || String(error) })),
-      memoryIndex: () => cli.json(["memory-index", "--json"]).catch(error => ({ entries: [], error: error.message || String(error) }))
+      memoryIndex: () => cli.json(["memory-index", "--json"]).catch(error => ({ entries: [], error: error.message || String(error) })),
+      // Getting started: the set-up the user put off or skipped, and the guide steps they went through.
+      onboarding: () => cli.json(["ui-state", "get", "onboarding", "--json"]).then(value => value || {}).catch(() => ({})),
+      // Who this computer's account is: the set-up proposes the person card with that name.
+      accountName: async () => computerAccountName()
     };
     // A write that cannot change some of a page's data skips reading it again (a saved note
     // changes no proposal of the Inbox): the page keeps what it already shows for those keys.
@@ -4642,18 +4777,20 @@ async function linkOutcomeContributionFromCockpit(cli, webview, message) {
     okrId = picked.id;
   }
   const okr = await cli.json(["okr", "show", okrId, "--context-scope", "active", "--json"]);
-  const [projects, features, tasks] = await Promise.all([
+  const [projects, topics, features, tasks] = await Promise.all([
     listOutcomeEntities(cli, "project"),
+    listOutcomeEntities(cli, "topic"),
     listOutcomeEntities(cli, "feature"),
     cli.json(["tasks", "--json", "--context-scope", "active"])
   ]);
   const workOptions = [
-    ...projects.map((entity) => ({ label: entity.label || entity.id, description: `project:${entity.id}`, ref: `project:${entity.id}` })),
-    ...features.map((entity) => ({ label: entity.label || entity.id, description: `feature:${entity.id}`, ref: `feature:${entity.id}` })),
+    ...projects.map((entity) => ({ label: entity.label || entity.id, description: "Project", ref: `project:${entity.id}` })),
+    ...topics.map((entity) => ({ label: entity.label || entity.id, description: "Topic", ref: `topic:${entity.id}` })),
+    ...features.map((entity) => ({ label: entity.label || entity.id, description: "Feature", ref: `feature:${entity.id}` })),
     ...(Array.isArray(tasks) ? tasks : []).map((task) => ({ label: task.title || task.id, description: `task:${task.id}`, ref: `task:${task.id}` }))
   ];
   if (!workOptions.length) {
-    await vscode.window.showWarningMessage("No project, feature or task is available in the active context.");
+    await vscode.window.showWarningMessage("No project, topic, feature or task is available in the active context.");
     return false;
   }
   const work = await vscode.window.showQuickPick(workOptions, {
@@ -4925,7 +5062,7 @@ async function maybeCurateCapture(cli, webview, captureId) {
 }
 
 /**
- * "Ask the agent" on a work item card: the conversation agent prepares the
+ * "Ask the agent" on a topic card: the conversation agent prepares the
  * current step — it fills what is missing and well supported, planning included,
  * and never holds a step or replaces what the user set. Copilot: the request goes to the
  * chat the plugin runs in; VS Code: the chat opens with it.
@@ -4944,15 +5081,45 @@ async function sendCollectToAgent(cli, input) {
   const text = String(input.text || "").trim().slice(0, 8000);
   if (!text) throw new Error("Write what the agent should collect.");
   const sources = Array.isArray(input.sources) ? input.sources.map(String) : [];
-  await cli.run(["collect", "save", "--stdin", "--json"], { input: JSON.stringify({ subject, lookFor: String(input.lookFor || ""), sources }), logOutput: false });
+  // Ingest information with only a document given: nothing is searched, so no collection is recorded.
+  if (sources.length) await cli.run(["collect", "save", "--stdin", "--json"], { input: JSON.stringify({ subject, lookFor: String(input.lookFor || ""), sources }), logOutput: false });
   let sent = false;
   try {
     if (typeof vscode.oneagentAskAgent === "function") { await vscode.oneagentAskAgent(text); sent = true; }
     else { await vscode.commands.executeCommand("workbench.action.chat.open", { query: text }); sent = true; }
   } catch { sent = false; }
   // Not sent: nothing is under way, the user copies the message instead.
-  if (!sent) await cli.run(["collect", "clear", "--subject", subject, "--json"], { logOutput: false }).catch(() => {});
+  if (!sent && sources.length) await cli.run(["collect", "clear", "--subject", subject, "--json"], { logOutput: false }).catch(() => {});
   return { sent, prompt: sent ? undefined : text };
+}
+
+/**
+ * Ingest information: a file or a pasted text the user gives is copied into the memory
+ * (.work-memory/imports) for the agent to read. A file arrives in pieces, in order, each
+ * acknowledged; the last one puts the file in place and answers with its path.
+ */
+function saveImportPiece(cli, message) {
+  const requestId = String(message.requestId || "").replace(/[^a-z0-9-]/gi, "");
+  if (!requestId) throw new Error("Missing import request.");
+  const folder = path.join(cli.memoryWorkspaceRoot(), ".work-memory", "imports");
+  fs.mkdirSync(folder, { recursive: true });
+  const partial = path.join(folder, `.${requestId}.part`);
+  if (typeof message.text === "string") {
+    if (!message.text.trim()) throw new Error("The text is empty.");
+    fs.writeFileSync(partial, message.text, "utf8");
+  } else {
+    const piece = Buffer.from(String(message.chunk || ""), "base64");
+    if (Number(message.index) === 0) fs.writeFileSync(partial, piece);
+    else fs.appendFileSync(partial, piece);
+    if (!message.last) return { received: Number(message.index) };
+  }
+  const day = new Date().toISOString().slice(0, 10);
+  const name = path.basename(String(message.name || "document")).replace(/[^\p{L}\p{N}._ -]+/gu, "-").replace(/\s+/g, " ").trim().slice(0, 120) || "document";
+  const ext = path.extname(name), stem = name.slice(0, name.length - ext.length);
+  let target = path.join(folder, `${day} ${name}`);
+  for (let n = 2; fs.existsSync(target); n += 1) target = path.join(folder, `${day} ${stem} (${n})${ext}`);
+  fs.renameSync(partial, target);
+  return { path: target };
 }
 
 /**
@@ -4987,74 +5154,69 @@ async function askAgentToPrepareStep(cli, input) {
     if (!prompt) throw new Error("Write the message to the agent.");
   } else if (input.plan === true) {
     // Today: plan the day.
-    prompt = "Plan my day in OneAgent. Read what waits on me (oneagent_list_work), the work items planned this quarter with their priority, my tasks due this week and what arrived since my last working day. " +
+    prompt = "Plan my day in OneAgent. Read what waits on me (oneagent_list_topics), the topics planned this quarter with their priority, my tasks due this week and what arrived since my last working day. " +
       "Give me the three things to do first, each with why now and the first action, then what can wait until tomorrow. Do not change anything.";
   } else if (input.next === true) {
-    // Waiting on me: what to take first.
-    prompt = "What should I work on next in OneAgent? Read oneagent_list_work (what waits on me) and keep its order: deadlines first, then blocking bugs, then the roadmap by quarter and priority level. " +
-      "Tell me the first three topics to take, each with why now and the action to do (decide, fill what is missing, answer who asked, call who you wait for). Do not change anything.";
+    // All topics: what to take first.
+    prompt = "What should I work on next in OneAgent? Read oneagent_list_topics (what waits on me) and keep its order: deadlines first, then blocking bugs, then the roadmap by quarter and priority level. " +
+      "Tell me the first three topics to take, each with why now and the action to do (decide, answer who asked, call who you wait for). Do not change anything.";
   } else if (input.reread === true) {
     // After the conversion: the texts of each item, sorted by the agent.
-    prompt = "Read my converted work items again in OneAgent and sort what is written on each. Take the ones in toRead (oneagent_list_work), a few at a time.\n" +
-      "For each, read all of it with its links and source documents (oneagent_get_work_item, oneagent_get_entity_context), then file it with oneagent_propose_work_item: existing, reread true, its problem and its solution each in its own text, who asked, who it is promised to, who I wait for, whether it is a bug, the words people said, and your reason. Fill in what its texts and documents already say and the item does not have: its quarter, its deadline, its priority, its impact, its effort. " +
+    prompt = "Read my converted topics again in OneAgent and sort what is written on each. Take the ones in toRead (oneagent_list_topics), a few at a time.\n" +
+      "For each, read all of it with its links and source documents (oneagent_get_topic, oneagent_get_entity_context), then file it with oneagent_propose_topic: existing, reread true, its problem and its solution each in its own text, who asked, who it is promised to, who I wait for, whether it is a bug, the words people said, and your reason. Fill in what its texts and documents already say and the item does not have: its quarter, its deadline, its priority, its impact, its effort. " +
       "Move my words, never drop or invent any. When an item is already well sorted, file it with reread alone: it is only marked as read. What you do not find stays empty: do not ask me about it and do not list it.\n" +
       "When two items look like the same subject, or one is a part of another, do not change them: list these pairs at the end, by title, and I decide. Continue until toRead is empty, then tell me how many wait in the Inbox under “Read again by the agent”.";
   } else if (Array.isArray(input.assess)) {
-    // The matrix: work items without value or effort.
+    // The matrix: topics without value or effort.
     const topics = input.assess.slice(0, 12).map((topic) => ({ ref: String(topic?.ref || "").trim(), label: String(topic?.label || "").replace(/\s+/g, " ").trim().slice(0, 140) })).filter((topic) => REF.test(topic.ref));
-    if (!topics.length) throw new Error("No work item to assess.");
-    prompt = `Assess the impact and the effort of these work items in OneAgent: ${topics.map((topic) => `“${topic.label || topic.ref}” (${topic.ref})`).join(", ")}. ` +
-      "For each, read its context, links and evidence (oneagent_get_work_item). When the evidence supports it, set value (the impact) and effort with oneagent_update_product_fields (low, medium, high or very_high) and tell me why, with the source. " +
+    if (!topics.length) throw new Error("No topic to assess.");
+    prompt = `Assess the impact and the effort of these topics in OneAgent: ${topics.map((topic) => `“${topic.label || topic.ref}” (${topic.ref})`).join(", ")}. ` +
+      "For each, read its context, links and evidence (oneagent_get_topic). When the evidence supports it, set value (the impact) and effort with oneagent_update_product_fields (low, medium, high or very_high) and tell me why, with the source. " +
       "Leave one unset when you cannot judge it and tell me what you would need. Do not change its step, its quarter or its priority level.";
   } else {
     const ref = String(input.ref || "").trim();
     if (!REF.test(ref)) throw new Error("Invalid item reference.");
     const status = await cli.json(["workflow", "status", ref, "--json"]);
     const step = status?.step?.label;
-    const named = `the ${status?.part ? "sub-item" : "work item"} “${status?.label || ref}” (${ref}) in OneAgent`;
+    const named = `the ${status?.part ? "sub-topic" : "topic"} “${status?.label || ref}” (${ref}) in OneAgent`;
     // Everything the agent saves in OneAgent is in English; what people said stays as they said it.
     const english = " Write what you save in English, even when the sources are in another language; keep quotes as they were said. If a field you update is still in another language, rewrite it in English and tell me.";
-    if (input.purpose === "parent") {
-      prompt = `Find which work item ${named} is a part of.\n` +
-        "1. Read it, its links and its documents (oneagent_get_work_item, oneagent_get_entity_context).\n" +
-        "2. Look for the larger item it belongs to (oneagent_list_work, oneagent_search_memory). If one fits, propose it and say why.\n" +
-        "3. Otherwise propose ONE new work item: its title, the problem it solves, who has it, and the evidence you found.\n" +
-        `Show me your proposal and wait for my OK before you create or change anything. Once I agree, create the item if it is new (oneagent_create_work_item), then make ${ref} a part of it with oneagent_move_work_item (partOf).` + english;
-    } else if (input.purpose === "part") {
-      prompt = `Propose the part of ${named} in the expected outcome of the work item it belongs to: what it changes, in one or two sentences, and which indicator it moves. ` +
-        "Read oneagent_get_work_item, the expected outcome of the main item and the documents of this part; never invent a figure. Do not save it: show it to me with its source first; once I agree, save it as its why with oneagent_update_product_fields." + english;
+    if (input.purpose === "part") {
+      prompt = `Propose the part of ${named} in the expected outcome of the topic it belongs to: what it changes, in one or two sentences, and which indicator it moves. ` +
+        "Read oneagent_get_topic, the expected outcome of its topic and the documents of this sub-topic; never invent a figure. Do not save it: show it to me with its source first; once I agree, save it as its why with oneagent_update_product_fields." + english;
     } else if (input.purpose === "impact") {
-      prompt = `Propose the impact of ${named}: what it costs, for whom, with figures, from its context, its evidence, what people asked and its studies (oneagent_get_work_item); never invent a figure. ` +
+      prompt = `Propose the impact of ${named}: what it costs, for whom, with figures, from its context, its evidence, what people asked and its studies (oneagent_get_topic); never invent a figure. ` +
         "Do not save it: show it to me with its sources first; once I agree, add it to its problem with oneagent_update_product_fields (problem), keeping what is already written." + english;
     } else if (input.purpose === "why") {
-      prompt = `Propose the problem ${named} answers, in one or two sentences: what goes wrong and for whom, from its texts, its evidence and its source documents (oneagent_get_work_item). ` +
+      prompt = `Propose the problem ${named} answers, in one or two sentences: what goes wrong and for whom, from its texts, its evidence and its source documents (oneagent_get_topic). ` +
         "Do not save it: show it to me with its source first." + english;
     } else if (input.purpose === "outcome") {
       prompt = `Propose the expected outcome of ${named}: what will change once it is solved (a few sentences), the indicators that will show it, each with today's value, the target and when to measure it (as many as needed), and what must not get worse. ` +
-        "Read oneagent_get_work_item, its studies, its evidence and the KPIs it could feed; never invent a figure. Show it to me with your sources first; once I agree, save it with oneagent_update_product_fields (outcomeSummary, outcomeIndicators one per line “indicator | today | target | when”, guardrails)." + english;
+        "Read oneagent_get_topic, its studies, its evidence and the KPIs it could feed; never invent a figure. Show it to me with your sources first; once I agree, save it with oneagent_update_product_fields (outcomeSummary, outcomeIndicators one per line “indicator | today | target | when”, guardrails)." + english;
     } else if (input.purpose === "decide") {
-      prompt = `Prepare the decision on ${named}: for each of its sub-items, its value, effort, what it waits on and what the studies say, what is already planned in each quarter, and your proposal (go with a quarter and a priority, study it first, later or drop) with its reason. ` +
-        "Read oneagent_get_work_item, its sub-items, its studies and oneagent_list_work. Do not record it: I decide, in the chat or on the page. Once I agree in the chat, record it with oneagent_decide_problem.";
+      prompt = `Prepare the decision on ${named}: for each of its sub-topics, its value, effort, what it waits on and what the studies say, what is already planned in each quarter, and your proposal (go with a quarter and a priority, study it first, later or drop) with its reason. ` +
+        "Read oneagent_get_topic, its sub-topics, its studies and oneagent_list_topics. Do not record it: I decide, in the chat or on the page. Once I agree in the chat, record it with oneagent_decide_topic.";
     } else if (input.purpose === "study") {
       const study = String(input.study || ""), part = String(input.part || "");
       if (!/^discovery:[A-Za-z0-9][A-Za-z0-9._-]*$/.test(study) || !/^[a-z][a-z0-9_]{0,40}$/.test(part)) throw new Error("Invalid study part.");
       const text = (value, max) => String(value || "").replace(/\s+/g, " ").trim().slice(0, max);
       prompt = `Draft the part “${text(input.partLabel, 80) || part}” of the study “${text(input.studyLabel, 200) || study}” (${study}) about ${named}: ${text(input.hint, 200)} ` +
-        `Read the study (oneagent_get_entity_context ${study}), oneagent_get_work_item and its evidence; never invent a figure. Show it to me with its sources; once I agree, save it with oneagent_update_study (entity ${study}, part ${part}).` + english;
+        `Read the study (oneagent_get_entity_context ${study}), oneagent_get_topic and its evidence; never invent a figure. Show it to me with its sources; once I agree, save it with oneagent_update_study (entity ${study}, part ${part}).` + english;
     } else if (input.purpose === "bmad") {
       const study = String(input.study || "");
       if (!/^discovery:[A-Za-z0-9][A-Za-z0-9._-]*$/.test(study)) throw new Error("Invalid study.");
       const studyLabel = String(input.studyLabel || "").replace(/\s+/g, " ").trim().slice(0, 200) || study;
-      prompt = `Hand the study “${studyLabel}” (${study}) of ${named} to BMAD: start the BMAD brief or PRD in the product's specs repository with its BMAD skills, from this study, its work item, the expected outcome and the evidence (read them with oneagent_get_entity_context and oneagent_get_work_item). ` +
-        "Show me your plan first. Never copy the spec back into OneAgent. Once the BMAD document exists, record the handoff with oneagent_update_study (handoffTo: the document's path) and keep the link to the document on the work item (oneagent_update_product_fields, spec).";
+      prompt = `Hand the study “${studyLabel}” (${study}) of ${named} to BMAD: start the BMAD brief or PRD in the product's specs repository with its BMAD skills, from this study, its topic, the expected outcome and the evidence (read them with oneagent_get_entity_context and oneagent_get_topic). ` +
+        "Show me your plan first. Never copy the spec back into OneAgent. Once the BMAD document exists, record the handoff with oneagent_update_study (handoffTo: the document's path) and keep the link to the document on the topic (oneagent_update_product_fields, spec).";
     } else if (input.purpose === "answers" || input.purpose === "answer") {
       prompt = `Draft the answer to the people who asked for ${named}: for each person, in their language and in a few lines, what was decided and why, what happens next and when. ` +
-        "Read oneagent_get_work_item: the decision, its sub-items, its evidence and their own words. Do not send it and do not change anything: I send it myself, then record the answer.";
-    } else if (input.purpose === "summary") {
-      prompt = `Summarise ${named}: the problem, the solution, who asked, who waits for it, what is still unknown, and what you would do next. Read oneagent_get_work_item and its evidence. Do not change anything.`;
+        "Read oneagent_get_topic: the decision, its sub-topics, its evidence and their own words. Do not send it and do not change anything: I send it myself, then record the answer.";
+    } else if (input.purpose === "question") {
+      // The page header: the item's reference first, then the question the user types after it.
+      prompt = `About ${named}: `;
     } else {
       prompt = (step ? `Help me with the step “${step}” of ` : "Help me move forward on ") + named + ". " +
-        "Read oneagent_get_work_item and follow the step's agent instructions. Fill what is well supported yourself (its problem, its solution, who asked, who it is promised to, who it waits on, product or project, its quarter, its deadline, its priority, value, effort, evidence), " +
+        "Read oneagent_get_topic and follow the step's agent instructions. Fill what is well supported yourself (its problem, its solution, who asked, who it is promised to, who it waits on, product or project, its quarter, its deadline, its priority, value, effort, evidence), " +
         "without holding a step or replacing a quarter or a priority I set. Nothing is mandatory: leave empty what you do not find, and do not list it. Then tell me what you filled, with its source, and what I have to decide." + english;
     }
   }
@@ -5094,13 +5256,13 @@ async function handOffCurationToChat(cli, captureIds, options = {}) {
   const list = captureIds.map((id) => "- " + (title(id) ? "“" + title(id) + "” " : "") + "(" + id + ")").join("\n");
   const prompt = options.readAgain
     ? (captureIds.length === 1 ? "Read this OneAgent document again" : "Read these " + captureIds.length + " OneAgent documents again, one by one") +
-      " with the OneAgent tools (oneagent_read_note, oneagent_resolve_entities, oneagent_propose_work_item, oneagent_propose_observation, oneagent_finish_curation)." +
+      " with the OneAgent tools (oneagent_read_note, oneagent_resolve_entities, oneagent_propose_topic, oneagent_propose_observation, oneagent_finish_curation)." +
       (options.instruction ? "\nMy instruction: " + options.instruction : "") +
       "\nYou already read them: oneagent_read_note gives for each what you proposed before, what I decided and what changed in OneAgent since; follow its howToReadAgain. Then show me only what is new, so I can validate it:\n" + list
     : (captureIds.length === 1
     ? "Curate the following OneAgent capture"
     : "Curate these " + captureIds.length + " pending OneAgent captures, one by one") +
-    " with the OneAgent tools (oneagent_list_curation_queue, oneagent_read_note, oneagent_resolve_entities, oneagent_propose_work_item, oneagent_propose_observation, oneagent_finish_curation). Fill in every field the document gives, the quarter and the deadline included: I correct what is wrong. Then show me what you propose so I can validate them:\n" + list;
+    " with the OneAgent tools (oneagent_list_curation_queue, oneagent_read_note, oneagent_resolve_entities, oneagent_propose_topic, oneagent_propose_observation, oneagent_finish_curation). Fill in every field the document gives, the quarter and the deadline included: I correct what is wrong. Then show me what you propose so I can validate them:\n" + list;
   try {
     await vscode.oneagentAskAgent(prompt);
   } catch (error) {
@@ -6000,8 +6162,8 @@ async function confirmInboxAcceptance(cli, id, fallbackTitle = "Proposal", expec
   const data = await cli.json(["inbox", "preview", id, "--context-scope", "active", "--json"]);
   const item = data?.item;
   if (!item) throw new Error(`Inbox item not found: ${id}`);
-  // Validating a work item in the Inbox is the decision itself: no second dialog.
-  if (item.type === "work_item_proposal") return { confirmed: true, item, preview: data.preview };
+  // Validating a topic in the Inbox is the decision itself: no second dialog.
+  if (item.type === "topic_proposal") return { confirmed: true, item, preview: data.preview };
   if (["markdown_document_review", "wiki_write_review"].includes(item.payload?.proposalKind)) {
     if (item.documentEditable !== true) throw new Error("Full document access is required before accepting this draft.");
     if (expectedRevision && expectedRevision !== item.revision) throw new Error("The document changed. Review its current version before accepting it.");

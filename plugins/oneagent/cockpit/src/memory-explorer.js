@@ -9,8 +9,8 @@ function createMemoryExplorer(api, createMemoryTable) {
     belongs: { label: 'Belongs to', width: 150, hint: 'the product or team holding it' }, status: { label: 'Status', field: 'statuses', width: 170, hint: 'step, state or phase' },
     people: { label: 'People', width: 110, hint: 'owner, who asked, members' }, links: { label: 'Links', width: 90, hint: 'how many' },
     updatedAt: { label: 'Updated', width: 120, hint: 'last change' }, labels: { label: 'Linked entities', field: 'refs', width: 230, hint: 'every entity it mentions' },
-    quarter: { label: 'Quarter & priority', width: 150, hint: 'work items' }, due: { label: 'Deadline', width: 120, hint: 'work items' },
-    valueEffort: { label: 'Value · effort', width: 140, hint: 'work items' }, evidence: { label: 'Evidence', width: 100, hint: 'insights, captures, sources' },
+    quarter: { label: 'Quarter & priority', width: 150, hint: 'topics' }, due: { label: 'Deadline', width: 120, hint: 'topics' },
+    valueEffort: { label: 'Value · effort', width: 140, hint: 'topics' }, evidence: { label: 'Evidence', width: 100, hint: 'insights, captures, sources' },
     createdAt: { label: 'Created', width: 120, hint: 'first seen' }, location: { label: 'Source / location', width: 260, hint: 'file, Google Doc, URL' },
     open: { label: 'Open', width: 120, minWidth: 100 }
   };
@@ -39,7 +39,7 @@ function createMemoryExplorer(api, createMemoryTable) {
   };
   let config = defaults(), facetCount = 100, newViewMode;
   let cachedIndex, cachedGraph, cachedEntries, entryById = new Map();
-  const names = { markdown: 'Markdown', google_sheet: 'Google Sheets', google_doc: 'Google Docs', linked_document: 'Linked document', source: 'Source', note: 'Note', task: 'Task', product: 'Product', team: 'Team', person: 'Person', feature: 'Sub-item', problem: 'Work item', project: 'Project', repository: 'Repository', decision: 'Decision', question: 'Question', risk: 'Risk', domain: 'Domain', subdomain: 'Subdomain', initiative: 'Initiative', discovery: 'Discovery', practice: 'Practice', mission: 'Mission', okr: 'OKR', kpi: 'KPI', insight: 'Insight', capture: 'Capture' };
+  const names = { markdown: 'Markdown', google_sheet: 'Google Sheets', google_doc: 'Google Docs', linked_document: 'Linked document', source: 'Source', note: 'Note', task: 'Task', product: 'Product', team: 'Team', person: 'Person', feature: 'Sub-topic', problem: 'Topic', project: 'Project', repository: 'Repository', decision: 'Decision', question: 'Question', risk: 'Risk', domain: 'Domain', subdomain: 'Subdomain', initiative: 'Initiative', discovery: 'Discovery', practice: 'Practice', mission: 'Mission', okr: 'OKR', kpi: 'KPI', insight: 'Insight', capture: 'Capture' };
   const label = kind => names[kind] || api.typeLabel(kind) || kind.replace(/_/g, ' ');
   const filterInput = $('#filter');
   const topbar = $('.topbar'), stage = $('[data-panel="map"]'), content = $('.content');
@@ -127,7 +127,7 @@ function createMemoryExplorer(api, createMemoryTable) {
     if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
     $('#memoryViewName', dialog).focus();
   }
-  for (const [layout, title] of [['list', 'Duplicate en table'], ['graph', 'Duplicate en graph']]) {
+  for (const [layout, title] of [['list', 'Duplicate as a table'], ['graph', 'Duplicate as a graph']]) {
     const button = document.createElement('button'); button.type = 'button'; button.className = 'control'; button.dataset.memoryDuplicate = layout; button.textContent = title;
     button.addEventListener('click', () => createView(layout, true)); preset.append(button);
   }
@@ -168,7 +168,7 @@ function createMemoryExplorer(api, createMemoryTable) {
   }
   const statusLabels = { open: 'To do', ready: 'Ready to start', in_progress: 'In progress', pending: 'To clarify', candidate: 'To validate', blocked: 'Waiting', clarification: 'To clarify', review: 'To validate', waiting: 'Waiting', done: 'Done', active: 'Active', archived: 'Archived', indexed: 'Indexed' };
   const details = entry => api.details?.(entry) || {};
-  // A work item shows its phase, a discovery its phase, an OKR whether it is at risk; the rest their own status.
+  // A topic shows its phase, a discovery its phase, an OKR whether it is at risk; the rest their own status.
   function statusOf(entry) {
     const rich = details(entry).status;
     if (rich) return rich;

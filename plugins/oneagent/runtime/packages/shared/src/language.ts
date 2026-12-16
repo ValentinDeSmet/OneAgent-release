@@ -49,7 +49,7 @@ export function isFrench(text: string | undefined | null): boolean {
 const objectOf = (value: unknown): Record<string, any> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, any> : {};
 const WORK_TEXTS = ["label", "problem", "solution", "why", "description", "reason", "stepsWhy", "impact", "outcome.summary"];
 
-/** The texts of a proposed work item, by name. Words said by someone, names and the title of the old row are not among them. */
+/** The texts of a proposed topic, by name. Words said by someone, names and the title of the old row are not among them. */
 export function proposalTexts(proposal: Record<string, any>): Record<string, string> {
   const texts: Record<string, string> = {}, add = (name: string, value: unknown) => { if (typeof value === "string" && value.trim()) texts[name] = value; };
   for (const name of WORK_TEXTS) add(name, name.split(".").reduce((value: any, key) => objectOf(value)[key], proposal));

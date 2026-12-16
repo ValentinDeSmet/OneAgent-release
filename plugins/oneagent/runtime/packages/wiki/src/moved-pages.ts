@@ -5,7 +5,7 @@ import type { WorkMemoryDatabase } from "../../storage/src/index.ts";
 import { indexSourceFile } from "../../source-intake/src/index.ts";
 import { entityPagePath } from "./entity-page.ts";
 import { parseWikiMetadata, resolveWikiHome, withWikiMetadata } from "./layout.ts";
-import { entityWikiDir, globalWikiRoot } from "./wiki-store.ts";
+import { entityWikiDir, globalWikiRoot, safeSegment } from "./wiki-store.ts";
 
 const LOG = "log.md";
 const isMarkdown = (file: string): boolean => /\.(md|markdown)$/i.test(file);
@@ -34,7 +34,7 @@ export function moveEntityPages(
 ): number {
   const files = new Set(listFiles(from.directory));
   if (fs.existsSync(from.page)) files.add(from.page);
-  if (!files.size) return 0;
+  if (!files.size) { removeEmptyPlace(config, from); return 0; }
   const target = entityPagePath(config, db, into), directory = path.dirname(target);
   const resolved = resolveWikiHome(config, db, into);
   let moved = 0;
@@ -70,9 +70,19 @@ export function moveEntityPages(
     }
     moved += 1;
   }
-  removeEmpty(from.directory);
-  removeEmpty(path.dirname(from.page));
+  removeEmptyPlace(config, from);
   return moved;
+}
+
+/** An item that moved leaves no empty folder: its own, and the folder of a kind the memory no longer has (problems, bugs…). */
+function removeEmptyPlace(config: WorkMemoryConfig, from: EntityPagesPlace): void {
+  const root = globalWikiRoot(config);
+  // An empty folder left where it was before it had a home is its own too.
+  const unplaced = path.join(root, "unplaced", safeSegment(from.ref.kind), safeSegment(from.ref.id));
+  for (const folder of [from.directory, path.dirname(from.page), unplaced]) removeEmpty(folder);
+  for (const folder of new Set([path.dirname(from.directory), path.dirname(path.dirname(from.page)), path.dirname(unplaced)])) {
+    if (path.resolve(folder) !== path.resolve(root) && isPathInside(folder, root)) removeEmpty(folder);
+  }
 }
 
 /** Rewrite the old references in every page, and index again the pages that were. */

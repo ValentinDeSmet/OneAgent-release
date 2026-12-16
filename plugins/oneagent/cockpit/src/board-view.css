@@ -107,7 +107,7 @@
 .bv-check:hover, .bv-check:focus-visible { border-color: var(--vp-semantic-color-status-positive, #2f9e44); color: var(--vp-semantic-color-status-positive, #2f9e44); }
 .bv-task.done .bv-check { border-color: var(--vp-semantic-color-status-positive, #2f9e44); background: var(--vp-semantic-color-status-positive, #2f9e44); color: #fff; }
 .bv-task.done .bv-t { color: var(--vp-semantic-color-content-quiet); font-weight: 500; text-decoration: line-through; }
-/* A work item: where it is in its workflow */
+/* A topic: where it is in its workflow */
 .bv-item.you { border-left: 3px solid var(--vp-semantic-color-container-brand); padding-inline-start: 10px; }
 .bv-top { display: flex; align-items: center; gap: 6px; color: var(--vp-semantic-color-content-quiet); font-size: 11.5px; }
 .bv-kind { display: inline-flex; align-items: center; gap: 6px; color: var(--vp-semantic-color-content-neutral); font-weight: 600; }

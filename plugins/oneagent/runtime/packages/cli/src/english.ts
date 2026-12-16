@@ -7,12 +7,12 @@ import { isFrench, proposalTexts } from "../../shared/src/index.ts";
 import type { CaptureRecord, InboxItem } from "../../shared/src/index.ts";
 import { editObservation } from "../../source-intake/src/observations.ts";
 import type { WorkMemoryDatabase } from "../../storage/src/database.ts";
-import { proposalBody, proposalTitle, type WorkItemProposalInput } from "./work-items.ts";
+import { proposalBody, proposalTitle, type TopicProposalInput } from "./topics.ts";
 
 export interface FrenchText {
   /** observation:<id>, document:<capture id> or proposal:<Inbox id>. */
   ref: string;
-  /** What it is, in a word: decision, document, work item… */
+  /** What it is, in a word: decision, document, topic… */
   what: string;
   /** Its texts in French, to give back in English under the same names. */
   texts: Record<string, string>;
@@ -47,7 +47,7 @@ function textsOf(db: WorkMemoryDatabase, ref: string): Omit<FrenchText, "ref"> |
   }
   const item = place === "proposal" ? db.getInboxItem(id) : undefined;
   if (!item || item.status !== "pending") return undefined;
-  if (item.payload?.proposalKind === "work_item") return { what: "work item", texts: proposalTexts(objectOf(item.payload.proposal)) };
+  if (item.payload?.proposalKind === "topic") return { what: "topic", texts: proposalTexts(objectOf(item.payload.proposal)) };
   return isPlain(item) ? { what: item.type.replace(/_/g, " "), texts: { title: item.title, ...(item.body ? { body: item.body } : {}) } } : undefined;
 }
 const isDocument = (capture: CaptureRecord) => !["note", "question"].includes(capture.contentType) && capture.status !== "archived" && capture.status !== "superseded";
@@ -90,8 +90,8 @@ export async function putInEnglish(db: WorkMemoryDatabase, given: unknown, tools
       else if (ref.startsWith("document:")) await tools.rename(id, texts.title);
       else {
         const item = db.getInboxItem(id)!;
-        if (item.payload?.proposalKind === "work_item") {
-          const next = names.reduce((proposal, name) => withText(proposal, name, texts[name]), objectOf(item.payload.proposal)) as unknown as WorkItemProposalInput;
+        if (item.payload?.proposalKind === "topic") {
+          const next = names.reduce((proposal, name) => withText(proposal, name, texts[name]), objectOf(item.payload.proposal)) as unknown as TopicProposalInput;
           db.runInImmediateTransaction(() => {
             db.updateInboxPayload(id, { ...item.payload, translated: true, proposal: next as unknown as Record<string, unknown> });
             db.updateInboxText(id, proposalTitle(next), proposalBody(db, next));

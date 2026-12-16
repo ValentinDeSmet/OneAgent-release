@@ -1,12 +1,12 @@
-// Host side of the Product page: the work items and their steps, the roadmap,
-// the studies, the conversion of older items and the move of the Priorities rows. Every write goes through the memory CLI so the same
+// Host side of the Product page: the topics and their steps, the roadmap,
+// the studies and the move of the Priorities rows. Every write goes through the memory CLI so the same
 // validation applies to the cockpit, the Copilot agent and the command line.
 
-const OPERATIONS = ["work", "conversion", "convert", "move", "merge", "apart", "set-fields", "create-item", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "workflows", "migrate-priorities", "attach-task", "capacity", "sheets", "sheet", "sheet-save", "sheet-delete", "sheet-apply", "sheet-row", "sheet-request", "sheet-discard", "workflow-settings", "study-template"];
+const OPERATIONS = ["work", "move", "merge", "apart", "set-fields", "create-item", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "workflows", "migrate-priorities", "attach-task", "capacity", "sheets", "sheet", "sheet-save", "sheet-delete", "sheet-apply", "sheet-row", "sheet-request", "sheet-discard", "workflow-settings", "study-template"];
 /** Operations that change entities or relations: the cockpit state is refreshed after them. */
-const GRAPH_OPERATIONS = new Set(["convert", "move", "merge", "set-fields", "create-item", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "migrate-priorities", "attach-task", "sheet-apply", "sheet-row"]);
+const GRAPH_OPERATIONS = new Set(["move", "merge", "set-fields", "create-item", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "migrate-priorities", "attach-task", "sheet-apply", "sheet-row"]);
 /** Operations that only read. */
-const READ_OPERATIONS = new Set(["work", "conversion", "workflows", "sheets", "sheet"]);
+const READ_OPERATIONS = new Set(["work", "workflows", "sheets", "sheet"]);
 const SHEET_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const sheetId = (value) => { const text = String(value || ""); if (!SHEET_ID.test(text)) throw new Error("Invalid shared sheet."); return text; };
 const LINK_TYPES = new Set(["informs", "addresses", "measured_by", "requested_by", "reported_by", "owned_by", "depends_on", "scoped_to", "related_to", "implements", "contributes_to", "supports"]);
@@ -45,7 +45,7 @@ async function link(cli, source, target, type) {
   await cli.run(["relation", "upsert", "--source", source, "--target", target, "--type", type]);
 }
 
-/** A work item from the page, checked before it reaches the CLI. Only its title is needed. */
+/** A topic from the page, checked before it reaches the CLI. Only its title is needed. */
 function itemDefinition(input) {
   const label = String(input.label || "").trim();
   if (!label) throw new Error("Give the item a title.");
@@ -60,9 +60,7 @@ function itemDefinition(input) {
 
 /**
  * Run one Product page operation and return what the page needs to confirm it.
- * - work {}: the work items read model (every item, closed included)
- * - conversion {}: what the conversion of the older items would do (read only)
- * - convert { apart? }: a verified backup, then every older item and everything that waits, converted
+ * - work {}: the topics read model (every item, closed included)
  * - move { ref, partOf? }: an item becomes a part of another one or, without partOf, an item of its own; returns its ref as item
  * - merge { ref, into, title? }: two items on the same subject become one, with the fuller information of both
  * - apart { refs: [a, b] }: two different subjects: the pair is not shown again
@@ -70,32 +68,27 @@ function itemDefinition(input) {
  * - create-item { label, problem?, solution?, partOf?, product?, due? }
  * - reorder { quarter, order: [ref] }: plan items in a quarter (or later) in this order
  * - set-discovery { ref, change }: phase, outcome, dates, hypotheses of a discovery
- * - create-discovery { label, problem, template? }: a study of an item or of a sub-item
- * - decide { ref, choices: [{ ref, choice, quarter?, level? }], reason? }: the decision on an item's sub-items
+ * - create-discovery { label, problem, template? }: a study of an item or of a sub-topic
+ * - decide { ref, choices: [{ ref, choice, quarter?, level? }], reason? }: the decision on an item's sub-topics
  * - link / unlink { source, target, type }
- * - workflows {}: the steps of a work item, and the study templates
+ * - workflows {}: the steps of a topic, and the study templates
  * - workflow-settings { id, settings } / study-template { id, settings }: the user's settings on them (null resets)
  * - migrate-priorities { dryRun? }: propose every open Priorities subject in the Inbox
- * - attach-task { taskId, ref }: attach one of the user's tasks to a work item
+ * - attach-task { taskId, ref }: attach one of the user's tasks to a topic
  * - capacity { quarter, points }: the user's capacity for a quarter in effort points (null removes it)
  * - sheets {} / sheet { id }: the shared sheets, or one with its rows, the updates and the cells waiting
  * - sheet-save { definition } / sheet-delete { id }: change a sheet's settings, or stop following it
  * - sheet-apply { sheet, plan, decisions }: apply the updates read from a sheet with the user's decisions
- * - sheet-row { item, sheet?, note?, noteMode?, unlink?, row? }: a work item's row: a comment to send, a link
+ * - sheet-row { item, sheet?, note?, noteMode?, unlink?, row? }: a topic's row: a comment to send, a link
  * - sheet-request { sheet, kind }: mark (or clear, kind null) what the agent was asked to do with a sheet
  * - sheet-discard { sheet, kind: read|send }: drop the updates waiting, or the cells prepared
  */
 async function runProductOperation(cli, operation, input = {}) {
   if (!OPERATIONS.includes(operation)) throw new Error("Unknown action on the Product page.");
-  if (operation === "work") return cli.json(["work", "list", "--all", "--json"]);
-  if (operation === "conversion") return cli.json(["work", "conversion", "--json"]);
-  if (operation === "convert") {
-    const apart = (Array.isArray(input.apart) ? input.apart : []).map((value) => ref(value, "apart"));
-    return JSON.parse(await cli.run(["work", "convert", ...(apart.length ? ["--apart", apart.join(",")] : []), "--json"], { logOutput: false }));
-  }
-  if (operation === "move") return cli.json(["work", "move", ref(input.ref), ...(input.partOf ? ["--part-of", ref(input.partOf, "partOf")] : ["--alone"]), "--json"]);
-  if (operation === "merge") return cli.json(["work", "merge", ref(input.ref), "--into", ref(input.into, "into"), ...(String(input.title || "").trim() ? ["--title", String(input.title).trim().slice(0, 300)] : []), "--json"]);
-  if (operation === "apart") return cli.json(["work", "apart", ref(input.refs?.[0]), ref(input.refs?.[1]), "--json"]);
+  if (operation === "work") return cli.json(["topic", "list", "--all", "--json"]);
+  if (operation === "move") return cli.json(["topic", "move", ref(input.ref), ...(input.partOf ? ["--part-of", ref(input.partOf, "partOf")] : ["--alone"]), "--json"]);
+  if (operation === "merge") return cli.json(["topic", "merge", ref(input.ref), "--into", ref(input.into, "into"), ...(String(input.title || "").trim() ? ["--title", String(input.title).trim().slice(0, 300)] : []), "--json"]);
+  if (operation === "apart") return cli.json(["topic", "apart", ref(input.refs?.[0]), ref(input.refs?.[1]), "--json"]);
   if (operation === "sheets") return cli.json(["sheets", "list", "--json"]);
   if (operation === "sheet") return cli.json(["sheets", "show", sheetId(input.id), "--json"]);
   if (operation === "sheet-delete") return cli.json(["sheets", "delete", sheetId(input.id), "--json"]);
@@ -119,19 +112,19 @@ async function runProductOperation(cli, operation, input = {}) {
     return JSON.parse(await cli.run(["workflow", command, id, ...(settings === null ? ["--reset"] : ["--set", JSON.stringify(settings)]), "--json"], { logOutput: false }));
   }
   if (operation === "migrate-priorities") {
-    return JSON.parse(await cli.run(["work", "migrate-priorities", "--json", ...(input.dryRun ? ["--dry-run"] : [])], { logOutput: false }));
+    return JSON.parse(await cli.run(["topic", "migrate-priorities", "--json", ...(input.dryRun ? ["--dry-run"] : [])], { logOutput: false }));
   }
   if (operation === "attach-task") {
     const taskId = String(input.taskId || "");
     if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$/.test(taskId)) throw new Error("Invalid task.");
-    return cli.json(["work", "attach-task", "--task", taskId, "--to", ref(input.ref), "--json"]);
+    return cli.json(["topic", "attach-task", "--task", taskId, "--to", ref(input.ref), "--json"]);
   }
   if (operation === "capacity") {
     const quarter = String(input.quarter || "");
     if (!/^\d{4}-Q[1-4]$/.test(quarter)) throw new Error("Give a quarter (YYYY-Qn).");
     const points = input.points === null || input.points === undefined || input.points === "" ? "none" : Number(input.points);
     if (points !== "none" && (!Number.isInteger(points) || points < 1 || points > 1000)) throw new Error("Give the capacity as a whole number of effort points, from 1 to 1000.");
-    return cli.json(["work", "capacity", "--quarter", quarter, "--points", String(points), "--json"]);
+    return cli.json(["topic", "capacity", "--quarter", quarter, "--points", String(points), "--json"]);
   }
   if (operation === "set-fields" || operation === "set-discovery") {
     const target = ref(input.ref);
@@ -144,10 +137,10 @@ async function runProductOperation(cli, operation, input = {}) {
     if (!/^(\d{4}-Q[1-4]|later|now|next)$/.test(quarter)) throw new Error("Give a quarter (YYYY-Qn) or later.");
     const order = (Array.isArray(input.order) ? input.order : []).map((value) => ref(value, "order"));
     if (!order.length) throw new Error("Nothing to reorder.");
-    return cli.json(["work", "reorder", "--quarter", quarter, "--order", order.join(","), "--json"]);
+    return cli.json(["topic", "reorder", "--quarter", quarter, "--order", order.join(","), "--json"]);
   }
   if (operation === "create-item") {
-    const created = JSON.parse(await cli.run(["work", "create", "--stdin", "--json"], { input: JSON.stringify(itemDefinition(input)), logOutput: false }));
+    const created = JSON.parse(await cli.run(["topic", "create", "--stdin", "--json"], { input: JSON.stringify(itemDefinition(input)), logOutput: false }));
     return { item: created.item };
   }
   if (operation === "create-discovery") {
@@ -170,9 +163,9 @@ async function runProductOperation(cli, operation, input = {}) {
       ...(entry?.quarter ? { quarter: String(entry.quarter) } : {}),
       ...(entry?.level ? { level: String(entry.level) } : {})
     }));
-    if (!choices.length) throw new Error("Choose go, study first, later or drop for at least one sub-item.");
+    if (!choices.length) throw new Error("Choose go, study first, later or drop for at least one sub-topic.");
     const reason = String(input.reason || "").trim().slice(0, 2000);
-    return JSON.parse(await cli.run(["work", "decide", problem, "--stdin", "--json"], { input: JSON.stringify({ choices, ...(reason ? { reason } : {}) }), logOutput: false }));
+    return JSON.parse(await cli.run(["topic", "decide", problem, "--stdin", "--json"], { input: JSON.stringify({ choices, ...(reason ? { reason } : {}) }), logOutput: false }));
   }
   const source = ref(input.source, "source"), target = ref(input.target, "target"), type = String(input.type || "");
   if (operation === "link") {
@@ -193,7 +186,7 @@ const productOperationChangesGraph = (operation) => GRAPH_OPERATIONS.has(operati
 
 const productOperationReadsOnly = (operation) => READ_OPERATIONS.has(operation);
 
-/** What the reader changed on a proposed work item before accepting it. */
+/** What the reader changed on a proposed topic before accepting it. */
 function workProposalSet(set) {
   const kept = set && typeof set === "object" && !Array.isArray(set) ? Object.fromEntries(Object.entries(set).filter(([key]) => ["label", "facts", "steps", "solutionsOff", "requesterText", "problem", "solution", "impact"].includes(key))) : {};
   return Object.keys(kept).length ? ["--set", JSON.stringify(kept)] : [];

@@ -95,8 +95,8 @@ The graph helps you navigate knowledge. To save a reusable visual arrangement, u
 
 **Settings → Memory types** lists the types of what your memory holds, grouped by what they are for:
 
-- **Work items**: Work item and Sub-item, what you follow in Product;
-- **Products and organisation**: Product, Repository, Project, Team, Domain, Subdomain and Person;
+- **Topics**: what you follow in Product, a sub-topic being a topic part of another one;
+- **Products and organisation**: Product, Feature (a capability of a product, as its specs describe it), Repository, Project, Team, Domain, Subdomain and Person;
 - **Objectives and progress**: Mission, OKR, KPI and Practice;
 - **Knowledge**: Study, Insight, and General for what fits no other type yet;
 - **Your types**: the ones you add with **+ New type**. Their description tells the agent when to use them;

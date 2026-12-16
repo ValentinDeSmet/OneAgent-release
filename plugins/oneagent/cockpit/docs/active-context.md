@@ -6,9 +6,9 @@ The Active Context tells OneAgent which part of memory matters for agent work. I
 
 Open **Settings → Agent context**. The first line says what applies right now. Then choose:
 
-- **All of your memory**: every product, work item, note and document;
+- **All of your memory**: every product, topic, note and document;
 - **My products**: the products you ticked in **Settings → General → My products**, with what is linked to them;
-- **A selection**: the products, work items or people you pick. Type a name and choose it in the list, or **Take what the Memory page shows**.
+- **A selection**: the products, topics or people you pick. Type a name and choose it in the list, or **Take what the Memory page shows**.
 
 For My products and A selection, choose how the agent uses it:
 

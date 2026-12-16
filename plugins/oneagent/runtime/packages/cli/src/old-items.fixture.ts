@@ -1,10 +1,10 @@
-import { PM_DEFAULT_WORKFLOWS, mergePmMetadata, normalizeEntityId, pmFirstNode, type PmWorkItemKind } from "../../shared/src/index.ts";
+import { PM_DEFAULT_WORKFLOWS, mergePmMetadata, normalizeEntityId, pmFirstNode, type PmItemKind } from "../../shared/src/index.ts";
 import type { WorkMemoryDatabase } from "../../storage/src/index.ts";
 import { getPmWorkflow } from "./pm-workflows.ts";
 
-export interface OldItem { kind: PmWorkItemKind; label: string; description?: string; requester?: string; product?: string; pm?: Record<string, unknown>; links?: Array<[type: string, target: string]>; step?: string }
+export interface OldItem { kind: PmItemKind; label: string; description?: string; requester?: string; product?: string; pm?: Record<string, unknown>; links?: Array<[type: string, target: string]>; step?: string }
 
-/** An item as the versions before the single kind of work item stored it: a type, its workflow and its step. For tests only. */
+/** An item as the versions before the single kind of topic stored it: a type, its workflow and its step. For tests only. */
 export function seedOldItem(db: WorkMemoryDatabase, item: OldItem): string {
   const workflow = getPmWorkflow(db, PM_DEFAULT_WORKFLOWS[item.kind])!, step = workflow.nodes.find((node) => node.id === item.step) ?? pmFirstNode(workflow);
   const id = normalizeEntityId(item.label), link = (type: string, target: string) => {

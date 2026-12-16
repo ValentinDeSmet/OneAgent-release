@@ -10,7 +10,7 @@ Each objective shows, at a glance:
 
 - its priority (Must win, Important, Complementary) and its progress (On track, At risk, Off track, Achieved). The progress is your judgement; the key results show the numbers.
 - its **key results**, with where they started, where they are and their target. A key result is measured one of three ways: **by hand** (Add a measure, dated, with an optional source link), by a **shared KPI** (the same KPI as in Product → Goals) or **counted from your work** (studies decided, solutions delivered, problems solved, or all achievements of the objective). A measure older than four weeks says so.
-- **Your work for it**: the work items, sub-items and studies that contribute to it. **Link a work item** finds one in the Product space; a work item opens on its page. One that waits on someone for more than two weeks is shown as stuck.
+- **Your work for it**: the topics, sub-topics and studies that contribute to it. **Link a topic** finds one in the Product space; a topic opens on its page. One that waits on someone for more than two weeks is shown as stuck.
 - how many achievements it has, and what the last one-to-one decided for it.
 
 The pencil edits an objective in place: title, priority, progress, why and how, its key results (unit, start, target, better when higher or lower, due date, how it is measured) and the work linked to it. **Help me word it** proposes a clearer wording and key results. Removing an objective closes it in your memory; past one-to-ones keep it as it was.
@@ -19,7 +19,7 @@ The pencil edits an objective in place: title, priority, progress, why and how, 
 
 ### Achievements, counted for you
 
-When a work item linked to an objective reaches a result, OneAgent counts it as an achievement: a study decided, a solution delivered, a problem solved, a promise kept, a bug fixed. A sub-item of a work item linked to an objective counts for that objective too. Each achievement is dated by the day the work item reached its result.
+When a topic linked to an objective reaches a result, OneAgent counts it as an achievement: a study decided, a solution delivered, a problem solved, a promise kept, a bug fixed. A sub-topic of a topic linked to an objective counts for that objective too. Each achievement is dated by the day the topic reached its result.
 
 **New achievements** lists those since your last one-to-one. Nothing to confirm: **×** removes one that is not yours, and a click on its objective moves it to another objective or outside the mission.
 
@@ -31,7 +31,7 @@ The tab shows the next one-to-one with what is ready, your objectives one-to-one
 
 **Prepare the next one-to-one** asks for its date and the period it covers. The preparation follows the order of your template:
 
-1. **Since last time**: the facts of the period, by objective. Achievements, decisions taken on work items, key results that moved, work that is stuck, and what happened outside the mission. The status each objective had at the last one-to-one is shown beside it. **Rebuild** reads your work again.
+1. **Since last time**: the facts of the period, by objective. Achievements, decisions taken on topics, key results that moved, work that is stuck, and what happened outside the mission. The status each objective had at the last one-to-one is shown beside it. **Rebuild** reads your work again.
 2. **What you committed to**: the decisions of the last one-to-one. A decision that became a task shows the task's state; for the others, answer Done, Still open, Postponed or Dropped.
 3. **In your words**: what you enjoyed, what you enjoyed less and how you feel are yours alone. **Ask me a few questions** helps you find the words; the agent never writes them. The latest decisions and learnings and your performance can be drafted from the facts: **Draft from the facts**, then **Keep it**, **Edit** or **Discard**.
 4. **My new decisions**, and what you want to raise. **Suggest** proposes a few from the facts; a decision still open since last time can be carried over. **Becomes a task if agreed** marks a decision to turn into an ordinary task when you close the one-to-one; adding it to Priorities stays a separate choice.
@@ -51,7 +51,7 @@ The one-to-one and the annual review are saved automatically as you write. The s
 
 When a save fails, the draft stays on screen: keep writing to try again, or **compare with the saved version** and choose explicitly to load it. A creation keeps its id if the connection drops, to avoid duplicates.
 
-The writing help uses Copilot and a private context of the period: the mission, the results of your work items, the KPI measures, the one-to-ones, notes and tasks. It must not invent feelings, measurements or your manager's agreement, and it has no tool to change or share anything. Proposals are shown before anything changes.
+The writing help uses Copilot and a private context of the period: the mission, the results of your topics, the KPI measures, the one-to-ones, notes and tasks. It must not invent feelings, measurements or your manager's agreement, and it has no tool to change or share anything. Proposals are shown before anything changes.
 
 ## Annual review
 

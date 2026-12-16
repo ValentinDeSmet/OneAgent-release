@@ -3,7 +3,7 @@
     {
       "id": "start",
       "title": "Start using OneAgent",
-      "summary": "Open your workspace, learn the main screens, and save your first useful item.",
+      "summary": "Set up who you are, your products and the backup, then go from your first document to your first topic.",
       "category": "Getting started",
       "order": 10,
       "keywords": ["start", "workspace", "cockpit", "first steps", "chat", "help", "oneagent-help", "backup", "sauvegarde", "github", "restore", "restaurer"],
@@ -69,7 +69,7 @@
       "summary": "Plan linked work and use Today to decide what needs attention first.",
       "category": "Daily work",
       "order": 80,
-      "keywords": ["task", "today", "deadline", "blocked", "waiting", "priority", "priorities", "priorités", "requester", "url", "filter", "sort", "assignee", "my week", "work item", "what it is for", "by product", "other products", "task card"],
+      "keywords": ["task", "today", "deadline", "blocked", "waiting", "priority", "priorities", "priorités", "requester", "url", "filter", "sort", "assignee", "my week", "topic", "what it is for", "by product", "other products", "task card"],
       "file": "tasks-and-today.md"
     },
     {
@@ -119,11 +119,11 @@
     },
     {
       "id": "product-work",
-      "title": "Work items and studies",
-      "summary": "One kind of work item: its problem, its solution, what is good to know about it, and steps read from what it holds. How to convert a memory that still has types.",
+      "title": "Topics and studies",
+      "summary": "One kind of topic: its problem, its solution, what is good to know about it, and steps read from what it holds. How to convert a memory that still has types.",
       "category": "Daily work",
       "order": 72,
-      "keywords": ["product", "work item", "problem", "problématique", "solution", "study", "discovery", "étude", "steps", "étapes", "convert", "migration", "convertir", "sub-item", "bug", "promised", "waiting on", "decision", "décision", "outcome", "request", "demande", "journey", "shared sheet"],
+      "keywords": ["product", "topic", "problem", "problématique", "solution", "study", "discovery", "étude", "steps", "étapes", "convert", "migration", "convertir", "sub-topic", "bug", "promised", "waiting on", "decision", "décision", "outcome", "request", "demande", "journey", "shared sheet"],
       "file": "product-work.md"
     }
   ]

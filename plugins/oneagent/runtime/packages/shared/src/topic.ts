@@ -1,7 +1,7 @@
-import type { PmMetadata, PmProblemState, PmSeverity, PmWorkItemKind } from "./taxonomy.ts";
+import type { PmMetadata, PmProblemState, PmSeverity, PmItemKind } from "./taxonomy.ts";
 
 /**
- * One kind of work item. What used to be its type is now what it holds: a
+ * One kind of topic. What used to be its type is now what it holds: a
  * problem, a solution, and facts that can all be true at once. Every item walks
  * the same path, of which it keeps the steps it needs.
  */
@@ -24,8 +24,8 @@ export interface WorkFacts {
 export type WorkFact = keyof WorkFacts;
 
 /** Today's item, as the conversion needs it: read from the memory, or from a proposal in the Inbox. */
-export interface OldWorkItem {
-  kind: PmWorkItemKind;
+export interface OldItem {
+  kind: PmItemKind;
   /** The type was a default, chosen by no one (a row moved from Priorities, or a sheet row with no date): it proves nothing. */
   typeIsDefault?: boolean;
   description?: string;
@@ -39,7 +39,7 @@ export interface OldWorkItem {
   problemState?: PmProblemState;
 }
 
-export interface ConvertedWorkItem {
+export interface ConvertedItem {
   problem?: string;
   solution?: string;
   facts: WorkFacts;
@@ -50,18 +50,18 @@ export interface ConvertedWorkItem {
   from: WorkStep | "closed" | "new";
 }
 
-const STEP_OF_STATE: Record<PmProblemState, ConvertedWorkItem["from"]> = {
+const STEP_OF_STATE: Record<PmProblemState, ConvertedItem["from"]> = {
   to_qualify: "new", qualifying: "problem", discovery: "study", defined: "solution", planned: "plan",
   solution_design: "spec", delivery: "delivery", measuring: "follow_up", closed: "closed"
 };
 /** Types whose own text says what is done, and whose "why" says the problem. */
-const TEXT_IS_SOLUTION: ReadonlySet<PmWorkItemKind> = new Set(["feature", "commitment", "dependency"]);
+const TEXT_IS_SOLUTION: ReadonlySet<PmItemKind> = new Set(["feature", "commitment", "dependency"]);
 
 /**
  * One old item in the new format. Nothing it holds is dropped, and nothing it lacks is asked: only the title
  * is needed, and what the old item does not say (who asked, promised to whom, by when) stays empty.
  */
-export function convertWorkItem(item: OldWorkItem): ConvertedWorkItem {
+export function convertOldItem(item: OldItem): ConvertedItem {
   const { pm, who } = item, text = item.description?.trim() || undefined, why = pm.why?.trim() || undefined;
   const join = (...parts: Array<string | undefined>) => parts.filter(Boolean).join("\n\n") || undefined;
   const asSolution = !item.typeIsDefault && TEXT_IS_SOLUTION.has(item.kind) || (item.kind === "feature_request" && Boolean(item.partOf));
@@ -159,7 +159,7 @@ export function workHas(item: WorkContent): Record<WorkStep, boolean> {
  * steps can be in progress, and one further on can be done first: the item is at
  * the first one in progress, or else read from what it holds.
  */
-export function readWorkItem(item: WorkContent): WorkReading {
+export function readTopic(item: WorkContent): WorkReading {
   const { pm, sub = false, studies = [] } = item, at = (step: WorkStep) => WORK_STEPS.indexOf(step), said: Partial<Record<string, StepWord>> = pm.progress ?? {};
   const has = workHas(item), mine = (step: WorkStep) => !(sub && step === "problem");
   const is = Object.fromEntries(WORK_STEPS.map((step) => [step, said[step] ? said[step] === "done" : has[step]])) as Record<WorkStep, boolean>;

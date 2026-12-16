@@ -126,7 +126,7 @@ export interface TaskTracking {
   deadlineLabel?: string;
   targetDate?: string;
   nextAction?: string;
-  /** Set when the Priorities row became a work item in the Product space (kind:id). */
+  /** Set when the Priorities row became a topic in the Product space (kind:id). */
   migratedTo?: string;
 }
 
@@ -386,6 +386,7 @@ export class WorkMemoryDatabase {
       this.ensureTaskLinkTable();
       this.ensureImpactTables();
       this.ensureUiStateTable();
+      this.ensureTopicNames();
       this.seedDefaultEntity();
       const recordMigration = this.db.prepare(
         "INSERT OR IGNORE INTO schema_migrations (id, applied_at) VALUES (?, ?)"
@@ -405,6 +406,7 @@ export class WorkMemoryDatabase {
       recordMigration.run("013_generic_source_entities", nowIso());
       recordMigration.run("015_repository_index", nowIso());
       recordMigration.run("016_task_tracking", nowIso());
+      recordMigration.run("017_topic_names", nowIso());
     };
 
     // Schema inspection followed by ALTER TABLE is otherwise racy across the CLI
@@ -419,6 +421,23 @@ export class WorkMemoryDatabase {
     }
   }
 
+  /**
+   * What was called a topic is a topic: its Inbox proposals and the pairs of
+   * topics kept apart take the new names. The items themselves change with the
+   * conversion, which the user runs (topic convert).
+   */
+  private ensureTopicNames(): void {
+    const has = (table: string) => Boolean(this.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(table));
+    if (has("memory_inbox")) {
+      this.db.exec(`UPDATE memory_inbox SET type = 'topic_proposal' WHERE type = 'work_item_proposal'`);
+      this.db.exec(`UPDATE memory_inbox SET payload_json = json_set(payload_json, '$.proposalKind', 'topic') WHERE json_valid(payload_json) AND json_extract(payload_json, '$.proposalKind') = 'work_item'`);
+    }
+    if (has("ui_state")) {
+      this.db.exec(`UPDATE ui_state SET key = 'topics-apart' WHERE key = 'work-items-apart' AND NOT EXISTS (SELECT 1 FROM ui_state WHERE key = 'topics-apart')`);
+      this.db.exec(`DELETE FROM ui_state WHERE key = 'work-items-apart'`);
+    }
+  }
+
   private requiresSerializedMigration(): boolean {
     const migrationsTable = this.db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'")
@@ -426,7 +445,7 @@ export class WorkMemoryDatabase {
     if (!migrationsTable) return true;
     const row = this.db.prepare(`
       SELECT COUNT(*) AS count FROM schema_migrations
-      WHERE id IN ('006_observation_integrity', '007_context_pack_retention', '008_wiki_synthesis_targets', '009_inbox_context_refs', '010_entity_search_fts', '011_professional_outcomes', '012_observation_search_fts', '013_generic_source_entities', '015_repository_index', '016_task_tracking')
+      WHERE id IN ('006_observation_integrity', '007_context_pack_retention', '008_wiki_synthesis_targets', '009_inbox_context_refs', '010_entity_search_fts', '011_professional_outcomes', '012_observation_search_fts', '013_generic_source_entities', '015_repository_index', '016_task_tracking', '017_topic_names')
     `).get() as { count: number };
     return Number(row.count) < 10;
   }
@@ -1236,8 +1255,8 @@ export class WorkMemoryDatabase {
     const expectedEndpoints: Record<string, { sourceKinds: string[]; targetKind: string }> = {
       has_okr: { sourceKinds: ["mission"], targetKind: "okr" },
       measured_by: { sourceKinds: ["okr"], targetKind: "kpi" },
-      // A work item, a sub-item or a study contributes to an objective of the mission. The former kinds stay readable until they are converted.
-      contributes_to: { sourceKinds: ["project", "feature", "problem", "commitment", "dependency", "bug", "feature_request", "discovery"], targetKind: "okr" }
+      // A topic, a sub-topic or a study contributes to an objective of the mission. The former kinds stay readable until they are converted.
+      contributes_to: { sourceKinds: ["project", "topic", "feature", "problem", "commitment", "dependency", "bug", "feature_request", "discovery"], targetKind: "okr" }
     };
     // Work that takes part in a project or an initiative (a commitment, a product, a team…)
     // contributes_to it too; only the outcome link to an OKR keeps its strict shape.

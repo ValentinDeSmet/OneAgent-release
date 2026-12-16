@@ -201,7 +201,7 @@ function createNotesPage(deps) {
       '<div class="nt-c-body"><span class="nt-c-ico">' + icon("edit") + '</span>' +
       '<div class="nt-c-fields">' +
       '<textarea id="noteQuickTitle" class="nt-c-title" rows="1" data-vp-native placeholder="What\'s on your mind? Write it as it comes." aria-label="Your note. The first line becomes its title."></textarea>' +
-      '<textarea id="noteQuickText" class="nt-c-text" rows="3" data-vp-native placeholder="Add what you know, if you want. Type @ to link a product, a work item, a person…" aria-label="The rest of your note"></textarea>' +
+      '<textarea id="noteQuickText" class="nt-c-text" rows="3" data-vp-native placeholder="Add what you know, if you want. Type @ to link a product, a topic, a person…" aria-label="The rest of your note"></textarea>' +
       '</div>' +
       '<span class="nt-c-keys"><span><kbd>@</kbd> link to your work</span><span><kbd>' + MOD + '</kbd><kbd>↵</kbd> save</span></span></div>' +
       '<div class="nt-ac" id="noteQuickAc" role="listbox" aria-label="Link to" hidden></div>' +
@@ -573,7 +573,7 @@ function createNotesPage(deps) {
       (historical ? '<div class="nt-banner">' + icon("information") + '<span>This version is kept for history and cannot be changed.</span></div>' : "") +
       (!historical && !canSave ? '<div class="nt-banner nt-banner-warn">' + icon("warning-error") + '<span>The active context cannot hold this note. Change the context to write or move it.</span></div>' : "") +
       '<textarea id="' + prefix + 'Title" class="nt-t-in" rows="1" data-vp-native maxlength="180" placeholder="Title: the first line if you leave it empty" aria-label="Title"' + (historical ? " readonly" : "") + '>' + esc(title) + '</textarea>' +
-      '<div class="nt-body"><textarea id="' + prefix + 'Content" class="nt-body-in note-body" data-vp-native maxlength="250000" placeholder="Write it as it comes. Type @ to link a product, a work item, a person…" aria-label="Your note"' + (historical ? " readonly" : "") + '>' + esc(split.body) + '</textarea>' +
+      '<div class="nt-body"><textarea id="' + prefix + 'Content" class="nt-body-in note-body" data-vp-native maxlength="250000" placeholder="Write it as it comes. Type @ to link a product, a topic, a person…" aria-label="Your note"' + (historical ? " readonly" : "") + '>' + esc(split.body) + '</textarea>' +
       '<div class="nt-ac" data-note-ac role="listbox" aria-label="Link to" hidden></div></div>' +
       tookHtml(entry) + banner +
       '<div class="nt-save-row"><button type="button" class="vp-button vp-button--small vp-button--tertiary" id="cancelManualNote">' + (creating ? "Cancel" : "Close") + '</button>' +

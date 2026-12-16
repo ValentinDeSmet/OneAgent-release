@@ -12,7 +12,7 @@ import { listWork } from "./pm-workflows.ts";
 
 /**
  * Collect: the agent fetches documents (meeting notes, mail threads, chat
- * conversations, documents) from the user's tools, for one subject (a work item,
+ * conversations, documents) from the user's tools, for one subject (a topic,
  * a product) or for "my work", keeps what is relevant and imports it as
  * captures. This module keeps, per subject, what to look for, when each source
  * was last searched and the history of collections, in ui_state (the memory

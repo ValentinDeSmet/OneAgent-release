@@ -1,8 +1,8 @@
-# Work items and studies
+# Topics and studies
 
-The **Product** space holds your **work items**: the subjects you work on, whatever they started from. There is one kind of work item. You never choose a type: you write what you know, and the rest stays empty for as long as you want.
+The **Product** space holds your **topics**: the subjects you work on, whatever they started from. There is one kind of topic. You never choose a type: you write what you know, and the rest stays empty for as long as you want.
 
-## What a work item holds
+## What a topic holds
 
 - **Problem**: what goes wrong or is needed, and for whom.
 - **Solution**: what will be done about it.
@@ -11,13 +11,15 @@ The **Product** space holds your **work items**: the subjects you work on, whate
   - **Promised to**: who counts on you for it, and for when.
   - **Waiting on**: who owes you something, what, and when you expect it.
   - **Bug**: something that does not work as expected, with its severity.
-- **Sub-items**, when there are several possible ways or several parts to follow on their own. Each has its own step, quarter and priority.
+- **Sub-topics**, when there are several possible ways or several parts to follow on their own. Each has its own step, quarter and priority.
 
 Only the title is needed. Nothing that is empty is asked, counted or shown as missing.
 
+In the memory and in the graph, a topic is one entity, of the kind **topic**, bigger than the others in the graph. A sub-topic is a topic that is **part of** another one: in the graph, it sits inside its topic. Its text is its solution, and its problem is read from its topic. The agent and the cards name a topic by its reference, such as `topic:delivery-without-deposit`, made from its title, in English, like every text OneAgent writes.
+
 ## Steps
 
-Every item follows the same path: **Problem, Study, Solution, Plan, Spec, Delivery, Follow-up**, then it is closed. An item starts with the four usual steps (Problem, Solution, Delivery, Follow-up). A sub-item starts with Solution and Delivery. **Change the steps**, in the menu of a step, adds or leaves out any of them with a click.
+Every item follows the same path: **Problem, Study, Solution, Plan, Spec, Delivery, Follow-up**, then it is closed. An item starts with the four usual steps (Problem, Solution, Delivery, Follow-up). A sub-topic starts with Solution and Delivery. **Change the steps**, in the menu of a step, adds or leaves out any of them with a click.
 
 You do not move an item from step to step: its step is **read from what it holds**. Write the problem, and the item is at its solution. Write the solution, and it is at its delivery. Say it is delivered, and it is at its follow-up. Choosing a quarter adds Plan, starting a study adds Study, linking a spec adds Spec.
 
@@ -28,15 +30,15 @@ Each step says where it is: **done** (a tick), **in progress** (half filled) or 
 
 Several steps can be in progress at once, and a step further on can be done first: plan before the solution is settled, for example. The item is at the first step in progress. Your word stays until you go back to automatic: nothing the agent reads later changes it.
 
-In **Settings → Work item steps**, click a step to rename it, or to change what it is for, who acts and what the agent does there.
+In **Settings → Topic steps**, click a step to rename it, or to change what it is for, who acts and what the agent does there.
 
-## A work item's page
+## A topic's page
 
-1. **Where it is**: its steps, each with where it is. **Closed**, at the end, closes the item. The **⋯** menu also closes it, makes it a sub-item of another one, or makes a sub-item a work item of its own.
+1. **Where it is**: its steps, each with where it is. **Closed**, at the end, closes the item. The **⋯** menu also closes it, makes it a sub-topic of another one, or makes a sub-topic a topic of its own.
 2. **Documents and tickets**, right under the steps: its Jira tickets, its spec, its designs, the meeting notes or the document it was read from, as small chips. A click opens the original; **+ Link** adds one with a name, and **×** removes one you added. Ticket keys written in its texts show here too when OneAgent knows where your Jira is.
 3. **Problem** and **Solution**, as you wrote them, with their lists and links. A long text is folded: **Show all** opens it. **Their words**, under the problem, opens what the people who asked said, when it says more than the problem. The agent can propose either one.
-4. **Sub-items**: choose **Go** (with a quarter and a priority), **Study first**, **Later** or **Drop** for each, add why if you want (it is reused in the answers), then **Record the decision**. The item then waits for the ones you keep.
-5. **Part of**, on a sub-item: the item it belongs to, read from there.
+4. **Sub-topics**: choose **Go** (with a quarter and a priority), **Study first**, **Later** or **Drop** for each, add why if you want (it is reused in the answers), then **Record the decision**. The item then waits for the ones you keep.
+5. **Part of**, on a sub-topic: the topic it belongs to, read from there.
 6. **Journey**: how it moved, from the first signal to today, the steps in progress, then what is still to do.
 7. **Only if you need it**: a study, the expected outcome (what will change, the indicators, what must not get worse), the impact, the evidence.
 
@@ -52,19 +54,21 @@ A study is how you learn before you decide. It starts from a template: **Discove
 
 In **Settings → Study templates**, choose the parts of each template: untick a part you do not use, move them, add your own. What was written in a part you turn off is kept, and shows again if you turn it back on.
 
-- **Present** shows the study as one page to show in a meeting. **Back** returns to the work item.
+- **Present** shows the study as one page to show in a meeting. **Back** returns to the topic.
 - **Copy for a doc** copies it as Markdown, with its titles, lists and tables, to paste in a Google Doc.
 - **Send to BMAD** asks the agent to start the BMAD brief or PRD from it. Once the BMAD document exists, the study shows **Continued in BMAD** and stays as it was sent: the spec lives in BMAD.
 
 ## The lists
 
-Filters and groups by product show only your products, from **Settings → General → My products**. A work item that belongs only to another team's product shows under **Other products**. With no product ticked, every product counts.
+**All topics** opens first: every topic, in roadmap order (quarter, then priority). **✦ What should I work on next?** asks the agent, which answers in the chat. What waits on you is on **Today**, under **Waiting on you**: its **All in Product →** link opens this list on those topics only, and the **Waiting on you ×** chip shows them all again.
 
-**Filter → Good to know** keeps the items with no solution yet, those to answer, promised, waiting on someone, or the bugs. **All work items** can be grouped by **Main item**: each one leads its sub-items.
+Filters and groups by product show only your products, from **Settings → General → My products**. A topic that belongs only to another team's product shows under **Other products**. With no product ticked, every product counts.
+
+**Filter → Good to know** keeps the items with no solution yet, those to answer, promised, waiting on someone, or the bugs. **All topics** can be grouped by **Topic**: each one leads its sub-topics.
 
 ## Tracked in a shared sheet
 
-A work item that comes from a shared Google Sheet shows **Tracked in** with the sheet and its row: the cells of the row, what waits to be sent, and the sheet's history. Selecting the sheet's name opens it in **Shared sheets**; **Open in the sheet** opens the Google Sheet.
+A topic that comes from a shared Google Sheet shows **Tracked in** with the sheet and its row: the cells of the row, what waits to be sent, and the sheet's history. Selecting the sheet's name opens it in **Shared sheets**; **Open in the sheet** opens the Google Sheet.
 
 When the agent reads a sheet, its updates wait in the Inbox (**From your shared sheets**), which opens their review in **Shared sheets**. Only live rows are proposed: rows already done or closed in the sheet are only counted, rows on hold wait unchecked in **On hold**. The review lists the rows that are items you already have first (the agent matches them by meaning), then your new rows and the rows you wait on; **Apply** stays at the bottom of the screen.
 
@@ -74,7 +78,7 @@ Each row shows what accepting does with it and what it says in the sheet. It ask
 
 The agent fills in **everything your text or your document says**: the quarter (“targeted for Q1 2027”), the deadline, the planned dates, the priority, who asked and who waits, the impact, the expected outcome, the value, the effort, the spec and the links. You correct what is wrong: it never replaces a value you set, and never asks for what nobody said.
 
-When the texts of a new item name only one quarter and it was left out, OneAgent fills it in itself. For the items you already have, ask: “fill in what my work items already say”.
+When the texts of a new item name only one quarter and it was left out, OneAgent fills it in itself. For the items you already have, ask: “fill in what my topics already say”.
 
 ## Messages to the agent
 
@@ -82,21 +86,25 @@ Every agent button shows its message first: edit it, then **Send to the chat**. 
 
 ## Two items on the same subject
 
-The same subject is often written twice: a problem first, then a Priorities row or a meeting, with another title or in another language. When two items share something (the same Priorities row, the same ticket, the same origin, close titles), **Waiting on me** and **All work items** say how many pairs **may be the same subject**. Nothing is joined on its own:
+The same subject is often written twice: a problem first, then a Priorities row or a meeting, with another title or in another language. When two items share something (the same Priorities row, the same ticket, the same origin, close titles), **All topics** says how many pairs **may be the same subject**. Nothing is joined on its own:
 
-- **Merge, with this title** keeps one item, with the title you picked. Each field keeps what is filled on either one, and the fuller text when both are. People, their words, links, studies, tasks and sub-items of both stay. When the two said something different, such as two priorities, OneAgent tells you which one it kept. A text that was not kept stays at the bottom of the page, under **Merged with**.
+- **Merge, with this title** keeps one item, with the title you picked. Each field keeps what is filled on either one, and the fuller text when both are. People, their words, links, studies, tasks and sub-topics of both stay. When the two said something different, such as two priorities, OneAgent tells you which one it kept. A text that was not kept stays at the bottom of the page, under **Merged with**.
 - **Two different subjects** keeps both, and the pair is not shown again.
 
-A merge cannot be undone. Two titles with nothing in common, such as one in French and one in English, are for the agent to find: ask it “find my duplicate work items”. It shows the pairs and merges only the ones you confirm.
+A merge cannot be undone. Two titles with nothing in common, such as one in French and one in English, are for the agent to find: ask it “find my duplicate topics”. It shows the pairs and merges only the ones you confirm.
 
-## Convert a memory that still has types
+## A memory written before topics
 
-Versions before this one gave each work item a type (problem, solution, request, bug, commitment, dependency). Product then opens on **One kind of work item**, with one button: **Convert my work items**.
+Versions before this one kept a topic as a problem and its parts as features, and before that gave each one a type (problem, solution, request, bug, commitment, dependency). The first time OneAgent opens such a memory after the update, it converts it by itself: there is nothing to click, and Product opens on **All topics** as usual.
 
 - A copy of your whole memory is made first, beside it, and checked. Without it, nothing is converted. To go back, tell the agent “go back to the copy made before the conversion”: it opens in a new folder and becomes your memory, and the converted one stays on disk.
-- Every work item is converted with its texts, links, tasks, dates and history. What the type meant becomes what is good to know: who asked, who it is promised to, who you wait on, a bug.
-- A problem and its only solution become one item with both texts. What someone asked about a problem becomes their words on it. Untick a pair to keep both.
+- Every topic is converted with its texts, links, tasks, dates and history. What the type meant becomes what is good to know: who asked, who it is promised to, who you wait on, a bug.
+- A problem and its only solution become one topic with both texts. What someone asked about a problem becomes their words on it.
+- A part of a topic becomes its sub-topic.
+- Each reference follows the title as it is written today, so a reference made from an old French title becomes English: `problem:livraison-sans-consigne` becomes `topic:delivery-without-deposit`. The old reference still leads to it, from the agent, a link or a text that names it, and its page moves with the topics.
 - What waits for your answer is converted too, and still waits: the proposals of the Inbox, the old Priorities, the rows of your shared sheets. Nothing is accepted for you.
 - What is missing stays empty.
 
-The texts stay as they were written. If you want, **Read them again with the agent** sorts each one: what is the problem, what is the solution, who asked, who you wait for. Each change waits in the Inbox, under **Read again by the agent**, with what it replaces crossed out. Accept them one by one, or all at once.
+If the conversion cannot run, for example because the copy cannot be written, your memory is not changed: Product says why, the topics read as they are, and OneAgent tries again the next time it starts.
+
+The texts stay as they were written. If you want, the agent reads them again and sorts each one: what is the problem, what is the solution, who asked, who you wait for. **All topics** offers it with **Ask the agent**. Each change waits in the Inbox, under **Read again by the agent**, with what it replaces crossed out. Accept them one by one, or all at once.

@@ -109,7 +109,7 @@ const GRAPH_NODE_TOKENS = {
   discovery: "--vp-semantic-color-extended-turquoise",
   initiative: "--vp-semantic-color-extended-cobalt",
   feature: "--vp-semantic-color-extended-pink",
-  problem: "--vp-semantic-color-extended-purple",
+  topic: "--vp-semantic-color-extended-purple",
   practice: "--vp-semantic-color-extended-purple",
   mission: "--vp-semantic-color-extended-purple",
   okr: "--vp-semantic-color-extended-green",

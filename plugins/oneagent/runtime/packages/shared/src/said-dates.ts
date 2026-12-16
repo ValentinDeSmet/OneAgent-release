@@ -1,5 +1,5 @@
 /**
- * The dates a work item's own texts give. A quarter named once is its plan when
+ * The dates a topic's own texts give. A quarter named once is its plan when
  * nobody filled it in; the other dates are told to the agent, which knows
  * whether one is a deadline. The user corrects what is wrong.
  */

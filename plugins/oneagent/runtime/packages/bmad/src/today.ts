@@ -338,7 +338,7 @@ function scoreTask(task: TaskReadModelItem, today: string, horizon: string, labe
     reasons.push("agent");
   }
 
-  const linked = task.links.find((link) => ["okr", "mission", "feature", "project", "kpi"].includes(link.targetKind));
+  const linked = task.links.find((link) => ["okr", "mission", "topic", "feature", "project", "kpi"].includes(link.targetKind));
   const entity = linked
     ? { kind: linked.targetKind, id: linked.targetId, label: labels.get(`${linked.targetKind}:${linked.targetId}`) || linked.label || linked.targetId }
     : task.productId

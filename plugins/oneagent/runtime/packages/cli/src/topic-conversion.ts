@@ -1,28 +1,28 @@
 import {
-  BUILT_IN_PM_WORKFLOWS, convertWorkItem, isPmWorkItemKind, WORK_STEP_LABELS,
-  type ConvertedWorkItem, type EntityRecord, type GraphChange, type PmMetadata, type PmWorkItemKind, type WorkFact
+  BUILT_IN_PM_WORKFLOWS, convertOldItem, isPmItemKind, WORK_STEP_LABELS,
+  type ConvertedItem, type EntityRecord, type GraphChange, type PmMetadata, type PmItemKind, type WorkFact
 } from "../../shared/src/index.ts";
 import type { WorkMemoryDatabase } from "../../storage/src/index.ts";
-import { asOneWorkItem, titleKey, type WorkItemProposalInput } from "./work-items.ts";
-import { migratePriorities, pmOf, pmWorkSnapshot, priorityProposalId, WORK_ITEM_PROPOSAL_TYPE, workItems } from "./pm-workflows.ts";
+import { asOneTopic, isFormerFormat, titleKey, type TopicProposalInput } from "./topics.ts";
+import { migratePriorities, pmOf, pmWorkSnapshot, priorityProposalId, TOPIC_PROPOSAL_TYPE, topicItems } from "./pm-workflows.ts";
 import { readSharedSheets, SHEET_REVIEW_TYPE } from "./shared-sheets.ts";
 
 /**
- * What every work item, and everything that waits to become one, would be with
- * one kind of work item: the proposals in the Inbox, the Priorities rows nobody
+ * What every topic, and everything that waits to become one, would be with
+ * one kind of topic: the proposals in the Inbox, the Priorities rows nobody
  * validated yet (proposed or not), the rows read from a shared sheet, and the
  * items inside other proposals. Reads only: nothing is written, so it can be run
  * on a real memory to see the size of the conversion. A missing information is
  * not a question: the one thing the user may have to say is whether two of them
  * are the same subject, and until they do they stay apart.
  */
-export interface ConversionLine extends ConvertedWorkItem { ref: string; label: string; kind: PmWorkItemKind }
+export interface ConversionLine extends ConvertedItem { ref: string; label: string; kind: PmItemKind }
 /** Two items that look like one. `joined`: the conversion joins them; the others only deserve a look. */
 export interface MergeSuggestion { reason: "problem_and_its_solution" | "request_attached" | "dependency_of_one_item" | "same_title"; refs: string[]; labels: string[]; joined: boolean }
 /** Where it waits: proposed in the Inbox, still only in Priorities, a row of a shared sheet, or inside a graph proposal. */
 export type WaitingPlace = "inbox" | "priorities" | "sheet" | "graph";
 export interface WaitingLine {
-  id: string; place: WaitingPlace; title: string; kind: PmWorkItemKind;
+  id: string; place: WaitingPlace; title: string; kind: PmItemKind;
   /** It was a Priorities row, proposed in the Inbox or not yet. */
   fromPriorities?: true;
   /** That row was finished or taken out of Priorities since it was proposed. */
@@ -39,7 +39,8 @@ const ASKER_RELATIONS = new Set(["requested_by", "reported_by", "owned_by"]);
 const count = <T extends string>(values: T[]): Partial<Record<T, number>> => values.reduce<Partial<Record<T, number>>>((all, value) => ({ ...all, [value]: (all[value] ?? 0) + 1 }), {});
 
 export function workConversionReport(db: WorkMemoryDatabase) {
-  const entities = workItems(db), byRef = new Map(entities.map((entity) => [refOf(entity), entity]));
+  // Items written since there is one kind of item only change kind: nothing in them is read again or joined.
+  const entities = topicItems(db).filter(isFormerFormat), byRef = new Map(entities.map((entity) => [refOf(entity), entity]));
   const isOpen = (entity?: EntityRecord) => Boolean(entity && entity.status !== "archived" && pmOf(entity).state !== "closed" && pmOf(entity).tracked !== false);
   const links = (entity: EntityRecord) => db.listEntityRelations({ kind: entity.kind, id: entity.id }).map((relation) => {
     const outgoing = relation.sourceKind === entity.kind && relation.sourceId === entity.id;
@@ -53,14 +54,14 @@ export function workConversionReport(db: WorkMemoryDatabase) {
   }));
 
   const items: ConversionLine[] = entities.map((entity) => {
-    const snapshot = pmWorkSnapshot(db, entity), kind = entity.kind as PmWorkItemKind;
+    const snapshot = pmWorkSnapshot(db, entity), kind = entity.kind as PmItemKind;
     const problem = snapshot.problemRefs[0], attached = problem ? byRef.get(problem) : undefined;
     const waits = kind === "feature_request" && snapshot.pm.step === "wait_problem" && attached;
     const part = partOf.get(refOf(entity));
     if (part) parts.set(part, [...(parts.get(part) ?? []), refOf(entity)]);
     return {
       ref: refOf(entity), label: entity.label, kind,
-      ...convertWorkItem({
+      ...convertOldItem({
         kind, description: entity.description, pm: snapshot.pm, who: snapshot.requesterRefs,
         ...(part ? { partOf: part } : kind === "feature" && problem ? { partOf: problem } : {}),
         studies: snapshot.discoveries.map((study) => ({ concluded: study.phase === "concluded" })),
@@ -99,14 +100,14 @@ export function workConversionReport(db: WorkMemoryDatabase) {
   const waiting: WaitingLine[] = [], seen = new Map<string, string>(), notItems: string[] = [];
   const wait = (line: Pick<WaitingLine, "id" | "place" | "title" | "kind" | "fromPriorities" | "updates">, from: { typeIsDefault?: boolean; text?: string; why?: string; due?: string; severity?: string; who: string[] }) => {
     const pm = { ...(from.why ? { why: from.why } : {}), ...(from.due ? { due: from.due } : {}), ...(from.severity ? { severity: from.severity } : {}) } as Partial<PmMetadata>;
-    const { facts, due } = convertWorkItem({ kind: line.kind, ...(line.fromPriorities || from.typeIsDefault ? { typeIsDefault: true } : {}), description: from.text, pm, who: [...new Set(from.who)] });
+    const { facts, due } = convertOldItem({ kind: line.kind, ...(line.fromPriorities || from.typeIsDefault ? { typeIsDefault: true } : {}), description: from.text, pm, who: [...new Set(from.who)] });
     const key = titleKey(line.title), item = key ? byTitle.get(key)?.[0] : undefined;
     const sameAs = line.updates ? undefined : item ? refOf(item) : seen.get(key);
     if (key && !line.updates && !seen.has(key)) seen.set(key, line.id);
     waiting.push({ ...line, ...(sameAs ? { sameAs } : {}), facts: Object.keys(facts) as WorkFact[], ...(due ? { due } : {}) });
   };
   const waitProposal = (id: string, place: WaitingPlace, title: string, raw: Record<string, unknown>) => {
-    const proposal = asOneWorkItem(db, raw) as Partial<WorkItemProposalInput>, facts = proposal.facts ?? {}, updates = proposal.existing;
+    const proposal = asOneTopic(db, raw) as Partial<TopicProposalInput>, facts = proposal.facts ?? {}, updates = proposal.existing;
     const key = titleKey(proposal.rowTitle ?? proposal.label ?? title), item = key ? byTitle.get(key)?.[0] : undefined;
     const sameAs = updates ? undefined : item ? refOf(item) : seen.get(key);
     if (key && !updates && !seen.has(key)) seen.set(key, id);
@@ -114,7 +115,7 @@ export function workConversionReport(db: WorkMemoryDatabase) {
     // A row linked to an item is not always that item: the move takes the link for the same subject.
     const onlyLinked = proposal.sourceTaskId && updates && !/^The agent matched/.test(proposal.reason ?? "") && titleKey(db.getEntity(kind, rest.join(":"))?.label ?? "") !== key;
     waiting.push({
-      id, place, title: proposal.rowTitle ?? proposal.label ?? title, kind: (isPmWorkItemKind(String(raw.kind)) ? raw.kind : "problem") as PmWorkItemKind,
+      id, place, title: proposal.rowTitle ?? proposal.label ?? title, kind: (isPmItemKind(String(raw.kind)) ? raw.kind : "problem") as PmItemKind,
       ...(proposal.sourceTaskId ? { fromPriorities: true as const } : {}), ...(updates ? { updates } : {}), ...(sameAs ? { sameAs } : {}), ...(onlyLinked ? { onlyLinked: true as const } : {}),
       facts: [...(proposal.requesterText && !facts.askedBy ? ["askedBy"] : []), ...Object.keys(facts)] as WorkFact[], ...(proposal.due ? { due: proposal.due } : {})
     });
@@ -122,7 +123,7 @@ export function workConversionReport(db: WorkMemoryDatabase) {
 
   for (const item of pending) {
     const before = waiting.length;
-    if (item.type === WORK_ITEM_PROPOSAL_TYPE) {
+    if (item.type === TOPIC_PROPOSAL_TYPE) {
       const proposal = (item.payload?.proposal ?? {}) as Record<string, unknown>;
       waitProposal(item.id, "inbox", item.title, proposal);
     } else if (item.type === "graph_change_proposal") {
@@ -130,7 +131,7 @@ export function workConversionReport(db: WorkMemoryDatabase) {
       for (const change of changes) {
         if (change.op === "upsert_relation") continue;
         const { kind, id } = change.entity;
-        if (!isPmWorkItemKind(kind)) continue;
+        if (!isPmItemKind(kind)) continue;
         const ref = `${kind}:${id}`, known = byRef.get(ref), draft = change.op === "create_entity" ? change.entity : change.patch;
         const pm = ((draft.metadata as { pm?: Partial<PmMetadata> } | undefined)?.pm ?? {});
         const who = changes.flatMap((link) => link.op === "upsert_relation" && `${link.source.kind}:${link.source.id}` === ref && ASKER_RELATIONS.has(link.relationType) ? [`${link.target.kind}:${link.target.id}`] : []);
@@ -162,7 +163,7 @@ export function workConversionReport(db: WorkMemoryDatabase) {
     const updates = suggested === "link" ? change.suggestedLink : undefined;
     if (suggested === "link" && !updates) continue;
     const was = suggested as string, kind = updates ? updates.split(":")[0] : was === "item" ? "problem" : was;
-    if (!isPmWorkItemKind(kind)) continue;
+    if (!isPmItemKind(kind)) continue;
     const partner = sheet.linkedTo && /^(team|person):/.test(sheet.linkedTo) ? sheet.linkedTo : undefined;
     const who = kind === "dependency" || change.facts?.waitingOn ? change.owner || partner : partner;
     // The user's row with a date is promised to the partner; without one, the partner only asks for it.
@@ -195,7 +196,7 @@ export function workConversionReport(db: WorkMemoryDatabase) {
       proposedButGone: waiting.filter((line) => line.rowGone).length,
       keptAsTasks: moves.keptAsTasks
     },
-    // What else waits in the Inbox, untouched: it is not about a work item to create.
+    // What else waits in the Inbox, untouched: it is not about a topic to create.
     untouched: { inbox: count(notItems), sheetChanges }
   };
   return { readOnly: true as const, summary, items, merges, parts: [...parts].map(([of, refs]) => ({ of, label: byRef.get(of)!.label, refs, labels: refs.map((ref) => byRef.get(ref)!.label) })), waiting, refused };

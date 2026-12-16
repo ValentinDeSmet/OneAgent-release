@@ -1,48 +1,76 @@
 # Start using OneAgent
 
-This guide starts after OneAgent is installed. You only need an open folder in Visual Studio Code; no command line is required.
+This guide starts after OneAgent is installed in the GitHub Copilot app and its memory is ready. Open
+OneAgent from the app; no command line is needed.
 
-## Open your workspace
+## Set up OneAgent
 
-1. In Visual Studio Code, choose **File → Open Folder…**.
-2. Select the folder that contains the work you want OneAgent to remember.
-3. Click the **OneAgent** icon in the left activity bar.
+The first time it opens, and while one of them is missing, OneAgent asks for three settings in a
+**Set up OneAgent** window. Each one is saved at once:
 
-By default, OneAgent keeps a separate local memory for each workspace. The first time it opens, it prepares that memory automatically.
+1. **Who you are**: your card in the memory. OneAgent proposes the person card named like this
+   computer's account (**I am …**); choose another card, or type your name for a new one. The agent
+   links you to your products and your work, and **Me** in the graph shows your perimeter.
+2. **Your products**: tick the products you work on, or add them. Today, the filters and the agent's
+   proposals start from them; the others stay in the memory. If you work on no product, as a project
+   manager or a manager, tick **I don't work on a product**: everything in your memory is shown, and
+   the step is done.
+3. **Back up your memory**: a private GitHub repository keeps a copy of your memory (see
+   [Back up your memory to GitHub](#back-up-your-memory-to-github)). **Not now** leaves it for later.
 
-To use an existing memory across several product repositories, set **OneAgent: Config Path** in VS Code **User Settings** to its absolute configuration path, then reload the window. Your notes and graph stay in that shared memory while the open folder identifies the product you are working on. This does not move or merge existing memories.
+**Later** puts the window off until tomorrow; **Finish setup** in the top bar opens it again, and
+**Settings → General** keeps every one of these settings. You can also tell the agent in the chat:
+“I am Ana Martin, the PM of Home delivery and Click & Collect” sets your card and your products.
 
-## Ask for help from VS Code Chat
+## Take the guided tour
 
-Open VS Code Chat and select the OneAgent participant with `@memory`.
+Once the set-up is done, OneAgent offers a **guided tour**: why each page exists and how to use it,
+part after part (Get started, Give context, Decide in the Inbox, Work on your topics, Everyday
+helpers, Your memory and settings). Each page starts with the whole window, its icon lit in the
+menu, then goes inside to its parts. The pictures show an example memory, not yours. Leave it
+whenever you want: **Take the tour** in **Get started** on Today and in **Settings → General →
+Guided tour** takes it again.
 
-- Send `@memory /oneagent-help` to see the available guides.
-- Add a question to receive an answer grounded in the bundled guides, for example:
+## Your first four steps
 
-  `@memory /oneagent-help How do I ingest a document from chat?`
+**Today** shows **Get started with OneAgent**, from your first document to your first topic:
 
-The response includes a button that opens the most relevant guide directly inside OneAgent. This help command reads the documentation shipped with the extension; it does not need to search your workspace memory.
+1. **Give OneAgent your documents**: a product overview, a roadmap, meeting notes. **Ask the agent to
+   read them** opens the chat, where you give your files, links or texts; or **ingest information**
+   in the Inbox: a file, a text, a link, or what your tools hold. The agent reads each document and
+   proposes what it learned.
+2. **Review what the agent proposes** in the **Inbox**: topics, facts, people and links, each with
+   the sentence it comes from. Nothing enters your memory until you accept it.
+3. **Find your topics** in **Product → All topics**: a topic is a subject you manage on a
+   product (a problem to solve, a request, an idea), with its step, its priority and its quarter.
+4. **Work on a topic**: open one, mark its steps on the timeline, write its problem and solution
+   in place, or **Ask the agent** about it.
+
+Each step ticks itself once done. **Hide** puts the guide away; **Settings → General → Getting
+started** shows it again.
 
 ## Know the main screens
 
 - **Today** is your day: what waits on you, what you planned this quarter by priority, your tasks, who waits for an answer, what is new and the outcomes to follow, each with its action.
 - **Memory graph** shows entities and how they are related, one level at a time: double-click
-  a team, a product or a work item to see what it holds, and the **Level** bar (or Esc) to go back up.
+  a team, a product or a topic to see what it holds, and the **Level** bar (or Esc) to go back up.
 - **Settings → General → My products**: tick the products you carry. In Product, Tasks and
   Notes, every filter and group by product shows only them: the work of other products gathers
   under **Other products**. The Memory page is for exploring, so it keeps every product; there
-  **Me** with **Products only** in the graph's Filters shows only yours. A work item belongs to the product that holds it: the one
+  **Me** with **Products only** in the graph's Filters shows only yours. Under each of your
+  products, **Link a spec repository** gives the agent its product knowledge (briefs, PRDs,
+  architecture): it reads it when it works on that product. A topic belongs to the product that holds it: the one
   it is scoped to, directly or through its feature; a product it only impacts “also concerns” it.
-- **Product** (◆) is your work hub: your **work items**, the subjects you work on. There is one kind:
+- **Product** (◆) is your work hub: your **topics**, the subjects you work on. There is one kind:
   each holds its problem, its solution, and what is good to know about it (asked by, promised to,
   waiting on, bug). Only the title is needed, and its step is read from what it holds (see
-  [Work items and studies](product-work.md)). **Waiting on me** shows what waits on your decision, in
-  the order to take it, with why now and the action for each; **All work items** lists every work item
-  with its step, quarter, priority, impact, demand, effort and deadline (sort or filter any column,
-  group by main item, product, good to know or quarter); the **Board** shows every work item by step, on
+  [Topics and studies](product-work.md)). A sub-topic is a topic that is part of another one.
+  **All topics** opens first and lists every topic with its step, quarter, priority, impact, demand,
+  effort and deadline (sort or filter any column, group by topic, product, good to know or quarter);
+  the **Board** shows every topic by step, on
   the same board as Tasks, with quick filters (**Your move**, **Stuck 14+ days**, **P1**, **Overdue**):
   drag a card between priorities to change its level; the **Matrix** places them by impact and effort
-  (drag a work item to change both); the **Roadmap** plans each item in a quarter with a priority level
+  (drag a topic to change both); the **Roadmap** plans each item in a quarter with a priority level
   (P1 to P4), in two views with the same grouping, sort and filters: **Quarters**, a board you drag
   cards across, with the effort of each quarter against the capacity you set, and **Timeline**, where
   you move a bar or stretch its edges to set its start and end dates (the quarter follows the end
@@ -54,9 +82,9 @@ The response includes a button that opens the most relevant guide directly insid
   my updates** prepares the cells to write on your rows only (your step as their status word, a comment
   you wrote for the sheet), shows the conflicts when someone changed a cell meanwhile, and the agent
   writes exactly the cells you agreed to. **Prepare the meeting** gives the agenda from the sheet and
-  your items. A sheet follows a team, a project or a product; its meeting is optional, and a work item
+  your items. A sheet follows a team, a project or a product; its meeting is optional, and a topic
   does not need a sheet. The **Filter** menu (good to know, product, priority) and the search stay the
-  same from one view to the next. **Collect evidence** on a work item asks the agent to fetch what is
+  same from one view to the next. **Collect evidence** on a topic asks the agent to fetch what is
   new about it in your meetings, mail and chat since the last collection (see
   [Analyze and Inbox](analyze-and-inbox.md)). Every ✦ button first shows its message to the agent: edit
   it, then **Send to the chat**, or **Copy** it. New items proposed by the agent arrive in the Inbox,
@@ -64,7 +92,7 @@ The response includes a button that opens the most relevant guide directly insid
 - **Tasks** is your linked work list.
 - **Notes** keeps manual thoughts and open questions.
 - **Inbox** holds information and changes that need your review, and, under **All documents**, every document you gave OneAgent with what was learned from it.
-- **Settings** has one tab per area: General, Work item steps, Study templates, Memory types,
+- **Settings** has one tab per area: General, Topic steps, Study templates, Memory types,
   Agent context and System.
 
 ## Save something useful
@@ -74,10 +102,22 @@ Choose the action that matches your need:
 - For a quick thought or question, open **Notes**, write it in the box at the top (type **@** to link it to your work) and press ⌘↵; give your notes to the agent when you want.
 - For an action, open **Tasks** and select **Add task**.
 - For a meeting summary, document, feedback, or larger piece of information, open **Settings → Quick actions → Capture memory**.
-- To bring in your meeting notes, mail and chat from the Copilot app (with a Google tool available to the agent), use **Collect what’s new** in the Inbox, or **Collect evidence** on a work item.
+- To give the agent a file, a text or a link, or to bring in your meeting notes, mail and chat from the Copilot app (with the Decathlon SDLC plugin), use **Ingest information** in the Inbox, or **Collect evidence** on a topic.
 - To capture without leaving VS Code Chat, use `@memory /ingest` with pasted text, an attached file, selected editor text, or the open document.
 
 Linking an entity is important. It tells OneAgent what the item concerns and makes entity filters and focused searches useful later.
+
+## In Visual Studio Code
+
+OneAgent also runs in Visual Studio Code: choose **File → Open Folder…**, select the folder that
+contains the work you want OneAgent to remember, then click the **OneAgent** icon in the left activity
+bar. By default, OneAgent keeps a separate local memory for each workspace and prepares it the first
+time it opens. To use an existing memory across several product repositories, set **OneAgent: Config
+Path** in VS Code **User Settings** to its absolute configuration path, then reload the window.
+
+In VS Code Chat, select the OneAgent participant with `@memory`: `@memory /oneagent-help` lists the
+guides, and a question after it (`@memory /oneagent-help How do I ingest a document from chat?`) gets
+an answer from them, with a button that opens the most relevant guide inside OneAgent.
 
 ## Check that it worked
 
@@ -87,14 +127,6 @@ Linking an entity is important. It tells OneAgent what the item concerns and mak
 - The linked entity can show the new item in its detail panel.
 
 Use the refresh button at the bottom of the OneAgent navigation bar if a recent change is not visible yet.
-
-## A good first session
-
-1. Add or confirm the main entities you work with.
-2. Save one note or question.
-3. Create one linked task.
-4. Capture one useful document or summary.
-5. Open **Today** to see what OneAgent brings together.
 
 Next: [learn how a capture becomes trusted knowledge](capture-and-ingestion.md), or [understand entities and the graph](entities-and-graph.md).
 

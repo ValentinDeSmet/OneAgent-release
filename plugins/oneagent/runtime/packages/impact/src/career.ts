@@ -12,7 +12,7 @@ export const careerSections = {
     learning: 'Latest decisions and learnings', performance: 'My performance', next: 'My new decisions', managerFeedback: 'After the meeting'
 };
 export const careerOperations = ['list', 'mission-save', 'mission-version', 'interview-save', 'interview-create', 'interview-refresh', 'interview-reopen', 'interview-delete', 'measure', 'contribution-save', 'contribution-delete', 'context', 'bilan', 'bilan-save', 'decision-task', 'achievement-set', 'work-link'] as const;
-/** What a key result can count from the work: results reached by the work items that contribute to its objective. */
+/** What a key result can count from the work: results reached by the topics that contribute to its objective. */
 export const careerCounts = ['studies_decided', 'solutions_delivered', 'problems_solved', 'achievements'] as const;
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -167,33 +167,39 @@ function remove(db: WorkMemoryDatabase, file: string) {
         fs.unlinkSync(file);
     });
 }
-/** The work items, sub-items and studies that can serve an objective, and what a memory not converted yet still holds. */
-const WORK_KINDS = ['problem', 'feature', 'discovery', 'commitment', 'dependency', 'bug', 'feature_request'];
+/** The topics, sub-topics and studies that can serve an objective, and what a memory not converted yet still holds. */
+const WORK_KINDS = ['topic', 'problem', 'feature', 'discovery', 'commitment', 'dependency', 'bug', 'feature_request'];
 const PHASES: Obj = { to_qualify: 'Not started', qualifying: 'Problem', discovery: 'Study', defined: 'Solution', planned: 'Plan', solution_design: 'Spec', delivery: 'Delivery', measuring: 'Follow-up', closed: 'Closed' };
 const CLOSURES: Obj = { solved: 'Solved', refused: 'Refused', merged: 'Merged', on_hold: 'On hold', transferred: 'Transferred' };
 const okrOf = (m: Obj, g: Obj) => g.okrId || `${m.id}-${g.id}`;
 const dayOf = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : '';
-/** Reads the work items and the links that tie them to objectives, once per request. */
+/** Reads the topics and the links that tie them to objectives, once per request. */
 function workGraph(db: WorkMemoryDatabase) {
     const items = new Map<string, Obj>();
     for (const kind of WORK_KINDS)
         for (const e of db.listEntities(kind))
             if (e.status !== 'archived' && (e.metadata as Obj)?.pm?.tracked !== false)
                 items.set(`${kind}:${e.id}`, e);
-    const rows = db.db.prepare("SELECT source_kind AS sk, source_id AS si, target_kind AS tk, target_id AS ti, relation_type AS rt FROM entity_relations WHERE relation_type IN ('contributes_to', 'addresses', 'depends_on')").all() as Obj[];
-    const toOkr = new Map<string, Set<string>>(), addresses = new Map<string, Set<string>>(), addressedBy = new Map<string, Set<string>>();
+    const rows = db.db.prepare("SELECT source_kind AS sk, source_id AS si, target_kind AS tk, target_id AS ti, relation_type AS rt FROM entity_relations WHERE relation_type IN ('contributes_to', 'addresses', 'depends_on', 'part_of')").all() as Obj[];
+    const toOkr = new Map<string, Set<string>>(), addresses = new Map<string, Set<string>>(), addressedBy = new Map<string, Set<string>>(), subs = new Set<string>();
     const add = (map: Map<string, Set<string>>, key: string, value: string) => { if (!map.has(key)) map.set(key, new Set()); map.get(key)!.add(value); };
     for (const r of rows) {
         const from = `${r.sk}:${r.si}`, to = `${r.tk}:${r.ti}`;
         if (r.rt === 'contributes_to' && r.tk === 'okr') add(toOkr, from, r.ti);
         if (r.rt === 'addresses') { add(addresses, from, to); add(addressedBy, to, from); }
+        // A sub-topic serves what its topic serves.
+        if (r.rt === 'part_of' && r.sk === 'topic' && r.tk === 'topic') { add(addresses, from, to); add(addressedBy, to, from); subs.add(from); }
     }
-    return { items, toOkr, addresses, addressedBy };
+    // A topic reads as the item it was before topics: a main item (problem) or one of its parts (feature).
+    const role = (ref: string) => { const kind = ref.split(':')[0]; return kind === 'topic' ? (subs.has(ref) ? 'feature' : 'problem') : kind; };
+    return { items, toOkr, addresses, addressedBy, subs, role };
 }
-/** The result a work item reached, if any: delivered, solved, decided. Dated by the day it reached it. */
+/** What the pages show of an item: a topic or a sub-topic, else its kind. */
+const shown = (graph: ReturnType<typeof workGraph>, ref: string) => ({ kind: ref.split(':')[0], ...(graph.subs.has(ref) ? { part: true } : {}) });
+/** The result a topic reached, if any: delivered, solved, decided. Dated by the day it reached it. */
 function resultOf(kind: string, e: Obj, parts = 0): { what: string, date: string, counts: string[], bug?: true } | undefined {
     const pm = (e.metadata?.pm || {}) as Obj, closed = pm.state === 'closed', solved = closed && (pm.closure || 'solved') === 'solved', since = dayOf(pm.stateSince) || dayOf(e.updatedAt);
-    // What was closed before there was one kind of work item keeps the result it was counted for.
+    // What was closed before there was one kind of topic keeps the result it was counted for.
     const was = pm.converted?.state === 'closed' ? String(pm.converted.kind) : kind;
     const delivered = { what: 'Solution delivered', date: since, counts: ['solutions_delivered'] };
     if (was === 'feature') return pm.state === 'measuring' || solved ? delivered : undefined;
@@ -215,11 +221,11 @@ function resultOf(kind: string, e: Obj, parts = 0): { what: string, date: string
 }
 /** Something the user only waits for: no problem of their own is written on it. */
 const waits = (kind: string, e: Obj) => kind === 'dependency' || kind === 'problem' && Boolean((e.metadata?.pm as Obj)?.facts?.waitingOn) && !e.description;
-/** The sub-items of a work item. */
-const partsOf = (graph: ReturnType<typeof workGraph>, ref: string) => [...(graph.addressedBy.get(ref) || [])].filter(r => r.startsWith('feature:') && graph.items.has(r));
-/** Where a work item stands, in a few words, as the chips of an objective show it. */
+/** The sub-topics of a topic. */
+const partsOf = (graph: ReturnType<typeof workGraph>, ref: string) => [...(graph.addressedBy.get(ref) || [])].filter(r => (r.startsWith('feature:') || graph.subs.has(r)) && graph.items.has(r));
+/** Where a topic stands, in a few words, as the chips of an objective show it. */
 function standing(graph: ReturnType<typeof workGraph>, ref: string, e: Obj): Obj {
-    const kind = ref.split(':')[0], pm = (e.metadata?.pm || {}) as Obj, closed = pm.state === 'closed', since = dayOf(pm.stateSince) || dayOf(e.createdAt);
+    const kind = graph.role(ref), pm = (e.metadata?.pm || {}) as Obj, closed = pm.state === 'closed', since = dayOf(pm.stateSince) || dayOf(e.createdAt);
     const parts = partsOf(graph, ref), reached = resultOf(kind, e, parts.length);
     if (kind === 'discovery') {
         const d = (e.metadata?.discovery || {}) as Obj;
@@ -230,14 +236,14 @@ function standing(graph: ReturnType<typeof workGraph>, ref: string, e: Obj): Obj
     if (closed) return { status: CLOSURES[pm.closure] || 'Closed', since, closed: true };
     if (kind === 'problem') {
         const delivered = parts.filter(r => resultOf('feature', graph.items.get(r)!)).length;
-        if (parts.length) return { status: PHASES[pm.state || 'to_qualify'] || 'Not started', since, detail: `${delivered} of ${parts.length} sub-item${parts.length > 1 ? 's' : ''} delivered` };
+        if (parts.length) return { status: PHASES[pm.state || 'to_qualify'] || 'Not started', since, detail: `${delivered} of ${parts.length} sub-topic${parts.length > 1 ? 's' : ''} delivered` };
     }
     return { status: PHASES[pm.state || 'to_qualify'] || 'Not started', since, detail: pm.quarter && !closed ? pm.quarter : '' };
 }
 /**
- * What the work brings to each objective: the work items linked to it (contributes_to its OKR,
- * directly or through the work item they are part of), the results they reached in the mission's
- * period (achievements, counted for the person) and the decisions taken on its work items.
+ * What the work brings to each objective: the topics linked to it (contributes_to its OKR,
+ * directly or through the topic they are part of), the results they reached in the mission's
+ * period (achievements, counted for the person) and the decisions taken on its topics.
  */
 function insights(db: WorkMemoryDatabase, m: Obj, graph = workGraph(db)): Obj {
     const goals = (m.goals || []) as Obj[], byOkr = new Map(goals.map(g => [okrOf(m, g), g.id]));
@@ -251,9 +257,9 @@ function insights(db: WorkMemoryDatabase, m: Obj, graph = workGraph(db)): Obj {
     const events: Obj[] = [];
     let dismissed = 0;
     for (const [ref, e] of graph.items) {
-        const kind = ref.split(':')[0], linked = goalsOf(ref);
+        const kind = graph.role(ref), linked = goalsOf(ref), named = shown(graph, ref);
         for (const goalId of [...(graph.toOkr.get(ref) || [])].map(o => byOkr.get(o)).filter(Boolean) as string[])
-            work[goalId].push({ ref, kind, label: e.label, ...standing(graph, ref, e) });
+            work[goalId].push({ ref, ...named, label: e.label, ...standing(graph, ref, e) });
         const reached = resultOf(kind, e, partsOf(graph, ref).length);
         if (reached && reached.date >= from && reached.date <= to) {
             const choice = (choices[ref] || {}) as Obj;
@@ -262,11 +268,11 @@ function insights(db: WorkMemoryDatabase, m: Obj, graph = workGraph(db)): Obj {
             const objectiveId = chosen ? (choice.objectiveId === 'outside' ? '' : choice.objectiveId) : (linked[0] || '');
             // A fixed bug counts only when it serves an objective; the rest of the results always count.
             if (!reached.bug || objectiveId || chosen)
-                events.push({ type: 'achievement', ref, kind, title: e.label, what: reached.what, date: reached.date, counts: reached.counts, objectiveId, chosen });
+                events.push({ type: 'achievement', ref, ...named, title: e.label, what: reached.what, date: reached.date, counts: reached.counts, objectiveId, chosen });
         }
         const decision = (e.metadata?.pm as Obj)?.decision as Obj | undefined;
         if (kind === 'problem' && dayOf(decision?.at) >= from && dayOf(decision?.at) <= to)
-            events.push({ type: 'decision', ref, kind, title: e.label, what: 'Solutions decided', text: typeof decision?.reason === 'string' ? decision.reason : '', date: dayOf(decision?.at), objectiveId: linked[0] || '' });
+            events.push({ type: 'decision', ref, ...named, title: e.label, what: 'Solutions decided', text: typeof decision?.reason === 'string' ? decision.reason : '', date: dayOf(decision?.at), objectiveId: linked[0] || '' });
     }
     events.sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));
     return { work, events, dismissed, from, to };
@@ -299,12 +305,12 @@ function all(config: WorkMemoryConfig, db: WorkMemoryDatabase) {
     // The tasks of the decisions, so each commitment shows where it stands.
     const taskIds = new Set(interviews.flatMap(e => [...(e.decisions || []), ...(e.previousDecisions || [])].map((d: Obj) => d.taskId).filter(Boolean)));
     const tasks = Object.fromEntries([...taskIds].map(t => db.getTask(t)).filter(Boolean).map(t => [t!.id, { title: t!.title, status: t!.status, deadline: t!.deadline || '', updatedAt: t!.updatedAt }]));
-    const workItems = [...graph.items].map(([ref, e]) => ({ ref, kind: ref.split(':')[0], label: e.label, ...standing(graph, ref, e) }));
+    const topicItems = [...graph.items].map(([ref, e]) => ({ ref, ...shown(graph, ref), label: e.label, ...standing(graph, ref, e) }));
     const missionIds = new Set(missions.map(m => m.id));
     const kpis = db.listEntities('kpi').filter(k => k.status !== 'archived' && ![...missionIds].some(mid => k.id.startsWith(mid + '-'))).map(k => ({ id: k.id, label: k.label, unit: (k.metadata as Obj)?.outcome?.unit || '' }));
     const first = missions.map(m => m.periodStart || `${m.year}-01-01`).sort()[0] || today();
     const activity = { notes: db.listCaptures({}).map(c => dayOf(c.createdAt)).filter(d => d >= first), tasks: db.listTasks().filter(t => dayOf(t.updatedAt) >= first).map(t => ({ date: dayOf(t.updatedAt), status: t.status })) };
-    return { missions: enriched, interviews: interviews.sort((a, b) => b.date.localeCompare(a.date)), existingMissions: existing, tasks, workItems, kpis, activity };
+    return { missions: enriched, interviews: interviews.sort((a, b) => b.date.localeCompare(a.date)), existingMissions: existing, tasks, topicItems, kpis, activity };
 }
 function findMission(config: WorkMemoryConfig, missionId: unknown) { const file = location(config, id(missionId), 'career.md'), m = read(file); if (!m)
     throw new Error('Mission introuvable.'); return m; }
@@ -436,9 +442,9 @@ export function careerCommand(config: WorkMemoryConfig, db: WorkMemoryDatabase, 
         const m = findMission(config, input.missionId), g = m.goals.find((x: Obj) => x.id === input.objectiveId);
         if (!g)
             throw new Error('Objective not found.');
-        const okr = okrOf(m, g), ref = str(input.ref, 'Work item', 300, true), [kind, ...rest] = ref.split(':'), wid = rest.join(':');
+        const okr = okrOf(m, g), ref = str(input.ref, 'Topic', 300, true), [kind, ...rest] = ref.split(':'), wid = rest.join(':');
         if (!WORK_KINDS.includes(kind) || !db.getEntity(kind, wid))
-            throw new Error('Work item not found.');
+            throw new Error('Topic not found.');
         if (!db.getEntity('okr', okr))
             throw new Error('Save the objective before linking work to it.');
         if (input.linked === false) {
@@ -525,7 +531,7 @@ function context(config: WorkMemoryConfig, db: WorkMemoryDatabase, input: Obj): 
     const from = e?.periodStart || m.periodStart || `${m.year}-01-01`, to = e?.periodEnd || today();
     const sources: Obj[] = [];
     const mission = withInsights(db, m), goalTitle = (id: string) => mission.goals.find((g: Obj) => g.id === id)?.title || 'Outside the mission';
-    // The journey of the work items comes first: dated by the day each reached its result, not by its last edit.
+    // The journey of the topics comes first: dated by the day each reached its result, not by its last edit.
     for (const v of mission.insights.events.filter((x: Obj) => x.date >= from && x.date <= to))
         sources.push({ ref: v.ref, title: v.title, date: v.date, status: v.what, objective: goalTitle(v.objectiveId), content: v.text || '' });
     for (const g of mission.goals)
@@ -546,5 +552,5 @@ function context(config: WorkMemoryConfig, db: WorkMemoryDatabase, input: Obj): 
     for (const t of db.listTasks().filter(t => t.updatedAt.slice(0, 10) >= from && t.updatedAt.slice(0, 10) <= to).slice(0, 60))
         sources.push({ ref: `task:${t.id}`, title: t.title, date: t.updatedAt, status: t.status, content: t.body || '', notes: t.notes || '' });
     return { bilan: input.purpose === 'bilan' ? bilan(config, db, { ...input, year: m.year }) : undefined, mission, interview: e, period: { from, to }, sources, sourceLimit: 100,
-        notice: 'Work item results (delivered, solved, decided) are dated by the day the item reached them. Tasks are dated by their last change, not by a certain completion date. Feelings must come from what the person wrote. The context is a sample of the period; flag the missing information.' };
+        notice: 'Topic results (delivered, solved, decided) are dated by the day the item reached them. Tasks are dated by their last change, not by a certain completion date. Feelings must come from what the person wrote. The context is a sample of the period; flag the missing information.' };
 }

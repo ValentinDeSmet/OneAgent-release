@@ -1,7 +1,7 @@
 import { isFrench, mergePmMetadata, pmQuarterOf, WORK_STEPS, type EntityRecord, type EntityRef, type PmMetadata, type WorkStep } from "../../shared/src/index.ts";
 import type { WorkMemoryDatabase } from "../../storage/src/index.ts";
-import { pmOf, workItems } from "./pm-workflows.ts";
-import { isOldFormat, readItem, relatives, settleWorkItems, titleKey, type WorkItemProposalInput } from "./work-items.ts";
+import { isSubTopic, parentTopic, pmOf, topicItems } from "./pm-workflows.ts";
+import { isOldFormat, readItem, relatives, settleTopics, titleKey, type TopicProposalInput } from "./topics.ts";
 
 /**
  * Two items about the same subject, written at two moments (a problem first,
@@ -22,7 +22,7 @@ export interface MergedItems {
 interface Subject { ref?: string; label: string; title: string; words: Set<string>; named: Set<string>; tickets: Set<string>; source?: string; rows: Map<string, string>; linked: Set<string>; parents: Set<string> }
 export interface SubjectIndex { items: Subject[]; products: Set<string>; apart: Set<string>; byRef: Map<string, EntityRecord> }
 
-const APART_KEY = "work-items-apart";
+const APART_UI_KEY = "topics-apart";
 const refOf = (entity: Pick<EntityRecord, "kind" | "id">) => `${entity.kind}:${entity.id}`;
 const parse = (ref: string): EntityRef => { const [kind, ...id] = ref.split(":"); return { kind: kind as EntityRef["kind"], id: id.join(":") }; };
 const pairKey = (a: string, b: string) => [a, b].sort().join(" ");
@@ -30,7 +30,7 @@ const ticketsOf = (...texts: Array<string | undefined>) => new Set(texts.flatMap
 const wordsOf = (label: string, left: Set<string>) => new Set(titleKey(label.replace(/\b[A-Z][A-Z0-9]{1,9}-\d{2,6}\b/g, " ")).split(" ").filter((word) => word.length > 3 && !left.has(word)));
 const sourceOf = (source?: string) => source && !(/docs\.google\.com\/spreadsheets/.test(source) && !/range=/.test(source)) ? source.replace(/\/+$/, "") : undefined;
 const apartPairs = (db: WorkMemoryDatabase): string[][] => {
-  const stored = db.getUiState<{ pairs?: unknown }>(APART_KEY)?.pairs;
+  const stored = db.getUiState<{ pairs?: unknown }>(APART_UI_KEY)?.pairs;
   return Array.isArray(stored) ? stored.filter((pair): pair is string[] => Array.isArray(pair) && pair.length === 2) : [];
 };
 
@@ -42,7 +42,7 @@ export function subjectIndex(db: WorkMemoryDatabase): SubjectIndex {
     const ref = `${link.targetKind}:${link.targetId}`;
     rows.set(ref, (rows.get(ref) ?? new Map()).set(link.taskId, titles.get(link.taskId) ?? ""));
   }
-  const open = workItems(db).filter((item) => !isOldFormat(item) && pmOf(item).state !== "closed" && pmOf(item).tracked !== false && item.status !== "archived");
+  const open = topicItems(db).filter((item) => !isOldFormat(item) && pmOf(item).state !== "closed" && pmOf(item).tracked !== false && item.status !== "archived");
   const items = open.map((item): Subject => {
     const pm = pmOf(item), ref = refOf(item);
     return {
@@ -84,7 +84,8 @@ export function sameSubjects(db: WorkMemoryDatabase): SubjectPair[] {
       if (!why) continue;
       const left = index.byRef.get(a.ref!)!, right = index.byRef.get(b.ref!)!;
       // A part never takes an item in: the item is kept.
-      const keep = left.kind !== right.kind ? (left.kind === "problem" ? left : right) : weight(db, right) > weight(db, left) ? right : left;
+      const leftSub = isSubTopic(db, left), rightSub = isSubTopic(db, right);
+      const keep = leftSub !== rightSub ? (rightSub ? left : right) : weight(db, right) > weight(db, left) ? right : left;
       pairs.push({ refs: [a.ref!, b.ref!], labels: [a.label, b.label], why, keep: refOf(keep) });
     }
   });
@@ -92,7 +93,7 @@ export function sameSubjects(db: WorkMemoryDatabase): SubjectPair[] {
 }
 
 /** The item a new proposal may be about, when the user has it already. */
-export function likelyItem(index: SubjectIndex, proposal: WorkItemProposalInput): { ref: string; label: string; why: string } | undefined {
+export function likelyItem(index: SubjectIndex, proposal: TopicProposalInput): { ref: string; label: string; why: string } | undefined {
   if (proposal.existing) return undefined;
   const title = proposal.rowTitle ?? proposal.label, named = ticketsOf(proposal.label, proposal.rowTitle);
   const subject: Subject = {
@@ -109,9 +110,9 @@ export function likelyItem(index: SubjectIndex, proposal: WorkItemProposalInput)
 
 /** Two different subjects, on the user's word: the pair is not shown again. */
 export function keepApart(db: WorkMemoryDatabase, a: string, b: string): { apart: [string, string] } {
-  for (const ref of [a, b]) if (!db.getEntity(parse(ref).kind, parse(ref).id)) throw new Error(`Work item does not exist: ${ref}`);
+  for (const ref of [a, b]) if (!db.getEntity(parse(ref).kind, parse(ref).id)) throw new Error(`Topic does not exist: ${ref}`);
   const pairs = apartPairs(db).filter((pair) => pairKey(pair[0], pair[1]) !== pairKey(a, b) && pair.every((ref) => db.getEntity(parse(ref).kind, parse(ref).id)));
-  db.setUiState(APART_KEY, { version: 1, pairs: [...pairs, [a, b]] });
+  db.setUiState(APART_UI_KEY, { version: 1, pairs: [...pairs, [a, b]] });
   return { apart: [a, b] };
 }
 
@@ -121,18 +122,18 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 /**
  * Merge `from` into `into`, two items on the same subject. Each field keeps what
  * is filled, and the fuller one when both are; people, facts, words, links,
- * tasks and sub-items of both stay. The English title wins over a French one.
+ * tasks and sub-topics of both stay. The English title wins over a French one.
  */
-export function mergeWorkItems(
+export function mergeTopics(
   tools: { db: WorkMemoryDatabase; merge: (from: EntityRef, into: EntityRef, page: "replace" | "beside") => void; day: string },
   fromRef: string, intoRef: string, options: { title?: string } = {}
 ): MergedItems {
   const { db, merge, day } = tools, from = db.getEntity(parse(fromRef).kind, parse(fromRef).id), into = db.getEntity(parse(intoRef).kind, parse(intoRef).id);
-  if (!from || !into) throw new Error(`Work item does not exist: ${from ? intoRef : fromRef}`);
+  if (!from || !into) throw new Error(`Topic does not exist: ${from ? intoRef : fromRef}`);
   if (refOf(from) === refOf(into)) throw new Error("Give two different items.");
-  if (isOldFormat(from) || isOldFormat(into)) throw new Error("Convert the work items first.");
-  const sub = into.kind === "feature", near = relatives(db, from);
-  if (sub && near.parts.length) throw new Error(`“${from.label}” has sub-items and “${into.label}” is one: keep “${from.label}” and merge the other into it.`);
+  if (isOldFormat(from) || isOldFormat(into)) throw new Error("Convert the topics first.");
+  const sub = isSubTopic(db, into), near = relatives(db, from), parent = parentTopic(db, into);
+  if (sub && near.parts.length) throw new Error(`“${from.label}” has sub-topics and “${into.label}” is one: keep “${from.label}” and merge the other into it.`);
   return db.runInImmediateTransaction(() => {
     const old = pmOf(from), kept = pmOf(into), completed: string[] = [], different: MergedItems["different"] = [], shorter: MergedItems["shorter"] = [];
     const change: Record<string, unknown> = {};
@@ -145,7 +146,7 @@ export function mergeWorkItems(
       if (!long.includes(short)) shorter.push({ field, text: short });
       return long;
     };
-    const said = (item: EntityRecord, pm: Partial<PmMetadata>) => item.kind === "feature" ? { solution: item.description } : { problem: item.description, solution: pm.why };
+    const said = (item: EntityRecord, pm: Partial<PmMetadata>) => isSubTopic(db, item) ? { solution: item.description } : { problem: item.description, solution: pm.why };
     const mine = said(into, kept) as { problem?: string; solution?: string }, theirs = said(from, old) as { problem?: string; solution?: string };
     const solution = text("solution", mine.solution, theirs.solution ?? (sub ? theirs.problem : undefined)), problem = sub ? undefined : text("problem", mine.problem, theirs.problem);
     if (!sub) change.why = solution ?? null;
@@ -199,9 +200,13 @@ export function mergeWorkItems(
       ...(label !== into.label ? { aliases: [...new Set([...(into.aliases ?? []), into.label])] } : {})
     } as Parameters<WorkMemoryDatabase["upsertEntity"]>[0]);
     merge({ kind: from.kind, id: from.id } as EntityRef, { kind: into.kind, id: into.id } as EntityRef, "beside");
+    // The topic kept stays where it was: a topic of its own, or a sub-topic of the same topic.
+    for (const link of db.listEntityRelations({ kind: into.kind, id: into.id })) {
+      if (link.relationType === "part_of" && link.sourceKind === into.kind && link.sourceId === into.id && link.targetKind === into.kind && link.targetId !== parent?.id) db.deleteEntityRelation(link.id);
+    }
     // The merge of two entities fills an empty text with the other one's: a part's solution is not a problem.
     if (!description) db.upsertEntity({ id: into.id, kind: into.kind, description: null } as Parameters<WorkMemoryDatabase["upsertEntity"]>[0]);
-    settleWorkItems(db, day);
+    settleTopics(db, day);
     return { item: refOf(into), label, completed: [...new Set(completed)], different, shorter };
   });
 }

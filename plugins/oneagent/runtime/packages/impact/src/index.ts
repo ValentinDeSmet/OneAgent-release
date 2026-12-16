@@ -163,7 +163,7 @@ export interface OutcomeSnapshotOptions {
 const OKR_STATUSES = new Set<OkrStatus>(["draft", "active", "at_risk", "off_track", "achieved", "closed"]);
 const KR_STATUSES = new Set<KeyResultStatus>(["not_started", "on_track", "at_risk", "off_track", "achieved"]);
 const KPI_DIRECTIONS = new Set<KpiDirection>(["increase", "decrease", "target", "range"]);
-const WORK_KINDS = new Set(["project", "feature", "task"]);
+const WORK_KINDS = new Set(["project", "topic", "feature", "task"]);
 
 export function upsertOkr(db: WorkMemoryDatabase, input: UpsertOkrInput): OkrSummary {
   const id = requireId(input.id, "OKR");
@@ -662,9 +662,9 @@ function buildAlerts(okrs: OkrSummary[], visibleKpis: KpiSummary[]): OutcomeAler
   );
   for (const okr of operationalOkrs) {
     const entity = { kind: "okr", id: okr.id, label: okr.label };
-    if (okr.contributions.length === 0) alerts.push({ kind: "okr_without_work", severity: "warning", entity, message: "No project, feature or task contributes to this OKR." });
+    if (okr.contributions.length === 0) alerts.push({ kind: "okr_without_work", severity: "warning", entity, message: "No project, topic, feature or task contributes to this OKR." });
     if (okr.kpis.length === 0) alerts.push({ kind: "okr_without_kpi", severity: "warning", entity, message: "This OKR has no explicit success KPI." });
-    for (const contribution of okr.contributions.filter((item) => item.work.kind === "feature")) {
+    for (const contribution of okr.contributions.filter((item) => item.work.kind === "feature" || item.work.kind === "topic")) {
       if (okr.kpis.length === 0 || okr.kpis.every((kpi) => !kpi.latest)) {
         alerts.push({
           kind: "feature_without_measurement",

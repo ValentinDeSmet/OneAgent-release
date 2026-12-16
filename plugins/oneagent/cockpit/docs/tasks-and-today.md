@@ -8,7 +8,7 @@ Tasks record actions. Today brings the most relevant actions, questions, reviews
 2. Write a clear action as the title, and a description under it if needed.
 3. Choose its status (**To do**, **In progress**, **Waiting** or **Done**), its priority and who does it (**Me** or **Agent**) in one click each.
 4. Add a due date when time matters (**No date** removes it).
-5. Under **What it is for**, **+ Link it to a work item, a product or a person**; a link is removed with ×.
+5. Under **What it is for**, **+ Link it to a topic, a product or a person**; a link is removed with ×.
 6. **Create the task**.
 
 A task opens as the same card: its title written in place, its fields in one block, then its notes, and at the bottom where it comes from (added by you, by the agent, accepted in the Inbox…) and when it last changed. **Save** keeps your changes; **Archive** and **To highlight in a one-to-one** sit beside it.
@@ -27,7 +27,7 @@ Tasks and the Product **Board** share the same board. Its bar reads from left to
 - **Display**: what the cards show (what it is for, due date, priority, description, links, assignee), comfortable or compact cards, empty columns folded, shown or hidden, the done tasks kept (the last 7 or 14 days, or all), and the order inside a column (due date, priority, recently updated);
 - the quick filters, with their count: **Me**, **Overdue**, **Due this week**.
 
-Everything is saved for the page. A card shows its round **check**: one click marks the task done (or open again) without opening it. It then shows what the task is for: the work item first (with its current step, such as “· Study”), otherwise the product or person, with its shape and colour from the graph; hover it to read the whole sentence. Then the due date (red when overdue, orange today or tomorrow), a flag only for high and critical priorities, and who it is assigned to when it is not you.
+Everything is saved for the page. A card shows its round **check**: one click marks the task done (or open again) without opening it. It then shows what the task is for: the topic first (with its current step, such as “· Study”), otherwise the product or person, with its shape and colour from the graph; hover it to read the whole sentence. Then the due date (red when overdue, orange today or tomorrow), a flag only for high and critical priorities, and who it is assigned to when it is not you.
 
 **Drag a card** to another column to change that field: its status, its priority, or its due date (Today, the end of this week, the end of next week, or no date). An empty column folds into a narrow strip and still takes a card. In the narrow Copilot panel the board shows one column at a time; the buttons above choose which.
 
@@ -38,18 +38,18 @@ Everything is saved for the page. A card shows its round **check**: one click ma
 
 Tasks from earlier versions marked pending or ready show under **To do** and keep their value until you change their status.
 
-## A task that is really a work item
+## A task that is really a topic
 
 A task is an action someone does. A subject to work on (something that goes wrong, something to
-build, something you promised or wait for) is a work item: it is followed in Product, with its steps.
+build, something you promised or wait for) is a topic: it is followed in Product, with its steps.
 When a task is really one, open it and choose **Ask the agent to turn it into one**: the agent tells
-you what it would hold, and changes nothing before your answer. On your yes it creates the work item
+you what it would hold, and changes nothing before your answer. On your yes it creates the topic
 with the task's description and links, then archives the task. **Find the tasks that are work
 items**, at the top of the page, does the same for the whole list, one task at a time.
 
 ## Follow personal requests in Priorities
 
-**Priorities** is being replaced by Product: what you follow there now lives in work items.
+**Priorities** is being replaced by Product: what you follow there now lives in topics.
 Ordinary tasks stay outside it, and the Tasks page no longer adds to it.
 The list contains only the requests created there and the tasks added to it earlier.
 
@@ -93,19 +93,19 @@ Open **Today** at the start of a work session: it is your day as a PM, and every
 
 On the left, what you have to do:
 
-- **Waiting on you**: the first work items from Product → Waiting on me, in the order to take them (deadlines first, then blocking bugs, then the roadmap), each with why now and its next move: **Write the solution**, **Decide**, **Answer**…, or **Prepare with the agent**;
-- **Planned this quarter**: the work items planned in the current quarter, by priority (P1 first), with how many are delivered, in delivery, being shaped or not started, the weeks left, and what is at risk (planned after its deadline, overdue, a P1 or P2 with no change for two weeks); **Show the delivered** lists those already done;
+- **Waiting on you**: the first topics that wait on you, in the order to take them (deadlines first, then blocking bugs, then the roadmap), each with why now and its next move: **Write the solution**, **Decide**, **Answer**…, or **Prepare with the agent**. **All in Product** opens **All topics** with only those topics;
+- **Planned this quarter**: the topics planned in the current quarter, by priority (P1 first), with how many are delivered, in delivery, being shaped or not started, the weeks left, and what is at risk (planned after its deadline, overdue, a P1 or P2 with no change for two weeks); **Show the delivered** lists those already done;
 - **Your tasks this week**: tasks due within seven days, late or blocked; tick one to mark it done.
 
 On the right, who waits and what changed:
 
 - **Waiting for your answer**: people who asked for something that is now delivered, oldest first, with **Draft the answer** (the agent drafts it; you send it);
-- **New since** your last working day: the proposals waiting in the Inbox, then new meeting notes, work items and insights;
-- **Outcomes to follow**: the expected outcomes of your work items, with their figures.
+- **New since** your last working day: the proposals waiting in the Inbox, then new meeting notes, topics and insights;
+- **Outcomes to follow**: the expected outcomes of your topics, with their figures.
 
 **Edit the page** lets you organise it: drag a block to another place, column or full-width area (top or bottom), or use its arrows and its area menu; **Hide** keeps a block off the page and **+** brings it back; **Reset the layout** returns to the default. The layout is kept with your memory, the same in VS Code and Copilot; a new kind of block appears in its default place until you move it.
 
-**Plan my day with the agent** shows its message first: edit it, then send it to the chat. At the bottom, one line on **My mission** (objectives at risk, KPIs not measured lately) opens My mission, and **Also to review**, folded, lists notes to revisit, contradictions and Context Views. A work item opens on its page in Product.
+**Plan my day with the agent** shows its message first: edit it, then send it to the chat. At the bottom, one line on **My mission** (objectives at risk, KPIs not measured lately) opens My mission, and **Also to review**, folded, lists notes to revisit, contradictions and Context Views. A topic opens on its page in Product.
 
 Today follows the active OneAgent context. In strict mode, it only shows permitted work.
 

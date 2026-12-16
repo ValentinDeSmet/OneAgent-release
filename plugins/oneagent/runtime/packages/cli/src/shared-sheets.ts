@@ -1,15 +1,15 @@
 import {
   WORK_STEPS, type PmProblemState,
   createId,
-  isPmWorkItemKind,
+  isPmItemKind,
   mergePmMetadata,
   nowIso,
   pmSourceUrl,
   type EntityRecord
 } from "../../shared/src/index.ts";
 import type { WorkMemoryDatabase } from "../../storage/src/index.ts";
-import { createWorkItem, getPmWorkflow, listPmWorkflows, pmOf, updateWorkItemFields, workItems } from "./pm-workflows.ts";
-import { ONE_PATH, stepOfState, type ProposedFacts } from "./work-items.ts";
+import { createTopic, getPmWorkflow, listPmWorkflows, pmOf, updateTopicFields, topicItems } from "./pm-workflows.ts";
+import { ONE_PATH, stepOfState, type ProposedFacts } from "./topics.ts";
 
 /**
  * Shared sheets: the spreadsheets the user follows with another team or on a
@@ -17,7 +17,7 @@ import { ONE_PATH, stepOfState, type ProposedFacts } from "./work-items.ts";
  * writes the sheet itself: the agent reads it with the user's Google tools and
  * hands the values over, and writes the cells OneAgent prepared once the user
  * agreed. OneAgent keeps, per sheet, what each column means, which rows are the
- * user's, the last values read and the link between each row and its work item
+ * user's, the last values read and the link between each row and its topic
  * (or task). Sheets are made for people: rows have no stable id, are renamed,
  * moved and archived, so a row is recognised by its content; a doubt becomes a
  * "same row?" question for the user. Stored in ui_state, so it follows the
@@ -48,7 +48,7 @@ export interface SheetColumn { index: number; header: string; role: SheetRole; w
 export interface SheetEvent { at: string; kind: "read" | "sent" | "linked"; text: string }
 export interface SheetRowLink {
   key: string;
-  /** The work item this row is (kind:id), or the task it became. */
+  /** The topic this row is (kind:id), or the task it became. */
   ref?: string;
   taskId?: string;
   /** Decided "not about me": kept so the row is not proposed again. */
@@ -680,7 +680,7 @@ function effectsOf(db: WorkMemoryDatabase, sheet: SharedSheet, link: SheetRowLin
 }
 function candidatesFor(db: WorkMemoryDatabase, sheet: SharedSheet, title: string, rowNumber: number, linked: Set<string>) {
   const out: Array<{ ref: string; label: string; kind: string; score: number }> = [];
-  for (const item of workItems(db)) {
+  for (const item of topicItems(db)) {
     const ref = refOf(item), pm = pmOf(item);
     if (linked.has(ref) || pm.state === "closed" || item.status === "archived") continue;
     let score = dice(item.label, title);
@@ -696,7 +696,7 @@ function candidatesFor(db: WorkMemoryDatabase, sheet: SharedSheet, title: string
 /**
  * Read a sheet: compare the rows the agent read with what OneAgent knew, and
  * keep the result as the updates waiting for the user's decisions. Nothing
- * changes in the work items until the updates are applied.
+ * changes in the topics until the updates are applied.
  */
 export function readSharedSheet(db: WorkMemoryDatabase, raw: unknown, today = new Date().toISOString().slice(0, 10)) {
   const input = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
@@ -711,7 +711,7 @@ export function readSharedSheet(db: WorkMemoryDatabase, raw: unknown, today = ne
     if (typeof linksInput !== "object" || Array.isArray(linksInput)) throw new Error("links must be an object {row: kind:id}.");
     for (const [rowNumber, ref] of Object.entries(linksInput as Record<string, unknown>)) {
       const entity = entityOf(db, String(ref));
-      if (!Number.isInteger(Number(rowNumber)) || !entity || !isPmWorkItemKind(entity.kind)) throw new Error(`links: row ${rowNumber} → ${String(ref)} is not an existing work item.`);
+      if (!Number.isInteger(Number(rowNumber)) || !entity || !isPmItemKind(entity.kind)) throw new Error(`links: row ${rowNumber} → ${String(ref)} is not an existing topic.`);
       agentLinks.set(Number(rowNumber), entity);
     }
   }
@@ -882,7 +882,7 @@ function createFromRow(db: WorkMemoryDatabase, sheet: SharedSheet, change: Sheet
   const facts = decision.facts ?? (OLD_ROW_CHOICES.has(choice) && choice !== "commitment" && choice !== "dependency" ? {} : change.facts ?? rowFacts(db, sheet, cells, today));
   const product = sheet.product ?? (linked?.kind === "product" ? refOf(linked) : undefined), tone = rowSummary(sheet, cells).tone;
   const waiting = facts.waitingOn ? { ...(due ? { due } : {}), ...facts.waitingOn } : undefined;
-  const created = createWorkItem(db, {
+  const created = createTopic(db, {
     label: title, source,
     // What a row expects is what is to be done; what goes wrong is rarely written in a sheet.
     ...(expected ? { solution: expected } : {}),
@@ -902,7 +902,7 @@ function createFromRow(db: WorkMemoryDatabase, sheet: SharedSheet, change: Sheet
  * Apply the updates read from a sheet, with the user's decisions: create or
  * link the new rows, follow the changes (their date becomes the item's
  * deadline), answer "same row?", close or keep what left the tab. Only the
- * work items' sheet data, deadlines and closures change: never the step, the
+ * topics' sheet data, deadlines and closures change: never the step, the
  * quarter or the level.
  */
 export function applySheetUpdates(db: WorkMemoryDatabase, raw: unknown, today = new Date().toISOString().slice(0, 10)) {
@@ -936,9 +936,9 @@ export function applySheetUpdates(db: WorkMemoryDatabase, raw: unknown, today = 
         const entity = entityOf(db, link.ref);
         const waiting = entity ? pmOf(entity).facts?.waitingOn : undefined;
         // A row someone else delivers: the date is theirs.
-        if (entity && isPmWorkItemKind(entity.kind)) {
-          if (waiting && !link.mine) { if (waiting.due !== due) updateWorkItemFields(db, entity, { facts: { waitingOn: { ...waiting, due } } }); }
-          else if (pmOf(entity).due !== due) updateWorkItemFields(db, entity, { due });
+        if (entity && isPmItemKind(entity.kind)) {
+          if (waiting && !link.mine) { if (waiting.due !== due) updateTopicFields(db, entity, { facts: { waitingOn: { ...waiting, due } } }); }
+          else if (pmOf(entity).due !== due) updateTopicFields(db, entity, { due });
         }
       } else if (due && link.taskId && /^\d{4}-\d{2}-\d{2}$/.test(due)) db.updateTask({ taskId: link.taskId, deadline: due });
     };
@@ -960,7 +960,7 @@ export function applySheetUpdates(db: WorkMemoryDatabase, raw: unknown, today = 
         if (sheet.rows.some((candidate) => candidate.ref === ref && candidate.key !== change.key)) throw new Error(`${entity.label} is already linked to another row of this sheet.`);
         const link = newLink(change, { ref });
         pushEvent(link, "linked", `Linked to row ${change.row}`);
-        if (isPmWorkItemKind(entity.kind) && !pmOf(entity).source) db.upsertEntity({ id: entity.id, kind: entity.kind, metadata: mergePmMetadata(entity.metadata, { source: sheetRowUrl(sheet, change.row) }) ?? null });
+        if (isPmItemKind(entity.kind) && !pmOf(entity).source) db.upsertEntity({ id: entity.id, kind: entity.kind, metadata: mergePmMetadata(entity.metadata, { source: sheetRowUrl(sheet, change.row) }) ?? null });
         done.push(`Row ${change.row} linked to ${entity.label}`);
         return;
       }
@@ -987,7 +987,7 @@ export function applySheetUpdates(db: WorkMemoryDatabase, raw: unknown, today = 
         const choice = decision.gone ?? "keep";
         if (choice === "close" && link.ref) {
           const entity = entityOf(db, link.ref);
-          if (entity && isPmWorkItemKind(entity.kind) && pmOf(entity).state !== "closed") updateWorkItemFields(db, entity, { state: "closed", closure: "solved" });
+          if (entity && isPmItemKind(entity.kind) && pmOf(entity).state !== "closed") updateTopicFields(db, entity, { state: "closed", closure: "solved" });
           sheet.rows = sheet.rows.filter((candidate) => candidate !== link);
           done.push(`${change.label ?? change.title}: closed`);
         } else if (choice === "close" && link.taskId) {
@@ -1152,7 +1152,7 @@ export function updateSheetRow(db: WorkMemoryDatabase, raw: unknown) {
       if (!known) sheet.rows.push(link);
       if (sheet.pending) sheet.pending.changes = sheet.pending.changes.filter((change) => !(change.type === "new" && change.row === rowNumber));
       pushEvent(link, "linked", `Linked to row ${rowNumber}`);
-      if (isPmWorkItemKind(entity.kind) && !pmOf(entity).source) db.upsertEntity({ id: entity.id, kind: entity.kind, metadata: mergePmMetadata(entity.metadata, { source: sheetRowUrl(sheet, rowNumber) }) ?? null });
+      if (isPmItemKind(entity.kind) && !pmOf(entity).source) db.upsertEntity({ id: entity.id, kind: entity.kind, metadata: mergePmMetadata(entity.metadata, { source: sheetRowUrl(sheet, rowNumber) }) ?? null });
       done.push(`Linked to row ${rowNumber} of ${sheet.label}`);
     }
     const link = sheet.rows.find((candidate) => candidate.ref === item);
@@ -1203,7 +1203,7 @@ function linkView(db: WorkMemoryDatabase, sheet: SharedSheet, link: SheetRowLink
   };
 }
 
-/** Sheet rows per work item (kind:id), for the work list and the item page. */
+/** Sheet rows per topic (kind:id), for the work list and the item page. */
 export function sheetLinksByItem(db: WorkMemoryDatabase, today = new Date().toISOString().slice(0, 10)) {
   const out = new Map<string, ReturnType<typeof linkView>[]>();
   for (const sheet of readSharedSheets(db).sheets) for (const link of sheet.rows) {

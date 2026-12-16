@@ -373,7 +373,7 @@ function writeManagedFile(filePath: string, content: string): void {
   }
 }
 
-function safeSegment(value: string): string {
+export function safeSegment(value: string): string {
   return value.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "unknown";
 }
 

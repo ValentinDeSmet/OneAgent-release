@@ -58,7 +58,7 @@ export interface DiscoveryContextModel {
   interviews: CaptureRecord[];
   evidence: CaptureRecord[];
   insights: EntityContextRelatedEntity[];
-  workItems: EntityContextRelatedEntity[];
+  topicItems: EntityContextRelatedEntity[];
   products: EntityContextRelatedEntity[];
   projects: EntityContextRelatedEntity[];
   people: EntityContextRelatedEntity[];
@@ -514,7 +514,7 @@ function buildDiscoveryContext(
     interviews,
     evidence,
     insights: byKind("insight"),
-    workItems: byKind("problem"),
+    topicItems: byKind("topic"),
     products: byKind("product"),
     projects: byKind("project"),
     people: byKind("person")

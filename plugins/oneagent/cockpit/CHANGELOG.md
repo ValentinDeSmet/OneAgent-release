@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.193
+
+- Copilot 0.6.70 and VS Code 0.1.193: **work items are now called topics.** A topic is what you prioritise and move forward: its problem, its solutions, its planning and what is good to know. The name changes everywhere: the pages, the Inbox, the agent and the memory itself. Your memory is converted by itself the first time OneAgent opens it after the update, after a verified copy beside it: there is nothing to click. If the conversion fails, the memory stays as it was, Product says why, and the next start tries again. Old links to your items keep opening the right topic.
+- **Product opens on All topics.** The *Waiting on me* tab and the counter bar above the list (Your move, To answer, Overdue…) are gone. **All in Product →** on Today still opens the topics waiting on you, as a **Waiting on you ×** chip you can remove.
+- **Set up OneAgent in a minute.** Until it knows who you are, your products and your backup, a **Set up OneAgent** window asks for them, one step at a time. **I don't work on a product** ends the products step. **Later** hides it until tomorrow, and **Finish setup** at the top shows what is left.
+- **Get started with OneAgent** on Today walks you through your first documents, the Inbox, All topics and a topic, with **Take the tour**. Hide it when you are done; **Settings → General → Getting started** brings it back.
+- **A guided tour of OneAgent**, page by page, with pictures of an example memory: chat or interface, giving your context, the Inbox, topics, Roadmap and Matrix, Notes, Tasks, My mission, the memory and Settings. Each page is shown whole first, then part by part. It opens once after your first set-up; **Settings → General → Guided tour** or **Take the tour** opens it again.
+- **Ingest information** replaces *Collect what's new* at the top of the Inbox: give the agent a file (**Import a file**), a text or a link (**Paste a text or a link**), a vision, an org chart, a spec or meeting notes, or have it look in your meetings, mail, chat and Drive (with the Decathlon SDLC plugin in Copilot).
+- **A spec repository for each product**: under each of your products in **Settings → General → My products**, **Link a spec repository** gives the agent its product knowledge (briefs, PRDs, architecture), read when it works on that product.
+- **Topics from a document are decided where they are.** Each topic the agent proposes from a document now has **Create the topic** (or **Update the topic**), **Correct** and **Refuse** on its card, without leaving the document. **Correct** unfolds the topic in its card: title, product, planning, problem and solution, or say it is a topic you already have. A topic chosen in the list opens in its document, unfolded.
+- **Ask the agent** on a topic starts with the topic and your question, instead of asking for a summary.
+
 ## 0.1.192
 
 - Copilot 0.6.69 and VS Code 0.1.192: **OneAgent knows who you are, without you having to say it again.** When you tell the agent who you are (“I am Ana and these are my products”), in the chat or in a document, it marks that person card as you and links it to your products, without asking. A memory where this was not done yet is fixed at the next conversation: the agent finds your card, from what your documents say or from this computer's account name. Your card no longer waits in **To sort**: without a team, it stays at the top of the graph with its links to your products; other people without a team still wait there.

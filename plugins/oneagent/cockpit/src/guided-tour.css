@@ -1,0 +1,74 @@
+/* The guided tour: a large pop-up, the picture of the page on top, what it is about below. Vitamin Play tokens. */
+.tg-on .pm-gs-bar { display: none !important; }
+.tg-back { position: fixed; inset: 0; z-index: 8990; background: rgba(16, 24, 40, .5); }
+.tg { --maxh: calc(100vh - 370px); position: fixed; z-index: 9000; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1120px, calc(100vw - 32px)); max-height: calc(100vh - 32px);
+  container-type: inline-size; border-radius: 20px; background: var(--vp-semantic-color-background-main); color: var(--vp-semantic-color-content-neutral); box-shadow: 0 24px 64px rgba(16, 24, 40, .35); overflow: hidden; }
+.tg.tg-narrow { width: min(520px, calc(100vw - 32px)); }
+.tg-in { position: relative; display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+.tg-x { position: absolute; top: 10px; right: 10px; z-index: 2; border-radius: 50%; background: var(--vp-semantic-color-background-main); }
+.tg-top { flex: none; background: var(--vp-semantic-color-background-alternative); padding: 16px 18px 14px; }
+/* The text scrolls if the window is short; Back and Next always show. */
+.tg-bottom { position: relative; min-height: 0; flex: 1 1 auto; overflow: hidden; display: flex; flex-direction: column; padding: 16px 24px 14px; }
+.tg-text { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 28px; margin-bottom: 12px; }
+.tg-over { color: var(--vp-semantic-color-content-brand); margin: 0 0 6px; }
+.tg-title { margin: 0 0 6px; }
+.tg-why { margin: 0; color: var(--vp-semantic-color-content-quiet); }
+.tg-points { margin: 0; padding-inline-start: 18px; padding-right: 34px; display: grid; gap: 6px; align-content: start; }
+.tg-end { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 8px 34px 16px 4px; }
+.tg-end .tg-why { margin-bottom: 12px; color: var(--vp-semantic-color-content-neutral); }
+.tg-now-box { padding-right: 34px; }
+.tg-now-box p { margin: 0; }
+/* The parts of the page: small pills, the current one filled. */
+.tg-steps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.tg .tg-steps button { font: inherit; font-size: var(--vp-typography-caption-font-size); font-weight: 600; line-height: 1.2; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--vp-semantic-color-border-quiet); background: var(--vp-semantic-color-background-main); color: var(--vp-semantic-color-content-quiet); }
+.tg .tg-steps button.tg-seen { color: var(--vp-semantic-color-content-neutral); }
+.tg .tg-steps button.tg-cur { background: var(--vp-semantic-color-container-brand); border-color: var(--vp-semantic-color-container-brand); color: var(--vp-semantic-color-content-on-brand-neutral); }
+.tg .tg-steps button:focus-visible { outline: 2px solid var(--vp-semantic-color-border-brand); outline-offset: 1px; }
+.tg-label { display: block; font-size: var(--vp-typography-body-l-font-size, 16px); margin-bottom: 4px; }
+.tg-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--vp-semantic-color-border-quiet); padding-top: 12px; }
+.tg-foot .tg-grow { flex: 1; color: var(--vp-semantic-color-content-quiet); }
+.tg-foot .vp-button { white-space: nowrap; }
+.tg-dots { display: flex; gap: 6px; align-items: center; }
+.tg-chap { display: flex; gap: 2px; }
+.tg-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--vp-semantic-color-border-neutral); }
+.tg-dot.tg-done { background: var(--vp-semantic-color-alpha-brand-l); }
+.tg-dot.tg-now { width: 14px; border-radius: 3px; background: var(--vp-semantic-color-content-brand); }
+
+/* The picture: no frame and no number on it. The part in question stays clear, the rest is softly dimmed. */
+.tg-frame { position: relative; width: 100%; max-width: calc(var(--maxh) * var(--ratio)); margin: 0 auto; overflow: hidden; border-radius: 10px; background: var(--vp-semantic-color-background-main);
+  box-shadow: 0 2px 10px rgba(16, 24, 40, .12), 0 0 0 1px var(--vp-semantic-color-border-quiet); }
+.tg-frame.tg-empty { display: grid; place-items: center; }
+.tg-wait { color: var(--vp-semantic-color-content-quiet); }
+.tg-zoom { position: absolute; inset: 0; transform-origin: 0 0; transition: transform .6s cubic-bezier(.3, .7, .2, 1); }
+.tg-zoom img { display: block; width: 100%; height: 100%; }
+.tg-dim { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; animation: tgFade .45s ease both; }
+.tg-dim > rect { fill: rgba(16, 24, 40, .32); }
+@keyframes tgFade { from { opacity: 0; } to { opacity: 1; } }
+.tg-art { max-width: 760px; margin: 0 auto; border-radius: 12px; background: var(--vp-semantic-color-background-main); padding: 8px; }
+.tg-art-svg { display: block; width: 100%; height: auto; max-height: calc(var(--maxh) - 16px); }
+
+/* The welcome's drawing. */
+.tg .ti-grey { fill: var(--vp-semantic-color-border-neutral); }
+.tg .ti-box { fill: var(--vp-semantic-color-background-main); stroke: var(--vp-semantic-color-border-neutral); stroke-width: 1.2; }
+.tg .ti-brand { fill: var(--vp-semantic-color-container-brand); }
+.tg .ti-brand-m { fill: var(--vp-semantic-color-alpha-brand-m); }
+.tg .ti-brand-line { stroke: var(--vp-semantic-color-border-brand); stroke-width: 3; fill: none; }
+.tg .ti-topic { fill: var(--vp-semantic-color-extended-purple); }
+.tg .ti-edge { stroke: var(--vp-semantic-color-border-neutral); stroke-width: 1.5; fill: none; }
+.tg .ti-t { fill: var(--vp-semantic-color-content-neutral); font-size: 10px; font-weight: 600; }
+.tg .ti-tq { fill: var(--vp-semantic-color-content-quiet); font-size: 9.5px; }
+.tg .ti-tw { fill: var(--vp-semantic-color-content-on-brand-neutral); font-size: 18px; font-weight: 700; }
+.tg .ti-in { animation: tiIn .45s ease both; }
+.tg .ti-draw { stroke-dasharray: 160; animation: tiDraw .7s ease both; }
+@keyframes tiIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes tiDraw { from { stroke-dashoffset: 160; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .tg-zoom, .tg-dim, .tg .ti-in, .tg .ti-draw { transition: none !important; animation: none !important; } }
+
+/* A narrow window (the Copilot chat open beside it): one column of text under a smaller picture. */
+@container (max-width: 820px) {
+  .tg-text { grid-template-columns: 1fr; gap: 12px; }
+  .tg-top { padding: 12px; }
+  .tg-bottom { padding: 14px 16px 14px; }
+}
+@media (max-height: 760px) { .tg { --maxh: calc(100vh - 300px); } .tg-why { display: none; } }

@@ -23,11 +23,13 @@ function createMemoryQuery() {
     equipe: 'team', team: 'team', projet: 'project', project: 'project', produit: 'product', product: 'product',
     domaine: 'domain', domain: 'domain', 'sous-domaine': 'subdomain', sousdomaine: 'subdomain', subdomain: 'subdomain',
     personne: 'person', person: 'person', depot: 'repository', repo: 'repository', repository: 'repository',
-    initiative: 'initiative', fonctionnalite: 'feature', feature: 'feature', 'sous-element': 'feature', 'sub-item': 'feature', subitem: 'feature',
-    okr: 'okr', kpi: 'kpi', mission: 'mission', discovery: 'discovery', pratique: 'practice', practice: 'practice', insight: 'insight', problematique: 'problem', problem: 'problem', sujet: 'problem', item: 'problem', 'work-item': 'problem'
+    initiative: 'initiative', fonctionnalite: 'feature', feature: 'feature',
+    okr: 'okr', kpi: 'kpi', mission: 'mission', discovery: 'discovery', pratique: 'practice', practice: 'practice', insight: 'insight',
+    // A sub-topic is a topic: the words people used for them all find topics.
+    topic: 'topic', 'sub-topic': 'topic', sujet: 'topic', 'sous-sujet': 'topic', problematique: 'topic', problem: 'topic', item: 'topic', 'work-item': 'topic', 'sous-element': 'topic', subitem: 'topic'
   };
   // The key written back for a kind. French keys (équipe:, projet:, moi:…) are still understood.
-  const KIND_KEYS = { team: 'team', project: 'project', product: 'product', domain: 'domain', subdomain: 'subdomain', person: 'person', repository: 'repository', feature: 'sub-item', practice: 'practice', problem: 'item' };
+  const KIND_KEYS = { team: 'team', project: 'project', product: 'product', domain: 'domain', subdomain: 'subdomain', person: 'person', repository: 'repository', feature: 'feature', practice: 'practice', topic: 'topic' };
   // Hierarchy predicates: true when the edge source is the parent.
   const HIERARCHY = { contains: true, owns: true, has_okr: true, has_repository: true, part_of: false, scoped_to: false, owned_by: false };
   const SOURCE_CATEGORIES = new Set(['capture', 'source', 'document']);
