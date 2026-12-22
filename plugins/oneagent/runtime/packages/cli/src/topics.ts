@@ -1,6 +1,6 @@
 import {
-  PM_DEFAULT_WORKFLOWS, PM_FORMER_KINDS, PM_PROBLEM_STATES, PM_SEVERITIES, USUAL_STEPS, SUB_ITEM_STEPS, WAITED_STEPS, WORK_STEPS, WORK_STEP_LABELS,
-  STEP_WORDS, TOPIC_KIND, convertOldItem, isFormerWorkKind, isPmItemKind, mergePmMetadata, normalizeEntityId, normalizePmMetadata, pmIndicatorsOf, pmQuarterFromHorizon, pmQuarterOf, pmSourceUrl, readTopic, saidDates, saidQuarter, workHas,
+  PM_DEFAULT_WORKFLOWS, PM_FORMER_KINDS, PM_LONG_TEXT, PM_PROBLEM_STATES, PM_SEVERITIES, USUAL_STEPS, SUB_ITEM_STEPS, WAITED_STEPS, WORK_STEPS, WORK_STEP_LABELS,
+  STEP_WORDS, TOPIC_KIND, convertOldItem, isFormerWorkKind, isPmItemKind, mergePmMetadata, normalizeEntityId, normalizePmMetadata, pmIndicatorsOf, pmQuarterFromHorizon, pmQuarterOf, pmSourceUrl, keepVisuals, placeVisual, readTopic, saidDates, saidQuarter, visualLimits, visualsOf, workHas,
   type EntityRecord, type InboxItem, type PmMetadata, type PmOutcome, type PmProblemState, type PmItemKind, type StepWord, type WorkContent, type WorkStep
 } from "../../shared/src/index.ts";
 import type { TaskRecord, WorkMemoryDatabase } from "../../storage/src/index.ts";
@@ -121,6 +121,41 @@ function link(db: WorkMemoryDatabase, sourceRef: string, targetRef: string, type
 
 const ITEM_FIELDS = new Set(["label", "problem", "solution", "why", "horizon", "quarter", "commitment", "level", "rank", "start", "end", "due", "value", "effort", "impact", "outcome", "source", "tracked", "severity", "answer", "decision", "choice", "choiceAt", "closure", "state", "step", "workflow", "facts", "askedBy", "steps", "started", "delivered", "spec", "asked", "history", "closeNote", "stateSince", "progress", "addLinks", "links"]);
 
+/** Its two texts, one after the other: a visual can move from one to the other. */
+const bothTexts = (entity: EntityRecord) => [entity.description, pmOf(entity).why].filter(Boolean).join("\n\n");
+
+export interface VisualInput { title?: unknown; html?: unknown; in?: unknown; after?: unknown }
+
+/**
+ * Draws a visual in one of the texts of a topic (its solution, or its problem) or in a part of a study, without
+ * writing the rest of the text again. The same title replaces it where it is; without html it is taken out.
+ */
+export function drawVisual(db: WorkMemoryDatabase, ref: string, input: VisualInput) {
+  const entity = entityOf(db, ref), html = String(input.html ?? ""), place = String(input.in ?? "").trim();
+  if (!entity) throw new Error(`Entity does not exist: ${ref}`);
+  const visual = { title: String(input.title ?? ""), html, ...(given(input.after) ? { after: String(input.after) } : {}) };
+  const done = (text: string, where: string, action: string) => {
+    if (text.length > PM_LONG_TEXT) throw new Error(`The text would have ${text.length} characters with this visual, ${PM_LONG_TEXT} at most: draw it with less code.`);
+    const limits = html ? visualLimits(html) : [];
+    return { entity: ref, in: where, visual: visualsOf(text).find((entry) => titleKey(entry.title) === titleKey(visual.title))?.title ?? visual.title, action, visuals: visualsOf(text).map((entry) => entry.title), ...(limits.length ? { notShown: limits } : {}) };
+  };
+  if (entity.kind === "discovery") {
+    const study = (entity.metadata?.discovery ?? {}) as { parts?: Record<string, string> };
+    if (!/^[a-z][a-z0-9_]{0,40}$/.test(place)) throw new Error("Say in which part of the study to draw it (in), for example decision or journeys.");
+    const { text, action } = placeVisual(study.parts?.[place], visual), result = done(text, place, action), parts: Record<string, string> = { ...study.parts, [place]: text };
+    if (!text) delete parts[place];
+    db.upsertEntity({ id: entity.id, kind: entity.kind, metadata: { ...(entity.metadata ?? {}), discovery: { ...study, parts } } });
+    return result;
+  }
+  if (entity.kind !== TOPIC_KIND) throw new Error("A visual is drawn in a topic, a sub-topic or a study.");
+  const sub = isSubTopic(db, entity), where = place || "solution";
+  if (where !== "solution" && where !== "problem") throw new Error("Say where to draw it (in): solution or problem.");
+  if (sub && where === "problem") throw new Error("A sub-topic has its problem on the topic it belongs to: draw it in its solution.");
+  const { text, action } = placeVisual(where === "problem" || sub ? entity.description : pmOf(entity).why, visual), result = done(text, where, action);
+  updateItem(db, entity, { [where]: text });
+  return result;
+}
+
 /**
  * A change on an item. Its step follows what it holds: setting a step holds it
  * there until something new is filled in, `closed` closes it. Facts are added
@@ -135,9 +170,11 @@ export function updateItem(db: WorkMemoryDatabase, entity: EntityRecord, raw: Re
     const { label, problem, solution, ...rest } = raw, sub = isSubTopic(db, entity), text = (value: unknown) => String(value ?? "").trim();
     if (sub && given(problem)) throw new Error("A sub-topic has its problem on the topic it belongs to: give its solution.");
     if (label !== undefined && (!text(label) || text(label).length > 300)) throw new Error("A topic needs a title of at most 300 characters.");
-    const description = sub ? solution : problem;
+    // A text written again names its visuals without repeating them: each one takes back its drawing.
+    const said = bothTexts(entity), rewritten = (value: unknown) => value === undefined ? undefined : keepVisuals(text(value), said);
+    const description = rewritten(sub ? solution : problem);
     if (label !== undefined || description !== undefined) entity = db.upsertEntity({ id: entity.id, kind: entity.kind, ...(label !== undefined ? { label: text(label) } : {}), ...(description !== undefined ? { description: text(description) || null } : {}) } as Parameters<WorkMemoryDatabase["upsertEntity"]>[0]);
-    if (!sub && solution !== undefined) rest.why = text(solution) || null;
+    if (!sub && solution !== undefined) rest.why = rewritten(solution) || null;
     raw = rest;
     const pm = pmOf(entity), closed = pm.state === "closed";
     const { workflow: _path, step, state, askedBy, facts, progress: word, addLinks, ...fields } = raw, change = plannedChange(entity, fields, day);
@@ -360,7 +397,7 @@ export function normalizeTopicProposal(db: WorkMemoryDatabase, raw: unknown): To
   if (given(written.kind) && !isPmItemKind(String(written.kind))) throw new Error("There is one kind of topic: leave kind out, and give its problem, solution and facts.");
   const input = asOneTopic(db, written);
   for (const key of Object.keys(input)) if (!FIELDS.includes(key) && given(input[key])) throw new Error(`Unknown topic field: ${key}.`);
-  const text = (key: string, max = 20000) => {
+  const text = (key: string, max = PM_LONG_TEXT) => {
     const value = input[key];
     if (!given(value)) return undefined;
     if (typeof value !== "string" || value.length > max) throw new Error(`Invalid ${key}.`);
@@ -480,6 +517,7 @@ export function leftToRead(db: WorkMemoryDatabase): string[] {
 export function proposeReread(db: WorkMemoryDatabase, raw: Record<string, unknown>) {
   const proposal = normalizeTopicProposal(db, { ...raw, reread: true }), item = entityOf(db, proposal.existing!)!;
   if (isOldFormat(item)) throw convertFirst(item);
+  for (const key of ["problem", "solution"] as const) if (proposal[key]) proposal[key] = keepVisuals(proposal[key]!, bothTexts(item));
   if (takeOnPlan(db, item, proposal).preview.some((change) => change.action !== "keep")) return { ...proposeTopic(db, proposal), left: leftToRead(db).length };
   markRead(db, item, localDay());
   return { unchanged: true as const, label: item.label, left: leftToRead(db).length };

@@ -90,7 +90,7 @@ import { TOPIC_CONVERSION_UI_KEY, TOPIC_PROPOSAL_TYPE, acceptTopicProposal, atta
 import { workConversionReport } from "./topic-conversion.ts";
 import { catchUpObservationTasks, taskFromObservation } from "./observation-tasks.ts";
 import { convertWork, moveTopic } from "./topic-convert.ts";
-import { leftToConvert, localDay, settleTopics } from "./topics.ts";
+import { drawVisual, leftToConvert, localDay, settleTopics } from "./topics.ts";
 import { frenchTexts, putInEnglish } from "./english.ts";
 import { insideOnly } from "./strict-output.ts";
 import { decideSheetRow, deleteSharedSheet, discardSheetPlan, draftSheetRow, listSharedSheets, markSheetSeen, sheetCounts, planSheetSend, readSharedSheet, recordSheetSend, retireSheetReviews, saveSharedSheet, setSheetRequest, SHEET_REVIEW_TYPE, sharedSheetDetail, sheetLinksByItem, sheetReasons, updateSheetRow } from "./shared-sheets.ts";
@@ -129,6 +129,7 @@ import {
   writeEntityWikiPage
 } from "../../wiki/src/index.ts";
 import {
+  keepVisuals,
   ACTIVE_CONTEXT_VIEW_UI_KEY,
   acquireMemoryLock,
   AGENT_CONTEXT_SCOPE_UI_KEY,
@@ -910,7 +911,10 @@ function entityDiscoveryCommand(argv: string[]): void {
     for (const [key, value] of Object.entries(change as Record<string, unknown>)) {
       if (value === null || value === "") delete next[key];
       // Parts are merged one by one: a part set to null or "" is removed, the others stay.
-      else if (key === "parts" && typeof value === "object" && !Array.isArray(value)) next.parts = { ...((before.parts as Record<string, unknown>) ?? {}), ...(value as Record<string, unknown>) };
+      else if (key === "parts" && typeof value === "object" && !Array.isArray(value)) {
+        const had = (before.parts as Record<string, string>) ?? {};
+        next.parts = { ...had, ...Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([part, text]) => [part, typeof text === "string" ? keepVisuals(text, had[part]) : text])) };
+      }
       else next[key] = value;
     }
     // Leaving the concluded phase drops the outcome; concluding stamps the date.
@@ -1108,13 +1112,13 @@ function fromItsTexts(said: ReturnType<typeof filledFromTexts>) {
 async function workCommand(argv: string[]): Promise<void> {
   const [subcommand = "list"] = positionalValues(argv);
   if (subcommand === "convert") { workConvertCommand(argv); return; }
-  const input = subcommand === "propose" || subcommand === "create" || subcommand === "decide" || (subcommand === "migrate-priorities" && hasFlag(argv, "--stdin")) ? await readJsonStdin<Record<string, unknown>>() : undefined;
+  const input = subcommand === "propose" || subcommand === "create" || subcommand === "decide" || subcommand === "visual" || (subcommand === "migrate-priorities" && hasFlag(argv, "--stdin")) ? await readJsonStdin<Record<string, unknown>>() : undefined;
   const runtime = createCliRuntime(argv);
   try {
     let result: unknown;
     const contextScope = activeResolvedContextScope(runtime, argv), limited = contextScope?.scope.mode === "strict";
     // Limited, the agent changes only the topics it sees; adding one stays allowed.
-    if (limited && ["reorder", "decide", "move", "merge", "apart"].includes(subcommand)) {
+    if (limited && ["reorder", "decide", "visual", "move", "merge", "apart"].includes(subcommand)) {
       for (const ref of [...positionalValues(argv).slice(1), optionValue(argv, "--into"), optionValue(argv, "--part-of"), ...(parseList(optionValue(argv, "--order")) ?? [])]) {
         const [kind, ...id] = String(ref ?? "").split(":");
         if (kind && id.length) assertWritableEntityInStrictScope(contextScope, { kind: kind as EntityRef["kind"], id: id.join(":") });
@@ -1163,6 +1167,9 @@ async function workCommand(argv: string[]): Promise<void> {
     } else if (subcommand === "decide") {
       // The decision on a topic: one choice per sub-topic (go, study, later, drop) and its reason.
       result = decideTopic(runtime.db, positionalValues(argv)[1] ?? "", input);
+    } else if (subcommand === "visual") {
+      // A drawing in one of its texts: added, replaced (same title) or taken out, the rest of the text untouched.
+      result = drawVisual(runtime.db, positionalValues(argv)[1] ?? "", input ?? {});
     } else if (subcommand === "check") {
       result = normalizeTopicProposal(runtime.db, await readJsonStdin<Record<string, unknown>>());
     } else if (subcommand === "migrate-priorities") {
@@ -1200,7 +1207,7 @@ async function workCommand(argv: string[]): Promise<void> {
     } else if (subcommand === "capacity") {
       const quarter = optionValue(argv, "--quarter");
       result = quarter ? setRoadmapCapacity(runtime.db, quarter, optionValue(argv, "--points")) : { capacity: roadmapCapacity(runtime.db) };
-    } else throw new Error("Use: pnpm wm topic list [--waiting-on me] [--kind k] [--all]|reorder --quarter 2027-Q1 --order a,b|propose --stdin|create --stdin|same-subjects|merge <ref> --into <ref> [--title t]|apart <ref> <ref>|decide <topic:id> --stdin|migrate-priorities [--dry-run] [--stdin {matches}]|conversion [--summary]|convert [--apart <kind:id,…>] [--backup <new-directory>]|move <kind:id> --part-of <problem:id>|--alone|point <inbox-id> --existing <kind:id>|--new|attach-task --task <id> --to <kind:id>|capacity [--quarter 2027-Q1 --points 10|none] [--json].");
+    } else throw new Error("Use: pnpm wm topic list [--waiting-on me] [--kind k] [--all]|reorder --quarter 2027-Q1 --order a,b|propose --stdin|create --stdin|same-subjects|merge <ref> --into <ref> [--title t]|apart <ref> <ref>|decide <topic:id> --stdin|visual <topic:id> --stdin|migrate-priorities [--dry-run] [--stdin {matches}]|conversion [--summary]|convert [--apart <kind:id,…>] [--backup <new-directory>]|move <kind:id> --part-of <problem:id>|--alone|point <inbox-id> --existing <kind:id>|--new|attach-task --task <id> --to <kind:id>|capacity [--quarter 2027-Q1 --points 10|none] [--json].");
     console.log(JSON.stringify(result, null, hasFlag(argv, "--json") ? 2 : 0));
   } finally {
     runtime.close();

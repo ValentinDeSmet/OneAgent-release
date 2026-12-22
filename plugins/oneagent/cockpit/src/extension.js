@@ -4900,6 +4900,15 @@ async function askAgentToPrepareStep(cli, input) {
     } else if (input.purpose === "answers" || input.purpose === "answer") {
       prompt = `Draft the answer to the people who asked for ${named}: for each person, in their language and in a few lines, what was decided and why, what happens next and when. ` +
         "Read oneagent_get_topic: the decision, its sub-topics, its evidence and their own words. Do not send it and do not change anything: I send it myself, then record the answer.";
+    } else if (input.purpose === "visual") {
+      // A drawing in one of its texts: what it must show is for the user to say, after the message.
+      const study = String(input.study || ""), place = String(input.in || "solution"), title = String(input.visual || "").replace(/[\s`]+/g, " ").trim().slice(0, 120);
+      if (study && !/^discovery:[A-Za-z0-9][A-Za-z0-9._-]*$/.test(study)) throw new Error("Invalid study.");
+      if (!/^[a-z][a-z0-9_]{0,40}$/.test(place)) throw new Error("Invalid text.");
+      const where = study ? `the part ${place} of the study ${study} about ${named}` : `the ${status?.part ? "solution" : place} of ${named}`;
+      prompt = title
+        ? `Change the visual “${title}” in ${where}. Read it first (${study ? "oneagent_get_entity_context" : "oneagent_get_topic"}), then save it with oneagent_draw_visual (entity ${study || ref}, in ${place}) under the same title. What to change: `
+        : `Draw a visual in ${where}, from what its text says: a journey, an architecture, a before and after or the mockup of a screen, whichever shows it best. Save it with oneagent_draw_visual (entity ${ref}), its words in English. What I want to see: `;
     } else if (input.purpose === "question") {
       // The page header: the item's reference first, then the question the user types after it.
       prompt = `About ${named}: `;

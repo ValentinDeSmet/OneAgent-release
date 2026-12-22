@@ -17,6 +17,7 @@ const memoryExplorerCss = ["memory-explorer.css", "table-view.css"].map(name => 
 const { documentReviewBootstrap } = require("./inbox-documents.js");
 const { createInboxReviewWindow } = require("./inbox-review-window.js");
 const { createBoardView } = require("./board-view.js");
+const { createVisualView } = require("./visual-view.js");
 const { createGuidedTour } = require("./guided-tour.js");
 const { createDetailWindows } = require("./detail-windows.js");
 const { vitaminPlayHead, vitaminPlayEnhancer, VITAMIN_PLAY_TOKENS } = require("./vitamin-play-ui.js");
@@ -1548,6 +1549,8 @@ ${VITAMIN_PLAY_TOKENS}
         .list-panel {
           padding: var(--vp-semantic-spacing-s);
         }
+        /* The page scrolls, not the panel: Save and Cancel stay in sight under a long text. */
+        .list-panel:has(.pm-wr-bar) { overflow: visible; }
         .help-panel { padding: 0; }
         .title-row {
           align-items: flex-start;
@@ -2430,7 +2433,9 @@ ${VITAMIN_PLAY_TOKENS}
         icons: ${JSON.stringify(CAREER_PAGE_ICONS).replace(/</g, "\\u003c")} });
       // Tasks and the Product board share one board frame (board-view.js).
       const boardViewFactory = (${createBoardView.toString()});
-      const productPage = (${createProductPage.toString()})({ document, createBoard: boardViewFactory,
+      // What the agent draws in a text (visual-view.js).
+      const visualViewFactory = (${createVisualView.toString()});
+      const productPage = (${createProductPage.toString()})({ document, createBoard: boardViewFactory, createVisuals: visualViewFactory,
         postMessage: message => vscode?.postMessage(message), getState: () => state, refOf: node => node.id.startsWith("capture:") ? node.id : entityRefForNode(node),
         openNode: id => { const node = (state.graph?.nodes || []).find(candidate => candidate.id === id); if (node) selectNode(node, { restore: true }); },
         openTask: id => { setActiveView("tasks"); if (activeCockpitView === "tasks") openTaskDetail(id); },
@@ -2461,7 +2466,7 @@ ${VITAMIN_PLAY_TOKENS}
         topicRows: refs => productPage.topicRows(refs),
         icons: ${JSON.stringify({ sparkles: PRODUCT_PAGE_ICONS.sparkles }).replace(/</g, "\\u003c")} });
       // Today: the same page, as the PM's day; a topic opens in Product.
-      const todayPage = (${createProductPage.toString()})({ document, rootSelector: "#today", mode: "today",
+      const todayPage = (${createProductPage.toString()})({ document, createVisuals: visualViewFactory, rootSelector: "#today", mode: "today",
         postMessage: message => vscode?.postMessage(message), getState: () => state, refOf: node => node.id.startsWith("capture:") ? node.id : entityRefForNode(node),
         openNode: id => { const node = (state.graph?.nodes || []).find(candidate => candidate.id === id); if (node) selectNode(node, { restore: true }); },
         openTask: id => { setActiveView("tasks"); if (activeCockpitView === "tasks") openTaskDetail(id); },
@@ -2470,7 +2475,7 @@ ${VITAMIN_PLAY_TOKENS}
         extraHtml: folds => todayExtraHtml(folds), afterRender: root => bindTodayExtra(root), scopeLabel: () => todayScopeLabel(),
         icons: ${JSON.stringify(PRODUCT_PAGE_ICONS).replace(/</g, "\\u003c")} });
       // Settings → Topic steps: the same page, reduced to its settings.
-      const workflowsPage = (${createProductPage.toString()})({ document, rootSelector: "#workflowSettings", mode: "workflows",
+      const workflowsPage = (${createProductPage.toString()})({ document, createVisuals: visualViewFactory, rootSelector: "#workflowSettings", mode: "workflows",
         postMessage: message => vscode?.postMessage(message), getState: () => state, refOf: node => node.id.startsWith("capture:") ? node.id : entityRefForNode(node),
         openNode: () => undefined, icons: ${JSON.stringify(PRODUCT_PAGE_ICONS).replace(/</g, "\\u003c")} });
       document.addEventListener("click", event => {
@@ -9147,14 +9152,23 @@ ${VITAMIN_PLAY_TOKENS}
       // The text of a proposal: its paragraphs, the links it gives, and its next action apart.
       function ibxContextParts(text) {
         const parts = { body: [], links: [], next: [] };
-        for (const paragraph of String(text || "").split(/\\n{2,}/).map((value) => value.trim()).filter(Boolean)) {
+        // An empty line inside code does not cut it in two.
+        const paragraphs = [];
+        let fenced = false;
+        String(text || "").replace(/\\r/g, "").split(/(\\n{2,})/).forEach((value, index, all) => {
+          if (index % 2) return;
+          if (fenced) paragraphs[paragraphs.length - 1] += all[index - 1] + value; else paragraphs.push(value);
+          if ((value.match(/^\\s*(?:\\x60{3}|~{3})/gm) || []).length % 2) fenced = !fenced;
+        });
+        for (const paragraph of paragraphs.map((value) => value.trim()).filter(Boolean)) {
           const link = /^Link:\\s*(https?:\\/\\/\\S+)$/i.exec(paragraph);
           const next = /^Next action:\\s*([\\s\\S]+)$/i.exec(paragraph);
           if (link) parts.links.push(link[1]);
           else if (next) parts.next.push(next[1]);
           else parts.body.push(paragraph);
         }
-        for (const paragraph of parts.body) for (const found of paragraph.matchAll(/https?:\\/\\/[^\\s)>\\]]+/g)) if (!parts.links.includes(found[0])) parts.links.push(found[0]);
+        // An address written in code or in a drawing is an example, not a link of the topic.
+        for (const paragraph of parts.body) for (const found of paragraph.replace(/^[ \\t]*(\\x60{3,}|~{3,})[\\s\\S]*?^[ \\t]*\\1[ \\t]*$/gm, "").matchAll(/https?:\\/\\/[^\\s)>\\]]+/g)) if (!parts.links.includes(found[0])) parts.links.push(found[0]);
         return parts;
       }
       function ibxLinkName(url) {

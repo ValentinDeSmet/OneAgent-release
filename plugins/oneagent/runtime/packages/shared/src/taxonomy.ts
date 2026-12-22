@@ -729,7 +729,7 @@ export function normalizeDiscoveryEntityMetadata(
       if (!/^[a-z][a-z0-9_]{0,40}$/.test(id)) throw new Error(`Invalid study part id: ${id}.`);
       if (typeof text !== "string") throw new Error(`Study part ${id} must be text.`);
       const trimmed = text.trim();
-      if (trimmed.length > 20000) throw new Error(`Study part ${id} is too long (20000 characters max).`);
+      if (trimmed.length > PM_LONG_TEXT) throw new Error(`Study part ${id} is too long (${PM_LONG_TEXT} characters max).`);
       return [id, trimmed];
     }).filter(([, text]) => text));
   }
@@ -910,7 +910,7 @@ function pmMerged(value: unknown): PmMerged[] | undefined {
   const list = value.map((entry, index): PmMerged => {
     const raw = pmObject(entry, `merged[${index}]`) ?? {}, at = pmDay(raw.at, `merged[${index}].at`), label = pmText(raw.label, `merged[${index}].label`);
     if (!at || !label) throw new Error(`Merged item ${index + 1} needs its day and title.`);
-    const problem = pmText(raw.problem, `merged[${index}].problem`, 20000), solution = pmText(raw.solution, `merged[${index}].solution`, 20000);
+    const problem = pmText(raw.problem, `merged[${index}].problem`, PM_LONG_TEXT), solution = pmText(raw.solution, `merged[${index}].solution`, PM_LONG_TEXT);
     return { at, label, ...(problem ? { problem } : {}), ...(solution ? { solution } : {}) };
   });
   return list.length ? list : undefined;
@@ -969,6 +969,9 @@ function pmConverted(value: unknown): PmConverted | undefined {
   return { at, kind, id, ...(step ? { step } : {}), ...(state ? { state } : {}), ...(readAt ? { readAt } : {}) };
 }
 
+/** A problem or a solution can hold tables and code: only a text that is clearly a whole file is refused. */
+export const PM_LONG_TEXT = 200_000;
+
 export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== "object" || Array.isArray(value)) throw new Error("Product metadata (pm) must be an object.");
@@ -1026,7 +1029,7 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
   }
   const fields = {
     // The solution of a topic is written here: as long as its problem can be.
-    why: pmText(input.why, "why", 20000),
+    why: pmText(input.why, "why", PM_LONG_TEXT),
     horizon: pmChoice(input.horizon, "horizon", PM_HORIZONS),
     answer: pmChoice(input.answer, "answer", PM_REQUEST_ANSWERS),
     state,

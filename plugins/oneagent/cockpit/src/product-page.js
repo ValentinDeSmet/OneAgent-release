@@ -10,7 +10,7 @@
  * links, and writes through productRequest too. Stringified into the cockpit
  * webview: keep it self-contained (no imports, no closures).
  */
-function createProductPage({ document, postMessage, getState, refOf, openNode, openTask, openWorkflows, openProduct, openView, extraHtml, afterRender, scopeLabel, icons, createBoard, rootSelector = '#product', mode = 'product' }) {
+function createProductPage({ document, postMessage, getState, refOf, openNode, openTask, openWorkflows, openProduct, openView, extraHtml, afterRender, scopeLabel, icons, createBoard, createVisuals, rootSelector = '#product', mode = 'product' }) {
   // mode "workflows": the same page reduced to the workflow templates, for Settings.
   // mode "today": the Today page, built on the same work list; a topic opens in Product.
   const root = document.querySelector(rootSelector), win = document.defaultView;
@@ -1211,13 +1211,14 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   const askBtn = (text, place, purpose, variant = 'secondary') => `<button type="button" class="vp-button vp-button--small vp-button--${variant}" data-pm-action="ask-agent" data-pm-place="${place}"${purpose ? ` data-pm-purpose="${purpose}"` : ''}>${icon('sparkles')} ${esc(text)}</button>`;
   const askLink = (text, place, purpose) => `<button type="button" class="vp-link vp-link--small pm-wi-ask" data-pm-action="ask-agent" data-pm-place="${place}" data-pm-purpose="${purpose}">${icon('sparkles')} ${esc(text)}</button>`;
 
+  const VISUAL_SENT = 'Sent to the chat: the agent draws it in the text, where it shows as soon as it is saved.';
   const REREAD_KEY = 'oneagent.product.rereadHidden';
   const rereadHidden = () => { if (ui.rereadHidden === undefined) { try { ui.rereadHidden = win?.localStorage?.getItem(REREAD_KEY) === '1'; } catch { ui.rereadHidden = false; } } return ui.rereadHidden; };
   /** Every agent button shows its message first: the user edits it, then sends it to the chat. */
   function askAgent(input, place, notice) {
     ui.sent = undefined;
     // A question starts with the item's reference: the cursor waits after it, for the user's own words.
-    void run('ask-agent', { ...input, preview: true }, (payload) => { ui.prompt = { input, place, notice, text: String(payload?.prompt || ''), focus: input.purpose === 'question' }; });
+    void run('ask-agent', { ...input, preview: true }, (payload) => { ui.prompt = { input, place, notice, text: String(payload?.prompt || ''), focus: ['question', 'visual'].includes(input.purpose) }; });
   }
   function promptBox(place) {
     if (ui.prompt?.place !== place) return ui.sent?.place === place ? `<div class="pm-ask-status pm-ask-ok" role="status">${icon('sparkles')} ${esc(ui.sent.text)}</div>` : '';
@@ -1225,7 +1226,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const head = question ? `<b>${icon('sparkles')} Ask the agent</b><span class="pm-caption">Type your question after the reference: the agent knows which item you mean. ⌘↵ sends it.</span>`
       : `<b>${icon('sparkles')} Message to the agent</b><span class="pm-caption">Edit it, then send it to the chat.</span>`;
     return `<form class="pm-ask" data-pm-form="prompt"><div class="pm-ask-head">${head}</div>
-      <textarea class="vp-textarea" name="text" rows="${question ? 3 : 6}" maxlength="8000" aria-label="${question ? 'Your question to the agent' : 'Message to the agent'}"${question ? ' data-pm-ask-question' : ''}>${esc(ui.prompt.text)}</textarea>
+      <textarea class="vp-textarea" name="text" rows="${question ? 3 : 6}" maxlength="8000" aria-label="${question ? 'Your question to the agent' : 'Message to the agent'}"${question || ui.prompt.input?.purpose === 'visual' ? ' data-pm-ask-question' : ''}>${esc(ui.prompt.text)}</textarea>
       <div class="pm-row">${btn(sending ? 'Sending…' : 'Send to the chat', '', `type="submit"${sending ? ' disabled' : ''}`)}${btn('Copy', 'secondary', 'data-pm-action="copy-prompt"')}${btn('Cancel', 'tertiary', 'data-pm-action="cancel-prompt"')}<span class="pm-caption pm-push">The agent proposes, you decide.</span></div>
       ${ui.prompt.status === 'failed' ? `<div class="pm-ask-status pm-ask-ko" role="alert">${esc(ui.prompt.error || 'The chat did not take the message.')}</div>` : ''}</form>`;
   }
@@ -1337,10 +1338,10 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       concerns.length ? `<span class="pm-wi-fact"><span class="pm-caption">Also concerns</span>${esc(concerns.join(', '))}</span>` : ''].filter(Boolean).join('');
     const sub = p.sub, title = sub ? 'Solution' : 'Problem';
     return `<section class="pm-wi-about" aria-label="${esc(title)}"><span class="pm-caps pm-w-part">${esc(title)}</span>
-      ${sub ? textZone(p, 'solution', { cls: 'pm-said', lines: 5, empty: 'No solution yet. Write what you will do.' }) : textZone(p, 'problem', { cls: 'pm-said', lines: 5 })}
+      ${sub ? textZone(p, 'solution', { cls: 'pm-said', lines: 5, empty: 'No solution yet. Write what you will do.', actions: text ? askLink('draw a visual', 'about', 'visual') : '' }) : textZone(p, 'problem', { cls: 'pm-said', lines: 5 })}
       ${facts ? `<div class="pm-wi-facts">${facts}</div>` : ''}${wordsOpen && words.length ? wordsList(m, words) : ''}
       ${sub ? '' : `<div class="pm-wi-text"><span class="pm-caps pm-w-part">Solution</span>
-      ${textZone(p, 'solution', { lines: 10, actions: p.pm.why ? '' : askLink('let the agent propose it', 'about', 'why') })}</div>`}
+      ${textZone(p, 'solution', { lines: 10, actions: p.pm.why ? askLink('draw a visual', 'about', 'visual') : askLink('let the agent propose it', 'about', 'why') })}</div>`}
       ${!sub && (p.pm.impact || ui.show === 'impact') ? `<div class="pm-wi-text"><span class="pm-caps pm-w-part">Impact</span>
       ${textZone(p, 'impact', { lines: 5 })}</div>` : ''}${promptBox('about')}</section>`;
   }
@@ -1348,10 +1349,10 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   /** The texts of an item: what each one is called, where the memory keeps it, how long it can be, and what it says when it is empty. */
   const TEXTS = {
     title: { name: 'Title', path: () => ['label'], change: (text) => ({ label: text }), max: 300 },
-    problem: { name: 'Problem', path: () => ['meta', 'description'], change: (text) => ({ problem: text || null }), max: 20000, empty: 'Nothing written yet. Write what goes wrong, and for whom.' },
+    problem: { name: 'Problem', path: () => ['meta', 'description'], change: (text) => ({ problem: text || null }), max: 200000, empty: 'Nothing written yet. Write what goes wrong, and for whom.' },
     // A sub-topic's description is its solution; a topic keeps its solution next to its problem.
-    solution: { name: 'Solution', path: (ref, sub) => sub ? ['meta', 'description'] : ['meta', 'pm', 'why'], change: (text) => ({ solution: text || null }), max: 20000, empty: 'No solution yet. Write what you will do about it.' },
-    part: { name: 'Its part of the outcome', path: () => ['meta', 'pm', 'why'], change: (text) => ({ why: text || null }), max: 20000, empty: 'Not written yet. Write what it changes in the expected outcome.' },
+    solution: { name: 'Solution', path: (ref, sub) => sub ? ['meta', 'description'] : ['meta', 'pm', 'why'], change: (text) => ({ solution: text || null }), max: 200000, empty: 'No solution yet. Write what you will do about it.' },
+    part: { name: 'Its part of the outcome', path: () => ['meta', 'pm', 'why'], change: (text) => ({ why: text || null }), max: 200000, empty: 'Not written yet. Write what it changes in the expected outcome.' },
     impact: { name: 'Impact', path: () => ['meta', 'pm', 'impact'], change: (text) => ({ impact: text || null }), max: 4000, empty: 'Not written yet. Write what it costs, for whom, with figures.' }
   };
   const readAt = (node, path) => path.reduce((value, key) => value?.[key], node);
@@ -1736,7 +1737,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     for (const entry of p.pm.links || []) add({ url: entry.url, label: entry.label, remove: 'link' });
     if (p.pm.source && !(p.row?.sheets || []).some((link) => link.url === p.pm.source)) add({ url: p.pm.source, role: 'Source', remove: 'source' });
     for (const doc of p.row?.documents || []) add({ url: doc.url, label: doc.title, kind: LINK_KINDS[doc.kind] ? doc.kind : 'document', date: doc.date, role: 'Read from', capture: doc.id });
-    const texts = [p.node.label, p.node.meta?.description, p.pm.why, p.pm.impact].filter(Boolean).join('\n');
+    const texts = [p.node.label, p.node.meta?.description, p.pm.why, p.pm.impact].filter(Boolean).join('\n\n').replace(/^\s*(`{3,}|~{3,})[\s\S]*?^\s*\1\s*$/gm, '');
     for (const found of texts.matchAll(URL_RE)) add({ url: found[2] || found[3], label: found[1] });
     // Ticket keys named in the texts: of a known Jira project (its own links say where too), or in the title.
     for (const entry of list) if (entry.what.key && entry.url) { const project = entry.what.key.split('-')[0]; if (!bases.has(project)) bases.set(project, entry.url.slice(0, entry.url.indexOf(entry.what.key))); }
@@ -1889,14 +1890,19 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   }
   /** What a link is called in a text: its ticket, or where it leads. */
   const linkName = (url) => (String(url).match(/\/browse\/([A-Z][A-Z0-9]+-\d+)/) || [])[1] || sourceName(url);
-  /** One line of a text: its links, bold and code. */
+  /** One line of a text: its links, bold, italic, crossed out and code. */
   function inlineHtml(line, linkAttr) {
     // Without an attribute to open it, a link is drawn to be written: its name is text like the rest.
     const link = (url, name, named) => linkAttr ? `<button type="button" class="vp-link vp-link--small pm-md-a" ${linkAttr}="${esc(url)}" title="${esc(url)}">${esc(name)} ↗</button>` : `<a class="vp-link vp-link--small pm-md-a" href="${esc(url)}"${named ? ' data-named' : ''}>${esc(name)}</a>`;
-    let html = '', at = 0;
-    for (const found of line.matchAll(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()"']*[^\s<>()"'.,;:!?\]])|\*\*([^*\n]+)\*\*|`([^`\n]+)`/g)) {
-      html += esc(line.slice(at, found.index)) + (found[2] ? link(found[2], found[1], true) : found[3] ? link(found[3], linkName(found[3])) : found[4] ? `<b>${esc(found[4])}</b>` : `<code>${esc(found[5])}</code>`);
-      at = found.index + found[0].length;
+    const marks = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()"']*[^\s<>()"'.,;:!?\]*])|`([^`\n]+)`|\*\*(\S(?:.*?\S)??)\*\*(?!\*)|~~(\S(?:.*?\S)??)~~|\*([^\s*](?:(?:\*\*[^*\n]+\*\*|[^*\n])*?[^\s*])??)\*(?![\w*])|_([^\s_](?:[^_\n]*?[^\s_])??)_(?![\w_])/g;
+    let html = '', at = 0, found;
+    while ((found = marks.exec(line))) {
+      const [all, name, named, bare, code, bold, struck, star, low] = found, slanted = star || low;
+      // 2*3*4 and a_name_like_this are not in italic.
+      if (slanted && /[\w*]/.test(line[found.index - 1] || '')) { marks.lastIndex = found.index + 1; continue; }
+      const inside = (tag, text) => `<${tag}>${inlineHtml(text, linkAttr)}</${tag}>`;
+      html += esc(line.slice(at, found.index)) + (named ? link(named, name, true) : bare ? link(bare, linkName(bare)) : code ? `<code>${esc(code)}</code>` : bold ? inside('b', bold) : struck ? inside('s', struck) : inside('em', slanted));
+      at = found.index + all.length;
     }
     return html + esc(line.slice(at));
   }
@@ -1912,20 +1918,82 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (!dashes) items.push(items.pop().replace(/^(\d+[.)]\s+.*?[.!?])\s+(?=\p{Lu})/u, '$1\n\n'));
     return (dashes ? items.join('\n').replace(dash, '\n- ') : items.join('\n')).replace(/(https?:\/\/[^\s)]+)\s+(?=\p{Lu}[^.:\n]{2,60}:\s)/gu, '$1\n\n');
   }
-  /** A text as it was written: paragraphs, titles, and lists, one inside another when they are. */
+  const isJson = (text) => { try { return typeof JSON.parse(text) === 'object'; } catch { return false; } };
+  /** The text of a code block. JSON written on one long line, or whose lines lost their indentation, gets it back. */
+  function codeText(code, lang) {
+    if (lang ? !/^json/i.test(lang) : !/^\s*[{[]/.test(code)) return code;
+    let lines = code.split('\n').map((line) => line.trimEnd());
+    if (lines.length === 1 && code.length > 80 && isJson(code)) {
+      lines = code.trim().replace(/"(?:\\.|[^"\\])*"|[{[]\s*[}\]]|[{[,]\s*|\s*[}\]]|\s*:\s*/g, (part) => {
+        const mark = part.trim();
+        return mark[0] === '"' ? part : mark === ':' ? ': ' : /^[{[]\s*[}\]]$/.test(mark) ? mark[0] + mark.at(-1) : /^[{[,]/.test(mark) ? `${mark}\n` : `\n${mark}`;
+      }).split('\n');
+    }
+    if (lines.length < 3 || lines.some((line) => /^\s/.test(line))) return lines.join('\n');
+    let depth = 0;
+    return lines.map((line) => {
+      const bare = line.replace(/"(?:\\.|[^"\\])*"/g, ''), count = (marks) => (bare.match(marks) || []).length;
+      const pad = Math.max(0, depth - (/^[}\]]*/.exec(bare)[0].length));
+      depth = Math.max(0, depth + count(/[{[]/g) - count(/[}\]]/g));
+      return line ? '  '.repeat(pad) + line : line;
+    }).join('\n');
+  }
+  /** JSON with its names, texts and values told apart. */
+  function jsonHtml(text) {
+    let html = '', at = 0;
+    for (const found of text.matchAll(/("(?:\\.|[^"\\\n])*")(\s*:)?|[A-Za-z_][\w.]*|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g)) {
+      const [all, words, named] = found, tone = words ? named ? 'k' : 's' : /^(?:true|false|null|[-\d].*)$/.test(all) ? 'v' : '';
+      html += esc(text.slice(at, found.index)) + (tone ? `<span class="pm-md-${tone}">${esc(words || all)}</span>${named || ''}` : esc(all));
+      at = found.index + all.length;
+    }
+    return html + esc(text.slice(at));
+  }
+  function codeHtml(code, lang, writes) {
+    const text = codeText(code, lang), json = /^json/i.test(lang) || (!lang && isJson(text));
+    const pre = `<pre class="pm-md-pre" data-lang="${esc(lang)}" data-name="${esc(lang ? lang.toUpperCase() : json ? 'JSON' : 'Code')}"><code>${writes ? esc(text) || '<br>' : json ? jsonHtml(text) : esc(text)}</code></pre>`;
+    return writes ? pre : `<div class="pm-md-code">${pre}<span class="pm-md-copy"><button type="button" class="vp-link vp-link--small" data-md-copy>Copy</button></span></div>`;
+  }
+  // What the agent draws in a text (visual-view.js). Only a topic's own texts and its studies' offer to change one.
+  const visuals = (createVisuals || require('./visual-view.js').createVisualView)({ document, esc });
+  const isVisual = (lang) => /^visual$/i.test(lang);
+  const visualHtml = (title, source, linkAttr) => visuals.html(title, source, { writes: !linkAttr, ask: linkAttr === 'data-pm-external' && title ? `<button type="button" class="vp-link vp-link--small pm-md-vis-ask" data-pm-visual="${esc(title)}">${icon('sparkles')} change it</button>` : '' });
+  /** A text to copy elsewhere, where a drawing cannot follow: its title stays. */
+  const inWords = (text) => String(text || '').replace(/^([ \t]*)(`{3,}|~{3,})[ \t]*visual\b[ \t]*([^\n]*)\n[\s\S]*?^[ \t]*\2[ \t]*$/gim, (all, pad, fence, title) => `${pad}[Visual${title.trim() ? `: ${title.trim()}` : ''}]`);
+  const TABLE_LINE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
+  const cellsOf = (line) => line.trim().replace(/\\\|/g, '\u0002').replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.replace(/\u0002/g, '|').trim());
+  function tableHtml(head, marks, rows, inline, writes) {
+    const width = Math.max(head.length, ...rows.map((row) => row.length));
+    const side = marks.map((mark) => /^:.*:$/.test(mark) ? ' class="pm-md-mid"' : /:$/.test(mark) ? ' class="pm-md-end"' : '');
+    const row = (cells, tag) => `<tr>${Array.from({ length: width }, (_, at) => `<${tag}${side[at] || ''}>${(cells[at] || '').split(/<br\s*\/?>/i).map(inline).join('<br>') || (writes ? '<br>' : '')}</${tag}>`).join('')}</tr>`;
+    return `<div class="pm-md-t"><table><thead>${row(head, 'th')}</thead><tbody>${rows.map((cells) => row(cells, 'td')).join('')}</tbody></table></div>`;
+  }
+  /**
+   * A text as it was written, in Markdown: paragraphs, titles, quotes, tables, code, and lists,
+   * one inside another when they are. writtenText reads it back.
+   */
   function textHtml(text, linkAttr = 'data-pm-external') {
-    const inline = (line) => inlineHtml(line, linkAttr), out = [];
+    const writes = !linkAttr, inline = (line) => inlineHtml(line, linkAttr), out = [], lines = String(text || '').replace(/\r/g, '').split('\n');
     let paragraph = [], lists = [], blank = false;
-    const listHtml = (list) => `<${list.ordered ? `ol${list.start > 1 ? ` start="${list.start}"` : ''}` : 'ul'}>${list.items.map((item) => `<li>${item.lines.map(inline).join('<br>')}${item.lists.map(listHtml).join('')}</li>`).join('')}</${list.ordered ? 'ol' : 'ul'}>`;
+    // What an item holds, in order: its lines, the lists under it, and the code, tables and quotes it shows.
+    const partHtml = (part) => part.items ? listHtml(part) : part.html || part.lines.map(inline).join('<br>');
+    const itemHtml = (item) => `<li>${item.box ? `<span class="pm-md-box${item.box === ' ' ? '' : ' pm-md-on'}" data-md="[${item.box}] " contenteditable="false" role="img" aria-label="${item.box === ' ' ? 'To do' : 'Done'}"></span>` : ''}${item.parts.map(partHtml).join('')}</li>`;
+    const listHtml = (list) => `<${list.ordered ? `ol${list.start > 1 ? ` start="${list.start}"` : ''}` : 'ul'}>${list.items.map(itemHtml).join('')}</${list.ordered ? 'ol' : 'ul'}>`;
     const close = () => { if (paragraph.length) out.push(`<p>${paragraph.map(inline).join('<br>')}</p>`); if (lists.length) out.push(listHtml(lists[0])); paragraph = []; lists = []; };
     const inside = (indent, ordered, start) => {
-      const parent = lists.at(-1)?.items.at(-1), last = parent?.lists.at(-1), list = last && last.ordered === ordered ? last : { indent, ordered, start, items: [] };
-      if (parent && list !== last) parent.lists.push(list);
+      const parent = lists.at(-1)?.items.at(-1), last = parent?.parts.at(-1), list = last?.items && last.ordered === ordered ? last : { indent, ordered, start, items: [] };
+      if (parent && list !== last) parent.parts.push(list);
       lists.push(list);
     };
-    for (const line of String(text || '').replace(/\r/g, '').split('\n').flatMap((value) => unrolled(value).split('\n'))) {
-      if (!line.trim()) { blank = true; if (paragraph.length) close(); continue; }
-      const item = /^(\s*)(?:[-*•]|(\d{1,3})[.)])\s+(.*)$/.exec(line), title = /^#{1,6}\s+(.*)$/.exec(line.trim());
+    /** Code, a table or a quote: under the item it is pushed to the right of, else on its own. */
+    const place = (html, indent) => {
+      if (paragraph.length || (lists.length && indent <= lists[0].indent)) close();
+      while (lists.length > 1 && indent <= lists.at(-1).indent) lists.pop();
+      if (lists.length) lists.at(-1).items.at(-1).parts.push({ html }); else out.push(html);
+      blank = false;
+    };
+    const say = (line) => {
+      if (!line.trim()) { blank = true; if (paragraph.length) close(); return; }
+      const item = /^(\s*)(?:[-*•]|(\d{1,3})[.)])\s+(.*)$/.exec(line);
       if (item) {
         if (paragraph.length) close();
         const indent = item[1].replace(/\t/g, '  ').length, ordered = item[2] !== undefined, start = Number(item[2] || 1);
@@ -1938,17 +2006,63 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
         else if (indent > lists.at(-1).indent + 1) inside(indent, ordered, start);
         // Dashes at the same place as a number are what is under it.
         else if (lists.at(-1).ordered !== ordered) inside(indent + 0.5, ordered, start);
-        lists.at(-1).items.push({ lines: [item[3]], lists: [] });
-      } else if (title) { close(); out.push(`<p class="pm-md-h">${inline(title[1])}</p>`); }
-      else if (lists.length && !blank) lists.at(-1).items.at(-1).lines.push(line.trim());
-      else { if (lists.length) close(); paragraph.push(line.trim()); }
+        const box = /^\[([ xX])\]\s+/.exec(item[3]);
+        lists.at(-1).items.push({ box: box?.[1].toLowerCase(), parts: item[3] ? [{ lines: [box ? item[3].slice(box[0].length) : item[3]] }] : [] });
+      } else {
+        const parts = lists.at(-1)?.items.at(-1).parts, last = parts?.at(-1);
+        if (parts && !blank && (!last?.html || /^\s/.test(line))) { if (last?.lines) last.lines.push(line.trim()); else parts.push({ lines: [line.trim()] }); }
+        else { if (lists.length) close(); paragraph.push(line.trim()); }
+      }
       blank = false;
+    };
+    for (let at = 0; at < lines.length; at += 1) {
+      let line = lines[at];
+      // Code right after a dash or a number is what the item holds.
+      const held = /^(\s*(?:[-*•]|\d{1,3}[.)])\s+)(?=`{3}|~{3})/.exec(line);
+      if (held) { say(held[1]); line = ' '.repeat(held[1].length) + line.slice(held[1].length); }
+      const fence = /^(\s*)(`{3,}|~{3,})\s*([\w+#.-]*)\s*([^`]*)$/.exec(line), indent = /^\s*/.exec(line)[0].replace(/\t/g, '  ').length;
+      if (fence) {
+        const code = [], pad = fence[1].length;
+        for (at += 1; at < lines.length && !(lines[at].trim()[0] === fence[2][0] && /^(?:`{3,}|~{3,})$/.test(lines[at].trim()) && lines[at].trim().length >= fence[2].length); at += 1) code.push(lines[at].slice(Math.min(pad, /^\s*/.exec(lines[at])[0].length)));
+        place(isVisual(fence[3]) ? visualHtml(fence[4].trim(), code.join('\n'), linkAttr) : codeHtml(code.join('\n'), fence[3], writes), indent);
+      } else if (line.includes('|') && (lines[at + 1] || '').includes('|') && TABLE_LINE.test(lines[at + 1])) {
+        const marks = cellsOf(lines[at + 1]), rows = [];
+        for (at += 2; at < lines.length && lines[at].includes('|') && lines[at].trim(); at += 1) rows.push(cellsOf(lines[at]));
+        at -= 1;
+        place(tableHtml(cellsOf(line), marks, rows, inline, writes), indent);
+      } else if (/^\s*>/.test(line)) {
+        const quote = [];
+        for (; at < lines.length && /^\s*>/.test(lines[at]); at += 1) quote.push(lines[at].replace(/^\s*> ?/, ''));
+        at -= 1;
+        place(`<blockquote class="pm-md-q">${textHtml(quote.join('\n'), linkAttr) || (writes ? '<p><br></p>' : '')}</blockquote>`, indent);
+      } else if (/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { close(); out.push('<hr class="pm-md-hr">'); blank = false; }
+      else if (/^\s*#{1,6}\s+\S/.test(line)) {
+        const [, level, title] = /^(#+)\s+(.*?)(?:\s+#+)?$/.exec(line.trim()), tag = `h${Math.min(6, level.length + 2)}`;
+        close(); blank = false;
+        out.push(`<${tag} class="pm-md-h pm-md-h${level.length}" data-level="${level.length}">${inline(title)}</${tag}>`);
+      } else unrolled(line).split('\n').forEach(say);
     }
     close();
+    // After code, a table or a quote, a line to go on writing.
+    if (writes && out.length && /<\/(?:pre|div|blockquote)>$|<hr[^>]*>$/.test(out.at(-1))) out.push('<p><br></p>');
     return out.join('');
   }
+  /** Copies the code of a block, or selects it when the clipboard is not available. */
+  function copyCode(event) {
+    const button = event.target.closest?.('[data-md-copy]'), pre = button?.closest('.pm-md-code')?.querySelector('pre');
+    if (!pre) return;
+    const say = (words) => { button.textContent = words; win.setTimeout(() => { button.textContent = 'Copy'; }, 2000); };
+    const byHand = () => {
+      const range = document.createRange(), selection = win.getSelection?.();
+      range.selectNodeContents(pre); selection?.removeAllRanges(); selection?.addRange(range);
+      let done = false;
+      try { done = Boolean(document.execCommand?.('copy')); } catch { /* it stays selected */ }
+      say(done ? 'Copied' : 'Selected: copy it');
+    };
+    try { const done = win.navigator.clipboard?.writeText?.(pre.textContent); if (done) done.then(() => say('Copied'), byHand); else byHand(); } catch { byHand(); }
+  }
   /** The lines a text takes on the page, about. */
-  const linesOf = (text) => String(text || '').trim().split('\n').flatMap((line) => unrolled(line).split('\n')).reduce((count, line) => count + Math.max(1, Math.ceil(line.length / 110)), 0);
+  const linesOf = (text) => inWords(text).replace(/^[ \t]*\[Visual\b.*\]$/gm, '\n'.repeat(12)).trim().split('\n').flatMap((line) => unrolled(line).split('\n')).reduce((count, line) => count + Math.max(1, Math.ceil(line.length / 110)), 0);
   /** A text read here and written elsewhere, folded when it is long: it opens with “Show all”. */
   function foldedText(key, text, { lines = 8, cls = '' } = {}) {
     const value = String(text || '').trim(), long = linesOf(value) > lines, open = ui.textOpen.has(key);
@@ -1959,12 +2073,13 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   /** What a written zone (or a pasted page) says, the way a text is kept: what textHtml draws, the other way round. */
   function writtenText(element) {
     const END = '\u0001', BLOCK = /^(?:P|DIV|H[1-6]|UL|OL|LI|BLOCKQUOTE|PRE|TABLE|THEAD|TBODY|TFOOT|TR|SECTION|ARTICLE|MAIN|HEADER|FOOTER|HR)$/;
-    const isBlock = (node) => node.nodeType === 1 && (BLOCK.test(node.tagName) || Boolean(node.querySelector('p,div,ul,ol,li,h1,h2,h3,h4,h5,h6,table')));
-    const marked = (text, mark) => /[*`\]]/.test(text) ? text : text.split('\n').map((line) => line.replace(/^(\s*)(\S(?:.*\S)?)(\s*)$/, `$1${mark}$2${mark}$3`)).join('\n');
+    const isBlock = (node) => node.nodeType === 1 && (BLOCK.test(node.tagName) || Boolean(node.querySelector('p,div,ul,ol,li,h1,h2,h3,h4,h5,h6,table,pre,blockquote,hr')));
+    const marked = (text, mark) => (mark === '*' ? text.replace(/\*\*[^*\n]+\*\*/g, '') : text).includes(mark) || (mark === '*' && text.startsWith('**') !== text.endsWith('**')) ? text : text.split('\n').map((line) => line.replace(/^(\s*)(\S(?:.*\S)?)(\s*)$/, `$1${mark}$2${mark}$3`)).join('\n');
     const inline = (node) => {
       if (node.nodeType === 3) return node.data.replace(/[\u0001​]/g, '');
       if (node.nodeType !== 1 || /^(?:STYLE|SCRIPT|META|TITLE|LINK|TEMPLATE)$/.test(node.tagName)) return '';
       if (node.tagName === 'BR') return '\n';
+      if (node.dataset?.md) return node.dataset.md;
       const text = [...node.childNodes].map(inline).join('');
       if (node.tagName === 'A') {
         const url = String(node.getAttribute('href') || '').replace(/\)/g, '%29').replace(/\s/g, '%20'), name = text.replace(/\s+/g, ' ').replace(/[[\]]/g, '').replace(/ ?↗$/, '').trim();
@@ -1974,24 +2089,57 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       }
       // A copied page says what is bold in its styles as often as in its tags.
       const weight = node.style?.fontWeight, bold = weight ? weight === 'bold' || Number(weight) >= 600 : /^(?:B|STRONG)$/.test(node.tagName);
-      return bold ? marked(text, '**') : node.tagName === 'CODE' ? marked(text, '`') : text;
+      if (node.tagName === 'CODE') return marked(text, '`');
+      const near = /\w$/.test(node.previousSibling?.textContent || '') || /^\w/.test(node.nextSibling?.textContent || '');
+      const slanted = !near && (node.style?.fontStyle ? node.style.fontStyle === 'italic' : /^(?:I|EM)$/.test(node.tagName)), struck = /^(?:S|DEL|STRIKE)$/.test(node.tagName);
+      return [[struck, '~~'], [slanted, '*'], [bold, '**']].reduce((words, [on, mark]) => on ? marked(words, mark) : words, text);
     };
     const linesIn = (text) => text.split('\n').map((line) => line.trim());
+    /** What a cell says, on one line. */
+    const flat = (node) => [...node.childNodes].map((child) => isBlock(child) ? `\n${flat(child)}\n` : inline(child)).join('');
+    const cellText = (cell) => linesIn(flat(cell)).filter(Boolean).join('<br>').replace(/\|/g, '\\|');
+    /** Code exactly as it is written, spaces included. */
+    const raw = (node) => [...node.childNodes].map((child) => child.nodeType === 3 ? child.data : child.nodeType !== 1 ? '' : child.tagName === 'BR' ? '\n' : BLOCK.test(child.tagName) && child.previousSibling ? `\n${raw(child)}` : raw(child)).join('');
+    function codeBlock(pre) {
+      const code = raw(pre).replace(/\u200b/g, '').replace(/\u00a0/g, ' ').replace(/^\n+|\s+$/g, ''), from = pre.dataset.lang === undefined ? [pre, pre.querySelector('code'), pre.parentElement].map((el) => /(?:language-|lang-|highlight-source-)([\w+#.-]+)/.exec(el?.className || '')?.[1]).find(Boolean) : pre.dataset.lang;
+      const fence = '`'.repeat(Math.max(3, ...(code.match(/`+/g) || []).map((run) => run.length + 1)));
+      return code ? `${fence}${from || ''}\n${code}\n${fence}` : '';
+    }
+    function tableBlock(table) {
+      const rows = [...table.querySelectorAll('tr')].filter((row) => row.closest('table') === table).map((row) => [...row.children]), width = Math.max(0, ...rows.map((row) => row.length));
+      // A table that only lays out a page is not one.
+      if (!table.closest('.pm-md-t') && (rows.length < 2 || width < 2)) return undefined;
+      if (!rows.some((row) => row.some((cell) => cell.textContent.trim()))) return '';
+      const line = (cells) => `| ${Array.from({ length: width }, (_, at) => cells[at] || '').join(' | ')} |`, side = (cell) => { const align = cell?.style?.textAlign || cell?.getAttribute('align') || ''; return cell?.classList.contains('pm-md-mid') || align === 'center' ? ':---:' : cell?.classList.contains('pm-md-end') || align === 'right' ? '---:' : '---'; };
+      return [line(rows[0].map(cellText)), line(Array.from({ length: width }, (_, at) => side(rows[0][at]))), ...rows.slice(1).map((row) => line(row.map(cellText)))].join('\n');
+    }
+    /** Code, a table or a quote, the way it is kept; undefined for anything else. */
+    const visualBlock = (box) => { const source = visuals.sourceOf(box).replace(/^\n+|\s+$/g, ''), fence = '`'.repeat(Math.max(3, ...(source.match(/`+/g) || []).map((run) => run.length + 1))); return `${fence}visual ${box.dataset.visual}`.trimEnd() + `\n${source}${source ? '\n' : ''}${fence}`; };
+    const special = (node) => node.dataset?.visual !== undefined ? visualBlock(node) : node.tagName === 'PRE' ? codeBlock(node) : node.tagName === 'TABLE' ? tableBlock(node) : node.tagName === 'BLOCKQUOTE' ? writtenText(node).split('\n').map((line) => line ? `> ${line}` : '>').join('\n').replace(/^>$/, '') : undefined;
     /** A list as its lines, what is under an item pushed to the right. */
     const listLines = (list, pad) => {
       const out = [], ordered = list.tagName === 'OL';
       let number = Number(list.getAttribute('start')) || 1;
       for (const item of list.children) {
         if (/^[UO]L$/.test(item.tagName)) { out.push(...listLines(item, `${pad}  ${ordered ? ' ' : ''}`)); continue; }
-        const under = [];
+        const mark = ordered ? `${number}. ` : '- ', inside = pad + ' '.repeat(mark.length), parts = [];
         let own = '';
-        const read = (node) => { for (const child of node.childNodes) if (child.nodeType === 1 && /^[UO]L$/.test(child.tagName)) under.push(child); else if (isBlock(child)) { own += '\n'; read(child); own += '\n'; } else own += inline(child); };
+        const flush = () => { const lines = linesIn(own).filter(Boolean); if (lines.length) parts.push({ own: true, lines: lines.map((line) => inside + line) }); own = ''; };
+        const under = (lines) => { flush(); if (lines.length) parts.push({ lines }); };
+        const read = (node) => {
+          for (const child of node.childNodes) {
+            const block = child.nodeType === 1 ? special(child) : undefined;
+            if (block !== undefined) under(block ? block.split('\n').map((line) => line && inside + line) : []);
+            else if (child.nodeType === 1 && /^[UO]L$/.test(child.tagName)) under(listLines(child, inside));
+            else if (isBlock(child)) { own += '\n'; read(child); own += '\n'; } else own += inline(child);
+          }
+        };
         read(item);
-        const lines = linesIn(own).filter(Boolean);
-        if (!lines.length && !under.length) continue;
-        const mark = ordered ? `${number}. ` : '- ', inside = pad + ' '.repeat(mark.length);
+        flush();
+        if (!parts.length) continue;
         number += 1;
-        out.push(pad + mark + (lines[0] || ''), ...lines.slice(1).map((line) => inside + line), ...under.flatMap((child) => listLines(child, inside)));
+        const lines = parts.flatMap((part) => part.lines);
+        out.push(pad + mark + (parts[0].own ? lines.shift().trim() : ''), ...lines);
       }
       return out;
     };
@@ -2003,19 +2151,25 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       for (const child of node.childNodes) {
         if (!isBlock(child)) { run += inline(child); continue; }
         flush();
-        if (/^[UO]L$/.test(child.tagName)) add('list', listLines(child, '').join('\n'));
+        const block = special(child);
+        if (block !== undefined) add('block', block);
+        else if (/^[UO]L$/.test(child.tagName)) add('list', listLines(child, '').join('\n'));
+        else if (child.tagName === 'HR') add('block', '---');
         else if (child.tagName === 'TR') add('row', [...child.children].map((cell) => cell.textContent.replace(/\s+/g, ' ').trim()).join(' | '));
-        else if (/^H[1-6]$/.test(child.tagName) || child.classList.contains('pm-md-h')) add('title', `## ${linesIn([...child.childNodes].map(inline).join('')).filter(Boolean).join(' ').replace(/^#+\s+/, '')}`);
+        else if (/^H[1-6]$/.test(child.tagName)) add('title', `${'#'.repeat(Number(child.dataset.level || child.tagName[1]))} ${linesIn([...child.childNodes].map(inline).join('')).filter(Boolean).join(' ').replace(/^#+\s+/, '')}`);
         else read(child);
       }
       flush();
     };
     read(element);
     const item = /^(?:[-*•]|\d{1,3}[.)])\s/;
+    let fenced = false;
     return blocks.map((block, index) => {
-      const before = blocks[index - 1];
+      const before = blocks[index - 1], typed = fenced;
+      // Code, a table or a quote typed by hand, one line after the other, stays together.
+      if (block.kind === 'text') for (const line of block.text.split('\n')) if (/^(?:`{3}|~{3})/.test(line)) fenced = !fenced;
       if (!before) return block.text;
-      const close = before.kind === 'title' || (before.kind === 'text' && block.kind === 'list') || (before.kind === 'row' && block.kind === 'row') || (before.kind === 'text' && block.kind === 'text' && item.test(before.text) && item.test(block.text));
+      const close = typed || (before.kind === 'text' && block.kind === 'text' && /^[|>]/.test(block.text) && before.text[0] === block.text[0]) || before.kind === 'title' || (before.kind === 'text' && block.kind === 'list') || (before.kind === 'row' && block.kind === 'row') || (before.kind === 'text' && block.kind === 'text' && item.test(before.text) && item.test(block.text));
       return (close ? '\n' : '\n\n') + block.text;
     }).join('')
       // What is typed right after a bare address is not a part of it.
@@ -2025,14 +2179,15 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   /**
    * Texts read and written in the same place: click one and write in it, whole, in the same letters.
    * It is saved when you leave it (or with Enter for a title, ⌘ Enter for a longer text); Esc gives it
-   * back as it was. The page that shows them says how each one is saved, and draws itself again in idle():
+   * back as it was. “Markdown” shows the same text as it is kept, to write a table or code by hand.
+   * The page that shows them says how each one is saved, and draws itself again in idle():
    * never while a text is being written, nor between a press and its click.
    */
   function textZones(host, { idle = () => undefined, wait = () => false, open = new Set(), linkAttr = 'data-pm-external' } = {}) {
     const zones = new Map();
     let current, leaving, pressing = false;
     const boxOf = (id) => [...host.querySelectorAll('[data-wr]')].find((box) => box.dataset.wr === id);
-    const read = (zone, el) => zone.line ? el.textContent.replace(/\s+/g, ' ').trim() : writtenText(el);
+    const read = (zone, el) => zone.line ? el.textContent.replace(/\s+/g, ' ').trim() : el.matches('textarea') ? el.value.replace(/\r/g, '').trim() : writtenText(el);
     function zoneHtml(id, zone, writing) {
       const value = zone.failed ? zone.failed.text : String(zone.value ?? '').trim(), tag = zone.tag || 'div';
       const long = !zone.line && zone.lines && linesOf(value) > zone.lines, whole = open.has(id), fold = long && !whole && !writing;
@@ -2040,8 +2195,10 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       const inside = writing ? drawn || (zone.line ? '' : '<p><br></p>') : drawn || `<span class="pm-wr-none">${esc(zone.empty || 'Nothing written yet')}</span>`;
       const attrs = writing ? `tabindex="0" contenteditable="${zone.line ? 'plaintext-only' : 'true'}" role="textbox" aria-label="${esc(zone.name)}"${zone.line ? '' : ' aria-multiline="true"'} data-wr-none="${esc(zone.empty || '')}"` : 'tabindex="0" aria-description="Press Enter to write in it"';
       const more = long ? `<button type="button" class="vp-link vp-link--small${writing ? ' pm-wr-hidden' : ''}" data-wr-more aria-expanded="${whole}">${whole ? 'Show less' : 'Show all'}</button>${zone.actions ? '<span class="pm-caption" aria-hidden="true">·</span>' : ''}` : '';
-      return `<${tag} class="pm-wr-t${zone.line ? '' : ' pm-md'}${writing && !drawn ? ' pm-wr-blank' : ''}${fold ? ' pm-md-fold' : ''}"${fold ? ` style="--pm-lines:${zone.lines}"` : ''} data-wr-text ${attrs}>${inside}</${tag}>`
-        + (writing && !zone.bare ? `<div class="pm-wr-bar" data-wr-bar><button type="button" class="vp-link vp-link--small" data-wr-save>Save</button><button type="button" class="vp-link vp-link--small" data-wr-cancel>Cancel</button><span class="pm-caption">saved when you leave the text</span></div>` : '')
+      const source = writing === 'source';
+      return (source ? `<textarea class="pm-wr-t pm-wr-src" data-vp-native data-wr-text spellcheck="false" aria-label="${esc(zone.name)}, in Markdown" placeholder="${esc(zone.empty || '')}">\n${esc(value)}</textarea>`
+        : `<${tag} class="pm-wr-t${zone.line ? '' : ' pm-md'}${writing && !drawn ? ' pm-wr-blank' : ''}${fold ? ' pm-md-fold' : ''}"${fold ? ` style="--pm-lines:${zone.lines}"` : ''} data-wr-text ${attrs}>${inside}</${tag}>`)
+        + (writing && !zone.bare ? `<div class="pm-wr-bar" data-wr-bar><button type="button" class="vp-link vp-link--small" data-wr-save>Save</button><button type="button" class="vp-link vp-link--small" data-wr-cancel>Cancel</button>${zone.line ? '' : `<button type="button" class="vp-link vp-link--small" data-wr-source title="${source ? 'Write in the text as it is shown' : 'Write the text as it is kept: tables, code, titles'}">${source ? 'Formatted' : 'Markdown'}</button>`}<span class="pm-caption">saved when you leave the text</span></div>` : '')
         + (zone.failed && !writing ? `<div class="pm-wr-failed" role="alert"><span>Not saved: ${esc(zone.failed.message)}</span><button type="button" class="vp-link vp-link--small" data-wr-retry>Try again</button><button type="button" class="vp-link vp-link--small" data-wr-drop>Discard</button></div>` : '')
         + (more || zone.actions ? `<div class="pm-row">${more}${zone.actions || ''}</div>` : '');
     }
@@ -2055,7 +2212,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       let range = point ? document.caretRangeFromPoint?.(point.x, point.y) : undefined;
       if (!range || !el.contains(range.startContainer)) {
         let last = el;
-        while (last.lastElementChild && /^(?:P|UL|OL|LI)$/.test(last.lastElementChild.tagName)) last = last.lastElementChild;
+        while (last.lastElementChild && /^(?:P|UL|OL|LI|H[1-6]|PRE|CODE|BLOCKQUOTE)$/.test(last.lastElementChild.tagName)) last = last.lastElementChild;
         range = document.createRange(); range.selectNodeContents(last); range.collapse(false);
       }
       selection.removeAllRanges(); selection.addRange(range);
@@ -2076,11 +2233,28 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       caret(el, point);
       return true;
     }
+    /** The text as it is kept, in Markdown, or as it is shown: what was written goes from one to the other. */
+    function swap() {
+      const { id, zone, el, first } = current, text = read(zone, el), changed = text !== first, source = !el.matches('textarea'), box = boxOf(id);
+      current = undefined;
+      // The page stays where it is scrolled.
+      box.style.minHeight = `${box.offsetHeight}px`;
+      box.innerHTML = zoneHtml(id, { ...zone, failed: undefined, value: changed ? text : zone.value }, source ? 'source' : true);
+      const next = box.querySelector('[data-wr-text]');
+      // Changed before: it is saved whatever is written next.
+      current = { id, zone, el: next, first: changed ? undefined : read(zone, next) };
+      next.focus({ preventScroll: true });
+      if (source) { next.setSelectionRange?.(0, 0); grow(next); } else caret(next);
+      box.style.minHeight = '';
+    }
+    /** The whole text shows, without a scroll bar of its own. */
+    const grow = (el) => { if (el.scrollHeight > el.clientHeight) el.style.height = `${el.scrollHeight + 2}px`; };
     /** The text is left: saved when it changed. What is on the page stays where it is until the click that left it is over. */
     function finish(keep, refocus = false) {
       const { id, zone, el, first } = current, text = read(zone, el);
       current = undefined;
       el.removeAttribute('contenteditable');
+      if (el.matches('textarea')) el.readOnly = true;
       el.closest('[data-wr]')?.classList.add('pm-wr-left');
       if (keep && text !== first && (text || !zone.required)) { zone.value = text; zone.failed = undefined; zone.save(text); }
       leaving = { id, refocus };
@@ -2103,6 +2277,47 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       win.setTimeout(() => idle(), 0);
     }
     const inWriting = (event) => current && current.el.contains(event.target);
+    /** What the caret is in: code, a cell, an item. */
+    const placeOf = (el) => {
+      const at = win.getSelection?.()?.anchorNode, node = at?.nodeType === 1 ? at : at?.parentElement, find = (tag) => { const found = node?.closest(tag); return found && el !== found && el.contains(found) ? found : undefined; };
+      return { pre: find('pre'), cell: find('td,th'), item: find('li') };
+    };
+    /** From a cell of a table to the next one; after the last one, a new line. */
+    function nextCell(cell, back) {
+      const table = cell.closest('table'), cells = [...table.querySelectorAll('th,td')], at = cells.indexOf(cell) + (back ? -1 : 1);
+      if (at < 0) return false;
+      if (at === cells.length) {
+        const row = cell.parentElement.cloneNode(true);
+        for (const empty of row.children) empty.innerHTML = '<br>';
+        (table.tBodies[0] || table).append(row);
+        cells.push(...row.children);
+      }
+      const range = document.createRange(), selection = win.getSelection();
+      range.selectNodeContents(cells[at]); selection.removeAllRanges(); selection.addRange(range);
+      return true;
+    }
+    /** A new line in code starts where the one before it does. */
+    function newLine(pre) {
+      const selection = win.getSelection();
+      let pad = '';
+      if (pre) { const before = document.createRange(); before.selectNodeContents(pre); before.setEnd(selection.anchorNode, selection.anchorOffset); pad = /(?:^|\n)([ \t]*)[^\n]*$/.exec(before.toString())?.[1] || ''; }
+      command('insertLineBreak');
+      if (pad) command('insertText', pad);
+    }
+    /** ``` and a language, then Enter: what follows is code. */
+    function startCode() {
+      const selection = win.getSelection(), node = selection.anchorNode, block = (node?.nodeType === 1 ? node : node?.parentElement)?.closest('p,div');
+      if (!selection.isCollapsed || !block || !current.el.contains(block)) return false;
+      const own = block !== current.el, mark = /^`{3}([\w+#.-]*)$/.exec((own ? block : node).textContent.trim());
+      if (!mark) return false;
+      const box = document.createElement('div');
+      box.innerHTML = `${codeHtml('', mark[1], true)}<p><br></p>`;
+      const code = box.querySelector('code'), range = document.createRange();
+      (own ? block : node).replaceWith(...box.childNodes);
+      range.selectNodeContents(code); range.collapse(true);
+      selection.removeAllRanges(); selection.addRange(range);
+      return true;
+    }
     const pressed = (on) => () => { pressing = on; if (!on && leaving) win.setTimeout(settle, 0); };
     document.addEventListener('pointerdown', pressed(true), true);
     document.addEventListener('pointerup', pressed(false), true);
@@ -2116,6 +2331,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       if (data) {
         if (data.wrSave !== undefined && current) finish(true, true);
         else if (data.wrCancel !== undefined && current) finish(false, true);
+        else if (data.wrSource !== undefined && current) swap();
         else if (data.wrMore !== undefined) { if (!open.delete(id)) open.add(id); draw(id); boxOf(id)?.querySelector('[data-wr-more]')?.focus({ preventScroll: true }); }
         else if (data.wrRetry !== undefined) { const { text } = zone.failed; zone.value = text; zone.failed = undefined; zone.save(text); draw(id); }
         else if (data.wrDrop !== undefined) { zone.drop?.(); idle(); }
@@ -2123,6 +2339,8 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       }
       if (current?.id === id) { if (event.target.closest('a')) { event.preventDefault(); event.stopPropagation(); } return; }
       if (!event.target.closest('[data-wr-text]')) return;
+      // A visual opens in large: it is changed by the agent, or in Markdown.
+      if (event.target.closest('.pm-md-vis')) return;
       // Selecting words to copy them is not writing.
       const selection = win.getSelection?.();
       if (selection && !selection.isCollapsed && String(selection).trim()) return;
@@ -2145,19 +2363,30 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       else if (event.key === 'Enter' && (zone.line || event.metaKey || event.ctrlKey)) { stop(); finish(true, true); }
       else if (event.key === 'Tab') {
         stop();
-        const at = win.getSelection?.()?.anchorNode, item = (at?.nodeType === 1 ? at : at?.parentElement)?.closest('li');
-        if (!zone.line && item && el.contains(item)) { command(event.shiftKey ? 'outdent' : 'indent'); return; }
+        const { pre, cell, item } = zone.line ? {} : placeOf(el);
+        if ((pre || el.matches('textarea')) && !event.shiftKey) { command('insertText', '  '); return; }
+        if (cell && nextCell(cell, event.shiftKey)) return;
+        if (item && !pre && !cell) { command(event.shiftKey ? 'outdent' : 'indent'); return; }
         // From a cell of a table to the next one.
         const cells = zone.line ? [...(el.closest('table')?.querySelectorAll('[data-wr]') || [])].map((box) => box.dataset.wr) : [], next = cells[cells.indexOf(id) + (event.shiftKey ? -1 : 1)];
         if (!next || !start(next)) finish(true, true);
       }
     }, true);
-    host.addEventListener('input', (event) => { if (inWriting(event)) current.el.classList.toggle('pm-wr-blank', !current.el.textContent.trim() && !current.el.querySelector('li')); });
-    host.addEventListener('beforeinput', (event) => {
+    host.addEventListener('input', (event) => {
       if (!inWriting(event)) return;
-      // Only what is kept: bold, lists, code and links.
-      if (/^format/.test(event.inputType || '') && event.inputType !== 'formatBold') { event.preventDefault(); return; }
-      if (event.inputType !== 'insertText' || event.data !== ' ' || current.zone.line) return;
+      if (current.el.matches('textarea')) grow(current.el);
+      else current.el.classList.toggle('pm-wr-blank', !current.el.textContent.trim() && !current.el.querySelector('li,pre,table,blockquote,hr,[data-visual]'));
+    });
+    host.addEventListener('beforeinput', (event) => {
+      if (!inWriting(event) || current.el.matches('textarea')) return;
+      // Only what is kept: bold, italic, lists, code and links.
+      if (/^format/.test(event.inputType || '') && !/^format(?:Bold|Italic|StrikeThrough)$/.test(event.inputType)) { event.preventDefault(); return; }
+      const { pre, cell } = current.zone.line ? {} : placeOf(current.el);
+      if (event.inputType === 'insertParagraph' && !current.zone.line) {
+        if (pre || cell) { event.preventDefault(); newLine(pre); return; }
+        if (startCode()) { event.preventDefault(); return; }
+      }
+      if (pre || cell || event.inputType !== 'insertText' || event.data !== ' ' || current.zone.line) return;
       // “- ” or “1. ” at the start of a line starts a list.
       const selection = win.getSelection(), node = selection.anchorNode;
       if (!selection.isCollapsed || node?.nodeType !== 3 || node.parentElement.closest('li')) return;
@@ -2172,14 +2401,17 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     });
     host.addEventListener('drop', (event) => { if (inWriting(event)) event.preventDefault(); });
     host.addEventListener('paste', (event) => {
-      if (!inWriting(event)) return;
+      if (!inWriting(event) || current.el.matches('textarea')) return;
       event.preventDefault();
-      const plain = event.clipboardData?.getData('text/plain') || '', rich = event.clipboardData?.getData('text/html') || '';
+      const plain = (event.clipboardData?.getData('text/plain') || '').replace(/\r\n?/g, '\n'), rich = event.clipboardData?.getData('text/html') || '';
       if (current.zone.line) { command('insertText', plain.replace(/\s+/g, ' ').trim()); return; }
+      // In code, what is pasted stays as it is.
+      if (placeOf(current.el).pre) { command('insertHTML', esc(plain)); return; }
       // An address pasted on selected words makes them a link.
       const selected = String(win.getSelection() || '').trim();
       if (selected && !selected.includes('\n') && /^https?:\/\/\S+$/.test(plain.trim())) { command('insertHTML', `<a class="vp-link vp-link--small pm-md-a" data-named href="${esc(plain.trim())}">${esc(selected)}</a>`); return; }
-      const text = /<(?:li|a|b|strong|h[1-6]|table)\b/i.test(rich) ? writtenText(new win.DOMParser().parseFromString(rich, 'text/html').body) : plain;
+      const json = /^\s*[{[]/.test(plain) && (plain.trim().includes('\n') || plain.length > 80) && isJson(plain);
+      const text = json ? `\`\`\`json\n${plain.replace(/^\n+|\s+$/g, '')}\n\`\`\`` : /<(?:li|a|b|strong|em|h[1-6]|table|pre|blockquote)\b/i.test(rich) ? writtenText(new win.DOMParser().parseFromString(rich, 'text/html').body) : plain;
       const html = textHtml(text, ''), one = /^<p>((?:(?!<\/?p>|<br>)[\s\S])*)<\/p>$/.exec(html);
       if (one && one[1] === esc(text.trim())) command('insertText', plain); else command('insertHTML', one ? one[1] : html);
     });
@@ -2200,7 +2432,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (kind === 'text') {
       const text = meta.parts?.[id], key = `${ref}|part|${id}`;
       if (frozen) return text ? `<div class="pm-md">${textHtml(text)}</div>` : '<p class="pm-quiet">Not written yet.</p>';
-      return zone(key, { value: text, name, empty: 'Not written yet.', max: 20000, actions: text ? '' : `<button type="button" class="vp-link vp-link--small pm-wi-ask" data-pm-study-ask="${esc(`${ref}|${id}`)}">${icon('sparkles')} let the agent draft it</button>`,
+      return zone(key, { value: text, name, empty: 'Not written yet.', max: 200000, actions: text ? '' : `<button type="button" class="vp-link vp-link--small pm-wi-ask" data-pm-study-ask="${esc(`${ref}|${id}`)}">${icon('sparkles')} let the agent draft it</button>`,
         save: (value) => saveWritten({ id: key, text: value, ref, path: ['meta', 'discovery', 'parts', id], value: value || undefined, operation: 'set-discovery', change: { parts: { [id]: value || null } } }) });
     }
     if (kind === 'problem' || kind === 'impact') {
@@ -2273,7 +2505,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       lines.push('');
     });
     if (meta.handoff) lines.push(`_Continued in BMAD since ${day(meta.handoff.at)}${meta.handoff.to ? `: ${meta.handoff.to}` : ''}._`);
-    return lines.join('\n').trim() + '\n';
+    return inWords(lines.join('\n').trim()) + '\n';
   }
   /** After Copy for a doc: done, or the text to copy by hand when the clipboard is not available. */
   function copyBox(ref) {
@@ -3760,6 +3992,13 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       askAgent({ assess }, 'page', 'Sent to the chat: the agent proposes the impact and the effort of the topics to assess, with its sources. Move them on the matrix if you see them differently.');
       return;
     }
+    if (data.pmVisual) {
+      // The text it is in: a topic's problem or solution, or a part of one of its studies.
+      const [ref, name, part] = String(target.closest('[data-wr]')?.dataset.wr || '').split('@')[0].split('|'), study = ref?.startsWith('discovery:') && name === 'part';
+      if (!study && !['problem', 'solution'].includes(name)) return;
+      askAgent({ ref: study ? ui.current : ref, purpose: 'visual', visual: data.pmVisual, in: study ? part : name, ...(study ? { study: ref } : {}) }, study ? `study:${ref}` : 'about', VISUAL_SENT);
+      return;
+    }
     if (data.pmAsk) {
       ui.mxPinned = undefined;
       const notices = { answer: 'Sent to the chat: the agent drafts the answer; you send it, then record it on the topic.', outcome: 'Sent to the chat: the agent proposes the expected outcome with its sources; nothing is saved until you write it.' };
@@ -3842,7 +4081,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       const notices = { why: 'Sent to the chat: the agent proposes it with its source; nothing is saved until you agree.', outcome: 'Sent to the chat: the agent proposes the expected outcome with its sources, and saves it here once you agree in the chat.', question: 'Sent to the chat: the agent answers about this topic.', decide: 'Sent to the chat: the agent prepares the decision; you decide, in the chat or here.', answers: 'Sent to the chat: the agent drafts the answers; you send them, then record each one on its request.',
         parent: 'Sent to the chat: the agent looks for the topic it belongs to, then proposes it. Nothing is created before your OK in the chat.',
         part: 'Sent to the chat: the agent proposes this sub-topic’s part of the expected outcome; nothing is saved until you agree.',
-        impact: 'Sent to the chat: the agent proposes the impact with its sources; nothing is saved until you agree.' };
+        impact: 'Sent to the chat: the agent proposes the impact with its sources; nothing is saved until you agree.', visual: VISUAL_SENT };
       askAgent({ ref: ui.current, purpose }, data.pmPlace || 'now', notices[purpose] || 'Sent to the chat: the agent prepares this step, fills what it can and tells you what is left to decide.');
     }
     else if (action === 'cancel-prompt') { ui.prompt = undefined; ui.dirty = false; render(); }
@@ -4046,6 +4285,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (control.matches('[data-pm-connect-field]') && ui.connect) { ui.connect[control.dataset.pmConnectField] = control.value; ui.dirty = true; return; }
     if (control.closest('form')) ui.dirty = true;
   }
+
+  // Code shows in other pages too (the Inbox, the cards): one listener for all of them.
+  if (mode === 'product') { document.addEventListener('click', copyCode); document.addEventListener('click', visuals.click); }
 
   return {
     textHtml, writtenText, textZones, outcomeZones,

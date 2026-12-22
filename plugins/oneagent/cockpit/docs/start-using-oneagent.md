@@ -65,6 +65,10 @@ started** shows it again.
   each holds its problem, its solution, and what is good to know about it (asked by, promised to,
   waiting on, bug). Only the title is needed, and its step is read from what it holds (see
   [Topics and studies](product-work.md)). A sub-topic is a topic that is part of another one.
+  Texts are shown as **Markdown**: titles, lists, tables, quotes, and code or JSON with its
+  indentation and a **Copy** button. Click a text to write in it; **Markdown**, beside **Save**,
+  shows it as it is kept, to add a column or paste code by hand.
+  **draw a visual**, under a solution, has the agent draw a journey, an architecture or a screen in it.
   **All topics** opens first and lists every topic with its step, quarter, priority, impact, demand,
   effort and deadline (sort or filter any column, group by topic, product, good to know or quarter);
   **Filter** filters any field of a topic (quarter, deadline, priority, step, product, goal, who asked…),

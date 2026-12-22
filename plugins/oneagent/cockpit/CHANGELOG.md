@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.197
+
+- Copilot 0.6.74 and VS Code 0.1.197: **the texts of a topic are shown as Markdown**, for the problem, the solution and the studies, in the Inbox too: titles, tables, quotes, check boxes and code. **JSON gets its indentation and its colours**, even when it was pasted without them, and **Copy** takes it. The topics you already have show this way, there is nothing to do.
+- **Written where they are shown**, tables and code included: paste Markdown, a table or JSON and it takes its shape; Tab goes to the next cell of a table and adds a line at the end. **Markdown**, beside Save, shows the text as it is kept, to write it by hand. Save stays in sight under a long text, and a text can hold 200,000 characters instead of 20,000.
+- **Visuals in a topic.** **draw a visual**, under a solution, or a sentence in the chat (“draw the customer journey of this topic”), has the agent draw a journey, an architecture, a before and after or the mockup of a screen right in the text, in OneAgent's colours, light or dark. Click it to see it in large, **change it** asks the agent for a change. A visual runs no program and loads nothing from the Internet.
+
 ## 0.1.196
 
 - Copilot 0.6.73 and VS Code 0.1.196: **OneAgent in its own window, beside Copilot.** On a Mac, **Open in its own window**, at the bottom of the menu, or “Open OneAgent in its own window” in the chat, opens all of OneAgent in a separate window. You can then close its panel in Copilot: the window stays as long as the conversation. **Ask agent** still writes in that conversation, links open in your usual browser, and the window comes back at the size and place you gave it. It needs Google Chrome or Microsoft Edge.
