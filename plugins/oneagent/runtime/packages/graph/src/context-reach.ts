@@ -4,7 +4,8 @@ import type { WorkMemoryDatabase } from "../../storage/src/index.ts";
 /**
  * What a starting point brings with it: what is inside it, what it belongs to, and what is linked to
  * it, one or more links away. "Inside" follows the graph's containment
- * (apps/vscode-extension/src/graph-containment.js).
+ * (apps/vscode-extension/src/graph-containment.js), except what the graph only places by a link (a person
+ * without a team, next to the product they work with): that comes with the links, from level 1.
  *
  * The page draws a choice before it is applied with apps/vscode-extension/src/context-reach.js; the
  * agent is bounded here. The two must answer the same thing: context-reach.test.cjs, next to it,

@@ -94,7 +94,8 @@ on your own initiative, and never widen an active strict context to do it.
 
 ## Placing what waits in To sort
 
-In the graph, an entity that nothing holds waits in **To sort**. The user sends some of them from
+In the graph, an entity that nothing holds shows with what it is linked to (a person without a team, in
+the topic they asked for); one with no such link waits in **To sort**. The user sends some of them from
 there (“Place what waits in To sort: …”), or asks “where does X belong?”. For each one:
 
 1. Look for what holds it: `oneagent_get_entity_context`, `oneagent_list_relations`,
@@ -102,7 +103,8 @@ there (“Place what waits in To sort: …”), or asks “where does X belong?�
    their team (`part_of`), a topic in its product (`scoped_to`) or in the topic it is a part of
    (`part_of`), a study in the topic it addresses (`addresses`), an insight in what it informs
    (`informs`), a goal in its mission (`has_okr`, from the mission), anything else in its holder
-   (`part_of`). A link that is not one of these (`contributor_to`, `related_to`) does not place it.
+   (`part_of`). Another link (`contributor_to`, `related_to`) shows it
+   there without saying that it belongs there.
 2. A document says it: propose the link in the Inbox with `oneagent_propose_observation` on that
    capture, kind `relationship`, `entity` the link's source, `linkTarget`, `linkType` and the exact
    passage. When its holder does not exist yet, give `newEntityKind` and `newEntityLabel` too.

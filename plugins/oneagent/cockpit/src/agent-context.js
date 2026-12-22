@@ -170,7 +170,7 @@ function createAgentContext(api) {
     const after = draft.picks.length ? "<b>" + (index ? seen.size + " of " + total : esc(sentence(scopeFrom(draft)))) + "</b>, around " + esc(list(draft.picks.map((pick) => api.label(pick.ref)), 2)) : "<b>everything</b>";
     return '<div class="ax-bar-text"><h1 class="vp-title-s">Choose what the agent sees</h1><p role="status">Now: ' + esc(scope ? sentence(scope).replace(/^./, (c) => c.toLowerCase()) : "everything") + (dirty ? ' <span aria-hidden="true">→</span><span class="sr-only"> after Apply: </span> ' + after : "") + "</p>" +
       (ui.error ? '<p class="ax-error" role="alert">' + esc(ui.error) + "</p>" : "") + "</div>" +
-      '<div class="ax-row"><details class="memory-menu ax-view"><summary title="Display" aria-label="Display">⋯</summary><div class="memory-menu-body">' + api.viewMenu() + "</div></details>" +
+      '<div class="ax-row"><details class="memory-menu ax-view"><summary class="memory-button memory-display" title="Display" aria-label="Display"><span aria-hidden="true">⋯</span><span class="memory-display-word">Display</span></summary><div class="memory-menu-body">' + api.viewMenu() + "</div></details>" +
       '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ax="cancel">Cancel</button><button type="button" class="vp-button vp-button--small" data-ax="apply"' + (dirty && !ui.busy ? "" : " disabled") + ">" + (ui.busy ? "Applying…" : "Apply") + "</button></div>";
   }
 

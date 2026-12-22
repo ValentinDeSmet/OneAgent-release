@@ -14,6 +14,12 @@
 .memory-menu { position:relative; flex:0 0 auto; }
 .memory-menu > summary { list-style:none; }
 .memory-menu > summary::-webkit-details-marker { display:none; }
+/* The display menu reads as a button, like Filters. */
+.memory-menu > summary.memory-display { display:inline-flex; align-items:center; gap:var(--vp-semantic-spacing-2xs); height:36px; box-sizing:border-box; border:1px solid var(--border-strong); color:var(--text); font-weight:600; cursor:pointer; white-space:nowrap; }
+.memory-menu > summary.memory-display:hover { background:var(--hover); }
+.memory-menu[open] > summary.memory-display { border-color:var(--blue); background:var(--accent-soft-bg); color:var(--blue); }
+.memory-display > [aria-hidden] { font-size:18px; line-height:1; }
+@media(max-width:520px) { .memory-display-word { display:none; } }
 .memory-menu-body { position:absolute; z-index:150; inset-inline-end:0; top:calc(100% + 5px); width:280px; max-width:calc(100vw - 105px); max-height:min(65vh,560px); overflow:auto; padding:var(--vp-semantic-spacing-s); border:1px solid var(--border); border-radius:var(--vp-semantic-border-radius-s); background:var(--panel); box-shadow:0 10px 35px #0003; display:flex; flex-direction:column; gap:var(--vp-semantic-spacing-xs); }
 #memoryFilters .memory-menu-body { width:330px; }
 .memory-menu-title { font-weight:600; }

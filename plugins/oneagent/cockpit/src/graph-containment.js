@@ -6,6 +6,7 @@
  * which shows their number; an entity held by two or more visible entities comes out between them;
  * links of folded entities are carried by the visible ones, grouped in one line with their number.
  * A filtered-out type is see-through: what it holds takes its place.
+ * What nothing holds but is linked to something goes with it: "To sort" keeps only what has no such link.
  * Stringified into the cockpit webview: keep it self-contained (no imports, no closures).
  */
 function createGraphContainment() {
@@ -14,6 +15,8 @@ function createGraphContainment() {
   const SUBJECTS = ["topic", "feature"];
   // Kinds that stay at the top level when nothing holds them; the others wait in "To sort".
   const TOP_KINDS = new Set(["domain", "subdomain", "team", "product", "project", "initiative", "mission", "okr", "kpi", "practice", "oneagent", "repository", "group"]);
+  // Links that say who is involved or what is needed: they never tell where a topic, a study or an insight belongs.
+  const NOT_A_PLACE = new Set(["depends_on", "blocks", "subject", "owner", "reviewer", "manager", "stakeholder_of", "requested_by", "reported_by", "contact_for", "expert_on", "decision_maker_for", "contributor_to"]);
   const TO_SORT = "containment:to-sort";
   const ROOM = "containment:room";
   // Which kinds may hold which, for "Also inside…" (and the relation it writes).
@@ -106,6 +109,24 @@ function createGraphContainment() {
     // The user's own person ("me") never waits in To sort: without a team, it stays at the top level, with its links.
     const atTop = (id) => TOP_KINDS.has(typeOf(id)) || Boolean(nodes.get(id) && nodes.get(id).meta && nodes.get(id).meta.self);
     for (const id of nodes.keys()) if (!(parents.get(id) || []).length) (atTop(id) ? tops : orphans).push(id);
+    // A person without a team, a task about a topic, an insight only related to a product: nothing holds them, yet
+    // they are not lost. They go with what they are linked to, and keep these links as plain links.
+    const loose = new Set(), around = new Map(), waiting = new Set(orphans);
+    for (const edge of orphans.length ? graph.edges || [] : []) for (const [id, other] of [[edge.source, edge.target], [edge.target, edge.source]]) {
+      if (!waiting.has(id) || id === other || !nodes.has(other)) continue;
+      const type = typeOf(id), up = typeOf(other), person = type === "person";
+      if (type === "source" || type === "capture" || up === "oneagent" || up === "group" || rank(up) >= (person ? 10 : rank(type))) continue;
+      if (up === "person" ? type !== "task" : !person && type !== "task" && NOT_A_PLACE.has(edge.predicate)) continue;
+      if (!around.has(id)) around.set(id, []);
+      around.get(id).push(other);
+    }
+    const under = (id, top, seen) => id === top || (!seen.has(id) && Boolean(seen.add(id)) && (parents.get(id) || []).some((parent) => under(parent, top, seen)));
+    for (const [id, others] of around) {
+      // A task about a topic asked by someone is in the topic, not in the person.
+      const places = others.some((other) => typeOf(other) !== "person") ? others.filter((other) => typeOf(other) !== "person") : others;
+      for (const other of places) if (!under(other, id, new Set())) { add(other, id); loose.add(id); }
+    }
+    orphans.splice(0, orphans.length, ...orphans.filter((id) => !loose.has(id)));
     const orphanSet = new Set(orphans);
     const parentsOf = (id) => ((parents.get(id) || []).length ? parents.get(id) : orphanSet.has(id) ? [TO_SORT] : []);
     const kidsOf = (id) => (id === TO_SORT ? orphans : kids.get(id) || []);
@@ -119,7 +140,7 @@ function createGraphContainment() {
       return value;
     };
     for (const id of nodes.keys()) depthOf(id);
-    return { nodes, typeOf, parentsOf, kidsOf, edgeOf, depthOf, orphans, tops, holder: (edge) => holder(edge, typeOf) };
+    return { nodes, typeOf, parentsOf, kidsOf, edgeOf, depthOf, orphans, tops, loose, holder: (edge) => holder(edge, typeOf) };
   }
 
   /** Everything held by id, at any depth. */
@@ -222,13 +243,15 @@ function createGraphContainment() {
       const held = inside.get(id) || [];
       const elsewhere = C ? ix.parentsOf(id).filter((parent) => parent !== C && parent !== TO_SORT && !shared.includes(id)) : [];
       const node = id === TO_SORT
-        ? { id: TO_SORT, label: "To sort", type: "group", status: "active", provider: "containment", meta: { virtualGroup: true, groupKind: "containment", description: "Entities that nothing holds yet. The agent proposes where each one belongs." } }
+        ? { id: TO_SORT, label: "To sort", type: "group", status: "active", provider: "containment", meta: { virtualGroup: true, groupKind: "containment", description: "Entities that are not linked to anything they could go with. The agent proposes where each one belongs." } }
         : ix.nodes.get(id);
       nodes.push({ ...node, containment: { count: held.length, kinds: kindsOf(held), sub: held.length ? describe(kindsOf(held)) : "", shared: shared.includes(id), holds: ix.kidsOf(id).length > 0, elsewhere } });
     }
     for (const id of outside) nodes.push({ ...ix.nodes.get(id), containment: { outside: true, count: 0, kinds: [], sub: "", links: outsideLinks.get(id) } });
     const edges = [];
     for (const id of shared) {
+      // Its own links already tie it to them.
+      if (ix.loose.has(id)) continue;
       const vias = new Map();
       for (const parent of ix.parentsOf(id)) {
         const holderId = rep.get(parent);

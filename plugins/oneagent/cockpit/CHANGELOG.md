@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.198
+
+- Copilot 0.6.75 and VS Code 0.1.198: **what is linked to something no longer waits in To sort.** On the graph, a person without a team shows in the topic they asked for, or between the two products they work with, and a task shows in the topic it is about. The right column says why it is there, and that a person has no team yet. **To sort** keeps only what no link can place, such as a topic without a product. What the agent sees does not change.
+- **The legend is back** at the bottom of the graph: the colour and the shape of each type you are looking at. Click a type to hide it, click it again to bring it back; **Colours and shapes…** is beside it.
+- **⋯ Display**: the button that sets how the graph is drawn now has a frame and its name.
+- **A search result opens where it lives.** On the graph, choosing a result kept at another level could open an empty “No selection” window; the graph now takes you to it.
+
 ## 0.1.197
 
 - Copilot 0.6.74 and VS Code 0.1.197: **the texts of a topic are shown as Markdown**, for the problem, the solution and the studies, in the Inbox too: titles, tables, quotes, check boxes and code. **JSON gets its indentation and its colours**, even when it was pasted without them, and **Copy** takes it. The topics you already have show this way, there is nothing to do.

@@ -29,8 +29,6 @@
 .ax-bar p b { color: var(--text); font-weight: 600; }
 .ax-bar .ax-error { color: var(--red); }
 .ax-bar > .ax-row { flex-wrap: nowrap; }
-.ax-view > summary { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; cursor: pointer; }
-.ax-view > summary:hover { background: var(--hover); }
 .graph-stage.ax-choosing .graph-visibility-chip { display: none; }
 
 /* The column: where to start, how far around it, then the graph's own filters on what comes with it. */
