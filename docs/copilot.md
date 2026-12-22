@@ -2,6 +2,9 @@
 
 ## Recent versions
 
+- **0.6.73**: the cockpit in its own window beside Copilot on macOS (button at the bottom of the menu, extension tool oneagent_open_window; Google Chrome or Microsoft Edge with a temporary profile; own-window.mjs), which outlives its panel, closes with the conversation unless a text is being written, and reopens after an update; what the agent sees is chosen on the graph (starting points, distance around them, the graph's filters and one search, explicit Apply), never by looking; a strict choice now also holds for topics, collection, the curation queue, shared sheets and lint lists; simple and detailed graph views; To sort sent to the agent.
+- **0.6.72**: a memory refused once config.yaml had passed 1 MB opens again (quotes and backslashes in the descriptions of teams, domains and products doubled at each save; they now come back as written, a damaged configuration, its entities, pages and search index are mended at the next opening, and the size limit is gone); the memory card becomes the entity card (cockpit/src/entity-card.js and .css), with the topic page's components, each linked entity once and a block only when it has content.
+- **0.6.71**: one skill per workflow instead of one guide (oneagent-setup, -memory, -capture, -collect, -topics, -roadmap, -shared-sheets, -graph, -mission), each with the same Always rules, and a short server instruction that names the skill to follow; cockpit buttons name their skill in the message; a subject told in the chat is proposed in the Inbox (create_topic only when the user asks to create it); one recap after curation; the Priorities page, canvas and its 12 tools removed (migrate_priorities kept); a Filter on any field of a topic on every topic page; a quarter that commits to the discovery only (commitment discovery); shared sheets shown as a mirror, changes on followed rows taken into their topics, no Inbox entry, row updates drafted by the agent (decide_sheet_row, draft_sheet_row; apply_sheet_updates removed); an accepted task observation becomes a task; the GitHub backup accepts the new task catch-up setting.
 - **0.6.70**: work items are topics everywhere (entity kind topic, refs topic:<id>; tools create_topic, propose_topic, get_topic, list_topics, list_topic_steps, move_topic, merge_topics, decide_topic), the memory converted by itself at the first start after a verified copy (convert_work_items removed; prepare_memory restore with copy goes back to it); Waiting on me and the All topics counter bar removed; a Set up OneAgent window (who you are, products or no product, backup) and a Get started guide on Today; a guided tour of the cockpit, page by page, its pictures in the bundle as base64 text; Ingest information (a file, a text or a link, or the user's meetings, mail, chat and Drive through the Decathlon SDLC plugin) replaces Collect what's new; a spec repository per product in Settings → General → My products; topics from a document decided in place in the Inbox (Create, Correct, Refuse); Ask the agent on a topic starts with the topic and the user's question.
 - **0.6.69**: the agent declares who the user is (me tool: when they say who they are, or when setup_status reports me.declared false, without asking) and links their card to their products; the user's card stays at the top of the graph with its links instead of To sort; a new memory asks the name and products (finish_setup name, products); Settings → You; an update banner at the top of the cockpit (GitHub checked at most every six hours); page proposals no longer go stale when only the card fields OneAgent writes changed (a focus level ticked), older proposals included; the welcome page has the cockpit's styles.
 - **0.6.68**: the GitHub backup buttons in Settings (Set up, Back up now, Turn off, Restore from GitHub) reach the app again instead of “Unknown action”; the last French messages are in English.
@@ -45,15 +48,9 @@
 - **0.6.26**: the agent can create an entity with its Markdown and link it to a product through MCP. The types available in the memory can be listed; existing ids and the strict context stay protected.
 - **0.6.25**: new **My mission** page with Mission, One-to-ones and Annual review. Objectives and key results/KPIs, dated perimeter versions, one-to-ones with automatic saving and Copilot writing proposals to review. Contributions outside the mission are kept with their impact and evidence, then highlighted in the annual review. [Guide](cockpit/docs/mission-and-interviews.md).
 
-The full cockpit opens in the app: memory, graph, product, priorities, tasks, notes and Inbox. Install from the GitHub catalog, update in the current conversation, and set up the memory **after installing, inside the plugin**.
+The full cockpit opens in the app: memory, graph, product, tasks, notes and Inbox. Install from the GitHub catalog, update in the current conversation, and set up the memory **after installing, inside the plugin**.
 
-Priorities offer multiple checkbox filters, limited to the values present in the requests. Row actions use a pencil and a ⋯ menu. “Remove from priorities” keeps the native task, its progress and its links in Tasks. The “Removed from priorities” view puts the same task back in the list without recreating it.
-
-Ordinary tasks stay out of Priorities, even when urgent; the Tasks page no longer adds to it, since Product replaces it. The agent can read a task with `oneagent_list_tasks`, then add it with `oneagent_promote_task_to_priority` at the user's request, without duplicating it.
-
-Periods are chosen by quarter **Q1–Q4** and year. A **Work type** column supports sorting and filtering; the Quarter and Year filters are multiple too. The **Tasks** accordion under a priority creates, attaches, edits or detaches native tasks, also visible in Tasks. An attached task does not automatically become a priority of its own.
-
-Saved views appear as tabs above the filters. **+** keeps the filters and sort under a name, for example Q4 2026, Q1 2027 or DKT FF. Temporary changes stay **Edited** until you click **Update**. The view menu renames, duplicates, sets the default view or deletes only the view. **My ranking** keeps the global rank of the priorities.
+The agent follows one skill per kind of work, and loads only the one it needs: `oneagent-setup` (set-up, updates, backup, the cockpit, who you are), `oneagent-memory` (searching the memory), `oneagent-capture` (recording a document or a note, curating it, deciding in the chat), `oneagent-collect` (meetings, mail and chat from your tools), `oneagent-topics`, `oneagent-roadmap` (what next, quarters, decisions, studies), `oneagent-shared-sheets`, `oneagent-graph` (entities, links, maintenance) and `oneagent-mission`.
 
 ## Install on the target Mac
 
@@ -96,7 +93,7 @@ No settings file to prepare. After installing, tell Copilot:
 
 > Set up OneAgent.
 
-The `oneagent-memory` skill guides three choices:
+The `oneagent-setup` skill guides three choices:
 
 1. **Create a memory on this Mac**: the suggested folder is `~/OneAgentMemory`. You can choose another new folder. The plugin creates the memory with the shared engine and saves the binding.
 2. **Connect an existing memory**: give its folder or its configuration file. Connecting checks the file and that the database exists; it does not change the data. The engine's usual migrations may apply on first use: keep a backup of an old memory before using it.
@@ -114,15 +111,24 @@ To try it next:
 
 ## Find content in Memory
 
-Open **Memory**: **Whole memory** shows a full-width table. The search covers titles, descriptions, files, linked entities and known URLs. Click a header to sort; its filter icon searches and ticks several types or linked entities. Choices and counts come from the results, with OR inside a column and AND between columns.
+Open **Memory**: **All entities** shows a full-width table. The search covers titles, descriptions, files, linked entities and known URLs. Click a header to sort; its filter icon searches and ticks several types or linked entities. Choices and counts come from the results, with OR inside a column and AND between columns.
 
 **Columns** chooses, reorders and resizes the properties. Created, status and location/source are optional; an unknown date stays empty. The list includes entities, Markdown, sources (Google Docs/Sheets), notes and tasks without a catalog limit. It does not download Google documents.
 
 Clicking a row selects it, without changing the agent's context or opening an empty panel. **Markdown/File**, **Source** and **Card/Note/Task** are the explicit open actions. Representations that are certainly the same file are grouped without deleting data; the same title is not enough.
 
-**+ View** creates a **Table** or **Graph** view without a filter. The **…** menu duplicates it into the other layout, keeping its filters and context. Each view keeps its filters, sort, visible columns, order and width after **Save**. **Restore the view** brings back the saved state. The general search stays temporary.
+**+ View** creates a **Table** or **Graph** view without a filter. The view menu duplicates it into the other layout, keeping its filters. Each view keeps its filters, sort, visible columns, order and width after **Save**. **Restore the view** brings back the saved state. The general search stays temporary.
 
-**Whole memory** also gives the agent full access again. Old “All” views show as **Overview — graph/table**, with their settings and context. Strict views stay explicitly limited.
+Views, filters and search never change what the agent sees. That is chosen apart: the **Agent sees everything** button opens the graph in its own mode, where you pick a starting point (a product, for example), how far around it the agent may look, and what to leave out. Nothing changes before **Apply**, and the button says on every page when the agent does not see everything.
+
+## OneAgent in its own window
+
+On a Mac, the **Open in its own window** button (bottom of the cockpit's menu), or “Open OneAgent in its own window” in the chat, opens the whole cockpit in a separate window, to keep beside Copilot. The panel in Copilot can then be closed.
+
+- The window belongs to the conversation that opened it: **Ask agent** writes there, and the window closes when that conversation ends. A text being written keeps it open, so that it can be copied.
+- Links open in your usual browser, with your sign-ins; Markdown files open as a Copilot tab.
+- It uses Google Chrome, or Microsoft Edge, with a separate temporary profile that is removed when the window closes. It does not see your browser's accounts, history or extensions, and shows that browser's icon in the Dock.
+- An update waits for the drafts of the window like those of the panels, then opens it again.
 
 ## Open Markdown files
 
@@ -208,7 +214,7 @@ The result is `dist/copilot-marketplace/plugins/oneagent`, with the catalog `dis
 
 ## Scope and validation
 
-Onboarding tools read the state, prepare the choice and finish it. The work tools cover entities, relations, search, context, sources, private notes, priorities, product work and mission tracking. Other tools handle the update state, check, choice and installation. The onboarding checks destinations and concurrent changes; a creation never reuses an existing folder, even empty, and refuses Git repositories, the plugin folder and nested memories.
+Onboarding tools read the state, prepare the choice and finish it. The work tools cover entities, relations, search, context, sources, private notes, product work and mission tracking. Other tools handle the update state, check, choice and installation. The onboarding checks destinations and concurrent changes; a creation never reuses an existing folder, even empty, and refuses Git repositories, the plugin folder and nested memories.
 
 Tests cover a start without settings, creation/connection, persistence, immediate use, session conflicts, the protocol and the standalone package. They use only temporary memories on macOS. Update tests use a simulated HTTP catalog and plugin manager; they do not replace a try with the real Copilot host.
 
@@ -226,10 +232,10 @@ Ask **“Open the OneAgent cockpit”** to open **OneAgent · Cockpit**. The fir
 
 | View | Features |
 | --- | --- |
-| Graph | Navigation, filters, entities, relations, active context, saved views and Context Packs |
+| Memory | Table and graph, filters, entities, relations, saved views, and what the agent sees |
 | Product | Problems and their workflows, roadmap, requests, discoveries and editable workflow templates |
 | Notes | Creation, editing, questions, archives, attachment and curation |
-| Priorities and tasks | Requesters, deadlines, tracking, statuses, links and assignments |
+| Tasks | Deadlines, statuses, links and assignments |
 | Inbox | Proposals to decide, evidence and human validation; all documents with their readings, read again with an instruction |
 | Today | Daily board, missions, OKRs, KPIs and measurements |
 | Settings and help | Theme, organization, diagnostics, documentation, backup and updates |
@@ -237,21 +243,3 @@ Ask **“Open the OneAgent cockpit”** to open **OneAgent · Cockpit**. The fir
 In Copilot, dialogs and file previews show in the canvas. Markdown/text files of the memory and its configured repositories can be edited with revision control. A clone that needs interactive authentication offers the command to run in Terminal. The update button uses the Copilot catalog.
 
 SDK references checked on 2 October 2026: [canvas](https://github.com/github/copilot-sdk/blob/main/nodejs/src/canvas.ts), [session](https://github.com/github/copilot-sdk/blob/main/nodejs/src/session.ts), [tool restriction](https://github.com/github/copilot-sdk/blob/main/nodejs/src/types.ts).
-
-## Priorities: track requests
-
-After the set-up, ask **“Open my OneAgent priorities”**. The plugin provides the **OneAgent · Priorities** canvas in the app's panel; the conversational tools stay available without it.
-
-The table shows the subject, the person or team waiting for the result, the priority, the deadline, the progress and the next action. A card adds and edits. Search by subject/requester, and filter on high priorities, delays, the next 7 days and points to specify. Completed requests stay available and can be reopened.
-
-A deadline is a firm date, a quarter, or unknown. The initial order is the manual ranking; column sorts stay available. Badges use the Mac's local date. Automatic refresh every minute outside editing, and a Refresh button; no reminder or external message is sent.
-
-Requests are native tasks assigned to “me”, kept in the memory chosen during the onboarding, without a required project. Inbox proposals do not become commitments automatically.
-
-In the chat: **“Add a request from Claire to prepare Friday's meeting, high priority”**, then check the ambiguous details before saving. The tools are `oneagent_list_priorities` and `oneagent_save_priority`, with an explicit portfolio scope. Writes are protected against stale cards; reload and reopen a card if it changed in another host.
-
-Each creation or edit needs an existing entity. The product concerned is optional for entities of another kind; a product entity sets its own product. Old requests without a link stay visible under **No entity · to attach**. No attachment is invented automatically.
-
-The card separates **Main product** and **Other products / teams**. **Documentation URL** keeps the subject's link. **Source URL** holds the original Google Sheet, possibly with its tab or row. The agent can find this link when asked for an update; saving it triggers no automatic access to the remote file.
-
-**My ranking** is the default display. Drag the ⠿ handle before or after a row to move it, or select it and use the up and down arrows. Filters keep the relative order of hidden subjects. The **My ranking** button brings this order back after a column sort, without changing priorities, dates, links or progress. The order is saved in the memory. Concurrent moves are detected: refresh the list before trying again. The agent can also place a subject before or after another with `oneagent_reorder_priority`, at your explicit request, after reading the ranking revision.
