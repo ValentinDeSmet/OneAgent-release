@@ -36,6 +36,7 @@ import {
   listContextViews,
   previewContextScope,
   previewGraphChangeProposal,
+  memoryLinks,
   proposeGraphChange,
   proposeContextNodes,
   refreshMonitoredContextView,
@@ -87,10 +88,12 @@ import { listStudyTemplates, savePmWorkflowSettings, saveStudyTemplateSettings }
 import { keepApart, likelyItem, mergeTopics, sameSubjects, subjectIndex } from "./same-subject.ts";
 import { TOPIC_CONVERSION_UI_KEY, TOPIC_PROPOSAL_TYPE, acceptTopicProposal, attachTaskToTopic, createTopic, filledFromTexts, decideTopic, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeTopicProposal, pmTopicStatus, pointTopicProposal, proposeReread, proposeTopic, recoverTopicSources, removePmWorkflow, reorderRoadmap, roadmapCapacity, savePmWorkflow, setRoadmapCapacity, takeOnPreview, updateTopicFields, withTopicProposal } from "./pm-workflows.ts";
 import { workConversionReport } from "./topic-conversion.ts";
+import { catchUpObservationTasks, taskFromObservation } from "./observation-tasks.ts";
 import { convertWork, moveTopic } from "./topic-convert.ts";
 import { leftToConvert, localDay, settleTopics } from "./topics.ts";
 import { frenchTexts, putInEnglish } from "./english.ts";
-import { applySheetUpdates, deleteSharedSheet, discardSheetPlan, ensureSheetReviews, listSharedSheets, planSheetSend, readSharedSheet, recordSheetSend, saveSharedSheet, setSheetRequest, SHEET_REVIEW_TYPE, sharedSheetDetail, sheetLinksByItem, sheetReasons, updateSheetRow } from "./shared-sheets.ts";
+import { insideOnly } from "./strict-output.ts";
+import { decideSheetRow, deleteSharedSheet, discardSheetPlan, draftSheetRow, listSharedSheets, markSheetSeen, sheetCounts, planSheetSend, readSharedSheet, recordSheetSend, retireSheetReviews, saveSharedSheet, setSheetRequest, SHEET_REVIEW_TYPE, sharedSheetDetail, sheetLinksByItem, sheetReasons, updateSheetRow } from "./shared-sheets.ts";
 import type { TaskDraft, TaskReadModelItem } from "../../tasks/src/index.ts";
 import {
   appendWikiLog,
@@ -152,6 +155,7 @@ import {
   isCaptureStatus,
   isPathInside,
   mergePmMetadata,
+  contextProductIds,
   contextScopeInstruction,
   isMetadataOnlyEntityRef,
   isEntityFocusLevel,
@@ -324,7 +328,7 @@ async function executeCommand(argv: string[]): Promise<void> {
     try {
       const contextScope = activeResolvedContextScope(runtime, rest);
       const allowedProducts = contextScope?.scope.mode === "strict"
-        ? new Set(contextScope.entities.filter((entity) => entity.kind === "product").map((entity) => entity.id))
+        ? new Set(contextProductIds(contextScope))
         : undefined;
       const products = runtime.config.products
         .filter((product) => !allowedProducts || allowedProducts.has(product.id))
@@ -549,7 +553,7 @@ async function executeCommand(argv: string[]): Promise<void> {
       const contextScope = activeResolvedContextScope(runtime, rest);
       const requestedScope = resolveScope(runtime.config, runtime.context, parseScopeOptions(rest));
       const strictProductIds = contextScope?.scope.mode === "strict"
-        ? new Set(contextScope.entities.filter((entity) => entity.kind === "product").map((entity) => entity.id))
+        ? new Set(contextProductIds(contextScope))
         : undefined;
       const scope = strictProductIds
         ? { ...requestedScope, includedProductIds: requestedScope.includedProductIds.filter((id) => strictProductIds.has(id)) }
@@ -977,7 +981,7 @@ async function collectCommand(argv: string[]): Promise<void> {
   try {
     let result: unknown;
     if (subcommand === "status") {
-      result = collectStatus(runtime.db, optionValue(argv, "--subject"));
+      result = insideOnly(runtime.db, activeResolvedContextScope(runtime, argv), collectStatus(runtime.db, optionValue(argv, "--subject")));
     } else if (subcommand === "list") {
       result = readCollections(runtime.db);
     } else if (subcommand === "save") {
@@ -1007,25 +1011,32 @@ async function collectCommand(argv: string[]): Promise<void> {
  */
 async function sheetsCommand(argv: string[]): Promise<void> {
   const [subcommand = "list", id] = positionalValues(argv);
-  const needsInput = ["save", "read", "apply", "send-plan", "record-send", "row", "request", "discard"].includes(subcommand);
+  const needsInput = ["save", "read", "decide", "draft", "send-plan", "record-send", "row", "request", "discard"].includes(subcommand);
   const input = needsInput && hasFlag(argv, "--stdin") ? await readJsonStdin<Record<string, unknown>>() : undefined;
   const runtime = createCliRuntime(argv);
   try {
     const day = optionValue(argv, "--today");
     const body = () => { if (!input) throw new Error(`Use: pnpm wm sheets ${subcommand} --stdin (JSON).`); return input; };
     let result: unknown;
-    if (subcommand === "list") result = listSharedSheets(runtime.db, day);
+    // Limited, the agent works with the sheets that follow something it sees; connecting a new one stays allowed.
+    const contextScope = activeResolvedContextScope(runtime, argv), limited = contextScope?.scope.mode === "strict";
+    const shown = (sheet: { linkedTo: { ref: string } | null }) => Boolean(sheet.linkedTo && insideOnly(runtime.db, contextScope, [sheet.linkedTo.ref]).length);
+    const asked = id ?? optionValue(argv, "--sheet") ?? input?.sheet ?? (subcommand === "save" ? input?.id : undefined);
+    if (limited && asked !== undefined && !listSharedSheets(runtime.db, day).sheets.some((sheet) => sheet.id === asked && shown(sheet))) throw new Error("This shared sheet is outside what the agent sees.");
+    if (subcommand === "list") { const list = listSharedSheets(runtime.db, day); result = limited ? { ...list, sheets: list.sheets.filter(shown) } : list; }
     else if (subcommand === "show") result = sharedSheetDetail(runtime.db, id ?? optionValue(argv, "--sheet"), day);
     else if (subcommand === "save") result = saveSharedSheet(runtime.db, body());
     else if (subcommand === "delete") result = deleteSharedSheet(runtime.db, id ?? optionValue(argv, "--sheet"));
     else if (subcommand === "read") result = readSharedSheet(runtime.db, body(), day);
-    else if (subcommand === "apply") result = applySheetUpdates(runtime.db, body(), day);
+    else if (subcommand === "decide") result = decideSheetRow(runtime.db, body(), day);
+    else if (subcommand === "draft") result = draftSheetRow(runtime.db, body());
+    else if (subcommand === "seen") result = markSheetSeen(runtime.db, id ?? optionValue(argv, "--sheet"));
     else if (subcommand === "send-plan") result = planSheetSend(runtime.db, body());
     else if (subcommand === "record-send") result = recordSheetSend(runtime.db, body());
     else if (subcommand === "row") result = updateSheetRow(runtime.db, body());
     else if (subcommand === "request") { const request = body(); result = setSheetRequest(runtime.db, request.sheet, request.kind); }
     else if (subcommand === "discard") { const request = body(); result = discardSheetPlan(runtime.db, request.sheet, request.kind); }
-    else throw new Error("Use: pnpm wm sheets list|show <id>|save --stdin|delete <id>|read --stdin|apply --stdin|send-plan --stdin|record-send --stdin|row --stdin|request --stdin|discard --stdin [--json]");
+    else throw new Error("Use: pnpm wm sheets list|show <id>|save --stdin|delete <id>|read --stdin|decide --stdin|draft --stdin|seen <id>|send-plan --stdin|record-send --stdin|row --stdin|request --stdin|discard --stdin [--json]");
     console.log(JSON.stringify(result, null, hasFlag(argv, "--json") ? 2 : 0));
   } finally {
     runtime.close();
@@ -1101,6 +1112,14 @@ async function workCommand(argv: string[]): Promise<void> {
   const runtime = createCliRuntime(argv);
   try {
     let result: unknown;
+    const contextScope = activeResolvedContextScope(runtime, argv), limited = contextScope?.scope.mode === "strict";
+    // Limited, the agent changes only the topics it sees; adding one stays allowed.
+    if (limited && ["reorder", "decide", "move", "merge", "apart"].includes(subcommand)) {
+      for (const ref of [...positionalValues(argv).slice(1), optionValue(argv, "--into"), optionValue(argv, "--part-of"), ...(parseList(optionValue(argv, "--order")) ?? [])]) {
+        const [kind, ...id] = String(ref ?? "").split(":");
+        if (kind && id.length) assertWritableEntityInStrictScope(contextScope, { kind: kind as EntityRef["kind"], id: id.join(":") });
+      }
+    }
     if (subcommand === "list") {
       // Items moved from Priorities kept their origin as text: it becomes their source link, once.
       try { recoverTopicSources(runtime.db); } catch { /* reading still works */ }
@@ -1118,7 +1137,13 @@ async function workCommand(argv: string[]): Promise<void> {
           const links = sheets.get(`${item.kind}:${item.id}`);
           return links?.length ? { fields: { sheets: links }, reasons: sheetReasons(links) } : undefined;
         }
-      }), sameSubjects: sameSubject };
+      }), sameSubjects: sameSubject, ...sheetCounts(runtime.db, day) };
+      if (limited) {
+        // Totals of the whole memory say something of what is hidden.
+        const { counts: _counts, sheetCount: _sheets, sheetNews: _news, sameSubjects: pairs, ...rest } = result as Record<string, unknown> & { sameSubjects: Array<{ refs: string[] }> };
+        const inside = insideOnly(runtime.db, contextScope, rest);
+        result = { ...inside, sameSubjects: pairs.filter((pair) => insideOnly(runtime.db, contextScope, pair.refs).length === 2) };
+      }
     } else if (subcommand === "reorder") {
       const quarter = optionValue(argv, "--quarter") ?? optionValue(argv, "--horizon") ?? "";
       const order = parseList(optionValue(argv, "--order")) ?? [];
@@ -1130,7 +1155,7 @@ async function workCommand(argv: string[]): Promise<void> {
         result = "unchanged" in read ? { ...read, note: "Read: nothing to sort in it, so nothing waits in the Inbox." } : { inboxId: read.item.id, created: read.created, title: read.item.title, left: read.left, ...told };
       } else {
         const proposed = proposeTopic(runtime.db, said.input);
-        result = { inboxId: proposed.item.id, created: proposed.created, title: proposed.item.title, ...told };
+        result = { inboxId: proposed.item.id, created: proposed.created, ...("corrected" in proposed ? { corrected: true } : {}), title: proposed.item.title, ...told };
       }
     } else if (subcommand === "create") {
       const said = filledFromTexts(runtime.db, input ?? {}), created = createTopic(runtime.db, said.input);
@@ -1155,7 +1180,7 @@ async function workCommand(argv: string[]): Promise<void> {
       if (!ref || (!of && !hasFlag(argv, "--alone"))) throw new Error("Usage: pnpm wm topic move <topic:id> --part-of <topic:id>|--alone.");
       result = moveTopic({ db: runtime.db, day: localDay(), merge: (from, into, page) => { mergeEntityIntoTarget(runtime, from, into, { page }); } }, ref, of ?? null);
     } else if (subcommand === "same-subjects") {
-      result = { pairs: sameSubjects(runtime.db) };
+      result = { pairs: sameSubjects(runtime.db).filter((pair) => insideOnly(runtime.db, contextScope, pair.refs).length === 2) };
     } else if (subcommand === "merge") {
       // Two items on the same subject: one stays, completed with what only the other one said.
       const from = positionalValues(argv)[1] ?? "", into = optionValue(argv, "--into") ?? "";
@@ -1897,7 +1922,9 @@ function curationCommand(argv: string[]): void {
     try {
       const pending = runtime.db.listCaptures({ curationStatus: "pending" });
       const failed = includeFailed ? runtime.db.listCaptures({ curationStatus: "failed" }) : [];
-      const queue = [...pending, ...failed].sort((left, right) => (left.createdAt < right.createdAt ? -1 : 1));
+      const contextScope = activeResolvedContextScope(runtime, argv);
+      const inside = contextScope?.scope.mode === "strict" ? new Set(contextScope.captureIds) : undefined;
+      const queue = [...pending, ...failed].filter((capture) => !inside || inside.has(capture.id)).sort((left, right) => (left.createdAt < right.createdAt ? -1 : 1));
       if (hasFlag(argv, "--json")) {
         console.log(JSON.stringify(
           queue.map((capture) => ({
@@ -2138,6 +2165,8 @@ function curationPackageCommand(argv: string[]): void {
         rejectObservationIds,
         rejectionReason: optionValue(argv, "--reason")
       }, observationMutationOptions(contextScope));
+      // An accepted task goes to the Tasks page.
+      for (const observationId of acceptObservationIds ?? []) taskFromObservation(runtime.db, observationId);
       const reviewed = contextScope?.scope.mode === "strict"
         ? readCurationPackageDetailInsideScope(runtime.db, id, contextScope)
         : reviewedResult;
@@ -2327,6 +2356,8 @@ function observationCommand(argv: string[]): void {
         optionValue(argv, "--reason"),
         observationMutationOptions(contextScope)
       );
+      // An accepted task goes to the Tasks page.
+      if (updated.validationStatus === "accepted") taskFromObservation(runtime.db, updated.id);
       const output = observationForStrictScope(updated, contextScope);
       console.log(hasFlag(argv, "--json") ? JSON.stringify(output, null, 2) : `Observation ${output.validationStatus}: ${output.id}`);
       return;
@@ -2421,7 +2452,7 @@ function assertCurationPackageAnchorInsideStrictScope(
   packageRecord: NonNullable<ReturnType<WorkMemoryDatabase["getCurationPackage"]>>
 ): void {
   if (scope?.scope.mode !== "strict") return;
-  const productInside = !packageRecord.productId || scope.entities.some((ref) => ref.kind === "product" && ref.id === packageRecord.productId);
+  const productInside = !packageRecord.productId || contextProductIds(scope).includes(packageRecord.productId);
   if (
     !scope.sourceIds.includes(packageRecord.sourceId) ||
     (packageRecord.captureId && !scope.captureIds.includes(packageRecord.captureId)) ||
@@ -3814,7 +3845,10 @@ async function wikiCommand(argv: string[]): Promise<void> {
       return;
     }
     if (subcommand === "lint") {
-      const report = lintWiki(runtime.config, runtime.db);
+      const full = lintWiki(runtime.config, runtime.db), contextScope = activeResolvedContextScope(runtime, argv);
+      // Limited, only what concerns an entity the agent sees: a finding names its page and its entity.
+      const inside = contextScope?.scope.mode === "strict" ? new Set(contextScope.entities.map((ref) => `${ref.kind}:${ref.id}`)) : undefined;
+      const report = inside ? { ...full, findings: full.findings.filter((finding) => finding.entity !== undefined && inside.has(finding.entity)) } : full;
       if (hasFlag(argv, "--inbox") && report.findings.length > 0) {
         // One review item per rule keeps the inbox readable when the wiki drifts a lot.
         const byRule = new Map<string, typeof report.findings>();
@@ -4709,6 +4743,9 @@ function assertContextPolicyInsideStrictBoundary(
   if (outsideObservationStatus) {
     throw new Error(`${action} would broaden the active strict observation validation policy with: ${outsideObservationStatus}`);
   }
+  const keptTypes = new Set(candidate.excludedTypes ?? []);
+  const reopenedType = (boundary.excludedTypes ?? []).find((type) => !keptTypes.has(type));
+  if (reopenedType) throw new Error(`${action} would bring back a type left out of the active strict context: ${reopenedType}`);
   const boundaryExcluded = new Set((boundary.excludedEntities ?? []).map((ref) => `${ref.kind}:${ref.id}`));
   const candidateExcluded = new Set((candidate.excludedEntities ?? []).map((ref) => `${ref.kind}:${ref.id}`));
   const removedExclusion = [...boundaryExcluded].find((ref) => !candidateExcluded.has(ref));
@@ -4840,11 +4877,7 @@ function strictScopeSets(scope: ResolvedContextScope): {
   return {
     entities,
     writableEntities: new Set([...entities].filter((ref) => !metadataOnly.has(ref))),
-    products: new Set(
-      scope.entities
-        .filter((ref) => ref.kind === "product" && !metadataOnly.has(`${ref.kind}:${ref.id}`))
-        .map((ref) => ref.id)
-    ),
+    products: new Set(contextProductIds(scope)),
     sources: new Set(scope.sourceIds)
   };
 }
@@ -5208,7 +5241,19 @@ async function contextScopeCommand(argv: string[]): Promise<void> {
     return;
   }
 
-  throw new Error("Unknown context-scope command. Use: pnpm wm context-scope get|set|preview|clear.");
+  // What the page needs to show a choice while it is being made: every entity and link, nothing else.
+  if (subcommand === "links") {
+    const runtime = createCliRuntime(argv);
+    try {
+      const { keys, links } = memoryLinks(runtime.db);
+      console.log(JSON.stringify({ refs: keys, links: links.map((link) => [link.source, link.type, link.target, ...(link.organization ? [1] : [])]) }));
+    } finally {
+      runtime.close();
+    }
+    return;
+  }
+
+  throw new Error("Unknown context-scope command. Use: pnpm wm context-scope get|set|preview|clear|links.");
 }
 
 async function contextViewCommand(argv: string[]): Promise<void> {
@@ -5310,7 +5355,7 @@ async function contextViewCommand(argv: string[]): Promise<void> {
         throw new Error("Deleting the active strict Context view requires an explicitly confirmed boundary change.");
       }
       assertContextViewAvailableInsideBoundary(boundary, id, "deleting it");
-      const deleted = deleteContextView(runtime.db, id);
+      const deleted = deleteContextView(runtime.db, id, { keepScope: hasFlag(argv, "--keep-scope") });
       printJsonOrSummary(argv, { ok: deleted, id }, (value) => value.ok ? `Deleted Context view ${id}.` : `Context view not found: ${id}.`);
       return;
     }
@@ -5594,9 +5639,7 @@ async function searchCommand(argv: string[]): Promise<void> {
         guidedScope = contextScope.mode === "guided" && contentSearchAllowed;
         if (contextScope.mode === "strict") {
           strictContextScope = true;
-          const allowedProducts = new Set(
-            resolved.entities.filter((ref) => ref.kind === "product").map((ref) => ref.id)
-          );
+          const allowedProducts = new Set(contextProductIds(resolved));
           productIds = productIds.filter((productId) => allowedProducts.has(productId));
         }
       }
@@ -6397,8 +6440,8 @@ function inboxListCommand(argv: string[]): void {
           throw new Error(`Inbox entity does not exist: ${ref.kind}:${ref.id}`);
         }
       }
-      // Updates read from a shared sheet before they had an Inbox entry get it now.
-      try { ensureSheetReviews(runtime.db); } catch { /* the Inbox still lists the rest */ }
+      // A read of a shared sheet files nothing in the Inbox: the entries older versions filed leave it.
+      try { retireSheetReviews(runtime.db); } catch { /* the Inbox still lists the rest */ }
       let subjects: ReturnType<typeof subjectIndex> | undefined;
       // An empty product scope still includes product-less review items. Strict
       // allowlists and the limit are pushed into SQLite before payload hydration.
@@ -6578,7 +6621,7 @@ async function inboxAcceptCommand(argv: string[]): Promise<void> {
     // Human acceptance must never publish or mutate from a proposal whose
     // substantive content is hidden by the active source policy.
     assertStrictSourceAccess(contextScope, "snippets", "Accepting an Inbox proposal");
-    if (item.type === SHEET_REVIEW_TYPE) throw new Error("These are updates read from a shared sheet: review and apply them in Product → Shared sheets (or with apply_sheet_updates).");
+    if (item.type === SHEET_REVIEW_TYPE) throw new Error("This was a read of a shared sheet: its rows are in Product → Shared sheets, each with its topic, and are decided there one by one.");
     if (item.type === TOPIC_PROPOSAL_TYPE) {
       const raw = optionValue(argv, "--set");
       const overrides = raw === undefined ? {} : parseJsonOption(raw);
@@ -7408,8 +7451,10 @@ function tasksCommand(argv: string[]): void {
       return;
     }
 
-    let tasks = listTaskReadModel(runtime.db, scope.includedProductIds);
     const contextScope = activeResolvedContextScope(runtime, argv);
+    // Tasks accepted in the Inbox before they became tasks: added once, outside a strict context.
+    if (contextScope?.scope.mode !== "strict") catchUpObservationTasks(runtime.db);
+    let tasks = listTaskReadModel(runtime.db, scope.includedProductIds);
     if (contextScope?.scope.mode === "strict") {
       const allowed = new Set(contextScope.taskIds);
       tasks = tasks
@@ -7447,7 +7492,7 @@ function tasksCreateCommand(argv: string[]): void {
     const contextScope = activeResolvedContextScope(runtime, argv);
     const requestedProduct = optionValue(argv, "--product");
     const scopedProducts = contextScope?.scope.mode === "strict"
-      ? contextScope.entities.filter((ref) => ref.kind === "product").map((ref) => ref.id)
+      ? contextProductIds(contextScope)
       : [];
     const productId = requestedProduct && !isClearValue(requestedProduct)
       ? findProduct(runtime.config.products, requestedProduct).id
@@ -7717,7 +7762,7 @@ function sourcesCommand(argv: string[]): void {
       return;
     }
     const strictProductIds = contextScope?.scope.mode === "strict"
-      ? new Set(contextScope.entities.filter((entity) => entity.kind === "product").map((entity) => entity.id))
+      ? new Set(contextProductIds(contextScope))
       : undefined;
     const productIds = strictProductIds
       ? scope.includedProductIds.filter((productId) => strictProductIds.has(productId))
@@ -7838,11 +7883,7 @@ function graphViewCommand(argv: string[]): void {
       resolveScope(runtime.config, runtime.context, requestedScope).includedProductIds
     );
     const strictProductIds = strictContext
-      ? strictContext.entities
-          .filter((entity) =>
-            entity.kind === "product" && configuredProductIds.has(entity.id) && requestedProductIds.has(entity.id)
-          )
-          .map((entity) => entity.id)
+      ? contextProductIds(strictContext).filter((id) => configuredProductIds.has(id) && requestedProductIds.has(id))
       : undefined;
     const buildScope = strictProductIds
       ? { scope: "manual-selection" as const, include: strictProductIds }
@@ -8974,7 +9015,8 @@ Commands:
   pnpm wm capture create --content-type <type> --title <title> [--primary <kind:id>] [--related <kind:id:relation> ...] [--source-kind paste|file|clipboard|copilot|manual|import] [--source-origin cockpit|cli|copilot_tool|vscode_command|external_import] [--body <text> | --stdin] [--json]
   pnpm wm sheets list|show <id> [--json]   Shared sheets followed with other teams or on projects
   pnpm wm sheets save --stdin   ({id?, label, url, tab?, headerRow?, linkedTo?, product?, meeting?, columns: [{index|letter, header, role, writable?}], mine, awaited?, statusWords?, doneWords?, lateWords?})
-  pnpm wm sheets read|apply|send-plan|record-send|row|request|discard --stdin [--json]
+  pnpm wm sheets read|decide|draft|send-plan|record-send|row|request|discard --stdin [--json]
+  pnpm wm sheets seen <id> [--json]   The user looked at the sheet: what the last read brought is no longer new
   pnpm wm collect status [--subject <kind:id>|my_work] [--json]
   pnpm wm collect import --stdin [--json]   (one collected document: {title, body, kind, externalId, version?, url?, date?, participants?, subject?, primaryEntity?, relatedEntities?})
   pnpm wm collect record --stdin [--json]   ({subject, sources, searchedAt?, found, opened, kept, captureIds, lookFor?, search?, declined?})

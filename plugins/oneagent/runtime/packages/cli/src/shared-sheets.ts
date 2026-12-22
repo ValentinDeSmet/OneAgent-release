@@ -1,5 +1,5 @@
 import {
-  WORK_STEPS, type PmProblemState,
+  WORK_STEPS, WORK_STEP_LABELS, type PmProblemState, type WorkStep,
   createId,
   isPmItemKind,
   mergePmMetadata,
@@ -20,8 +20,11 @@ import { ONE_PATH, stepOfState, type ProposedFacts } from "./topics.ts";
  * user's, the last values read and the link between each row and its topic
  * (or task). Sheets are made for people: rows have no stable id, are renamed,
  * moved and archived, so a row is recognised by its content; a doubt becomes a
- * "same row?" question for the user. Stored in ui_state, so it follows the
- * memory database and its backups.
+ * "same row?" question for the user, on the row. The last read is kept whole
+ * (the mirror): the cockpit shows the sheet as it is, each row with its topic,
+ * and the user decides row by row; what changed on a followed row is taken into
+ * its topic at once. Stored in ui_state, so it follows the memory database and
+ * its backups.
  */
 export const SHARED_SHEETS_UI_KEY = "sharedSheets";
 export const SHEET_ROLES = ["title", "owner", "expected", "due", "status", "comment", "priority", "info", "ignore"] as const;
@@ -64,8 +67,27 @@ export interface SheetRowLink {
   missingSince?: string;
   /** A comment the user wants written in the sheet at the next send. */
   note?: { text: string; mode: "append" | "replace"; at: string };
+  /** What to write in the row, drafted by the agent from the topic and checked by the user. */
+  draft?: SheetDraft;
   events?: SheetEvent[];
   linkedAt: string;
+}
+/** An update of one of the user's rows: the status, a comment added below what is there, their date. */
+export interface SheetDraft { at: string; by: "agent" | "user"; status?: string; comment?: string; due?: string }
+export interface SheetCandidate { ref: string; label: string; kind?: string; score: number; byAgent?: boolean; why?: string }
+/**
+ * The last read of a sheet, whole: every row as it is, what changed on the
+ * followed rows (and what it did to their topics), the topics the other rows
+ * may be, and the rows that may be a followed row renamed (row → its key).
+ */
+export interface SheetMirror {
+  readAt: string;
+  header: string[];
+  warnings: string[];
+  rows: Array<{ row: number; cells: string[] }>;
+  changed: Record<string, { fields: SheetChangeField[]; taken: string[] }>;
+  suggest: Record<string, { candidates: SheetCandidate[]; link?: string }>;
+  doubts: Record<string, string>;
 }
 export interface SheetChangeField { column: number; header: string; role: SheetRole; from: string; to: string; yours: boolean }
 export interface SheetChange {
@@ -85,7 +107,7 @@ export interface SheetChange {
   suggestedLink?: string;
   /** What the row says is known about the item: who asked, who it was promised to, who it waits on. */
   facts?: ProposedFacts;
-  candidates?: Array<{ ref: string; label: string; kind?: string; score: number; byAgent?: boolean }>;
+  candidates?: SheetCandidate[];
   /** A new row already done in the sheet (not proposed) or on hold there (set aside, proposed again later). */
   state?: "done" | "on_hold";
   /** The row's status as the sheet writes it. */
@@ -100,6 +122,7 @@ export interface SheetChange {
   effects?: string[];
   lastRow?: number;
 }
+/** A read left waiting for decisions by an earlier version: it becomes the mirror (mirrorFromPlan). */
 export interface SheetReadPlan {
   id: string;
   readAt: string;
@@ -151,13 +174,17 @@ export interface SharedSheet {
   lateWords: string[];
   rows: SheetRowLink[];
   lastReadAt?: string;
-  pending?: SheetReadPlan;
+  mirror?: SheetMirror;
+  /** When the user last looked at the sheet in the cockpit: what was read after it is new to them. */
+  seenAt?: string;
   sendPlan?: SheetSendPlan;
-  request?: { kind: "read" | "send" | "connect" | "meeting"; at: string };
+  request?: { kind: SheetRequestKind; at: string };
   history: Array<{ at: string; kind: string; text: string }>;
   createdAt: string;
   updatedAt: string;
 }
+type SheetRequestKind = "read" | "send" | "connect" | "meeting" | "draft";
+const REQUEST_KINDS: SheetRequestKind[] = ["read", "send", "connect", "meeting", "draft"];
 interface SheetsState { sheets: SharedSheet[] }
 
 // ---------------------------------------------------------------- helpers
@@ -331,14 +358,54 @@ function normalizeLink(raw: unknown): SheetRowLink | undefined {
     ...(typeof input.missingSince === "string" ? { missingSince: input.missingSince } : {}),
     ...(note && typeof note.text === "string" && note.text.trim() ? { note: { text: str(note.text), mode: note.mode === "replace" ? "replace" as const : "append" as const, at: String(note.at ?? nowIso()) } } : {}),
     ...(Array.isArray(input.events) && input.events.length ? { events: (input.events as SheetEvent[]).filter((event) => event && typeof event.text === "string").slice(-EVENTS_KEPT) } : {}),
+    ...(input.draft && typeof input.draft === "object" ? (() => { const draft = draftOf(input.draft as Record<string, unknown>); return draft ? { draft } : {}; })() : {}),
     linkedAt: typeof input.linkedAt === "string" ? input.linkedAt : nowIso()
   };
+}
+function draftOf(input: Record<string, unknown>): SheetDraft | undefined {
+  const draft: SheetDraft = { at: typeof input.at === "string" ? input.at : nowIso(), by: input.by === "user" ? "user" : "agent" };
+  for (const key of ["status", "comment", "due"] as const) { const text = key === "comment" ? str(input[key]) : oneLine(input[key], 300); if (text) draft[key] = text; }
+  return draft.status || draft.comment || draft.due ? draft : undefined;
+}
+function mirrorOf(raw: unknown): SheetMirror | undefined {
+  const input = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+  if (typeof input.readAt !== "string" || !Array.isArray(input.rows)) return undefined;
+  const record = <T>(value: unknown) => (value && typeof value === "object" && !Array.isArray(value) ? value : {}) as Record<string, T>;
+  return {
+    readAt: input.readAt,
+    header: (Array.isArray(input.header) ? input.header : []).map((cell) => str(cell, 300)),
+    warnings: (Array.isArray(input.warnings) ? input.warnings : []).map((warning) => oneLine(warning, 500)),
+    rows: (input.rows as Array<Record<string, unknown>>).filter((row) => row && Number.isInteger(row.row) && Array.isArray(row.cells)).map((row) => ({ row: row.row as number, cells: (row.cells as unknown[]).map((cell) => str(cell)) })),
+    changed: record(input.changed), suggest: record(input.suggest), doubts: record(input.doubts)
+  };
+}
+/**
+ * A read left waiting for decisions by an earlier version becomes the mirror:
+ * its rows show as they are, where the followed rows stand; what changed on
+ * them is taken at the next read, and a followed row gone from the tab is kept
+ * open, marked gone.
+ */
+function mirrorFromPlan(plan: SheetReadPlan, links: SheetRowLink[]): SheetMirror | undefined {
+  if (!plan || !Array.isArray(plan.rows) || typeof plan.readAt !== "string") return undefined;
+  const mirror: SheetMirror = { readAt: plan.readAt, header: plan.header ?? [], warnings: plan.warnings ?? [], rows: plan.rows, changed: {}, suggest: {}, doubts: {} };
+  const byKey = new Map(links.map((link) => [link.key, link]));
+  for (const match of plan.matches ?? []) { const link = byKey.get(match.key); if (link) link.row = match.row; }
+  for (const change of plan.changes ?? []) {
+    const link = change.key ? byKey.get(change.key) : undefined;
+    if (change.type === "changed" && link && change.row) link.row = change.row;
+    else if (change.type === "same_row" && link && change.row) mirror.doubts[String(change.row)] = link.key;
+    else if (change.type === "gone" && link && !link.ignored && !link.missingSince) link.missingSince = plan.readAt;
+    else if (change.type === "new" && change.row && !change.key && change.candidates?.length) mirror.suggest[String(change.row)] = { candidates: change.candidates, ...(change.suggestedLink ? { link: change.suggestedLink } : {}) };
+  }
+  return mirror;
 }
 function normalizeSheet(raw: unknown): SharedSheet | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const input = raw as Record<string, unknown>;
   if (typeof input.id !== "string" || typeof input.spreadsheetId !== "string" || !Array.isArray(input.columns)) return undefined;
   try {
+    const rows = (Array.isArray(input.rows) ? input.rows : []).map(normalizeLink).filter((link): link is SheetRowLink => Boolean(link));
+    const mirror = input.mirror && typeof input.mirror === "object" ? mirrorOf(input.mirror) : input.pending && typeof input.pending === "object" ? mirrorFromPlan(input.pending as SheetReadPlan, rows) : undefined;
     return {
       id: input.id,
       label: oneLine(input.label, 200) || "Shared sheet",
@@ -356,9 +423,10 @@ function normalizeSheet(raw: unknown): SharedSheet | undefined {
       statusWords: normalizeWords(input.statusWords),
       doneWords: list(input.doneWords, "doneWords"),
       lateWords: list(input.lateWords, "lateWords"),
-      rows: (Array.isArray(input.rows) ? input.rows : []).map(normalizeLink).filter((link): link is SheetRowLink => Boolean(link)),
+      rows,
       ...(typeof input.lastReadAt === "string" ? { lastReadAt: input.lastReadAt } : {}),
-      ...(input.pending && typeof input.pending === "object" ? { pending: input.pending as SheetReadPlan } : {}),
+      ...(mirror ? { mirror } : {}),
+      ...(typeof input.seenAt === "string" ? { seenAt: input.seenAt } : {}),
       ...(input.sendPlan && typeof input.sendPlan === "object" ? { sendPlan: input.sendPlan as SheetSendPlan } : {}),
       ...(input.request && typeof input.request === "object" ? { request: input.request as SharedSheet["request"] } : {}),
       history: (Array.isArray(input.history) ? input.history : []).slice(-HISTORY_KEPT) as SharedSheet["history"],
@@ -378,85 +446,21 @@ function writeSheets<T>(db: WorkMemoryDatabase, update: (state: SheetsState) => 
     const state = readSharedSheets(db);
     const result = update(state);
     db.setUiState(SHARED_SHEETS_UI_KEY, state);
-    syncSheetReviews(db, state);
+    retire(db);
     return result;
   });
 }
 
-/**
- * Make sure every read waiting for decisions has its Inbox entry (a read made
- * before the Inbox showed them, or by an older version): writes only when one
- * is missing or stale.
- */
-export function ensureSheetReviews(db: WorkMemoryDatabase) {
-  const state = readSharedSheets(db);
-  const wanted = new Set(state.sheets.flatMap((sheet) => sheet.pending && toReview(sheet.pending) ? [sheetReviewId(sheet, sheet.pending)] : []));
-  const pending = db.listInboxFiltered({ status: "pending", types: [SHEET_REVIEW_TYPE], limit: 500 });
-  if ([...wanted].every((id) => db.getInboxItem(id)) && pending.every((item) => wanted.has(item.id) && item.payload?.found)) return;
-  db.runInImmediateTransaction(() => syncSheetReviews(db, readSharedSheets(db)));
-}
-
-/** The Inbox entry of the updates read from a sheet (Inbox item type). */
+/** The Inbox entry older versions filed for a read of a sheet (Inbox item type). */
 export const SHEET_REVIEW_TYPE = "sheet_review" as const;
-const sheetReviewId = (sheet: SharedSheet, plan: SheetReadPlan) => `inbox_sheet_${sheet.id}_${plan.id}`.slice(0, 120);
-const toReview = (plan: SheetReadPlan) => plan.changes.filter((change) => !(change.type === "new" && change.suggested === "skip")).length;
+const retire = (db: WorkMemoryDatabase) => { for (const item of db.listInboxFiltered({ status: "pending", types: [SHEET_REVIEW_TYPE], limit: 500 })) db.updateInboxStatus(item.id, "superseded"); };
 /**
- * The Inbox is the one place where what waits for the user shows: updates read
- * from a sheet get an entry there, which opens their review (Product → Shared
- * sheets). One entry per read; it leaves the Inbox when the updates are applied
- * (accepted), left for later, read again or the sheet is removed (superseded).
+ * Reading a sheet files nothing in the Inbox: its rows show in Product → Shared
+ * sheets, each with its topic. The entries older versions filed leave the Inbox.
  */
-function syncSheetReviews(db: WorkMemoryDatabase, state: SheetsState) {
-  const wanted = new Map<string, { sheet: SharedSheet; plan: SheetReadPlan }>();
-  for (const sheet of state.sheets) if (sheet.pending && toReview(sheet.pending)) wanted.set(sheetReviewId(sheet, sheet.pending), { sheet, plan: sheet.pending });
-  for (const item of db.listInboxFiltered({ status: "pending", types: [SHEET_REVIEW_TYPE], limit: 500 })) {
-    if (wanted.has(item.id)) continue;
-    const sheet = state.sheets.find((candidate) => candidate.id === item.payload?.sheet);
-    db.updateInboxStatus(item.id, sheet && sheet.lastReadAt && sheet.lastReadAt === item.payload?.readAt ? "accepted" : "superseded");
-  }
-  for (const [id, { sheet, plan }] of wanted) {
-    const filed = db.getInboxItem(id);
-    // An entry filed before it said what the read found gets it.
-    if (filed) { if (filed.status === "pending" && !filed.payload?.found) db.updateInboxPayload(id, { ...filed.payload, found: sheetFindings(db, plan), ...followsOf(db, sheet) }); continue; }
-    const view = planView(sheet, plan), s = view.summary;
-    const parts = [s.newForYou ? `${s.newForYou} new row${s.newForYou === 1 ? "" : "s"} for you` : "", s.changed ? `${s.changed} changed` : "", s.sameRow ? `${s.sameRow} maybe renamed` : "", s.gone ? `${s.gone} gone from the tab` : ""].filter(Boolean);
-    db.insertInboxItem({
-      id, type: SHEET_REVIEW_TYPE, status: "pending",
-      title: `Updates from ${sheet.label}`,
-      body: `Read ${plan.rows.length} rows: ${parts.join(", ")}. Review them in Product → Shared sheets; nothing changes before you apply them.`,
-      ...(sheet.product?.startsWith("product:") ? { productId: sheet.product.slice("product:".length) } : {}),
-      payload: { proposalKind: "sheet_review", schemaVersion: 1, sheet: sheet.id, label: sheet.label, plan: plan.id, readAt: plan.readAt, rows: plan.rows.length, summary: s, toReview: toReview(plan), found: sheetFindings(db, plan), ...followsOf(db, sheet) }
-    });
-  }
-}
-/** What the sheet follows, by name, for the Inbox entry. */
-function followsOf(db: WorkMemoryDatabase, sheet: SharedSheet) {
-  const [kind, ...rest] = String(sheet.linkedTo ?? "").split(":");
-  const entity = sheet.linkedTo ? db.getEntity(kind, rest.join(":")) : undefined;
-  return entity ? { follows: { kind: entity.kind, label: entity.label } } : {};
-}
-/** What a read found, in the order the user checks it: rows that are items they have, then their new rows, what they wait on, changes. */
-function sheetFindings(db: WorkMemoryDatabase, plan: SheetReadPlan) {
-  const titles = (list: SheetChange[]) => list.map((change) => change.title ?? change.label ?? "").filter(Boolean).slice(0, 6);
-  const fresh = plan.changes.filter((change) => change.type === "new");
-  const links = fresh.filter((change) => change.suggested === "link" && change.suggestedLink).map((change) => {
-    const [kind, ...rest] = String(change.suggestedLink).split(":");
-    return { title: change.title ?? "", item: { ref: change.suggestedLink!, kind, label: db.getEntity(kind, rest.join(":"))?.label ?? change.suggestedLink! } };
-  });
-  const awaited = fresh.filter((change) => change.suggested === "item" && change.facts?.waitingOn);
-  const mine = fresh.filter((change) => change.suggested === "task" || (change.suggested === "item" && !change.facts?.waitingOn));
-  return {
-    links: links.slice(0, 8), moreLinks: Math.max(0, links.length - 8),
-    mine: { count: mine.length, titles: titles(mine) },
-    awaited: { count: awaited.length, owners: [...new Set(awaited.map((change) => change.owner ?? "").filter(Boolean))].slice(0, 6) },
-    changed: { count: plan.changes.filter((change) => change.type === "changed").length, titles: titles(plan.changes.filter((change) => change.type === "changed")) },
-    sameRow: plan.changes.filter((change) => change.type === "same_row").length,
-    gone: plan.changes.filter((change) => change.type === "gone").length,
-    notAboutYou: fresh.filter((change) => change.suggested === "skip" && !change.state).length,
-    done: fresh.filter((change) => change.state === "done").length,
-    onHold: fresh.filter((change) => change.state === "on_hold").length,
-    unchanged: plan.unchanged
-  };
+export function retireSheetReviews(db: WorkMemoryDatabase) {
+  if (!db.listInboxFiltered({ status: "pending", types: [SHEET_REVIEW_TYPE], limit: 1 }).length) return;
+  db.runInImmediateTransaction(() => retire(db));
 }
 function findSheet(state: SheetsState, id: unknown): SharedSheet {
   const sheet = state.sheets.find((candidate) => candidate.id === String(id ?? ""));
@@ -512,12 +516,12 @@ export function saveSharedSheet(db: WorkMemoryDatabase, raw: unknown) {
       id, label: base.label!, url: base.url!, spreadsheetId: base.spreadsheetId!, ...(base.gid !== undefined ? { gid: base.gid } : {}), ...(base.tab ? { tab: base.tab } : {}),
       headerRow: base.headerRow ?? 1, ...(base.linkedTo ? { linkedTo: base.linkedTo } : {}), ...(base.product ? { product: base.product } : {}), ...(base.meeting ? { meeting: base.meeting } : {}),
       columns: base.columns, mine: base.mine ?? [], awaited: base.awaited ?? [], statusWords: base.statusWords ?? {}, doneWords: base.doneWords ?? [], lateWords: base.lateWords ?? [],
-      rows: base.rows ?? [], ...(base.lastReadAt ? { lastReadAt: base.lastReadAt } : {}), ...(base.pending ? { pending: base.pending } : {}), ...(base.sendPlan ? { sendPlan: base.sendPlan } : {}),
+      rows: base.rows ?? [], ...(base.lastReadAt ? { lastReadAt: base.lastReadAt } : {}), ...(base.mirror ? { mirror: base.mirror } : {}), ...(base.seenAt ? { seenAt: base.seenAt } : {}), ...(base.sendPlan ? { sendPlan: base.sendPlan } : {}),
       ...(base.request ? { request: base.request } : {}), history: base.history ?? [], createdAt: base.createdAt ?? nowIso(), updatedAt: nowIso()
     };
     if (!existing) pushHistory(sheet, "connected", `Connected${sheet.linkedTo ? ` to ${sheet.linkedTo}` : ""}`);
-    // A change of columns makes a waiting read stale: read the sheet again.
-    if (existing && input.columns !== undefined) { delete sheet.pending; delete sheet.sendPlan; }
+    // A change of columns makes the last read stale: read the sheet again.
+    if (existing && input.columns !== undefined) { delete sheet.mirror; delete sheet.sendPlan; }
     state.sheets = existing ? state.sheets.map((candidate) => candidate.id === id ? sheet : candidate) : [...state.sheets, sheet];
     return { sheet: sheetSummary(db, sheet), created: !existing };
   });
@@ -535,13 +539,12 @@ export function deleteSharedSheet(db: WorkMemoryDatabase, id: unknown) {
     return { deleted: sheet.id, label: sheet.label };
   });
 }
-/** Drop the updates waiting for decisions (they come back at the next read), or the cells prepared for a send. */
+/** Drop the cells prepared for a send. */
 export function discardSheetPlan(db: WorkMemoryDatabase, id: unknown, kind: unknown) {
   return writeSheets(db, (state) => {
     const sheet = findSheet(state, id);
-    if (kind === "send") delete sheet.sendPlan;
-    else if (kind === "read") delete sheet.pending;
-    else throw new Error("Discard read (the updates waiting) or send (the cells prepared).");
+    if (kind !== "send") throw new Error("Only the cells prepared for a send (send) are discarded: a read is the sheet as it is.");
+    delete sheet.sendPlan;
     sheet.updatedAt = nowIso();
     return { sheet: sheet.id, discarded: kind };
   });
@@ -553,8 +556,8 @@ export function setSheetRequest(db: WorkMemoryDatabase, id: unknown, kind: unkno
     const sheet = findSheet(state, id);
     if (kind === null || kind === "" || kind === undefined) delete sheet.request;
     else {
-      if (!["read", "send", "connect", "meeting"].includes(String(kind))) throw new Error("Unknown request.");
-      sheet.request = { kind: kind as "read", at: nowIso() };
+      if (!(REQUEST_KINDS as string[]).includes(String(kind))) throw new Error("Unknown request.");
+      sheet.request = { kind: kind as SheetRequestKind, at: nowIso() };
       if (kind === "send" && sheet.sendPlan) sheet.sendPlan.requestedAt = sheet.request.at;
     }
     return { sheet: sheet.id, request: sheet.request ?? null };
@@ -664,39 +667,45 @@ function itemLabel(db: WorkMemoryDatabase, link: SheetRowLink): { label?: string
   if (link.taskId) { const task = db.getTask(link.taskId); return task ? { label: task.title, kind: "task" } : {}; }
   return {};
 }
-function effectsOf(db: WorkMemoryDatabase, sheet: SharedSheet, link: SheetRowLink, fields: SheetChangeField[], today: string): string[] {
-  const effects: string[] = [];
-  const item = link.ref ? entityOf(db, link.ref) : undefined;
-  for (const field of fields) {
-    if (field.role === "title") effects.push("The item keeps its title; the sheet's new wording is remembered.");
-    else if (field.role === "due" && (link.ref || link.taskId)) {
-      const due = parseSheetDate(field.to, today);
-      effects.push(due ? `Their date becomes ${due}.` : field.to.trim() ? `Their date “${field.to}” is not a date OneAgent reads: kept as written.` : "Their date was removed: the deadline is kept.");
-    } else if (field.role === "status" && item && pmOf(item).facts?.waitingOn && matchesWord(sheet.doneWords, field.to)) effects.push("Marked delivered: check what you received.");
-    else if (field.role === "status" && matchesWord(sheet.lateWords, field.to)) effects.push("Shows as late.");
-    else if (field.yours) effects.push("Changed in a column you write: kept, and shown before your next send.");
-  }
-  return [...new Set(effects)];
-}
-function candidatesFor(db: WorkMemoryDatabase, sheet: SharedSheet, title: string, rowNumber: number, linked: Set<string>) {
-  const out: Array<{ ref: string; label: string; kind: string; score: number }> = [];
+// A link written in a row: the same page in a topic's links says it is that topic.
+const urlKey = (url: string) => url.replace(/^https?:\/\//i, "").replace(/[#?].*$/, "").replace(/\/+$/, "").toLowerCase();
+const urlsIn = (text: unknown) => (String(text ?? "").match(/https?:\/\/[^\s)>\]"]+/g) ?? []).map(urlKey);
+function candidatesFor(db: WorkMemoryDatabase, sheet: SharedSheet, title: string, rowNumber: number, linked: Set<string>, cells: string[] = []): SheetCandidate[] {
+  const out: SheetCandidate[] = [];
+  // The other short cells of the row can name the topic too (a ticket or a project column), and its links can point to the same page.
+  const titleColumn = roleColumn(sheet, "title")?.index;
+  const named = cells.flatMap((cell, index) => index !== titleColumn && cell && cell.length <= 120 ? [{ cell: cell.replace(/https?:\/\/\S+/g, " "), header: sheet.columns.find((column) => column.index === index)?.header || columnLetter(index) }] : []);
+  const rowUrls = new Set(cells.flatMap(urlsIn).filter((url) => !url.includes(sheet.spreadsheetId.toLowerCase())));
   for (const item of topicItems(db)) {
     const ref = refOf(item), pm = pmOf(item);
     if (linked.has(ref) || pm.state === "closed" || item.status === "archived") continue;
-    let score = dice(item.label, title);
+    let score = dice(item.label, title), why = "Its title is close";
+    for (const { cell, header } of named) { const near = dice(item.label, cell) * 0.9; if (near > score) { score = near; why = `Named in its ${header} column`; } }
+    if (rowUrls.size && score < 0.9 && [...(pm.links ?? []).map((link) => link.url), pm.spec ?? ""].flatMap(urlsIn).some((url) => rowUrls.has(url))) { score = 0.9; why = "The same link as the topic"; }
     if (pm.source && pm.source.includes(sheet.spreadsheetId)) {
       score += 0.2;
-      if (new RegExp(`range=[A-Z]+${rowNumber}(?:\\D|$)`).test(pm.source)) score += 0.3;
+      if (new RegExp(`range=[A-Z]+${rowNumber}(?:\\D|$)`).test(pm.source)) { score += 0.3; why = "Its source is this row"; }
     }
-    if (score >= 0.6) out.push({ ref, label: item.label, kind: item.kind, score: Math.round(Math.min(1, score) * 100) / 100 });
+    if (score >= 0.6) out.push({ ref, label: item.label, kind: item.kind, score: Math.round(Math.min(1, score) * 100) / 100, why });
   }
   return out.sort((a, b) => b.score - a.score).slice(0, 3);
 }
+/** The topics a row not followed may be: the agent's match first, then what OneAgent finds; the first sure one is proposed. */
+function suggestionFor(db: WorkMemoryDatabase, sheet: SharedSheet, row: { row: number; cells: string[] }, linked: Set<string>, byAgent?: EntityRecord): SheetMirror["suggest"][string] | undefined {
+  const found = candidatesFor(db, sheet, cellOf(sheet, row.cells, "title"), row.row, linked, row.cells);
+  const candidates: SheetCandidate[] = byAgent ? [{ ref: refOf(byAgent), label: byAgent.label, kind: byAgent.kind, score: 1, byAgent: true, why: "Recognised by the agent" }, ...found.filter((candidate) => candidate.ref !== refOf(byAgent))] : found;
+  if (!candidates.length) return undefined;
+  const strong = candidates.find((candidate) => candidate.score >= 0.8);
+  return { candidates, ...(strong ? { link: strong.ref } : {}) };
+}
 
 /**
- * Read a sheet: compare the rows the agent read with what OneAgent knew, and
- * keep the result as the updates waiting for the user's decisions. Nothing
- * changes in the topics until the updates are applied.
+ * Read a sheet: compare the rows the agent read with what OneAgent knew. What
+ * changed on a followed row is taken into its topic at once (their date, and on
+ * the user's rows the step or the closure their status word stands for; never
+ * the quarter or the priority), marked as read from the sheet. The read is kept
+ * whole: the other rows wait on the sheet's page, each with the topics it may
+ * be, and a doubt on a renamed row is asked there. Nothing goes to the Inbox.
  */
 export function readSharedSheet(db: WorkMemoryDatabase, raw: unknown, today = new Date().toISOString().slice(0, 10)) {
   const input = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
@@ -725,57 +734,54 @@ export function readSharedSheet(db: WorkMemoryDatabase, raw: unknown, today = ne
       .map((cells, at) => ({ row: sheet.headerRow + 1 + at, cells: cellsFor(sheet, columns, cells) }))
       .filter((row) => row.cells.some((cell) => cell.trim()) && (row.cells[sheet.columns.find((column) => column.role === "title")!.index] ?? "").trim());
     const { matched, lostLinks, freeRows } = matchRows(sheet, sheet.rows, rows);
-    const changes: SheetChange[] = [];
-    const matches: SheetReadPlan["matches"] = [];
-    let unchanged = 0, notAboutYou = 0;
-    const id = () => `c${changes.length + 1}`;
+    const mirror: SheetMirror = { readAt, header, warnings, rows, changed: {}, suggest: {}, doubts: {} };
+    const taken: Array<{ row: number; topic: string; changes: string; taken: string[] }> = [];
+    const free = [...freeRows];
     for (const { link, row, score } of matched) {
-      const fields = fieldsChanged(sheet, link.cells, row.cells, Boolean(link.mine));
-      const label = itemLabel(db, link);
       if (link.ignored) {
-        // A row set aside that became the user's is proposed again.
-        if (isMine(sheet, row.cells) && !isMine(sheet, link.cells)) changes.push({ id: id(), type: "new", row: row.row, key: link.key, cells: row.cells, title: cellOf(sheet, row.cells, "title"), owner: cellOf(sheet, row.cells, "owner"), mine: true, ...rowSuggestion(db, sheet, row.cells, today), due: parseSheetDate(cellOf(sheet, row.cells, "due"), today), dueText: cellOf(sheet, row.cells, "due"), expected: cellOf(sheet, row.cells, "expected") });
-        else { matches.push({ key: link.key, row: row.row }); notAboutYou += 1; }
+        // A row set aside that became the user's is no longer set aside.
+        if (isMine(sheet, row.cells) && !isMine(sheet, link.cells)) { sheet.rows = sheet.rows.filter((candidate) => candidate !== link); free.push(row); }
+        else { link.row = row.row; link.cells = row.cells; }
         continue;
       }
-      if (!sureMatch(sheet, link, row, score)) {
-        changes.push({ id: id(), type: "same_row", key: link.key, ref: link.ref, taskId: link.taskId, ...label, row: row.row, lastRow: link.row, title: cellOf(sheet, row.cells, "title"), cells: row.cells, score: Math.round(score * 100) / 100,
-          fields, clues: sheet.columns.filter((column) => WEIGHTS[column.role] && ((link.cells[column.index] ?? "").trim() || (row.cells[column.index] ?? "").trim())).map((column) => ({ header: column.header || columnLetter(column.index), role: column.role, same: sameValue(link.cells[column.index], row.cells[column.index]) })),
-          effects: effectsOf(db, sheet, link, fields, today), mine: isMine(sheet, row.cells), ...rowSuggestion(db, sheet, row.cells, today),
-          owner: cellOf(sheet, row.cells, "owner"), expected: cellOf(sheet, row.cells, "expected"), due: parseSheetDate(cellOf(sheet, row.cells, "due"), today), dueText: cellOf(sheet, row.cells, "due") });
-        continue;
-      }
-      if (!fields.length && !link.missingSince) { unchanged += 1; matches.push({ key: link.key, row: row.row }); continue; }
-      if (!fields.length) { matches.push({ key: link.key, row: row.row }); continue; }
-      changes.push({ id: id(), type: "changed", key: link.key, ref: link.ref, taskId: link.taskId, ...label, row: row.row, lastRow: link.row, title: cellOf(sheet, row.cells, "title"), cells: row.cells, fields, effects: effectsOf(db, sheet, link, fields, today) });
+      // Not sure it is the same row: the user says so on the row.
+      if (!sureMatch(sheet, link, row, score)) { mirror.doubts[String(row.row)] = link.key; continue; }
+      const fields = fieldsChanged(sheet, link.cells, row.cells, Boolean(link.mine));
+      const done = followRow(db, sheet, link, row, fields, readAt, today);
+      if (!fields.length) continue;
+      mirror.changed[String(row.row)] = { fields, taken: done };
+      taken.push({ row: row.row, topic: itemLabel(db, link).label ?? cellOf(sheet, row.cells, "title"), changes: fields.map(changeText).join(" · "), taken: done });
     }
     const linkedRefs = new Set(sheet.rows.flatMap((link) => link.ref ? [link.ref] : []));
-    for (const row of freeRows) {
-      const mine = isMine(sheet, row.cells), awaited = !mine && isAwaited(sheet, row.cells), title = cellOf(sheet, row.cells, "title");
-      const status = cellOf(sheet, row.cells, "status");
-      // A row already done is not proposed; a row on hold is set aside, unchecked, and comes back at the next read.
-      const state = isClosedStatus(sheet, status) ? "done" as const : isOnHoldStatus(status) ? "on_hold" as const : undefined;
-      const byAgent = agentLinks.get(row.row);
-      const found = candidatesFor(db, sheet, title, row.row, linkedRefs);
-      const candidates = byAgent ? [{ ref: refOf(byAgent), label: byAgent.label, kind: byAgent.kind, score: 1, byAgent: true }, ...found.filter((candidate) => candidate.ref !== refOf(byAgent))] : found;
-      const strong = candidates.find((candidate) => candidate.score >= 0.8);
-      const suggested: NewRowChoice = state ? "skip" : strong ? "link" : mine || awaited ? "item" : "skip";
-      if (suggested === "skip" && !state) notAboutYou += 1;
-      changes.push({ id: id(), type: "new", row: row.row, cells: row.cells, title, owner: cellOf(sheet, row.cells, "owner"), mine, suggested, ...(mine || awaited ? { facts: rowFacts(db, sheet, row.cells, today) } : {}), ...(strong ? { suggestedLink: strong.ref } : {}), ...(candidates.length ? { candidates } : {}), ...(state ? { state } : {}), ...(status ? { status } : {}), due: parseSheetDate(cellOf(sheet, row.cells, "due"), today), dueText: cellOf(sheet, row.cells, "due"), expected: cellOf(sheet, row.cells, "expected") });
+    for (const row of free) {
+      const suggestion = suggestionFor(db, sheet, row, linkedRefs, agentLinks.get(row.row));
+      if (suggestion) mirror.suggest[String(row.row)] = suggestion;
     }
-    const dropped = lostLinks.filter((link) => link.ignored).map((link) => link.key);
+    // A row set aside that left the tab is forgotten; a followed one is kept open, marked gone.
+    const gone: string[] = [];
     for (const link of lostLinks) {
-      if (link.ignored || link.missingSince) continue;
-      changes.push({ id: id(), type: "gone", key: link.key, ref: link.ref, taskId: link.taskId, ...itemLabel(db, link), lastRow: link.row, title: cellOf(sheet, link.cells, "title"), cells: link.cells });
+      if (link.ignored) { sheet.rows = sheet.rows.filter((candidate) => candidate !== link); continue; }
+      if (link.missingSince) continue;
+      link.missingSince = readAt;
+      pushEvent(link, "read", "Gone from the tab", readAt);
+      gone.push(itemLabel(db, link).label ?? cellOf(sheet, link.cells, "title"));
     }
-    const plan: SheetReadPlan = { id: createId("sheetread"), readAt, createdAt: nowIso(), header, warnings, rows, changes, matches, ...(dropped.length ? { dropped } : {}), unchanged, notAboutYou };
-    sheet.pending = plan;
+    sheet.mirror = mirror;
+    sheet.lastReadAt = readAt;
     if (sheet.request?.kind === "read" || sheet.request?.kind === "connect") delete sheet.request;
-    sheet.updatedAt = nowIso();
-    const reviewed = toReview(plan);
-    return { ...planView(sheet, plan), whereToReview: reviewed
-      ? `In the OneAgent cockpit: the Inbox shows “Updates from ${sheet.label}”, which opens the review in Product → Shared sheets → ${sheet.label}. The user can also answer you in the chat.`
-      : "Nothing to review: no new row for the user, nothing changed." };
+    pushHistory(sheet, "read", `Read ${rows.length} rows${taken.length ? `: ${taken.length} followed row${taken.length === 1 ? "" : "s"} changed, taken into ${taken.length === 1 ? "its topic" : "their topics"}` : ""}${gone.length ? `, ${gone.length} gone from the tab` : ""}`);
+    const view = mirrorView(db, sheet, today)!;
+    // Rows on hold or done in the sheet are not counted: they show as they are.
+    const yours = view.rows.filter((row) => !row.followed && !row.setAside && !row.doubt && !row.suggest?.link && !row.state && (row.mine || row.awaited));
+    return {
+      sheet: sheet.id, label: sheet.label, readAt, rows: rows.length, warnings,
+      takenIntoTopics: taken,
+      looksLike: view.rows.filter((row) => !row.followed && !row.setAside && row.suggest?.link).map((row) => { const topic = row.suggest!.candidates.find((candidate) => candidate.ref === row.suggest!.link); return { row: row.row, title: row.title, topic: topic?.label, why: topic?.why }; }),
+      maybeRenamed: view.rows.filter((row) => row.doubt).map((row) => ({ row: row.row, title: row.title, topic: row.doubt!.item?.label ?? row.doubt!.task?.title, was: row.doubt!.was })),
+      notFollowedYours: { count: yours.length, titles: yours.slice(0, 8).map((row) => row.title) },
+      goneFromTheTab: gone,
+      whereToSee: `In OneAgent, Product → Shared sheets → “${sheet.label}” shows the sheet as it is, each row with its topic. What changed on a followed row is already in its topic, marked as read from the sheet. The user follows, links or sets aside the other rows there, one by one (or asks you: oneagent_decide_sheet_row). Nothing waits in the Inbox.`
+    };
   });
 }
 // How a status reads: finished, late, waiting, under way, or still to do.
@@ -792,30 +798,7 @@ function rowSummary(sheet: SharedSheet, cells: string[]) {
   const tone = !status ? undefined : isClosedStatus(sheet, status) ? "done" : matchesWord(sheet.lateWords, status) ? "late" : isOnHoldStatus(status) ? "on_hold" : IN_PROGRESS_STATUS.test(normText(status)) ? "in_progress" : "to_do";
   return { fields, ...(tone ? { tone } : {}) };
 }
-function planView(sheet: SharedSheet, plan: SheetReadPlan) {
-  const count = (type: SheetChange["type"], extra: (change: SheetChange) => boolean = () => true) => plan.changes.filter((change) => change.type === type && extra(change)).length;
-  return {
-    sheet: sheet.id,
-    label: sheet.label,
-    plan: plan.id,
-    readAt: plan.readAt,
-    rows: plan.rows.length,
-    summary: {
-      newForYou: count("new", (change) => change.suggested !== "skip"),
-      newNotAboutYou: count("new", (change) => change.suggested === "skip" && !change.state),
-      done: count("new", (change) => change.state === "done"),
-      onHold: count("new", (change) => change.state === "on_hold"),
-      changed: count("changed"),
-      sameRow: count("same_row"),
-      gone: count("gone"),
-      unchanged: plan.unchanged
-    },
-    warnings: plan.warnings,
-    changes: plan.changes.map(({ cells, ...change }) => ({ ...change, ...(cells ? { sheetRow: rowSummary(sheet, cells) } : {}) }))
-  };
-}
-
-// ---------------------------------------------------------------- applying the updates
+// ---------------------------------------------------------------- rows decided one by one
 
 interface Decision { include?: boolean; as?: string; facts?: ProposedFacts; steps?: string[]; label?: string; link?: string; same?: boolean; gone?: "close" | "keep" | "unlink" }
 
@@ -834,8 +817,6 @@ function rowFacts(db: WorkMemoryDatabase, sheet: SharedSheet, cells: string[], t
   if (!isMine(sheet, cells)) { const owner = resolveOwner(db, cellOf(sheet, cells, "owner")); return { waitingOn: { who: owner ? [owner] : partner, ...(due ? { due } : {}) } }; }
   return partner.length ? due ? { promisedTo: partner } : { askedBy: partner } : {};
 }
-const rowSuggestion = (db: WorkMemoryDatabase, sheet: SharedSheet, cells: string[], today: string): Pick<SheetChange, "suggested" | "facts"> =>
-  isMine(sheet, cells) || isAwaited(sheet, cells) ? { suggested: "item", facts: rowFacts(db, sheet, cells, today) } : { suggested: "skip" };
 
 /** The words a sheet uses for the steps of the old workflows, under the steps they are now. */
 function currentStatusWords(db: WorkMemoryDatabase, words: Record<string, string>): Record<string, string> {
@@ -848,21 +829,12 @@ function currentStatusWords(db: WorkMemoryDatabase, words: Record<string, string
   return { ...moved, ...next };
 }
 
-/** The rows that wait for an answer, read with the old types: each becomes an item with its facts. Nothing is read again. */
-export function convertSheetPlans(db: WorkMemoryDatabase, today: string): number {
-  let count = 0;
+/** The status words of the old workflows' steps, under the steps they are now. Returns the rows converted: none since the last read is the sheet itself. */
+export function convertSheetPlans(db: WorkMemoryDatabase, _today: string): number {
   const words = (sheet: SharedSheet) => JSON.stringify(currentStatusWords(db, sheet.statusWords)) !== JSON.stringify(sheet.statusWords);
-  if (!readSharedSheets(db).sheets.some((sheet) => words(sheet) || sheet.pending?.changes.some((change) => OLD_ROW_CHOICES.has(String(change.suggested))))) return count;
-  writeSheets(db, (state) => {
-    for (const sheet of state.sheets) sheet.statusWords = currentStatusWords(db, sheet.statusWords);
-    for (const sheet of state.sheets) for (const change of sheet.pending?.changes ?? []) {
-      const was = String(change.suggested), cells = change.cells ?? [];
-      if (!OLD_ROW_CHOICES.has(was)) continue;
-      change.facts = was === "dependency" || was === "commitment" ? rowFacts(db, sheet, cells, today) : {};
-      change.suggested = "item"; count += 1;
-    }
-  });
-  return count;
+  if (!readSharedSheets(db).sheets.some(words)) return 0;
+  writeSheets(db, (state) => { for (const sheet of state.sheets) sheet.statusWords = currentStatusWords(db, sheet.statusWords); });
+  return 0;
 }
 
 function createFromRow(db: WorkMemoryDatabase, sheet: SharedSheet, change: SheetChange, decision: Decision, today: string): { ref?: string; taskId?: string; text: string } {
@@ -898,113 +870,184 @@ function createFromRow(db: WorkMemoryDatabase, sheet: SharedSheet, change: Sheet
   return { ref: created.item, text: `Created from the sheet: ${title}` };
 }
 
+const stepName = (step: string) => WORK_STEP_LABELS[step as WorkStep] ?? step;
+/** The key of the sheet's status words that reads as this value (step:<id>, state:<phase>, closed:<closure>). */
+const statusKeyOf = (sheet: SharedSheet, value: string) => Object.entries(sheet.statusWords).find(([, word]) => normText(word) === normText(value))?.[0];
+
+/** A change of a cell in words; a text only completed below says what was added, not all it said before. */
+function changeText(field: { header: string; from?: string; to?: string }): string {
+  const from = String(field.from ?? "").trim(), to = String(field.to ?? "").trim();
+  if (from && to !== from && to.startsWith(from)) return `${field.header}: added “${to.slice(from.length).replace(/^[\s;,.·-]+/, "").replace(/\s+/g, " ")}”`;
+  return `${field.header}: ${from || "—"} → ${to || "—"}`;
+}
+
 /**
- * Apply the updates read from a sheet, with the user's decisions: create or
- * link the new rows, follow the changes (their date becomes the item's
- * deadline), answer "same row?", close or keep what left the tab. Only the
- * topics' sheet data, deadlines and closures change: never the step, the
- * quarter or the level.
+ * A followed row read again: it follows its row, and what changed goes into its
+ * topic, marked as read from the sheet. Their date becomes the topic's deadline
+ * (or when it is expected from them); on the user's rows, a status word that
+ * stands for a step holds the topic there, one that stands for a closure (or
+ * says done) closes it. Never the quarter or the priority. Returns what was taken.
  */
-export function applySheetUpdates(db: WorkMemoryDatabase, raw: unknown, today = new Date().toISOString().slice(0, 10)) {
+function followRow(db: WorkMemoryDatabase, sheet: SharedSheet, link: SheetRowLink, row: { row: number; cells: string[] }, fields: SheetChangeField[], at: string, today: string): string[] {
+  const titleBefore = cellOf(sheet, link.cells, "title"), titleNow = cellOf(sheet, row.cells, "title");
+  if (titleBefore && !sameValue(titleBefore, titleNow)) link.titles = [...(link.titles ?? []), titleBefore].slice(-5);
+  link.row = row.row; link.cells = row.cells; delete link.missingSince;
+  const taken: string[] = [];
+  const topic = () => { const entity = link.ref ? entityOf(db, link.ref) : undefined; return entity && isPmItemKind(entity.kind) ? entity : undefined; };
+  const take = (change: Record<string, unknown>, text: string) => {
+    const entity = topic();
+    if (!entity) return;
+    try { updateTopicFields(db, entity, change, today); taken.push(text); } catch { /* the row is followed; its topic stays as it was */ }
+  };
+  const dueField = fields.find((field) => field.role === "due");
+  const due = dueField ? parseSheetDate(dueField.to, today) : undefined;
+  if (due && topic()) {
+    const pm = pmOf(topic()!), waiting = pm.facts?.waitingOn;
+    // A row someone else delivers: the date is theirs.
+    if (waiting && !link.mine) { if (waiting.due !== due) take({ facts: { waitingOn: { ...waiting, due } } }, `expected ${due}`); }
+    else if (pm.due !== due) take({ due }, `deadline ${due}`);
+  } else if (due && link.taskId && /^\d{4}-\d{2}-\d{2}$/.test(due)) { db.updateTask({ taskId: link.taskId, deadline: due }); taken.push(`deadline ${due}`); }
+  const statusField = fields.find((field) => field.role === "status");
+  if (statusField?.to.trim() && link.mine && topic()) {
+    const key = statusKeyOf(sheet, statusField.to), pm = pmOf(topic()!);
+    if (key?.startsWith("step:")) {
+      const step = key.slice("step:".length);
+      if ((WORK_STEPS as readonly string[]).includes(step) && pm.step !== step && pm.state !== "closed") take({ step }, `step ${stepName(step)}`);
+    } else if ((key?.startsWith("closed:") || (!key && matchesWord(sheet.doneWords, statusField.to))) && pm.state !== "closed") take({ state: "closed", closure: key ? key.slice("closed:".length) : "solved" }, "closed");
+  }
+  if (fields.length) pushEvent(link, "read", `${fields.map(changeText).join(" · ")}${taken.length ? ` (taken: ${taken.join(", ")})` : ""}`, at);
+  return taken;
+}
+/** A row of the last read gets its link (followed, or set aside): the row's earlier one gives way. */
+function putLink(sheet: SharedSheet, rowNumber: number, cells: string[], extra: Partial<SheetRowLink>): SheetRowLink {
+  const doubted = new Set(Object.values(sheet.mirror?.doubts ?? {}));
+  const before = sheet.rows.find((candidate) => candidate.row === rowNumber && !candidate.missingSince && !doubted.has(candidate.key));
+  const link: SheetRowLink = { key: before?.key ?? createId("row"), row: rowNumber, cells, ...(isMine(sheet, cells) ? { mine: true as const } : {}), linkedAt: nowIso(), ...extra };
+  sheet.rows = [...sheet.rows.filter((candidate) => candidate !== before), link];
+  return link;
+}
+export const SHEET_ROW_DECISIONS = ["link", "item", "task", "skip", "not_it", "same", "not_same", "close", "keep", "unlink"] as const;
+/**
+ * The user's word on one row of the last read, from the sheet's page or the
+ * chat: link (it is a topic they have: link), item (follow it as a new topic,
+ * from what the row says; label for another title), task (a small action), skip
+ * (not for them: set aside until it becomes theirs), not_it (the topic proposed
+ * is not it), same / not_same (a followed row renamed, or another row), and for a
+ * followed row: unlink (stop following), close (close its topic, or its task),
+ * keep (gone from the tab: kept open).
+ */
+export function decideSheetRow(db: WorkMemoryDatabase, raw: unknown, today = new Date().toISOString().slice(0, 10)) {
   const input = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
-  let decisions = input.decisions ?? {};
-  if (typeof decisions === "string") { try { decisions = JSON.parse(decisions); } catch { throw new Error("decisions must be a JSON object keyed by change id."); } }
-  if (!decisions || typeof decisions !== "object" || Array.isArray(decisions)) throw new Error("decisions must be a JSON object keyed by change id.");
-  const choices = decisions as Record<string, Decision>;
+  const as = String(input.as ?? "") as (typeof SHEET_ROW_DECISIONS)[number];
+  if (!(SHEET_ROW_DECISIONS as readonly string[]).includes(as)) throw new Error(`as is ${SHEET_ROW_DECISIONS.join(", ")}.`);
+  return writeSheets(db, (state) => {
+    const sheet = findSheet(state, input.sheet), mirror = sheet.mirror;
+    const rowNumber = Number(input.row), at = String(rowNumber), done: string[] = [];
+    const finish = (extra: Record<string, unknown> = {}) => { sheet.updatedAt = nowIso(); return { sheet: sheet.id, row: Number.isInteger(rowNumber) ? rowNumber : null, done, ...extra }; };
+    if (as === "close" || as === "keep" || as === "unlink") {
+      const link = sheet.rows.find((candidate) => !candidate.ignored && (input.key !== undefined ? candidate.key === String(input.key) : input.item !== undefined ? candidate.ref === String(input.item) : candidate.row === rowNumber && !candidate.missingSince));
+      if (!link) throw new Error("No followed row there: read the sheet again.");
+      const label = itemLabel(db, link).label ?? cellOf(sheet, link.cells, "title");
+      if (as === "keep") { done.push(`${label}: kept open`); return finish(); }
+      if (as === "close" && link.ref) {
+        const entity = entityOf(db, link.ref);
+        if (entity && isPmItemKind(entity.kind) && pmOf(entity).state !== "closed") updateTopicFields(db, entity, { state: "closed", closure: "solved" }, today);
+        done.push(`${label}: closed`);
+      } else if (as === "close" && link.taskId) { db.updateTask({ taskId: link.taskId, status: "done" }); done.push(`${label}: task done`); }
+      else done.push(`${label}: no longer follows the sheet`);
+      sheet.rows = sheet.rows.filter((candidate) => candidate !== link);
+      return finish();
+    }
+    const read = mirror?.rows.find((row) => row.row === rowNumber);
+    if (!mirror || !read) throw new Error(`Row ${String(input.row ?? "")} is not in the last read of ${sheet.label}: read the sheet again.`);
+    const title = cellOf(sheet, read.cells, "title");
+    if (as === "same" || as === "not_same") {
+      const link = sheet.rows.find((candidate) => candidate.key === mirror.doubts[at]);
+      if (!link) throw new Error(`Row ${rowNumber} is not asked as a renamed row.`);
+      delete mirror.doubts[at];
+      if (as === "same") {
+        const fields = fieldsChanged(sheet, link.cells, read.cells, Boolean(link.mine));
+        const taken = followRow(db, sheet, link, read, fields, mirror.readAt, today);
+        if (fields.length) mirror.changed[at] = { fields, taken };
+        done.push(`${itemLabel(db, link).label ?? title}: same row, now “${title}”`);
+      } else {
+        link.missingSince = mirror.readAt;
+        const suggestion = suggestionFor(db, sheet, read, new Set(sheet.rows.flatMap((candidate) => candidate.ref ? [candidate.ref] : [])));
+        if (suggestion) mirror.suggest[at] = suggestion; else delete mirror.suggest[at];
+        done.push(`Row ${rowNumber} is another row; ${itemLabel(db, link).label ?? "its topic"} is kept open, gone from the tab`);
+      }
+      return finish();
+    }
+    if (as === "not_it") { delete mirror.suggest[at]; done.push(`Row ${rowNumber}: not that topic`); return finish(); }
+    if (as === "skip") { putLink(sheet, rowNumber, read.cells, { ignored: true }); done.push(`Row ${rowNumber} set aside: not for you`); return finish(); }
+    if (as === "link") {
+      const ref = String(input.link ?? mirror.suggest[at]?.link ?? "");
+      const entity = entityOf(db, ref);
+      if (!entity || !isPmItemKind(entity.kind)) throw new Error(`Row ${rowNumber}: choose the topic it is (link: kind:id).`);
+      // A topic follows one row of a sheet: linked here, it leaves the other one.
+      sheet.rows = sheet.rows.filter((candidate) => candidate.ref !== ref || candidate.row === rowNumber);
+      const link = putLink(sheet, rowNumber, read.cells, { ref });
+      pushEvent(link, "linked", `Linked to row ${rowNumber}`);
+      if (!pmOf(entity).source) db.upsertEntity({ id: entity.id, kind: entity.kind, metadata: mergePmMetadata(entity.metadata, { source: sheetRowUrl(sheet, rowNumber) }) ?? null });
+      delete mirror.suggest[at];
+      done.push(`Row ${rowNumber} linked to ${entity.label}`);
+      return finish({ item: ref });
+    }
+    const followed = sheet.rows.find((candidate) => candidate.row === rowNumber && !candidate.ignored && !candidate.missingSince && (candidate.ref || candidate.taskId) && !Object.values(mirror.doubts).includes(candidate.key));
+    if (followed) throw new Error(`Row ${rowNumber} is already followed: ${itemLabel(db, followed).label ?? "its topic"}.`);
+    let facts: ProposedFacts | undefined;
+    if (input.facts !== undefined && input.facts !== null) {
+      facts = (typeof input.facts === "string" ? JSON.parse(input.facts) : input.facts) as ProposedFacts;
+      if (!facts || typeof facts !== "object" || Array.isArray(facts)) throw new Error("facts must be an object {askedBy, promisedTo, waitingOn, bug}.");
+    }
+    const change: SheetChange = { id: `r${rowNumber}`, type: "new", row: rowNumber, cells: read.cells, title, owner: cellOf(sheet, read.cells, "owner"), facts: rowFacts(db, sheet, read.cells, today) };
+    const result = createFromRow(db, sheet, change, { as, ...(typeof input.label === "string" && input.label.trim() ? { label: input.label } : {}), ...(facts ? { facts } : {}), ...(Array.isArray(input.steps) ? { steps: input.steps.map(String) } : {}) }, today);
+    const link = putLink(sheet, rowNumber, read.cells, { ...(result.ref ? { ref: result.ref } : {}), ...(result.taskId ? { taskId: result.taskId } : {}) });
+    pushEvent(link, "linked", `Created from row ${rowNumber}`);
+    delete mirror.suggest[at];
+    done.push(result.text);
+    return finish(result.ref ? { item: result.ref } : { task: result.taskId });
+  });
+}
+
+/**
+ * What to write in one of the user's rows, drafted by the agent from what moved
+ * on the topic, or written again by the user: the status, a comment added below
+ * what is there, their date. Nothing is written in the sheet: the agent writes it
+ * once the user asks (plan_sheet_send, then record_sheet_send).
+ */
+export function draftSheetRow(db: WorkMemoryDatabase, raw: unknown) {
+  const input = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
   return writeSheets(db, (state) => {
     const sheet = findSheet(state, input.sheet);
-    const plan = sheet.pending;
-    if (!plan || plan.id !== String(input.plan ?? plan?.id)) throw new Error("These updates are no longer the latest read of the sheet: read it again.");
-    for (const key of Object.keys(choices)) if (!plan.changes.some((change) => change.id === key)) throw new Error(`Unknown change: ${key}.`);
-    const rowsByNumber = new Map(plan.rows.map((row) => [row.row, row]));
-    const links = new Map(sheet.rows.map((link) => [link.key, link]));
-    const done: string[] = [], created: string[] = [], skipped: string[] = [];
-    // Silent matches: rows that only moved or did not change.
-    for (const match of plan.matches) {
-      const link = links.get(match.key), row = rowsByNumber.get(match.row);
-      if (!link || !row) continue;
-      link.row = row.row; link.cells = row.cells; delete link.missingSince;
-    }
-    const follow = (link: SheetRowLink, row: { row: number; cells: string[] }, fields: SheetChangeField[]) => {
-      const titleBefore = cellOf(sheet, link.cells, "title"), titleNow = cellOf(sheet, row.cells, "title");
-      if (titleBefore && !sameValue(titleBefore, titleNow)) link.titles = [...(link.titles ?? []), titleBefore].slice(-5);
-      link.row = row.row; link.cells = row.cells; delete link.missingSince;
-      if (fields.length) pushEvent(link, "read", fields.map((field) => `${field.header}: ${field.from || "—"} → ${field.to || "—"}`).join(" · "), plan.readAt);
-      const dueField = fields.find((field) => field.role === "due");
-      const due = dueField ? parseSheetDate(dueField.to, today) : undefined;
-      if (due && link.ref) {
-        const entity = entityOf(db, link.ref);
-        const waiting = entity ? pmOf(entity).facts?.waitingOn : undefined;
-        // A row someone else delivers: the date is theirs.
-        if (entity && isPmItemKind(entity.kind)) {
-          if (waiting && !link.mine) { if (waiting.due !== due) updateTopicFields(db, entity, { facts: { waitingOn: { ...waiting, due } } }); }
-          else if (pmOf(entity).due !== due) updateTopicFields(db, entity, { due });
-        }
-      } else if (due && link.taskId && /^\d{4}-\d{2}-\d{2}$/.test(due)) db.updateTask({ taskId: link.taskId, deadline: due });
-    };
-    const newLink = (change: SheetChange, extra: Partial<SheetRowLink>) => {
-      const cells = change.cells ?? [];
-      const link: SheetRowLink = { key: change.key ?? createId("row"), row: change.row!, cells, ...(isMine(sheet, cells) ? { mine: true as const } : {}), linkedAt: nowIso(), ...extra };
-      const existing = sheet.rows.findIndex((candidate) => candidate.key === link.key);
-      if (existing >= 0) sheet.rows[existing] = link; else sheet.rows.push(link);
-      links.set(link.key, link);
-      return link;
-    };
-    const handleNew = (change: SheetChange, decision: Decision) => {
-      const choice = decision.as ?? (decision.link ? "link" : change.suggested ?? "skip");
-      if (choice === "skip") { if (change.state !== "on_hold") newLink(change, { ignored: true }); return; }
-      if (choice === "link") {
-        const ref = String(decision.link ?? change.suggestedLink ?? "");
-        const entity = entityOf(db, ref);
-        if (!entity) throw new Error(`Row ${change.row}: choose the existing item to link (link: kind:id).`);
-        if (sheet.rows.some((candidate) => candidate.ref === ref && candidate.key !== change.key)) throw new Error(`${entity.label} is already linked to another row of this sheet.`);
-        const link = newLink(change, { ref });
-        pushEvent(link, "linked", `Linked to row ${change.row}`);
-        if (isPmItemKind(entity.kind) && !pmOf(entity).source) db.upsertEntity({ id: entity.id, kind: entity.kind, metadata: mergePmMetadata(entity.metadata, { source: sheetRowUrl(sheet, change.row) }) ?? null });
-        done.push(`Row ${change.row} linked to ${entity.label}`);
-        return;
+    const link = sheet.rows.find((candidate) => !candidate.ignored && !candidate.missingSince && (input.item !== undefined ? candidate.ref === String(input.item) : candidate.row === Number(input.row)));
+    if (!link) throw new Error(`No followed row ${input.item !== undefined ? `for ${String(input.item)}` : String(input.row ?? "")} in ${sheet.label}.`);
+    if (!link.mine) throw new Error("This row is not yours: OneAgent never writes it.");
+    if (input.clear === true || input.clear === "true") delete link.draft;
+    else {
+      const draft: SheetDraft = { at: nowIso(), by: input.by === "user" ? "user" : "agent" };
+      for (const [key, role] of [["status", "status"], ["comment", "comment"], ["due", "due"]] as const) {
+        if (input[key] === undefined || input[key] === null) continue;
+        const column = sheet.columns.find((candidate) => candidate.role === role);
+        const text = key === "comment" ? str(input[key]) : oneLine(input[key], 300);
+        if (!text) continue;
+        if (!column?.writable) throw new Error(`OneAgent does not write ${column ? `the ${column.header || role} column` : `a ${role} column`} of ${sheet.label}: allow it in the sheet's settings first.`);
+        draft[key] = text;
       }
-      if (choice !== "item" && choice !== "task" && !OLD_ROW_CHOICES.has(choice)) throw new Error(`Row ${change.row}: unknown choice ${choice}.`);
-      const result = createFromRow(db, sheet, change, { ...decision, as: choice }, today);
-      const link = newLink(change, { ...(result.ref ? { ref: result.ref } : {}), ...(result.taskId ? { taskId: result.taskId } : {}) });
-      pushEvent(link, "linked", `Created from row ${change.row}`);
-      created.push(result.ref ?? `task:${result.taskId}`);
-      done.push(result.text);
-    };
-    for (const change of plan.changes) {
-      const decision: Decision = choices[change.id] ?? {};
-      if (decision.include === false) { skipped.push(change.id); continue; }
-      const row = change.row !== undefined ? rowsByNumber.get(change.row) : undefined;
-      const link = change.key ? links.get(change.key) : undefined;
-      if (change.type === "new") handleNew(change, decision);
-      else if (change.type === "changed" && link && row) { follow(link, row, change.fields ?? []); done.push(`${change.label ?? change.title}: ${(change.fields ?? []).map((field) => field.header).join(", ")} updated`); }
-      else if (change.type === "same_row" && link && row) {
-        if (decision.same === false) {
-          link.missingSince = plan.readAt;
-          handleNew({ ...change, key: undefined, type: "new" }, decision);
-        } else { follow(link, row, change.fields ?? []); done.push(`${change.label ?? change.title}: same row, now “${change.title}”`); }
-      } else if (change.type === "gone" && link) {
-        const choice = decision.gone ?? "keep";
-        if (choice === "close" && link.ref) {
-          const entity = entityOf(db, link.ref);
-          if (entity && isPmItemKind(entity.kind) && pmOf(entity).state !== "closed") updateTopicFields(db, entity, { state: "closed", closure: "solved" });
-          sheet.rows = sheet.rows.filter((candidate) => candidate !== link);
-          done.push(`${change.label ?? change.title}: closed`);
-        } else if (choice === "close" && link.taskId) {
-          db.updateTask({ taskId: link.taskId, status: "done" });
-          sheet.rows = sheet.rows.filter((candidate) => candidate !== link);
-          done.push(`${change.label ?? change.title}: task done`);
-        } else if (choice === "unlink") { sheet.rows = sheet.rows.filter((candidate) => candidate !== link); done.push(`${change.label ?? change.title}: no longer linked to the sheet`); }
-        else { link.missingSince = plan.readAt; done.push(`${change.label ?? change.title}: kept open, gone from the tab`); }
-      }
+      if (draft.status || draft.comment || draft.due) link.draft = draft; else delete link.draft;
     }
-    const dropped = new Set(plan.dropped ?? []);
-    if (dropped.size) sheet.rows = sheet.rows.filter((link) => !(link.ignored && dropped.has(link.key)));
-    sheet.lastReadAt = plan.readAt;
-    // What was left out stays as it was, and comes back at the next read.
-    delete sheet.pending;
-    pushHistory(sheet, "read", `Read ${plan.rows.length} rows: ${done.length} update${done.length === 1 ? "" : "s"} applied${skipped.length ? `, ${skipped.length} left for later` : ""}`);
-    return { sheet: sheet.id, applied: done, created, leftForLater: skipped.length };
+    if (sheet.request?.kind === "draft") delete sheet.request;
+    sheet.updatedAt = nowIso();
+    return { sheet: sheet.id, row: link.row, item: link.ref ?? null, draft: link.draft ?? null, whereToCheck: link.draft ? `In OneAgent, on the topic and on row ${link.row} of ${sheet.label} in Product → Shared sheets: the user corrects the draft there, then asks you to write it.` : "No draft." };
+  });
+}
+
+/** The user looked at the sheet in the cockpit: what the last read brought is no longer new to them. */
+export function markSheetSeen(db: WorkMemoryDatabase, id: unknown) {
+  return writeSheets(db, (state) => {
+    const sheet = findSheet(state, id);
+    sheet.seenAt = nowIso();
+    return { sheet: sheet.id, seenAt: sheet.seenAt };
   });
 }
 
@@ -1026,12 +1069,19 @@ function wantedCells(db: WorkMemoryDatabase, sheet: SharedSheet, link: SheetRowL
   for (const column of sheet.columns.filter((candidate) => candidate.writable)) {
     const now = current[column.index] ?? "";
     let to: string | undefined, reason = "";
-    if (column.role === "status") {
+    const draft = link.draft;
+    if (column.role === "status" && draft?.status) { to = draft.status; reason = "Your update of the row"; }
+    else if (column.role === "status") {
       to = statusWord(sheet, entity);
       reason = pm.state === "closed" ? `Closed${pm.closure ? ` (${pm.closure})` : ""}` : pm.step ? `Step: ${getPmWorkflow(db, pm.workflow ?? "")?.nodes.find((node) => node.id === pm.step)?.label ?? pm.step}` : "";
-    } else if (column.role === "comment" && link.note) {
-      to = link.note.mode === "replace" || !now.trim() ? link.note.text : now.includes(link.note.text) ? now : `${now.trimEnd()}\n${link.note.text}`;
-      reason = "Your comment for the sheet";
+    } else if (column.role === "comment" && (draft?.comment || link.note)) {
+      const text = draft?.comment ?? link.note!.text, replace = !draft?.comment && link.note!.mode === "replace";
+      to = replace || !now.trim() ? text : now.includes(text) ? now : `${now.trimEnd()}\n${text}`;
+      reason = draft?.comment ? "Your update of the row" : "Your comment for the sheet";
+    } else if (column.role === "due" && draft?.due) {
+      const day = parseSheetDate(draft.due);
+      to = day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? formatSheetDate(day, now) : draft.due;
+      reason = "Your update of the row";
     } else if (column.role === "due" && pm.start && pm.end) {
       to = formatSheetDate(pm.end, now);
       reason = "Your planned end date";
@@ -1072,7 +1122,9 @@ export function planSheetSend(db: WorkMemoryDatabase, raw: unknown) {
       for (const wanted of wantedCells(db, sheet, link, entity, row.cells)) {
         const index = wanted.column.index, physical = columns[sheet.columns.indexOf(wanted.column)].index;
         const before = link.cells[index] ?? "", now = row.cells[index] ?? "";
-        const changedMeanwhile = !sameValue(before, now) && !(wanted.column.role === "comment" && link.note?.mode !== "replace");
+        // A comment added below what is there does not overwrite what someone wrote meanwhile.
+        const appended = wanted.column.role === "comment" && (Boolean(link.draft?.comment) || link.note?.mode !== "replace");
+        const changedMeanwhile = !sameValue(before, now) && !appended;
         cells.push({
           id: `s${cells.length + 1}`, key: link.key, ref: link.ref!, label: entity.label, row: row.row, column: index, letter: columnLetter(physical), a1: a1(sheet, physical, row.row),
           header: wanted.column.header || columnLetter(physical), role: wanted.column.role, from: now, to: wanted.to, reason: wanted.reason,
@@ -1113,6 +1165,10 @@ export function recordSheetSend(db: WorkMemoryDatabase, raw: unknown) {
       while (link.cells.length <= cell.column) link.cells.push("");
       link.cells[cell.column] = value;
       if (cell.role === "comment") delete link.note;
+      if (link.draft && (cell.role === "status" || cell.role === "comment" || cell.role === "due")) {
+        delete link.draft[cell.role];
+        if (!link.draft.status && !link.draft.comment && !link.draft.due) delete link.draft;
+      }
       pushEvent(link, "sent", `${cell.header}: ${value}`);
       done.push(`${cell.label} · ${cell.header}: ${value}`);
     }
@@ -1140,7 +1196,7 @@ export function updateSheetRow(db: WorkMemoryDatabase, raw: unknown) {
     const done: string[] = [];
     if (input.row !== undefined) {
       const rowNumber = Number(input.row);
-      const read = sheet.pending?.rows.find((row) => row.row === rowNumber);
+      const read = sheet.mirror?.rows.find((row) => row.row === rowNumber);
       const known = sheet.rows.find((link) => link.row === rowNumber && !link.missingSince);
       if (!read && !known) throw new Error(`Row ${rowNumber} is not in the last read of ${sheet.label}: read the sheet first.`);
       if (known?.ref && known.ref !== item) throw new Error(`Row ${rowNumber} is already linked to ${itemLabel(db, known).label ?? known.ref}.`);
@@ -1150,7 +1206,7 @@ export function updateSheetRow(db: WorkMemoryDatabase, raw: unknown) {
       link.ref = item; delete link.ignored; delete link.taskId; link.cells = cells;
       if (isMine(sheet, cells)) link.mine = true; else delete link.mine;
       if (!known) sheet.rows.push(link);
-      if (sheet.pending) sheet.pending.changes = sheet.pending.changes.filter((change) => !(change.type === "new" && change.row === rowNumber));
+      if (sheet.mirror) delete sheet.mirror.suggest[String(rowNumber)];
       pushEvent(link, "linked", `Linked to row ${rowNumber}`);
       if (isPmItemKind(entity.kind) && !pmOf(entity).source) db.upsertEntity({ id: entity.id, kind: entity.kind, metadata: mergePmMetadata(entity.metadata, { source: sheetRowUrl(sheet, rowNumber) }) ?? null });
       done.push(`Linked to row ${rowNumber} of ${sheet.label}`);
@@ -1199,8 +1255,72 @@ function linkView(db: WorkMemoryDatabase, sheet: SharedSheet, link: SheetRowLink
     ...(link.titles?.length ? { titles: link.titles } : {}),
     events: (link.events ?? []).slice(-8),
     readAt: sheet.lastReadAt ?? null,
-    commentWritable: sheet.columns.some((column) => column.role === "comment" && column.writable)
+    commentWritable: sheet.columns.some((column) => column.role === "comment" && column.writable),
+    ...(link.draft ? { draft: link.draft } : {}),
+    writes: sheet.columns.filter((column) => column.writable && link.mine).map((column) => ({ role: column.role, header: column.header || columnLetter(column.index), value: link.cells[column.index] ?? "" })),
+    statusChoices: [...new Set(Object.values(sheet.statusWords))]
   };
+}
+/** The topic or the task a row became, as the sheet's page shows it. */
+function itemView(db: WorkMemoryDatabase, link: SheetRowLink) {
+  const entity = link.ref ? entityOf(db, link.ref) : undefined, task = link.taskId ? db.getTask(link.taskId) : undefined;
+  const pm = entity ? pmOf(entity) : {};
+  const workflow = pm.workflow ? getPmWorkflow(db, pm.workflow) : undefined;
+  return {
+    ...(entity ? { item: { ref: refOf(entity), kind: entity.kind, label: entity.label, state: pm.state ?? "to_qualify", ...(pm.closure ? { closure: pm.closure } : {}), step: workflow?.nodes.find((node) => node.id === pm.step)?.label ?? null } } : {}),
+    ...(task ? { task: { id: task.id, title: task.title, status: task.status, ...(task.deadline ? { deadline: task.deadline.slice(0, 10) } : {}) } } : {})
+  };
+}
+/**
+ * The sheet as it was last read, row by row in its order: each row's cells,
+ * whose it is, how its status reads, and what it is in OneAgent (the topic it
+ * follows, set aside, the topics it may be, a followed row maybe renamed), what
+ * changed at the last read and what that did; then the followed rows gone from
+ * the tab, and the counts the page filters on.
+ */
+function mirrorView(db: WorkMemoryDatabase, sheet: SharedSheet, today: string) {
+  const mirror = sheet.mirror;
+  if (!mirror) return undefined;
+  const doubted = new Set(Object.values(mirror.doubts));
+  const byRow = new Map(sheet.rows.filter((link) => !link.missingSince && !doubted.has(link.key)).map((link) => [link.row, link]));
+  const label = (ref: string) => entityOf(db, ref)?.label;
+  const rows = mirror.rows.map((read) => {
+    const at = String(read.row), link = byRow.get(read.row);
+    const status = cellOf(sheet, read.cells, "status"), tone = rowSummary(sheet, read.cells).tone;
+    const mine = isMine(sheet, read.cells), awaited = !mine && isAwaited(sheet, read.cells);
+    const state = isClosedStatus(sheet, status) ? "done" as const : isOnHoldStatus(status) ? "on_hold" as const : undefined;
+    const followed = link && !link.ignored && (link.ref || link.taskId) ? link : undefined;
+    const suggest = followed ? undefined : mirror.suggest[at];
+    const doubt = mirror.doubts[at] ? sheet.rows.find((candidate) => candidate.key === mirror.doubts[at]) : undefined;
+    const candidates = (suggest?.candidates ?? []).flatMap((candidate) => { const now = label(candidate.ref); return now ? [{ ...candidate, label: now }] : []; });
+    return {
+      row: read.row, cells: read.cells, title: cellOf(sheet, read.cells, "title"), owner: cellOf(sheet, read.cells, "owner"), mine, awaited,
+      ...(tone ? { tone } : {}), ...(state ? { state } : {}),
+      ...(link?.ignored ? { setAside: true } : {}),
+      ...(followed ? { followed: { key: followed.key, mine: Boolean(followed.mine), ...itemView(db, followed), ...(followed.ref ? (() => { const view = linkView(db, sheet, followed, today); return { toSend: view.toSend, late: view.late, done: view.done, ...(view.draft ? { draft: view.draft } : {}), ...(view.note ? { note: view.note } : {}), writes: view.writes, statusChoices: view.statusChoices }; })() : {}) } } : {}),
+      ...(mirror.changed[at] ? { changed: mirror.changed[at] } : {}),
+      ...(candidates.length ? { suggest: { ...(suggest?.link && candidates.some((candidate) => candidate.ref === suggest.link) ? { link: suggest.link } : {}), candidates } } : {}),
+      ...(doubt ? { doubt: { key: doubt.key, ...itemView(db, doubt), was: cellOf(sheet, doubt.cells, "title"), lastRow: doubt.row } } : {})
+    };
+  });
+  const gone = sheet.rows.filter((link) => link.missingSince && !link.ignored && (link.ref || link.taskId)).map((link) => ({ key: link.key, row: link.row, title: cellOf(sheet, link.cells, "title"), missingSince: link.missingSince!, ...itemView(db, link) }));
+  const looked = !sheet.seenAt || sheet.seenAt < mirror.readAt;
+  const notFollowed = rows.filter((row) => !row.followed && !row.setAside && !row.doubt && !row.state && (row.mine || row.awaited || row.suggest?.link)).length;
+  const counts = {
+    all: rows.length,
+    yours: rows.filter((row) => row.mine).length,
+    awaited: rows.filter((row) => row.awaited).length,
+    followed: rows.filter((row) => row.followed).length,
+    changed: Object.keys(mirror.changed).length,
+    notFollowed,
+    looksLike: rows.filter((row) => !row.followed && !row.setAside && row.suggest?.link).length,
+    maybeRenamed: rows.filter((row) => row.doubt).length,
+    done: rows.filter((row) => row.state === "done").length,
+    gone: gone.length,
+    toWrite: rows.filter((row) => row.followed?.mine && ((row.followed.toSend ?? []).length || row.followed.draft)).length
+  };
+  const news = looked ? counts.changed + notFollowed + counts.maybeRenamed + gone.filter((link) => link.missingSince === mirror.readAt).length : 0;
+  return { readAt: mirror.readAt, warnings: mirror.warnings, columns: sheet.columns.filter((column) => column.role !== "ignore").map((column) => ({ index: column.index, header: column.header || columnLetter(column.index), role: column.role, ...(column.writable ? { writable: true } : {}) })), rows, gone, counts, news };
 }
 
 /** Sheet rows per topic (kind:id), for the work list and the item page. */
@@ -1227,7 +1347,7 @@ function sheetSummary(db: WorkMemoryDatabase, sheet: SharedSheet, today = new Da
   const linked = sheet.rows.filter((link) => (link.ref || link.taskId) && !link.ignored);
   const views = linked.filter((link) => link.ref).map((link) => linkView(db, sheet, link, today));
   const linkedTo = entityOf(db, sheet.linkedTo), product = entityOf(db, sheet.product);
-  const pending = sheet.pending ? planView(sheet, sheet.pending) : undefined;
+  const mirror = mirrorView(db, sheet, today);
   return {
     id: sheet.id,
     label: sheet.label,
@@ -1246,41 +1366,44 @@ function sheetSummary(db: WorkMemoryDatabase, sheet: SharedSheet, today = new Da
       notAboutYou: sheet.rows.filter((link) => link.ignored).length,
       gone: linked.filter((link) => link.missingSince).length,
       toSend: views.filter((view) => view.toSend.length).length,
-      late: views.filter((view) => view.late).length
+      late: views.filter((view) => view.late).length,
+      // What the last read brought that the user has not looked at yet.
+      news: mirror?.news ?? 0
     },
-    pending: pending ? { plan: pending.plan, readAt: pending.readAt, summary: pending.summary } : null,
+    mirror: mirror ? { readAt: mirror.readAt, rows: mirror.counts.all, counts: mirror.counts } : null,
     sendPlan: sheet.sendPlan ? { plan: sheet.sendPlan.id, cells: sheet.sendPlan.cells.length, conflicts: sheet.sendPlan.cells.filter((cell) => cell.conflict).length, requestedAt: sheet.sendPlan.requestedAt ?? null } : null,
     request: sheet.request ?? null,
     updatedAt: sheet.updatedAt
   };
 }
 
+/** For the Product page: how many sheets are followed, and what their last reads brought that the user has not looked at. */
+export function sheetCounts(db: WorkMemoryDatabase, today = new Date().toISOString().slice(0, 10)) {
+  try {
+    const sheets = readSharedSheets(db).sheets;
+    return { sheetCount: sheets.length, sheetNews: sheets.reduce((sum, sheet) => sum + (mirrorView(db, sheet, today)?.news ?? 0), 0) };
+  } catch { return { sheetCount: 0, sheetNews: 0 }; }
+}
 export function listSharedSheets(db: WorkMemoryDatabase, today = new Date().toISOString().slice(0, 10)) {
   return { sheets: readSharedSheets(db).sheets.map((sheet) => sheetSummary(db, sheet, today)) };
 }
 
-/** Everything about one sheet: its settings, its rows and their items, the updates and the send plan waiting. */
+/** Everything about one sheet: its settings, the sheet as last read (each row with its topic), its followed rows and the send plan waiting. */
 export function sharedSheetDetail(db: WorkMemoryDatabase, id: unknown, today = new Date().toISOString().slice(0, 10)) {
   const sheet = findSheet(readSharedSheets(db), id);
-  const rows = sheet.rows.filter((link) => !link.ignored).sort((a, b) => a.row - b.row).map((link) => {
-    const entity = link.ref ? entityOf(db, link.ref) : undefined, task = link.taskId ? db.getTask(link.taskId) : undefined;
-    const pm = entity ? pmOf(entity) : {};
-    const workflow = pm.workflow ? getPmWorkflow(db, pm.workflow) : undefined;
-    return {
-      key: link.key,
-      ...linkView(db, sheet, link, today),
-      owner: cellOf(sheet, link.cells, "owner"),
-      ...(entity ? { item: { ref: refOf(entity), kind: entity.kind, label: entity.label, state: pm.state ?? "to_qualify", ...(pm.closure ? { closure: pm.closure } : {}), step: workflow?.nodes.find((node) => node.id === pm.step)?.label ?? null } } : {}),
-      ...(task ? { task: { id: task.id, title: task.title, status: task.status, ...(task.deadline ? { deadline: task.deadline.slice(0, 10) } : {}) } } : {})
-    };
-  });
+  const rows = sheet.rows.filter((link) => !link.ignored && (link.ref || link.taskId)).sort((a, b) => a.row - b.row).map((link) => ({
+    key: link.key,
+    ...linkView(db, sheet, link, today),
+    owner: cellOf(sheet, link.cells, "owner"),
+    ...itemView(db, link)
+  }));
   return {
     ...sheetSummary(db, sheet, today),
     settings: {
       columns: sheet.columns, mine: sheet.mine, awaited: sheet.awaited, statusWords: sheet.statusWords, doneWords: sheet.doneWords, lateWords: sheet.lateWords
     },
     rows,
-    pendingPlan: sheet.pending ? planView(sheet, sheet.pending) : null,
+    mirror: mirrorView(db, sheet, today) ?? null,
     sendPlanDetail: sheet.sendPlan ?? null,
     history: [...sheet.history].reverse()
   };

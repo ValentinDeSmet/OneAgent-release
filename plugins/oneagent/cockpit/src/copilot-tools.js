@@ -19,18 +19,6 @@ const TOOL_IDS = {
   search: "workMemory_search",
   context: "workMemory_context",
   tasks: "workMemory_tasks",
-  listPriorities: "workMemory_listPriorities",
-  savePriority: "workMemory_savePriority",
-  promoteTaskToPriority: "workMemory_promoteTaskToPriority",
-  reorderPriority: "workMemory_reorderPriority",
-  deletePriority: "workMemory_deletePriority",
-  listPriorityTasks: "workMemory_listPriorityTasks",
-  attachPriorityTask: "workMemory_attachPriorityTask",
-  detachPriorityTask: "workMemory_detachPriorityTask",
-  savePriorityTask: "workMemory_savePriorityTask",
-  listPriorityViews: "workMemory_listPriorityViews",
-  savePriorityView: "workMemory_savePriorityView",
-  deletePriorityView: "workMemory_deletePriorityView",
   proposeDocument: "workMemory_proposeDocument",
   listDocumentProposals: "workMemory_listDocumentProposals",
   readDocumentProposal: "workMemory_readDocumentProposal",
@@ -106,48 +94,6 @@ function registerLanguageModelTools(cli) {
         if(input.scope !== "portfolio" || !input.operation || !input.input) throw new Error("Scope, operation and input are required.");
         return cli.run(["career",input.operation,"--stdin","--json","--context-scope","active"],{input:JSON.stringify({...input.input,scope:"portfolio"}),logOutput:false}).then(JSON.parse);
       }, input => `Mission/EI : ${input.operation}.`, {compileContextPack:false}
-    )),
-    vscode.lm.registerTool(TOOL_IDS.listPriorities, new WorkMemoryTool(
-      "Read OneAgent Priorities", "Reading personal priorities",
-      (input) => priorityCommand(cli, "list", input),
-      () => "Read priorities and existing entity choices across the private memory.",
-      { compileContextPack: false }
-    )),
-    vscode.lm.registerTool(TOOL_IDS.savePriority, new WorkMemoryTool(
-      "Save OneAgent Priority", "Saving a linked priority",
-      (input) => priorityCommand(cli, "save", input),
-      (input) => input.taskId ? `Update priority ${input.taskId}.` : `Create priority ${input.title || ""}.`,
-      { compileContextPack: false }
-    )),
-    ...[
-      [TOOL_IDS.listPriorityTasks, "Read OneAgent Priority Tasks", "tasks"],
-      [TOOL_IDS.attachPriorityTask, "Attach OneAgent Priority Task", "task-attach"],
-      [TOOL_IDS.detachPriorityTask, "Detach OneAgent Priority Task", "task-detach"],
-      [TOOL_IDS.savePriorityTask, "Save OneAgent Priority Task", "task-save"],
-      [TOOL_IDS.listPriorityViews, "Read OneAgent Priority Views", "views"],
-      [TOOL_IDS.savePriorityView, "Save OneAgent Priority View", "view-save"],
-      [TOOL_IDS.deletePriorityView, "Delete OneAgent Priority View", "view-delete"]
-    ].map(([id, title, operation]) => vscode.lm.registerTool(id, new WorkMemoryTool(
-      title, title, input => priorityCommand(cli, operation, input),
-      input => `${title}: ${input.priorityId || ""}`, { compileContextPack: false }
-    ))),
-    vscode.lm.registerTool(TOOL_IDS.promoteTaskToPriority, new WorkMemoryTool(
-      "Add Task to OneAgent Priorities", "Adding the existing task to priorities",
-      (input) => priorityCommand(cli, "promote", input),
-      (input) => `Add task ${input.taskId || ""} to Priorities without copying it.`,
-      { compileContextPack: false }
-    )),
-    vscode.lm.registerTool(TOOL_IDS.reorderPriority, new WorkMemoryTool(
-      "Rank OneAgent Priority", "Updating personal priority order",
-      (input) => priorityCommand(cli, "reorder", input),
-      (input) => `Move priority ${input.taskId || ""} ${input.position || "before"} ${input.targetTaskId || ""}.`,
-      { compileContextPack: false }
-    )),
-    vscode.lm.registerTool(TOOL_IDS.deletePriority, new WorkMemoryTool(
-      "Remove OneAgent Priority", "Removing a row from priorities; keeping the task",
-      (input) => priorityCommand(cli, "delete", input),
-      (input) => `Remove ${input.taskId || ""} from Priorities only. Keep its native task and links.`,
-      { compileContextPack: false }
     )),
     ...["propose", "list", "read", "revise"].map((operation, index) => vscode.lm.registerTool(
       [TOOL_IDS.proposeDocument, TOOL_IDS.listDocumentProposals, TOOL_IDS.readDocumentProposal, TOOL_IDS.reviseDocumentProposal][index],
@@ -236,12 +182,6 @@ function registerLanguageModelTools(cli) {
         : `Run OneAgent Context action \`${input.action || "list"}\` inside the active boundary.`
     ))
   ];
-}
-
-async function priorityCommand(cli, operation, input) {
-  return JSON.parse(await cli.run(["priorities", operation, "--stdin", "--json", "--context-scope", "active"], {
-    input: JSON.stringify(input), logOutput: false
-  }));
 }
 
 async function readToday(cli, input) {

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { loadConfig } from "./config.ts";
+import { CONFIG_FORMAT, loadConfig } from "./config.ts";
+import { atomicWriteFile } from "../../shared/src/index.ts";
 import type { EntityLinkConfig, OrganizationEntityConfig, ProductConfig, RepositoryConfig, WorkMemoryConfig } from "../../shared/src/index.ts";
 
 export interface AddProductInput {
@@ -181,7 +182,15 @@ export function addRepositoryToConfig(configPath: string, input: AddRepositoryIn
 }
 
 export function writeConfig(config: WorkMemoryConfig): void {
-  fs.writeFileSync(config.configPath, serializeConfig(config), "utf8");
+  // Another process may read it at any time: it finds the old file or the new one, never half of it.
+  const file = fs.realpathSync(config.configPath);
+  atomicWriteFile(file, serializeConfig(config), fs.statSync(file).mode & 0o777);
+}
+
+/** Saves a configuration whose texts were mended when it was read, so the file gets its size back. */
+export function saveRepairedConfig(configPath: string): void {
+  const config = loadConfig(configPath);
+  if (config.repaired) writeConfig(config);
 }
 
 /** Set (or clear, with undefined) the workspace owner reference ('person:<id>'). */
@@ -198,6 +207,7 @@ export function serializeConfig(config: WorkMemoryConfig): string {
   lines.push("workspace:");
   lines.push(`  name: ${yamlScalar(config.workspace.name)}`);
   lines.push(`  memoryRoot: ${yamlScalar(config.workspace.memoryRoot)}`);
+  lines.push(`  format: ${CONFIG_FORMAT}`);
   if (config.workspace.self) {
     lines.push(`  self: ${yamlScalar(config.workspace.self)}`);
   }
@@ -320,6 +330,8 @@ function toConfigPath(config: WorkMemoryConfig, value: string): string {
 }
 
 function yamlScalar(value: string): string {
+  // A team called 2024 or true is a name: without its quotes it would be read as a number or a yes/no.
+  if (/^(?:true|false|-?\d+(?:\.\d+)?)$/.test(value)) return JSON.stringify(value);
   if (/^[A-Za-z0-9_./~:@-]+(?:, [A-Za-z0-9_./~:@-]+)*$/.test(value)) {
     return value;
   }

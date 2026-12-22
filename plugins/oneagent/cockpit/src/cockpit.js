@@ -1,6 +1,9 @@
 const { createCareerPage } = require("./career-page.js");
 const { createProductPage } = require("./product-page.js");
 const { createNotesPage } = require("./notes-page.js");
+const { createEntityCard } = require("./entity-card.js");
+const { createAgentContext } = require("./agent-context.js");
+const { createContextReach } = require("./context-reach.js");
 const { createGraphContainment } = require("./graph-containment.js");
 const { vpIcon } = require("./vitamin-icons.js");
 const PRODUCT_PAGE_ICONS = Object.fromEntries(["sparkles", "arrow-left", "check-circle", "warning-error", "user", "settings", "time", "external-link", "filter", "calendar", "mail", "message", "file", "lock", "task", "text", "function-rows", "bezier-curve", "grid", "link", "check", "add"].map((name) => [name, vpIcon(name, 16)]));
@@ -11,7 +14,6 @@ const { createMemoryTable } = require("./memory-table.js");
 const { createMemoryExplorer } = require("./memory-explorer.js");
 const { createMemoryQuery } = require("./memory-query.js");
 const memoryExplorerCss = ["memory-explorer.css", "table-view.css"].map(name => require("node:fs").readFileSync(require("node:path").join(__dirname, name), "utf8")).join("\n");
-const { prioritiesBootstrap } = require("./priorities-view.js");
 const { documentReviewBootstrap } = require("./inbox-documents.js");
 const { createInboxReviewWindow } = require("./inbox-review-window.js");
 const { createBoardView } = require("./board-view.js");
@@ -75,12 +77,6 @@ ${VITAMIN_PLAY_TOKENS}
         color: var(--vp-semantic-color-content-brand);
       }
       .shell { display: grid; grid-template-rows: 58px minmax(0, 1fr); min-width: 0; min-height: 0; }
-      .shell:has(#agentAccessBanner:not([hidden])) { grid-template-rows: auto minmax(0, 1fr); }
-      .topbar:has(#agentAccessBanner:not([hidden])) { height: auto; }
-      .agent-access { grid-column: 1 / -1; order: -1; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-width: 0; margin: 0 0 6px; padding: 6px 10px; border: 1px solid var(--warning); border-left-width: 4px; border-radius: 6px; background: color-mix(in srgb, var(--warning) 12%, transparent); font-size: 12px; line-height: 1.35; }
-      .agent-access[hidden] { display: none !important; }
-      .agent-access > span { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
-      .agent-access strong { font-weight: 600; }
       .topbar {
         display: grid;
         grid-template-columns: minmax(150px, 0.7fr) minmax(0, auto) minmax(180px, 0.55fr);
@@ -99,7 +95,6 @@ ${VITAMIN_PLAY_TOKENS}
       .map-toolbar { overflow: visible; }
       .topbar:not(.map-active) .map-toolbar { display: none; }
       .topbar:not(.map-active) .graph-search { display: none; }
-      .topbar:not(.map-active) .hidden-mode { display: none; }
       .topbar.help-active { grid-template-columns: minmax(0, 1fr); }
       .topbar.help-active .toolbar { display: none; }
       .graph-search { position: relative; flex: 1 1 auto; min-width: 120px; max-width: 260px; }
@@ -171,10 +166,8 @@ ${VITAMIN_PLAY_TOKENS}
         font-size: var(--vp-typography-caption-font-size);
         cursor: pointer;
       }
-      .hidden-mode { display: flex; flex: none; align-items: center; gap: var(--vp-semantic-spacing-3xs); padding: var(--vp-semantic-spacing-3xs) var(--vp-semantic-spacing-2xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); }
-      .hidden-mode span { padding: 0 var(--vp-semantic-spacing-3xs); color: var(--dim); font-size: var(--vp-typography-caption-font-size); text-transform: uppercase; }
-      .hidden-mode button { height: 24px; padding: 0 var(--vp-semantic-spacing-xs); border: 0; border-radius: var(--vp-semantic-border-radius-main); background: transparent; color: var(--muted); font-size: var(--vp-typography-caption-font-size); cursor: pointer; }
-      .hidden-mode button.active { background: var(--active-bg); color: var(--active-fg); }
+
+      .graph-visibility-chip[hidden] { display: none; }
       .graph-visibility-chip {
         position: absolute;
         bottom: 26px;
@@ -287,7 +280,6 @@ ${VITAMIN_PLAY_TOKENS}
       .focus-filter button { min-width: 76px; height: 24px; border: 1px solid transparent; border-radius: var(--vp-semantic-border-radius-main); background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
       .focus-filter button:hover { border-color: var(--accent-soft-border); background: var(--accent-soft-bg); color: var(--text); }
       .focus-filter button.active { border-color: var(--active-bg); background: var(--active-bg); color: var(--active-fg); }
-      #graphGroupMode { min-width: 112px; width: 124px; }
       #graphLayoutMode { min-width: 118px; width: 132px; }
       .inbox-explainer { margin: var(--vp-semantic-spacing-3xs) 0 0; padding: var(--vp-semantic-spacing-2xs) var(--vp-semantic-spacing-xs); border: 1px solid var(--accent-soft-border); border-radius: var(--vp-semantic-border-radius-main); background: var(--accent-soft-bg); color: var(--muted); font-size: var(--vp-typography-caption-font-size); line-height: 1.45; }
       .view-preset { display: inline-flex; align-items: center; gap: var(--vp-semantic-spacing-2xs); }
@@ -336,7 +328,7 @@ ${VITAMIN_PLAY_TOKENS}
       .node text { fill: var(--text); font-size: var(--vp-typography-caption-font-size); pointer-events: none; }
       .node .kind { fill: var(--muted); font-size: var(--vp-typography-caption-font-size); text-transform: uppercase; }
       .legend { display: none; }
-      .graph-tools { position: absolute; inset-inline-end: 18px; bottom: 18px; z-index: 3; display: grid; grid-template-columns: repeat(3, 34px); gap: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--topbar-bg); box-shadow: none; }
+      .graph-tools { position: absolute; inset-inline-end: 18px; bottom: 18px; z-index: 3; display: grid; grid-template-columns: 34px; gap: var(--vp-semantic-spacing-2xs); padding: var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--topbar-bg); box-shadow: none; }
       .graph-tools button { min-width: 34px; height: 30px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface-2); }
       .graph-tools button.active { border-color: var(--border-strong); color: var(--text); background: var(--vp-semantic-color-alpha-neutral-m); }
       .graph-filter-panel { position: absolute; inset-inline-start: 18px; top: 18px; bottom: 18px; z-index: 3; width: min(380px, calc(100% - 36px)); min-height: 0; display: flex; flex-direction: column; gap: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--overlay); box-shadow: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
@@ -351,10 +343,10 @@ ${VITAMIN_PLAY_TOKENS}
       .graph-stage.graph-column-open { --graph-column: min(380px, 100%); }
       .graph-stage.graph-column-open #graphCanvas { inset: 0 var(--graph-column) 0 0; width: auto; }
       .graph-stage.graph-column-open .graph-tools { inset-inline-end: calc(var(--graph-column) + 18px); }
-      .graph-stage.graph-column-open .graph-visibility-chip { inset-inline-end: calc(var(--graph-column) + 178px); }
+      .graph-stage.graph-column-open .graph-visibility-chip { inset-inline-end: calc(var(--graph-column) + 78px); }
       .graph-stage.graph-column-open .graph-filter-panel.filter-drawer { width: var(--graph-column); box-shadow: none; }
       .graph-level { position: absolute; z-index: 4; top: 12px; inset-inline-start: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; max-width: calc(100% - var(--graph-column) - 28px); padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-full); background: var(--overlay); color: var(--text); font-size: var(--vp-typography-caption-font-size); }
-      .graph-level[hidden], .graph-side[hidden], .graph-legend[hidden] { display: none; }
+      .graph-level[hidden], .graph-side[hidden] { display: none; }
       .gc-lead { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-inline-end: 6px; }
       .gc-crumb, .gc-link { border: 0; background: none; padding: 2px 5px; border-radius: 6px; font: inherit; color: var(--blue); cursor: pointer; text-align: start; overflow-wrap: anywhere; }
       .gc-crumb:hover, .gc-link:hover { text-decoration: underline; }
@@ -422,7 +414,6 @@ ${VITAMIN_PLAY_TOKENS}
       .gc-type b { font-weight: 700; color: var(--muted); }
       .gc-type[aria-pressed="true"] { background: var(--vp-semantic-color-content-brand); border-color: transparent; color: #fff; }
       .gc-type[aria-pressed="true"] b { color: #fff; }
-      .graph-legend { position: absolute; z-index: 3; bottom: 18px; inset-inline-start: 14px; max-width: calc(100% - var(--graph-column) - 360px); display: flex; flex-wrap: wrap; gap: 4px 6px; }
       .gc-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); background: var(--overlay); color: var(--text); border-radius: var(--vp-semantic-border-radius-full); padding: 3px 10px 3px 7px; font: inherit; font-size: 11.5px; cursor: pointer; }
       .gc-chip[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
       .gc-chip.gc-edit { color: var(--blue); padding-inline-start: 10px; }
@@ -445,8 +436,7 @@ ${VITAMIN_PLAY_TOKENS}
       @media (max-width: 760px) {
         .graph-stage.graph-column-open #graphCanvas { inset: 0; width: 100%; }
         .graph-stage.graph-column-open { --graph-column: 100%; }
-        .graph-legend { max-width: calc(100% - 28px); bottom: 64px; }
-      }
+        }
       .filter-drawer-head { display: flex; align-items: center; gap: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-s) var(--vp-semantic-spacing-m); border-bottom: 1px solid var(--border); }
       .filter-drawer-head strong { flex: 1; font-size: var(--vp-typography-body-m-font-size); }
       .filter-drawer-search { flex: none; padding: var(--vp-semantic-spacing-s) var(--vp-semantic-spacing-m); border-bottom: 1px solid var(--border); }
@@ -491,77 +481,6 @@ ${VITAMIN_PLAY_TOKENS}
       .filter-adv > summary { cursor: pointer; font-weight: 600; font-size: var(--vp-typography-caption-font-size); }
       .filter-adv > summary small { color: var(--muted); font-weight: 400; margin-inline-start: var(--vp-semantic-spacing-2xs); }
       .filter-adv[open] > summary { margin-bottom: var(--vp-semantic-spacing-s); }
-      .graph-context-panel {
-        position: absolute;
-        top: 18px;
-        inset-inline-end: 18px;
-        z-index: 12;
-        display: flex;
-        flex-direction: column;
-        width: min(390px, calc(100% - 36px));
-        max-height: calc(100% - 110px);
-        overflow: hidden;
-        border: 1px solid var(--border-strong);
-        border-radius: var(--vp-semantic-border-radius-main);
-        background: var(--overlay);
-        box-shadow: none;
-      }
-      .graph-context-panel[hidden] { display: none; }
-      .graph-context-panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-s); border-bottom: 1px solid var(--border); background: var(--surface); }
-      .graph-context-panel-title { display: grid; min-width: 0; gap: var(--vp-semantic-spacing-3xs); }
-      .graph-context-panel-title strong { overflow: hidden; font-size: var(--vp-typography-caption-font-size); text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
-      .graph-context-panel-title small { overflow: hidden; color: var(--muted); font-size: var(--vp-typography-caption-font-size); text-overflow: ellipsis; white-space: nowrap; }
-      .graph-context-panel-head-actions { display: flex; flex: none; align-items: center; gap: var(--vp-semantic-spacing-2xs); }
-      .context-status { min-height: 22px; padding: var(--vp-semantic-spacing-3xs) var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-full); color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
-      .context-status.active { border-color: var(--vp-semantic-color-status-positive); color: var(--green); }
-      .context-status.draft { border-color: var(--vp-semantic-color-status-warning); color: var(--yellow); }
-      .graph-context-close { width: 24px; height: 24px; border: 0; border-radius: var(--vp-semantic-border-radius-main); background: transparent; color: var(--muted); }
-      .graph-context-close:hover { background: var(--hover); color: var(--text); }
-      .graph-context-panel-body { min-height: 0; overflow-y: auto; padding: var(--vp-semantic-spacing-s); overscroll-behavior: contain; }
-      .context-panel-section { display: grid; gap: var(--vp-semantic-spacing-xs); }
-      .context-panel-section + .context-panel-section { margin-top: var(--vp-semantic-spacing-s); padding-top: var(--vp-semantic-spacing-s); border-top: 1px solid var(--border); }
-      .context-panel-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--vp-semantic-spacing-xs); }
-      .context-panel-section-head strong { font-size: var(--vp-typography-caption-font-size); }
-      .context-panel-section-head small { color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
-      .context-panel-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: var(--vp-semantic-spacing-2xs); }
-      .context-panel-metric { min-width: 0; padding: var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); }
-      .context-panel-metric span { display: block; overflow: hidden; color: var(--dim); font-size: var(--vp-typography-caption-font-size); text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
-      .context-panel-metric strong { display: block; margin-top: var(--vp-semantic-spacing-3xs); overflow: hidden; font-size: var(--vp-typography-caption-font-size); text-overflow: ellipsis; white-space: nowrap; }
-      .context-panel-tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--vp-semantic-spacing-2xs); }
-      .context-panel-tabs button { height: 28px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: transparent; color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
-      .context-panel-tabs button.active { border-color: var(--active-bg); background: var(--active-bg); color: var(--active-fg); }
-      .context-panel-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--vp-semantic-spacing-xs); }
-      .context-panel-field { display: grid; min-width: 0; gap: var(--vp-semantic-spacing-2xs); color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
-      .context-panel-field input, .context-panel-field select, .context-pack-objective { width: 100%; min-width: 0; height: 30px; padding: 0 var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface-2); color: var(--text); }
-      .context-pack-objective { height: 58px; padding: var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-xs); resize: vertical; line-height: 1.35; }
-      .context-panel-actions { display: flex; justify-content: flex-end; gap: var(--vp-semantic-spacing-xs); }
-      .context-panel-actions button { min-height: 30px; padding: 0 var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface-2); color: var(--text); font-size: var(--vp-typography-caption-font-size); }
-      .context-panel-actions button[disabled] { opacity: 0.45; cursor: default; }
-      .context-role-list { display: grid; gap: var(--vp-semantic-spacing-2xs); max-height: 152px; overflow-y: auto; }
-      .context-role-row { display: grid; grid-template-columns: minmax(0,1fr) 88px 22px; gap: var(--vp-semantic-spacing-2xs); align-items: center; min-height: 30px; padding: var(--vp-semantic-spacing-2xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); }
-      .context-role-row.proposed { border-color: var(--vp-semantic-color-status-warning); background: var(--vp-semantic-color-status-warning-quiet); }
-      .context-role-main { display: grid; min-width: 0; gap: var(--vp-semantic-spacing-3xs); }
-      .context-role-main span { overflow: hidden; font-size: var(--vp-typography-caption-font-size); text-overflow: ellipsis; white-space: nowrap; }
-      .context-role-main small { overflow: hidden; color: var(--muted); font-size: var(--vp-typography-caption-font-size); line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
-      .context-role-row select { min-width: 0; height: 23px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface-2); font-size: var(--vp-typography-caption-font-size); }
-      .context-role-row button { width: 22px; height: 22px; border: 0; background: transparent; color: var(--muted); }
-      .context-advanced { border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); }
-      .context-advanced summary { padding: var(--vp-semantic-spacing-xs); color: var(--muted); font-size: var(--vp-typography-caption-font-size); cursor: pointer; }
-      .context-advanced-body { display: grid; gap: var(--vp-semantic-spacing-xs); padding: 0 var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-xs); }
-      .context-pack-summary { padding: var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); color: var(--muted); font-size: var(--vp-typography-caption-font-size); line-height: 1.45; }
-      .context-pack-summary strong { color: var(--text); }
-      .context-pack-summary.warning { border-color: var(--vp-semantic-color-status-warning); color: var(--yellow); }
-      .context-pack-history { display: grid; gap: var(--vp-semantic-spacing-2xs); }
-      .context-pack-history button { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: var(--vp-semantic-spacing-xs); align-items: center; min-height: 32px; padding: var(--vp-semantic-spacing-2xs) var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); color: var(--muted); text-align: start; }
-      .context-pack-history button:hover, .context-pack-history button.active { border-color: var(--accent-soft-border); background: var(--accent-soft-bg); color: var(--text); }
-      .context-pack-history button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .context-pack-history button small { font-size: var(--vp-typography-caption-font-size); }
-      .context-pack-entry { margin-top: var(--vp-semantic-spacing-2xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); }
-      .context-pack-entry summary { padding: var(--vp-semantic-spacing-xs); font-size: var(--vp-typography-caption-font-size); cursor: pointer; }
-      .context-pack-entry-body { padding: 0 var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-xs); color: var(--muted); font-size: var(--vp-typography-caption-font-size); line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
-      @media (max-width: 900px) {
-        .graph-context-panel { inset-inline-end: 10px; top: 10px; width: min(350px, calc(100% - 20px)); max-height: calc(100% - 90px); }
-      }
       .filter-head, .filter-actions, .filter-row { display: flex; align-items: center; gap: var(--vp-semantic-spacing-xs); }
       .filter-head { justify-content: space-between; }
       .filter-head-actions { display: flex; align-items: center; gap: var(--vp-semantic-spacing-2xs); }
@@ -791,6 +710,11 @@ ${VITAMIN_PLAY_TOKENS}
       #inbox .ibx-fv svg { flex: none; width: 11px; height: 11px; }
       #inbox .ibx-fv-empty { color: var(--muted); font-weight: 400; }
       #inbox .ibx-ctx { padding: 2px 0 2px 14px; border-left: 3px solid var(--vp-semantic-color-border-quiet); line-height: 1.5; overflow-wrap: anywhere; }
+      /* A text you can write looks like a field: in the Inbox the panel around it is already grey. */
+      #inbox .ibx-ctx.ibx-ctx-wr { padding: 0; border-left: 0; }
+      #inbox .ibx-ctx-wr .pm-wr-t { margin: 0; padding: 8px 12px; background: var(--vp-semantic-color-background-main); box-shadow: 0 0 0 1px var(--vp-semantic-color-border-quiet); }
+      #inbox .ibx-ctx-wr .pm-wr-t:hover { background: var(--vp-semantic-color-background-main); box-shadow: 0 0 0 1px var(--vp-semantic-color-border-neutral); }
+      #inbox .ibx-ctx-wr .pm-wr-t[contenteditable] { box-shadow: 0 0 0 1.5px var(--vp-semantic-color-border-brand); }
       #inbox .ibx-ctx p { margin: 0 0 6px; }
       #inbox .ibx-ctx ol, #inbox .ibx-ctx ul { margin: 4px 0 6px; padding-left: 20px; }
       #inbox .ibx-ctx li { margin: 3px 0; }
@@ -803,17 +727,23 @@ ${VITAMIN_PLAY_TOKENS}
       #inbox .ibx-accept { display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--vp-semantic-color-background-alternative); }
       #inbox .ibx-accept ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
       #inbox .ibx-card { padding: 10px 14px; border: 1px solid var(--vp-semantic-color-border-quiet); border-radius: 12px; overflow-wrap: anywhere; }
-      #inbox .ibx-changes, #inbox .ibx-srows { display: grid; border: 1px solid var(--vp-semantic-color-border-quiet); border-radius: 12px; overflow: hidden; }
+      #inbox .ibx-changes { display: grid; border: 1px solid var(--vp-semantic-color-border-quiet); border-radius: 12px; overflow: hidden; }
       #inbox .ibx-ch { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--vp-semantic-color-border-quiet); }
-      #inbox .ibx-ch:last-child, #inbox .ibx-sr:last-child { border-bottom: 0; }
+      #inbox .ibx-ch:last-child { border-bottom: 0; }
       #inbox .ibx-ch-k { color: var(--muted); font-size: 12.5px; }
       #inbox .ibx-ch-v { overflow-wrap: anywhere; white-space: pre-line; }
       #inbox .ibx-ch del { color: var(--muted); }
       #inbox .ibx-ch ins { text-decoration: none; font-weight: 700; }
       #inbox .ibx-ch-keep { opacity: .65; }
-      #inbox .ibx-sr { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 9px 14px; border-bottom: 1px solid var(--vp-semantic-color-border-quiet); overflow-wrap: anywhere; }
-      #inbox .ibx-srl { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 2px; }
-      #inbox .ibx-srl b { font-weight: 600; }
+      #inbox .ibx-wi-fix > .ibx-seg2 { margin: 10px 0 2px; }
+      #inbox .ibx-wi-ask { padding: 0; background: none; }
+      #inbox .ibx-wi-fixed { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; font-size: 12px; }
+      #inbox .ibx-ch-end { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+      #inbox .ibx-ch-in { white-space: normal; }
+      #inbox div.ibx-ch-in { margin-top: 2px; }
+      #inbox .ibx-ch-off .ibx-ch-v { opacity: .5; text-decoration: line-through; }
+      #inbox .ibx-plan-in { max-width: 180px; }
+      #inbox .ibx-ch-v:has(> span.ibx-ch-in) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
       #inbox .ibx-row-wrap { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
       /* To decide / All documents. */
       #inbox .ibx-modes { display: flex; gap: 2px; padding: 3px; border-radius: var(--vp-semantic-border-radius-full); background: var(--hover); }
@@ -879,7 +809,10 @@ ${VITAMIN_PLAY_TOKENS}
       #inbox .ibx-wi-b { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
       #inbox .ibx-wi-act { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
       #inbox .ibx-wi-like { grid-column: 2 / -1; font-size: var(--vp-typography-caption-font-size); color: var(--muted); }
-      #inbox .ibx-wi-fix .ibx-title-in { font-size: var(--vp-typography-body-l-font-size, 17px); }
+      /* In a correction the title is a field like the others: framed, on white. */
+      #inbox .ibx-wi-fix .ibx-title-in { width: 100%; margin-left: 0; padding: 8px 12px; border-color: var(--vp-semantic-color-border-quiet); background: var(--vp-semantic-color-background-main); font-size: var(--vp-typography-body-l-font-size, 17px); }
+      #inbox .ibx-wi-fix .ibx-title-in:hover { border-color: var(--vp-semantic-color-border-neutral); }
+      #inbox .ibx-wi-fix .ibx-title-in:focus { border-color: var(--vp-semantic-color-border-brand); }
       #inbox .ibx-wi-fix { grid-column: 1 / -1; margin-top: 6px; padding: 4px 14px 10px; border-radius: 12px; background: var(--vp-semantic-color-background-alternative); }
       #inbox .ibx-feeds { margin: 10px 0 4px; }
       #inbox .ibx-sols { display: grid; gap: 6px; }
@@ -904,8 +837,9 @@ ${VITAMIN_PLAY_TOKENS}
       #inbox .ibx-t { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
       #inbox .ibx-m { grid-column: 2; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
       #inbox .ibx-kinds { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-      #inbox .ibx-k { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: var(--vp-semantic-border-radius-full); background: var(--hover); color: var(--text); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
-      #inbox .ibx-k i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+      /* A long list of names wraps inside its chip instead of running past the list. */
+      #inbox .ibx-k { display: inline-flex; align-items: flex-start; gap: 5px; max-width: 100%; padding: 1px 8px; border-radius: 10px; background: var(--hover); color: var(--text); font-size: 11.5px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+      #inbox .ibx-k i { flex: none; width: 7px; height: 7px; margin-top: calc((1.45em - 7px) / 2); border-radius: 50%; background: var(--c); }
       #inbox .ibx-prog { grid-column: 2; display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--muted); font-size: 11.5px; }
       #inbox .ibx-bar { position: relative; flex: 1; height: 4px; overflow: hidden; border-radius: 2px; background: var(--border); }
       #inbox .ibx-bar i { position: absolute; inset: 0 auto 0 0; background: var(--vp-semantic-color-status-positive, #2f9e44); }
@@ -1144,30 +1078,12 @@ ${VITAMIN_PLAY_TOKENS}
       .ac-wrap { display: grid; gap: 14px; max-width: 860px; container-type: inline-size; }
       .ac-now { margin: 0; padding: 10px 14px; border-radius: var(--vp-semantic-border-radius-main); background: var(--hover); font-size: 13.5px; line-height: 1.5; }
       .ac-now.on { background: var(--accent-soft-bg); color: var(--text); }
-      .ac-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
-      .ac-choice { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--panel); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
-      .ac-choice b { font-size: 13.5px; }
-      .ac-choice span { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
-      .ac-choice[aria-pressed="true"] { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
-      .ac-choice[aria-pressed="true"] b { color: var(--blue); }
-      .ac-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; justify-self: start; padding: 3px; border-radius: 12px; background: var(--hover); }
-      .ac-seg button { display: grid; gap: 2px; max-width: 300px; padding: 7px 12px; border: 0; border-radius: 9px; background: none; color: var(--text); font: inherit; font-size: 12.5px; text-align: start; cursor: pointer; }
-      .ac-seg small { color: var(--muted); font-size: 11.5px; line-height: 1.4; }
-      .ac-seg button[aria-pressed="true"] { background: var(--panel); color: var(--blue); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
-      .ac-pick { display: grid; gap: 8px; }
-      .ac-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px; }
-      .ac-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 10px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-full); background: var(--panel); font-size: 12.5px; }
-      .ac-chip.out { color: var(--muted); text-decoration: line-through; }
-      .ac-x { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font: inherit; cursor: pointer; }
-      .ac-x:hover { background: var(--hover); color: var(--text); }
-      .ac-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-      .ac-input, .ac-select, .ac-date, .ac-number { min-height: 32px; box-sizing: border-box; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; font-size: 12.5px; }
-      .ac-input { flex: 1 1 240px; min-width: 0; }
-      .ac-number { width: 110px; }
       .ac-link { padding: 0; border: 0; background: none; color: var(--blue); font: inherit; font-size: 12.5px; cursor: pointer; }
       .ac-link:hover { text-decoration: underline; }
       .ac-quiet { color: var(--muted); font-size: 12.5px; }
-      p.ac-quiet, .ac-note { margin: 0; font-size: 12.5px; }
+      p.ac-quiet { margin: 0; font-size: 12.5px; }
+      .ac-select, .ac-date, .ac-number { min-height: 32px; box-sizing: border-box; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; font-size: 12.5px; }
+      .ac-number { width: 110px; }
       .ac-advanced { border-top: 1px solid var(--border); padding-top: 10px; }
       .ac-advanced summary { color: var(--muted); font-size: 12.5px; cursor: pointer; }
       .ac-advanced-body { display: grid; gap: 12px; padding-top: 12px; }
@@ -1246,126 +1162,21 @@ ${VITAMIN_PLAY_TOKENS}
       .field textarea { min-height: 96px; resize: vertical; line-height: 1.45; }
       .inbox-document textarea[data-document-content] { min-height: 280px; font-family: var(--vscode-editor-font-family, monospace); }
       .inbox-document .help-doc { padding: var(--vp-semantic-spacing-s); border: 1px solid var(--line); border-radius: var(--vp-semantic-border-radius-main); }
-      /* Entity selection panel (graph): read-first layout, edit on demand. */
+      /* Entity card: its edit form and its link form (the card itself is in entity-card.css). */
       #detailLegacy.hidden { display: none; }
-      .ep { margin: -12px; font-size: var(--vp-typography-caption-font-size); }
-      .ep-head { padding: var(--vp-semantic-spacing-s) var(--vp-semantic-spacing-s) var(--vp-semantic-spacing-s); border-bottom: 1px solid var(--border); }
-      .ep-kindrow { display: flex; align-items: center; justify-content: space-between; gap: var(--vp-semantic-spacing-xs); margin-bottom: var(--vp-semantic-spacing-2xs); }
-      .ep-kind { display: inline-flex; align-items: center; gap: var(--vp-semantic-spacing-2xs); color: var(--dim); font-size: var(--vp-typography-caption-font-size); letter-spacing: .08em; text-transform: uppercase; }
       .ep-dot { width: 9px; height: 9px; border-radius: var(--vp-semantic-border-radius-full); flex: none; background: var(--dim); }
-      .ep-iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: transparent; color: var(--muted); font-size: var(--vp-typography-body-s-font-size); }
-      .ep-iconbtn:hover { border-color: var(--border-strong); color: var(--text); }
-      .ep-name { margin: 0 0 var(--vp-semantic-spacing-xs); font-size: var(--vp-typography-body-m-font-size); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
-      .ep-pills { display: flex; flex-wrap: wrap; gap: var(--vp-semantic-spacing-2xs); }
-      .ep-pill { display: inline-flex; align-items: center; gap: var(--vp-semantic-spacing-2xs); padding: var(--vp-semantic-spacing-3xs) var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-full); background: var(--surface); color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
-      .ep-pill i { width: 6px; height: 6px; border-radius: var(--vp-semantic-border-radius-full); background: currentColor; }
-      .ep-pill.ok { color: var(--green); border-color: var(--vp-semantic-color-status-positive); background: var(--vp-semantic-color-status-positive-quiet); font-weight: 600; }
-      .ep-pill.warn { color: var(--yellow); border-color: var(--vp-semantic-color-status-warning); background: var(--vp-semantic-color-status-warning-quiet); }
-      .ep-pill.dim { color: var(--dim); }
-      .ep-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--vp-semantic-spacing-2xs); padding: var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-s); border-bottom: 1px solid var(--border); }
-      .ep-actions button { display: flex; flex-direction: column; align-items: center; gap: var(--vp-semantic-spacing-3xs); padding: var(--vp-semantic-spacing-2xs) var(--vp-semantic-spacing-2xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); color: var(--text); font-size: var(--vp-typography-caption-font-size); font-weight: 600; }
-      .ep-actions button:hover { border-color: var(--accent-soft-border); background: var(--accent-soft-bg); }
-      .ep-actions button span { font-size: var(--vp-typography-body-s-font-size); line-height: 1; color: var(--muted); }
-      .ep-desc { padding: var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-s); border-bottom: 1px solid var(--border); }
-      .ep-desc p { margin: 0; color: var(--text-soft); line-height: 1.5; overflow-wrap: anywhere; }
-      .ep-desc p.clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-      .ep-linkish { margin-top: var(--vp-semantic-spacing-3xs); padding: 0; border: 0; background: none; color: var(--blue); font-size: var(--vp-typography-caption-font-size); font-weight: 600; }
-      .ep-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); border-bottom: 1px solid var(--border); }
-      .ep-stat { padding: var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-3xs) var(--vp-semantic-spacing-xs); text-align: center; }
-      .ep-stat b { display: block; font-size: var(--vp-typography-body-s-font-size); line-height: 1.15; font-variant-numeric: tabular-nums; }
-      .ep-stat span { display: block; color: var(--dim); font-size: var(--vp-typography-caption-font-size); letter-spacing: .04em; text-transform: uppercase; }
-      .ep-stat.zero b, .ep-stat.zero span { opacity: 0.32; }
-      .ep-stat.hot b { color: var(--blue); }
-      .ep-tabs { display: flex; gap: var(--vp-semantic-spacing-3xs); padding: var(--vp-semantic-spacing-2xs) var(--vp-semantic-spacing-s) 0; border-bottom: 1px solid var(--border); }
-      .ep-tab { display: flex; align-items: center; gap: var(--vp-semantic-spacing-2xs); margin-bottom: -1px; padding: var(--vp-semantic-spacing-2xs) var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-xs); border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-size: var(--vp-typography-caption-font-size); font-weight: 600; }
-      .ep-tab:hover { color: var(--text); }
-      .ep-tab.active { color: var(--text); border-bottom-color: var(--active-bg); }
-      .ep-count { padding: var(--vp-semantic-spacing-4xs) var(--vp-semantic-spacing-2xs); border-radius: var(--vp-semantic-border-radius-full); background: var(--surface-2); color: var(--muted); font-size: var(--vp-typography-caption-font-size); font-weight: 700; font-variant-numeric: tabular-nums; }
-      .ep-tab.active .ep-count { background: var(--accent-soft-bg); color: var(--blue); }
-      .ep-sec { padding: var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-s); border-bottom: 1px solid var(--border); }
-      .ep-sec:last-child { border-bottom: 0; }
       .ep-sec-title { margin: 0 0 var(--vp-semantic-spacing-xs); color: var(--dim); font-size: var(--vp-typography-caption-font-size); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-      .ep-sec-head { display: flex; align-items: center; justify-content: space-between; gap: var(--vp-semantic-spacing-xs); margin-bottom: var(--vp-semantic-spacing-xs); }
-      .ep-sec-head .ep-sec-title { margin: 0; }
-      .ep-minibtn { padding: var(--vp-semantic-spacing-3xs) var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); color: var(--blue); font-size: var(--vp-typography-caption-font-size); font-weight: 700; }
-      .ep-minibtn:hover { border-color: var(--accent-soft-border); }
-      .ep-capture { padding: var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); margin-bottom: var(--vp-semantic-spacing-2xs); }
-      .ep-capture:last-child { margin-bottom: 0; }
-      .ep-capture b { display: block; font-size: var(--vp-typography-caption-font-size); line-height: 1.4; overflow-wrap: anywhere; }
-      .ep-capture span { color: var(--dim); font-size: var(--vp-typography-caption-font-size); }
-      .ep-capture blockquote { margin: var(--vp-semantic-spacing-2xs) 0 0; padding-inline-start: var(--vp-semantic-spacing-xs); border-inline-start: 2px solid var(--accent-soft-border); color: var(--text-soft); font-size: var(--vp-typography-caption-font-size); line-height: 1.4; }
-      .ep-chips { display: flex; flex-wrap: wrap; gap: var(--vp-semantic-spacing-2xs); }
-      .ep-chip { display: inline-flex; align-items: center; gap: var(--vp-semantic-spacing-2xs); max-width: 100%; padding: var(--vp-semantic-spacing-3xs) var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-full); background: var(--surface); color: var(--text-soft); font-size: var(--vp-typography-caption-font-size); }
-      .ep-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .ep-relgroup { margin-bottom: var(--vp-semantic-spacing-xs); }
-      .ep-relgroup:last-of-type { margin-bottom: 0; }
-      .ep-relgroup-h { display: flex; align-items: baseline; gap: var(--vp-semantic-spacing-2xs); margin: 0 0 var(--vp-semantic-spacing-2xs); color: var(--dim); font-size: var(--vp-typography-caption-font-size); }
-      .ep-relgroup-h b { color: var(--text); font-weight: 700; }
-      .ep-relrow { display: flex; align-items: center; gap: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-2xs) var(--vp-semantic-spacing-2xs); border-radius: var(--vp-semantic-border-radius-main); }
-      .ep-relrow:hover { background: var(--surface-2); }
-      .ep-reldir { flex: none; width: 14px; color: var(--dim); font-size: var(--vp-typography-caption-font-size); text-align: center; }
-      .ep-rellabel { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--vp-semantic-spacing-2xs); font-size: var(--vp-typography-caption-font-size); }
-      .ep-rellabel span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .ep-reldel { flex: none; padding: var(--vp-semantic-spacing-3xs) var(--vp-semantic-spacing-2xs); border: 0; border-radius: var(--vp-semantic-border-radius-main); background: none; color: var(--red); font-size: var(--vp-typography-caption-font-size); opacity: 0; }
-      .ep-relrow:hover .ep-reldel, .ep-reldel:focus-visible { opacity: 1; }
-      .ep-composer { margin-top: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); display: grid; gap: var(--vp-semantic-spacing-xs); }
-      .ep-foot { display: flex; flex-wrap: wrap; gap: var(--vp-semantic-spacing-2xs) var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-s); border-top: 1px solid var(--border); background: var(--surface); color: var(--dim); font-size: var(--vp-typography-caption-font-size); font-family: var(--vscode-editor-font-family, ui-monospace, monospace); }
       .ep-editbar { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-s); border-top: 1px solid var(--border); background: var(--overlay); }
       .ep-edit-fields { display: grid; gap: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-s); }
-      .ep-doc-wrap { position: relative; overflow: hidden; }
-      /* Entity card: header, synthesis per kind, tabs, counters. */
-      .ec-card { display: flex; flex-direction: column; min-height: 100%; }
-      .ec-head { display: grid; gap: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-s) var(--vp-semantic-spacing-m) var(--vp-semantic-spacing-s); border-bottom: 1px solid var(--border); }
-      .ec-top { display: flex; align-items: center; gap: var(--vp-semantic-spacing-2xs); min-width: 0; }
-      .ec-grow { flex: 1; }
       .ec-icon { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--vp-semantic-border-radius-main); background: transparent; color: var(--muted); cursor: pointer; list-style: none; }
       .ec-icon::-webkit-details-marker { display: none; }
       .ec-icon:hover { background: var(--hover); color: var(--text); }
-      .ec-more-menu { position: relative; }
-      .ec-menu { position: absolute; z-index: 20; inset-inline-end: 0; top: calc(100% + 4px); display: grid; min-width: 200px; padding: var(--vp-semantic-spacing-2xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-s); background: var(--overlay); box-shadow: 0 10px 30px rgba(0,0,0,0.18); }
-      .ec-menu-item { min-height: 32px; padding: 0 var(--vp-semantic-spacing-xs); border: 0; border-radius: var(--vp-semantic-border-radius-main); background: transparent; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
-      .ec-menu-item:hover { background: var(--hover); }
-      .ec-title { margin: 0; font-size: var(--vp-typography-subtitle-l-font-size); line-height: 1.3; }
-      .ec-lead { margin: 0; color: var(--text); font-size: var(--vp-typography-body-s-font-size); line-height: 1.55; white-space: pre-wrap; }
-      .ec-lead.clamped { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
-      .ec-facts { display: flex; flex-wrap: wrap; gap: var(--vp-semantic-spacing-2xs); }
-      .ec-facts:empty { display: none; }
-      .ec-fact { padding: 2px var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-full); color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
-      .ec-tabs { padding-inline: var(--vp-semantic-spacing-m); }
-      .ec-body, .ec-sec, .lk-composer, .lk-picker, .lk-relpicker { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+      .lk-composer, .lk-picker, .lk-relpicker { grid-template-columns: minmax(0, 1fr); min-width: 0; }
       .lk-composer .vp-input-container, .lk-picker .control { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
       .lk-result-main strong { overflow-wrap: anywhere; }
-      .ec-body { flex: 1; display: grid; align-content: start; gap: var(--vp-semantic-spacing-m); padding: var(--vp-semantic-spacing-m); }
-      .ec-body > .ep-sec { padding: 0; border: 0; }
-      .ec-sec { display: grid; gap: var(--vp-semantic-spacing-xs); }
-      .ec-sec .ep-sec-title { margin: 0; }
-      .ec-chips { display: flex; flex-wrap: wrap; gap: var(--vp-semantic-spacing-2xs); align-items: center; }
-      .ec-ent { display: inline-flex; align-items: center; gap: var(--vp-semantic-spacing-2xs); max-width: 100%; min-height: 28px; padding: 0 var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-full); background: var(--surface); color: var(--text); font: inherit; font-size: var(--vp-typography-caption-font-size); cursor: pointer; }
-      .ec-ent span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .ec-ent:hover { border-color: var(--accent-soft-border); background: var(--accent-soft-bg); color: var(--blue); }
-      .ec-more { color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
-      .ec-rel { display: grid; gap: var(--vp-semantic-spacing-3xs); }
-      .ec-rel > span { color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
-      .ec-row { display: flex; gap: var(--vp-semantic-spacing-xs); align-items: flex-start; padding: var(--vp-semantic-spacing-2xs) 0; border-bottom: 1px solid var(--border); }
-      .ec-row:last-of-type { border-bottom: 0; }
-      .ec-row strong { display: block; font-size: var(--vp-typography-caption-font-size); font-weight: 600; }
-      .ec-row small { color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
-      .ec-row-icon { flex: none; width: 16px; color: var(--muted); text-align: center; }
-      .ec-row-icon.risk { color: var(--red); }
       .ec-note { margin: 0; color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
-      .ec-kr { display: grid; gap: var(--vp-semantic-spacing-2xs); padding: var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-s); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-s); }
-      .ec-kr-top { display: flex; align-items: baseline; gap: var(--vp-semantic-spacing-xs); }
-      .ec-kr-top strong, .ec-kr-top .ec-linkish { flex: 1; font-size: var(--vp-typography-caption-font-size); }
-      .ec-kr small { color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
-      .ec-bar { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
-      .ec-bar i { display: block; height: 100%; border-radius: 3px; background: var(--blue); }
-      .ec-kpi { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--vp-semantic-spacing-xs); }
-      .ec-kpi strong { font-size: var(--vp-typography-subtitle-l-font-size); }
-      .ec-kpi span { color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
-      .ec-excerpt { padding: var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-s); border-inline-start: 3px solid var(--border-strong); background: var(--surface); border-radius: 0 var(--vp-semantic-border-radius-s) var(--vp-semantic-border-radius-s) 0; }
       .ec-linkish { justify-self: start; padding: 0; border: 0; background: transparent; color: var(--blue); font: inherit; font-size: var(--vp-typography-caption-font-size); font-weight: 600; text-align: start; cursor: pointer; }
       .ec-linkish:hover { text-decoration: underline; }
-      /* Link composer and links list (Links tab). */
       .lk-composer { display: grid; gap: var(--vp-semantic-spacing-s); margin-bottom: var(--vp-semantic-spacing-s); padding: var(--vp-semantic-spacing-s); border: 1px solid var(--accent-soft-border); border-radius: var(--vp-semantic-border-radius-s); background: var(--panel); }
       .lk-head { display: flex; align-items: center; justify-content: space-between; }
       .lk-sentence { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vp-semantic-spacing-2xs); padding: var(--vp-semantic-spacing-xs); border-radius: var(--vp-semantic-border-radius-s); background: var(--surface); }
@@ -1403,19 +1214,7 @@ ${VITAMIN_PLAY_TOKENS}
       .lk-recap small { color: var(--muted); }
       .lk-composer textarea { width: 100%; }
       .lk-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--vp-semantic-spacing-xs); }
-      .lk-listhead { display: flex; align-items: center; justify-content: space-between; gap: var(--vp-semantic-spacing-xs); }
-      .lk-listhead .ep-sec-title { margin: 0; }
-      .lk-rows { display: grid; gap: 2px; }
-      .lk-row { display: flex; align-items: center; gap: var(--vp-semantic-spacing-xs); min-height: 30px; padding: 0 var(--vp-semantic-spacing-2xs); border-radius: var(--vp-semantic-border-radius-main); }
-      .lk-row:hover { background: var(--hover); }
-      .lk-row-name { color: var(--text); }
-      .lk-row small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
-      .lk-del { padding: 0 var(--vp-semantic-spacing-2xs); border: 0; background: transparent; color: var(--muted); cursor: pointer; opacity: 0; }
-      .lk-row:hover .lk-del, .lk-del:focus-visible { opacity: 1; color: var(--red); }
       .pending-detail { display: block; margin: var(--vp-semantic-spacing-xs) 0; padding: var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-s); border: 1px solid var(--accent-soft-border); border-radius: var(--vp-semantic-border-radius-main); background: var(--accent-soft-bg); color: var(--text); font-size: var(--vp-typography-caption-font-size); }
-      .ec-foot { display: flex; flex-wrap: wrap; gap: var(--vp-semantic-spacing-s); padding: var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-m); border-top: 1px solid var(--border); color: var(--muted); font-size: var(--vp-typography-caption-font-size); }
-      .ep-doc-wrap.clamped { max-height: 300px; }
-      .ep-doc-wrap.clamped::after { content: ""; position: absolute; inset-inline-start: 0; inset-inline-end: 0; bottom: 0; height: 52px; background: linear-gradient(transparent, var(--panel)); pointer-events: none; }
       .ep-doc { font-size: var(--vp-typography-caption-font-size); line-height: 1.6; color: var(--text-soft); overflow-wrap: anywhere; }
       .ep-doc h1, .ep-doc h2, .ep-doc h3, .ep-doc h4 { color: var(--text); line-height: 1.3; }
       .ep-doc h1 { margin: 0 0 var(--vp-semantic-spacing-xs); font-size: var(--vp-typography-body-s-font-size); }
@@ -1584,15 +1383,6 @@ ${VITAMIN_PLAY_TOKENS}
         border-radius: var(--vp-semantic-border-radius-full);
         background: var(--blue);
       }
-      .ep-doc-page { margin-bottom: var(--vp-semantic-spacing-s); }
-      .ep-doc-page:last-child { margin-bottom: 0; }
-      .ep-doc-meta { display: flex; align-items: center; justify-content: space-between; gap: var(--vp-semantic-spacing-xs); margin: 0 0 var(--vp-semantic-spacing-2xs); color: var(--dim); font-size: var(--vp-typography-caption-font-size); font-family: var(--vscode-editor-font-family, ui-monospace, monospace); }
-      .ep-discovery-lifecycle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--vp-semantic-spacing-2xs); }
-      .ep-discovery-field { padding: var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); }
-      .ep-discovery-field span { display: block; margin-bottom: var(--vp-semantic-spacing-3xs); color: var(--dim); font-size: var(--vp-typography-caption-font-size); letter-spacing: .06em; text-transform: uppercase; }
-      .ep-discovery-field b { display: block; overflow-wrap: anywhere; font-size: var(--vp-typography-caption-font-size); }
-      .ep-discovery-criteria { margin: var(--vp-semantic-spacing-xs) 0 0; padding-inline-start: var(--vp-semantic-spacing-m); color: var(--text-soft); line-height: 1.45; }
-      .ep-discovery-criteria li { margin-bottom: var(--vp-semantic-spacing-3xs); }
       /* Settings › Taxonomy manager */
       .tax-tabs { display: flex; gap: var(--vp-semantic-spacing-2xs); margin-bottom: var(--vp-semantic-spacing-xs); padding: var(--vp-semantic-spacing-2xs); border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-main); background: var(--surface); width: fit-content; }
       .tax-tabs button { min-width: 120px; height: 28px; border: 1px solid transparent; border-radius: var(--vp-semantic-border-radius-main); background: transparent; color: var(--muted); font: inherit; font-size: var(--vp-typography-caption-font-size); }
@@ -1816,6 +1606,8 @@ ${VITAMIN_PLAY_TOKENS}
       ${require("node:fs").readFileSync(require("node:path").join(__dirname,"board-view.css"),"utf8")}
       ${require("node:fs").readFileSync(require("node:path").join(__dirname,"product-page.css"),"utf8")}
       ${require("node:fs").readFileSync(require("node:path").join(__dirname,"notes-page.css"),"utf8")}
+      ${require("node:fs").readFileSync(require("node:path").join(__dirname,"entity-card.css"),"utf8")}
+      ${require("node:fs").readFileSync(require("node:path").join(__dirname,"agent-context.css"),"utf8")}
       ${require("node:fs").readFileSync(require("node:path").join(__dirname,"guided-tour.css"),"utf8")}
       ${assets.vitaminPlayCss ? "}" : ""}
     </style>
@@ -1827,7 +1619,6 @@ ${VITAMIN_PLAY_TOKENS}
         <nav class="nav">
           <button data-view="today" title="Today">★</button>
           <button class="active" data-view="map" title="Memory · graph and list">⌘</button>
-          <button data-view="priorities" title="Priorities" aria-label="Priorities">!</button>
           <button data-view="product" title="Product · topics, roadmap, shared sheets" aria-label="Product">◆</button>
           <button data-view="career" title="My mission · one-to-ones and review" aria-label="My mission">◎</button>
           <button data-view="tasks" title="Tasks">✓</button>
@@ -1840,7 +1631,8 @@ ${VITAMIN_PLAY_TOKENS}
       </aside>
       <section class="shell">
         <header class="topbar map-active">
-          <div id="agentAccessBanner" class="agent-access" role="status" hidden><span id="agentAccessText"></span><button type="button" class="memory-button" id="agentAccessReset" title="Clear the filters and give the agent access to the whole memory again">Whole memory</button></div>
+          <div class="ax-bar" id="agentBar" hidden></div>
+          <div class="ax-pop" id="agentSeesPopover" role="dialog" aria-label="What the agent sees" hidden></div>
           <div class="brand"><strong>OneAgent</strong><span id="scope"></span><button type="button" class="vp-button vp-button--small vp-button--tertiary setup-entry" id="setupEntry" data-vp="1" hidden>Finish setup <span class="vp-sticker vp-sticker--small vp-sticker--warning" id="setupEntryCount"></span></button></div>
           <div class="toolbar map-toolbar">
             <div class="view-preset" id="graphViewControls">
@@ -1849,32 +1641,12 @@ ${VITAMIN_PLAY_TOKENS}
               <button class="control view-action" id="graphViewUpdate" title="Update this view with the current filters" style="display:none">✓</button>
               <button class="control view-action" id="graphViewRename" title="Rename this view" style="display:none">✎</button>
               <button class="control view-action" id="graphViewDuplicate" title="Duplicate this view" style="display:none">⧉</button>
-              <button class="control view-action" id="graphViewCompare" title="Compare this view" style="display:none">⇄</button>
               <button class="control view-action" id="graphViewDelete" title="Delete this view" style="display:none">✕</button>
             </div>
-            <div class="scope-tabs" role="tablist" aria-label="Graph perspective">
-              <button class="tab" data-graph-mode="map" title="Full graph for the active scope">Overview</button>
-              <button class="tab active" data-graph-mode="focus" title="Memory around the focused entity">Focus</button>
-              <button class="tab" data-graph-mode="deps" title="Focused product and related products">Dependencies</button>
-            </div>
-            <div class="scope-tabs" role="tablist" aria-label="Graph interaction mode">
-              <button class="tab active" data-graph-select="navigate" title="Click selects and inspects a node">Navigate</button>
-              <button class="tab" data-graph-select="context" title="Click toggles a node into the agent context">Context</button>
-            </div>
-            <div class="scope-tabs" role="tablist" aria-label="Nodes outside the context" id="graphIsolateTabs" style="display:none">
-              <button class="tab active" data-graph-isolate="show" title="Show every node normally">Show</button>
-              <button class="tab" data-graph-isolate="dim" title="Dim nodes outside the context (still clickable to add)">Dim</button>
-              <button class="tab" data-graph-isolate="hide" title="Hide nodes outside the context">Hide</button>
-            </div>
-            <div class="scope-tabs" role="tablist" aria-label="Links of the workspace owner (me)" id="selfLinksTabs" style="display:none">
-              <button class="tab active" data-self-links="show" title="Show my links normally">★ Show</button>
-              <button class="tab" data-self-links="fade" title="Fade my links to declutter the graph">★ Fade</button>
-              <button class="tab" data-self-links="hide" title="Hide my links entirely (my node stays visible)">★ Hide</button>
-            </div>
-            <select class="control" id="graphLayoutMode" title="Graph layout algorithm"><option value="force">Layout: force</option><option value="hierarchy">Layout: hierarchy</option><option value="circle">Layout: circle</option><option value="grid">Layout: grid</option></select>
-            <select class="control" id="graphGroupMode" title="Group visible nodes without changing the memory graph"><option value="none">Group: none</option><option value="auto">Group: auto</option><option value="by_type">Group: type</option></select>
+            <div class="graph-display" id="graphDisplay"></div>
           </div>
-          <div class="toolbar"><div class="graph-search"><input class="control" id="filter" placeholder="Find or filter nodes" autocomplete="off"><div class="graph-search-results" id="graphSearchResults" hidden></div></div><div class="hidden-mode" id="graphHiddenModeToggle" title="What to do with nodes hidden by filters: remove them or keep them as faded ghosts"><span>Hidden</span><button type="button" data-hidden-mode="hide" class="active">Hide</button><button type="button" data-hidden-mode="fade">Fade</button></div><div class="operation" id="operationStatus"></div><button class="control" id="curationQueueBadge" style="display:none" title="Documents the agent has not read yet: see them in Inbox → All documents"></button></div>
+          <div class="ax-slot" id="agentSeesPage"></div>
+          <div class="toolbar"><div class="graph-search"><input class="control" id="filter" placeholder="Find or filter nodes" autocomplete="off"><div class="graph-search-results" id="graphSearchResults" hidden></div></div><div class="operation" id="operationStatus"></div><button class="control" id="curationQueueBadge" style="display:none" title="Documents the agent has not read yet: see them in Inbox → All documents"></button></div>
         </header>
         <div class="content">
           <section class="stage">
@@ -1886,16 +1658,13 @@ ${VITAMIN_PLAY_TOKENS}
               </svg>
               <div class="legend" id="legend"></div>
               <nav class="graph-level" id="graphLevelBar" aria-label="Where you are in the graph" hidden></nav>
-              <div class="graph-legend" id="graphLegend" hidden></div>
               <aside class="graph-side" id="graphSidePanel" aria-live="polite" hidden></aside>
               <div class="graph-filter-panel" id="graphFilterPanel"></div>
-              <aside class="graph-context-panel" id="graphContextPanel" aria-label="Context View and Context Pack" hidden></aside>
-              <div class="graph-tools"><button id="zoomOut" title="Zoom out">−</button><button id="zoomIn" title="Zoom in">+</button><button id="zoomReset" title="Reset view">Fit</button><button id="openFullCockpit" title="Open cockpit in an editor tab">↗</button><button id="openSidebarCockpit" title="Focus the docked cockpit view">▣</button><button id="refreshGraphify" title="Refresh Graphify">G↻</button></div>
+              <div class="graph-tools"><button id="zoomOut" title="Zoom out">−</button><button id="zoomIn" title="Zoom in">+</button><button id="zoomReset" title="Reset view">Fit</button></div>
               <div class="graph-context-menu" id="graphContextMenu" hidden></div>
               <button type="button" class="graph-visibility-chip" id="graphVisibilityChip" title="How many nodes the current filters show, fade and hide — click for the breakdown"></button>
               <div class="graph-visibility-breakdown" id="graphVisibilityBreakdown" hidden></div>
             </section>
-            <section class="panel list-panel" data-panel="priorities"><div id="priorities"></div></section>
             <section class="panel list-panel" data-panel="product"><div id="product"></div></section>
             <section class="panel list-panel" data-panel="career"><div id="career"></div></section>
             <section class="panel list-panel" data-panel="tasks"><div id="tasks"></div></section>
@@ -1962,33 +1731,15 @@ ${VITAMIN_PLAY_TOKENS}
       } } : undefined;
       let state = ${data};
       let memoryExplorer;
-      let memoryViewRequest = 0, memoryViewPending;
-      function selectMemoryView(id, layout) {
-        if (memoryViewPending) return;
-        memoryViewPending = { requestId: ++memoryViewRequest, layout };
-        renderMemoryAccessStatus();
-        vscode?.postMessage({ type: "selectMemoryView", id: id || undefined, requestId: memoryViewRequest });
-      }
-      function resetMemoryView() { selectMemoryView(undefined, "list"); }
-      document.querySelector("#agentAccessReset")?.addEventListener("click", () => resetMemoryView());
-      function renderMemoryAccessStatus() {
-        const scope = state.contextScope?.scope;
-        // Limited access must be visible on every page, not only in the view menu.
-        const banner = document.querySelector("#agentAccessBanner");
-        if (banner) {
-          const limited = !memoryViewPending && scope?.mode === "strict";
-          banner.hidden = !limited;
-          if (limited) {
-            const names = (scope.selectedEntities || []).map(ref => (state.entities || []).find(entity => entity.kind === ref.kind && entity.id === ref.id)?.label || refLabel(ref.kind + ":" + ref.id));
-            banner.querySelector("#agentAccessText").innerHTML = "<strong>Agent access limited to " + escapeHtml(names.join(", ") || "a selection") + ".</strong> In the chat, it only reads and changes this selection and what is linked to it; what you ask it to add is always saved.";
-          }
-        }
-        const label = document.querySelector("#memoryAccessStatus");
-        if (!label) return;
-        label.textContent = memoryViewPending ? "Agent access: updating…" : scope?.mode === "strict" ? "Agent access: limited to " + (scope.selectedEntities || []).map(ref => refLabel(ref.kind + ":" + ref.id)).join(", ") : "Agent access: whole memory";
-        label.title = label.textContent;
-        label.dataset.restricted = String(scope?.mode === "strict");
-        document.querySelectorAll("[data-memory-view], #graphViewPreset, #memoryResetAll, #memoryNewView, #agentAccessReset").forEach(button => { button.disabled = Boolean(memoryViewPending); });
+      // A view is a way to look: choosing one never changes what the agent sees.
+      function selectMemoryView(id) {
+        const view = id ? graphViews.find((item) => item.id === id) : undefined;
+        activeGraphViewId = view?.id;
+        graphPinnedNodeIds.clear();
+        graphExpandedTypeGroups.clear(); graphCollapsedTypeGroups.clear();
+        userCollapsedGroups.clear(); userExpandedGroups.clear();
+        applyGraphView(view || { payload: { memory: { layout: "list" } } });
+        scheduleGraphFiltersSave();
       }
       const defaultContextTokenBudget = Math.max(0, Number(state.contextTokenBudget) || 0);
       function contextTokenBudgetOrDefault(value) {
@@ -1997,15 +1748,13 @@ ${VITAMIN_PLAY_TOKENS}
           ? defaultContextTokenBudget
           : Math.max(0, parsed);
       }
-      let graphPerspective = "focus";
-      let graphSelectionMode = "navigate";
-      let graphIsolateMode = "show";
+      let graphPerspective = "map";
       let selfLinksMode = "show";
       let cockpitTheme = normalizeCockpitTheme(state && state.cockpitTheme);
       function normalizeCockpitTheme(value) { return value === "dark" ? "dark" : "light"; }
       let selectedNodeId = undefined;
       let selectedRelationId = undefined;
-      let entityPanelUi = { ref: undefined, tab: undefined, editing: false, composerOpen: false, descExpanded: false, expandedDocs: {} };
+      let entityPanelUi = newEntityPanelUi();
       let taxonomyUi = { tab: "entities", kindFormOpen: false, editKindId: undefined, mergeKindId: undefined, relFormOpen: false, formalizeType: undefined, mergeRelType: undefined };
       let selectedTaskId = undefined;
       let selectedNoteId = undefined;
@@ -2020,7 +1769,7 @@ ${VITAMIN_PLAY_TOKENS}
       }
       function refreshStalePage() {
         const page = activeCockpitView;
-        if ((page === "priorities" || page === "career") || !staleCockpitPages.has(page) || pendingPageRefreshes.has(page)) return;
+        if (page === "career" || !staleCockpitPages.has(page) || pendingPageRefreshes.has(page)) return;
         pendingPageRefreshes.add(page);
         vscode?.postMessage({ type: "refresh" });
       }
@@ -2133,11 +1882,12 @@ ${VITAMIN_PLAY_TOKENS}
       const GROUP_FOLD_AUTO_THRESHOLD = 8;
       // Containment: one level of the graph at a time (see graph-containment.js).
       const graphContainment = (${createGraphContainment.toString()})();
-      let graphContainmentOn = true, graphContainmentShare = true, graphContainmentGroup = true;
+      let graphContainmentShare = true, graphContainmentGroup = true;
       // Sources and captures stay hidden unless the user turns them on (their own switch in Filters).
       let graphShowSources = false;
       let graphLevelPath = [];
       let graphPinnedOut = new Set();
+      let graphDetailed = false, graphOpened = new Set(), graphClosed = new Set();
       let graphSideSelection;
       let graphParentPicker;
       // "+ Add a link" in the right column: { id, q, type, focus }.
@@ -2285,28 +2035,20 @@ ${VITAMIN_PLAY_TOKENS}
       let graphHiddenMode = "hide";
       let lastGraphVisibility = { hidden: new Map(), renderedIds: new Set(), shown: 0, faded: 0, capLimit: 0 };
       let graphFilterSaveTimer = undefined;
+      let graphHasSelf = false;
+      let graphBeforeChoosing = undefined;
       let graphViews = [];
       let activeGraphViewId = undefined;
-      let contextScopeDraft = undefined;
-      let contextScopeCounts = { entities: 0, captures: 0, sources: 0 };
-      let contextScopePreviewDetails = undefined;
-      let contextScopeActivated = false;
-      let contextScopeDraftDirty = false;
-      let contextScopePreviewTimer = undefined;
-      let contextPanelDismissed = false;
-      let contextPackObjective = "";
-      let contextPackBusy = false;
-      let contextPackHistory = [];
-      let selectedContextPack = undefined;
-      let contextPackOutdated = false;
-      let contextActivationBusy = false;
-      let contextPackErrorMessage = "";
-      const cockpitContextPackSessionId = "cockpit-" + Date.now().toString(36);
-      graphViews = Array.isArray(state.graphViews) ? state.graphViews : [];
+      // Saved with what the agent sees and nothing to look at: quick picks, not views.
+      let agentSelections = [];
+      function setGraphViews(views) {
+        const all = Array.isArray(views) ? views : [];
+        graphViews = all.filter((view) => !view.payload?.selectionOnly);
+        agentSelections = all.filter((view) => view.context?.selectedEntities?.length).map((view) => ({ id: view.id, name: view.name, context: view.context, own: Boolean(view.payload?.selectionOnly) }));
+      }
+      setGraphViews(state.graphViews);
       hydrateGraphFilters(state.graphFilters);
-      initContextScopeFromState();
       applyCockpitTheme();
-      renderContextScopePanel();
 
       function graphViewTypeForType(type) {
         // Items not converted yet show as topics.
@@ -2350,12 +2092,11 @@ ${VITAMIN_PLAY_TOKENS}
           rememberCurationPackages(state);
           state = nextState;
           rememberCurationPackages(state);
-          if (Array.isArray(state.graphViews)) graphViews = state.graphViews;
+          if (Array.isArray(state.graphViews)) setGraphViews(state.graphViews);
           syncTaxonomyTypes();
           hydrateGraphFilters(state.graphFilters, { preserveLocal: true });
           cockpitTheme = normalizeCockpitTheme(state.cockpitTheme);
           applyCockpitTheme();
-          if (!contextScopeDraftDirty) initContextScopeFromState();
           if (previousGraph !== state.graph && !detailWindows.dirty("map") && !detailWindows.busy("map")) selectedNodeId = undefined;
           if (!detailWindows.isOpen("tasks") && !findTask(selectedTaskId)) selectedTaskId = undefined;
           if (!detailWindows.isOpen("notes") && selectedNoteId !== "__new__" && !findManualNote(selectedNoteId)) selectedNoteId = undefined;
@@ -2374,16 +2115,9 @@ ${VITAMIN_PLAY_TOKENS}
         }
         if (event.data?.type === "operation") {
           operationStatus = event.data.payload;
-          if (event.data.payload?.status === "error") {
-            if ((contextPackBusy || contextActivationBusy) && !contextPackErrorMessage) {
-              contextPackErrorMessage = String(event.data.payload.message || "Unable to update the Context control plane.");
-            }
-            contextPackBusy = false;
-            contextActivationBusy = false;
-            renderGraphContextPanel();
-          }
           renderOperation();
         }
+        if (event.data?.type === "agentAsked" && event.data.requestId) receiveEntityAnswer(event.data);
         if (event.data?.type === "agentAsked" && event.data.requestId && taskAsks[event.data.requestId]) {
           const key = taskAsks[event.data.requestId];
           delete taskAsks[event.data.requestId];
@@ -2527,7 +2261,7 @@ ${VITAMIN_PLAY_TOKENS}
           focusGraphOnEntity(event.data.ref);
         }
         if (event.data?.type === "graphViews") {
-          graphViews = Array.isArray(event.data.views) ? event.data.views : [];
+          setGraphViews(event.data.views);
           if (event.data.activeId) {
             activeGraphViewId = String(event.data.activeId);
             scheduleGraphFiltersSave();
@@ -2537,106 +2271,11 @@ ${VITAMIN_PLAY_TOKENS}
           }
           if (event.data.applyView && activeGraphView()) applyGraphView(activeGraphView());
           renderGraphViewControls();
-          renderGraphContextPanel();
+          if (agentContext.choosing()) renderGraphContainmentChrome();
         }
-        if (event.data?.type === "memoryViewSelected" && event.data.requestId === memoryViewPending?.requestId) {
-          const result = event.data, pending = memoryViewPending;
-          memoryViewPending = undefined;
-          if (result.error) {
-            operationStatus = { status: "error", message: result.error };
-            renderOperation();
-          } else {
-            state.contextScope = result.payload || null;
-            initContextScopeFromState();
-            activeGraphViewId = result.view?.id;
-            window.clearTimeout(contextScopePreviewTimer);
-            graphIsolateMode = "show";
-            graphSelectionMode = "navigate";
-            contextPanelDismissed = true;
-            graphPinnedNodeIds.clear();
-            graphExpandedTypeGroups.clear(); graphCollapsedTypeGroups.clear();
-            userCollapsedGroups.clear(); userExpandedGroups.clear();
-            applyGraphView(result.view || { payload: { perspective: "map", memory: { layout: pending.layout || "list" } } });
-            updateGraphIsolateControls();
-            document.querySelectorAll("[data-graph-select]").forEach(button => button.classList.toggle("active", button.dataset.graphSelect === "navigate"));
-            contextPackHistory = []; selectedContextPack = undefined; contextPackOutdated = false;
-            scheduleGraphFiltersSave();
-          }
-          renderMemoryAccessStatus();
-        }
-        if (event.data?.type === "contextScope") {
-          const payload = event.data.payload;
-          state.contextScope = payload || null;
-          contextScopeDraft = normalizeContextScopeDraft(payload?.scope);
-          renderMemoryAccessStatus();
-          contextScopeCounts = payload && payload.counts ? payload.counts : { entities: 0, captures: 0, sources: 0 };
-          contextScopePreviewDetails = payload || undefined;
-          contextScopeActivated = Boolean(payload && payload.scope && (payload.scope.selectedEntities || []).length > 0);
-          contextScopeDraftDirty = false;
-          contextActivationBusy = false;
-          agentSeesChoice = undefined;
-          if (payload?.scope) contextScopeDraft = normalizeContextScopeDraft(payload.scope);
-          renderContextScopePanel();
-        }
-        if (event.data?.type === "contextBoundaryCancelled") {
-          contextActivationBusy = false;
-          contextPackBusy = false;
-          contextPackErrorMessage = "";
-          renderContextScopePanel();
-        }
-        if (event.data?.type === "contextScopePreview") {
-          if (event.data.payload && contextScopeDraft?.selectedEntities?.length && !memoryViewPending) {
-            const previewCounts = event.data.payload.counts || event.data.payload.resolved?.counts;
-            if (previewCounts) contextScopeCounts = previewCounts;
-            contextScopePreviewDetails = event.data.payload;
-            renderContextScopePanel();
-          }
-        }
-        if (event.data?.type === "contextViewActivated") {
-          contextActivationBusy = false;
-          contextScopeActivated = true;
-          contextPackErrorMessage = "";
-          const activatedView = event.data.payload?.view;
-          contextPackOutdated = Boolean(selectedContextPack && (
-            !activatedView
-            || selectedContextPack.viewId !== activatedView.id
-            || Number(selectedContextPack.viewVersion || 0) !== Number(activatedView.version || 0)
-          ));
-          renderContextScopePanel();
-          requestContextPackHistory();
-        }
-        if (event.data?.type === "contextPacks") {
-          const responseViewId = typeof event.data.viewId === "string" && event.data.viewId ? event.data.viewId : undefined;
-          if (responseViewId !== activeGraphViewId) return;
-          contextPackHistory = Array.isArray(event.data.payload) ? event.data.payload : [];
-          if (!selectedContextPack && contextPackHistory.length > 0) selectedContextPack = contextPackHistory[0];
-          contextPackErrorMessage = "";
-          if (selectedContextPack?.viewId && contextScopeDraft?.viewId) {
-            contextPackOutdated = selectedContextPack.viewId !== contextScopeDraft.viewId
-              || Number(selectedContextPack.viewVersion || 0) !== Number(contextScopeDraft.viewVersion || 0);
-          }
-          renderGraphContextPanel();
-        }
-        if (event.data?.type === "contextPackCompiled") {
-          contextPackBusy = false;
-          contextPackErrorMessage = "";
-          selectedContextPack = event.data.payload;
-          contextPackOutdated = false;
-          const summary = contextPackSummaryFromDetail(event.data.payload);
-          contextPackHistory = [summary, ...contextPackHistory.filter((pack) => pack.id !== summary.id)].slice(0, 8);
-          renderGraphContextPanel();
-        }
-        if (event.data?.type === "contextPackDetail") {
-          contextPackBusy = false;
-          contextPackErrorMessage = "";
-          selectedContextPack = event.data.payload;
-          renderGraphContextPanel();
-        }
-        if (event.data?.type === "contextPackError") {
-          contextPackBusy = false;
-          contextPackErrorMessage = String(event.data.error || event.data.message || "Unable to prepare the Context Pack.");
-          renderGraphContextPanel();
-        }
+        if (event.data?.type === "contextScope") state.contextScope = event.data.payload || null;
+        agentContext.receive(event.data);
+        receiveToSort(event.data || {});
       });
 
       document.querySelectorAll("[data-view]").forEach((button) => {
@@ -2644,50 +2283,6 @@ ${VITAMIN_PLAY_TOKENS}
           setActiveView(button.dataset.view);
         });
       });
-      document.querySelectorAll("[data-graph-mode]").forEach((button) => {
-        button.addEventListener("click", () => {
-          setGraphPerspective(button.dataset.graphMode);
-          renderGraph();
-        });
-      });
-      document.querySelectorAll("[data-graph-select]").forEach((button) => {
-        button.addEventListener("click", () => setGraphSelectionMode(button.dataset.graphSelect));
-      });
-      function setGraphSelectionMode(mode) {
-        graphSelectionMode = mode === "context" ? "context" : "navigate";
-        if (graphSelectionMode === "context") {
-          contextPanelDismissed = false;
-          const currentView = activeGraphView();
-          const boundViewId = contextScopeDraft?.viewId;
-          const viewBindingChanged = Boolean(currentView?.id || boundViewId) && currentView?.id !== boundViewId;
-          const activeContextNeedsSync = contextScopeActivated && (currentView ? graphViewVisualIsDirty() : true);
-          if (!contextScopeDraft?.nodeSelections?.length || viewBindingChanged || activeContextNeedsSync) seedContextScopeFromView();
-          requestContextPackHistory();
-        }
-        document.querySelectorAll("[data-graph-select]").forEach((button) => button.classList.toggle("active", button.dataset.graphSelect === graphSelectionMode));
-        renderGraphContextPanel();
-        renderGraph();
-      }
-      document.querySelectorAll("[data-graph-isolate]").forEach((button) => {
-        button.addEventListener("click", () => setGraphIsolateMode(button.dataset.graphIsolate));
-      });
-      function setGraphIsolateMode(mode) {
-        if (!contextScopeHasSelection()) {
-          mode = "show";
-        }
-        graphIsolateMode = mode === "dim" || mode === "hide" ? mode : "show";
-        document.querySelectorAll("[data-graph-isolate]").forEach((button) => button.classList.toggle("active", button.dataset.graphIsolate === graphIsolateMode));
-        updateGraphIsolateControls();
-        renderGraph();
-      }
-      document.querySelectorAll("[data-self-links]").forEach((button) => {
-        button.addEventListener("click", () => setSelfLinksMode(button.dataset.selfLinks));
-      });
-      function setSelfLinksMode(mode) {
-        selfLinksMode = mode === "fade" || mode === "hide" ? mode : "show";
-        document.querySelectorAll("[data-self-links]").forEach((button) => button.classList.toggle("active", button.dataset.selfLinks === selfLinksMode));
-        renderGraph();
-      }
       function applyCockpitTheme() {
         const theme = THEMES[cockpitTheme] || THEMES.light;
         document.body.dataset.theme = cockpitTheme;
@@ -2711,36 +2306,10 @@ ${VITAMIN_PLAY_TOKENS}
         renderGraph();
         vscode?.postMessage({ type: "setCockpitTheme", theme: cockpitTheme });
       });
-      function contextScopeHasSelection() {
-        return Boolean(contextScopeDraft && contextScopeDraft.selectedEntities.length > 0);
-      }
-      function updateGraphIsolateControls() {
-        const hasContext = contextScopeHasSelection();
-        if (!hasContext && graphIsolateMode !== "show") {
-          graphIsolateMode = "show";
-        }
-        const group = document.querySelector("#graphIsolateTabs");
-        if (group) {
-          group.style.display = hasContext ? "" : "none";
-        }
-        document.querySelectorAll("[data-graph-isolate]").forEach((button) => {
-          button.classList.toggle("active", button.dataset.graphIsolate === graphIsolateMode);
-        });
-      }
-      document.querySelector("#graphGroupMode")?.addEventListener("change", (event) => {
-        graphGroupMode = ["none", "auto", "by_type"].includes(event.target.value) ? event.target.value : "none";
-        renderGraph();
-        scheduleGraphFiltersSave();
-      });
-      document.querySelector("#graphLayoutMode")?.addEventListener("change", (event) => {
-        graphLayoutMode = ["force", "hierarchy", "circle", "grid"].includes(event.target.value) ? event.target.value : "force";
-        renderGraph();
-        scheduleGraphFiltersSave();
-      });
       document.querySelector("#graphViewPreset")?.addEventListener("change", (event) => {
         const requestedId = event.target.value;
         event.target.value = activeGraphViewId || "";
-        selectMemoryView(requestedId, "list");
+        selectMemoryView(requestedId);
       });
       document.querySelector("#graphViewSaveAs")?.addEventListener("click", () => {
         memoryExplorer?.createView(memoryExplorer.snapshot().layout, true);
@@ -2754,9 +2323,6 @@ ${VITAMIN_PLAY_TOKENS}
       });
       document.querySelector("#graphViewDuplicate")?.addEventListener("click", () => {
         if (activeGraphViewId) memoryExplorer?.createView(memoryExplorer.snapshot().layout, true);
-      });
-      document.querySelector("#graphViewCompare")?.addEventListener("click", () => {
-        if (activeGraphViewId) vscode?.postMessage({ type: "compareGraphView", id: activeGraphViewId });
       });
       document.querySelector("#graphViewDelete")?.addEventListener("click", () => {
         if (activeGraphViewId) vscode?.postMessage({ type: "deleteGraphView", id: activeGraphViewId });
@@ -2773,7 +2339,7 @@ ${VITAMIN_PLAY_TOKENS}
       // Esc closes what is open in the right column, then goes up one level.
       bindGraphContainmentChrome();
       document.addEventListener("keydown", (event) => {
-        if (event.key !== "Escape" || event.defaultPrevented || graphFilterPanelOpen || !graphContainmentActive()) return;
+        if (event.key !== "Escape" || event.defaultPrevented || graphFilterPanelOpen || agentContext.choosing() || !graphContainmentActive()) return;
         if (!document.querySelector('[data-panel="map"]')?.classList.contains("active") || document.querySelector("dialog[open]")) return;
         if (event.target?.closest?.("input, textarea, select, [contenteditable='true']") && !event.target.matches?.("[data-gc-pick-query], [data-gc-link-query]")) return;
         if (graphAppearanceOpen) { graphAppearanceOpen = false; renderGraphContainmentChrome(); return; }
@@ -2781,9 +2347,6 @@ ${VITAMIN_PLAY_TOKENS}
         if (graphLinkComposer) { graphLinkComposer = undefined; renderGraphContainmentChrome(); return; }
         if (graphSideSelection) { graphSideSelection = undefined; selectedNodeId = undefined; renderGraph(); return; }
         graphLevelUp();
-      });
-      document.querySelectorAll("[data-hidden-mode]").forEach((button) => {
-        button.addEventListener("click", () => setGraphHiddenMode(button.dataset.hiddenMode));
       });
       document.querySelector("#graphVisibilityChip")?.addEventListener("click", () => {
         const breakdown = document.querySelector("#graphVisibilityBreakdown");
@@ -2802,8 +2365,6 @@ ${VITAMIN_PLAY_TOKENS}
         const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? scroller.clientHeight : 1;
         scroller.scrollTop += event.deltaY * unit;
       }, { capture: true, passive: false });
-      document.querySelector("#openFullCockpit").addEventListener("click", () => vscode?.postMessage({ type: "openFullCockpit" }));
-      document.querySelector("#openSidebarCockpit").addEventListener("click", () => vscode?.postMessage({ type: "openSidebarCockpit" }));
       document.querySelector("#zoomIn").addEventListener("click", () => zoomGraph(1.18));
       document.querySelector("#zoomOut").addEventListener("click", () => zoomGraph(0.84));
       document.querySelector("#zoomReset").addEventListener("click", () => {
@@ -2816,7 +2377,6 @@ ${VITAMIN_PLAY_TOKENS}
       });
       bindGraphNavigation();
       document.querySelector("#refresh").addEventListener("click", () => vscode?.postMessage({ type: "refresh" }));
-      document.querySelector("#refreshGraphify").addEventListener("click", () => vscode?.postMessage({ type: "refreshGraphify" }));
       document.addEventListener("click", (event) => {
         const helpLink = event.target.closest("[data-help-guide]");
         if (helpLink) {
@@ -2847,7 +2407,6 @@ ${VITAMIN_PLAY_TOKENS}
           if (searchResults) searchResults.hidden = true;
         }
       });
-      ${prioritiesBootstrap()}
       ${documentReviewBootstrap()}
       let reviewWindowItemId;
       const inboxReviewWindow = (${createInboxReviewWindow.toString()})({
@@ -2860,7 +2419,7 @@ ${VITAMIN_PLAY_TOKENS}
       const detailWindows = (${createDetailWindows.toString()})({ document, onClose: kind => {
         if (kind === "tasks") { selectedTaskId = undefined; document.querySelector("#taskDetail").replaceChildren(); renderTasks(); }
         if (kind === "notes") { selectedNoteId = undefined; const root = document.querySelector("#noteDetail"); root.replaceChildren(); delete root.dataset.manualNoteEditorId; delete root.dataset.manualNoteEditorVersion; root.dataset.manualNoteEditorDirty = "false"; renderNotes(); }
-        if (kind === "map") { selectedNodeId = undefined; selectedRelationId = undefined; entityPanelUi.editing = false; entityPanelUi.composerOpen = false; document.querySelector("#detailExtra").replaceChildren(); }
+        if (kind === "map") { selectedNodeId = undefined; selectedRelationId = undefined; entityPanelUi = newEntityPanelUi(); showEntityCardWindow(false); document.querySelector("#detailExtra").replaceChildren(); }
         if (kind === "settings") document.querySelector("#settingsDetail").replaceChildren();
       }});
       const careerPage = (${createCareerPage.toString()})({ document,
@@ -2878,6 +2437,29 @@ ${VITAMIN_PLAY_TOKENS}
         openWorkflows: id => { settingsTab = "workflows"; setActiveView("settings"); workflowsPage.showSection("workflows"); workflowsPage.mount(); workflowsPage.openWorkflow(id); },
         openView: view => { if (view.startsWith("inbox:")) openInboxAt(view.slice(6)); else setActiveView(view); },
         icons: ${JSON.stringify(PRODUCT_PAGE_ICONS).replace(/</g, "\\u003c")} });
+      // The entity card (entity-card.js), drawn in the detail window.
+      const entityLabels = { from: undefined, map: new Map() };
+      const agentContext = (${createAgentContext.toString()})({ document, esc: (value) => escapeHtml(value), post: (message) => vscode?.postMessage(message),
+        state: () => state, reach: (${createContextReach.toString()})(), icons: { seen: ${JSON.stringify(vpIcon("eye", 16))}, hidden: ${JSON.stringify(vpIcon("eye-off", 16))} },
+        kind: (kind) => graphViewTypeForType(kind), kinds: () => [...new Set((state.entities || []).map((entity) => graphViewTypeForType(entity.kind)))], nodeRef: (node) => entityRefForNode(node),
+        label: (ref) => {
+          if (entityLabels.from !== state.entities) { entityLabels.from = state.entities; entityLabels.map = new Map((state.entities || []).map((entity) => [entity.kind + ":" + entity.id, entity.label || entity.id])); }
+          return entityLabels.map.get(ref) || ibxEntityName(ref);
+        },
+        color: (kind) => graphFilterSectionColor(kind), typeName: (kind, one) => one ? containmentKindLabel(kind, 1).replace(/^./, (c) => c.toUpperCase()) : filterTypeLabel(kind), groups: (kinds) => graphFilterGroups(typeOrder.filter((type) => kinds.includes(type)).concat(kinds.filter((type) => !typeOrder.includes(type)))),
+        myProducts: () => myProductRefs(), selections: () => agentSelections, viewMenu: () => graphViewMenuHtml(),
+        enter: () => { graphBeforeChoosing = { filters: graphFilterPanelOpen, detailed: graphDetailed, opened: graphOpened, closed: graphClosed, level: graphLevelPath }; graphOpened = new Set(graphOpened); graphClosed = new Set(graphClosed); graphFilterPanelOpen = false; renderGraphFilterPanel(); graphSideSelection = undefined; selectedNodeId = undefined; graphAppearanceOpen = false; if (activeCockpitView !== "map") setActiveView("map"); },
+        leave: () => { graphSideSelection = undefined; selectedNodeId = undefined; const back = graphBeforeChoosing; graphBeforeChoosing = undefined; if (!back) return; graphDetailed = back.detailed; graphOpened = back.opened; graphClosed = back.closed; graphLevelPath = back.level; if (back.filters) { graphFilterPanelOpen = true; renderGraphFilterPanel(); } },
+        render: () => renderGraph(), renderChrome: () => renderGraphContainmentChrome(), renderSettings: () => { if (activeCockpitView === "settings") renderSettings(); },
+        policy: (name, field, scope) => agentSeesPolicy(name, field, scope), policiesHtml: (scope) => agentSeesAdvancedHtml(scope) });
+      agentContext.bind();
+      const entityCard = (${createEntityCard.toString()})({ esc: value => escapeHtml(value), markdown: value => mdToHtml(value),
+        text: value => typeof productPage === "undefined" ? mdToHtml(value) : productPage.textHtml(value, "data-open-external"),
+        kindLabel: kind => cardKindLabel(kind), viewKind: kind => graphViewTypeForType(kind), getEntities: () => state.entities || [],
+        avatar: name => typeof productPage === "undefined" ? "" : productPage.avatar(name), docKind: capture => ibxDocKind(capture), taskStatus: status => taskStatusLabel(status), relationWord: type => linkVerb(type),
+        topicsOf: ref => typeof productPage === "undefined" ? false : productPage.topicsOf(ref, () => { if (entityPanelUi.ref === ref && detailWindows.isOpen("map")) renderEntityContext(ref); }),
+        topicRows: refs => productPage.topicRows(refs),
+        icons: ${JSON.stringify({ sparkles: PRODUCT_PAGE_ICONS.sparkles }).replace(/</g, "\\u003c")} });
       // Today: the same page, as the PM's day; a topic opens in Product.
       const todayPage = (${createProductPage.toString()})({ document, rootSelector: "#today", mode: "today",
         postMessage: message => vscode?.postMessage(message), getState: () => state, refOf: node => node.id.startsWith("capture:") ? node.id : entityRefForNode(node),
@@ -2945,7 +2527,6 @@ ${VITAMIN_PLAY_TOKENS}
         }
         document.querySelector(".content").classList.add("side-hidden");
         if (view === "career") careerPage.mount();
-        if (view === "priorities") mountPriorities();
         if (view === "product") productPage.mount();
         if (view === "today") todayPage.mount();
         if (view === "settings" && (settingsTab === "workflows" || settingsTab === "studies")) { workflowsPage.showSection(settingsTab); workflowsPage.mount(); }
@@ -2968,7 +2549,6 @@ ${VITAMIN_PLAY_TOKENS}
       function setGraphPerspective(mode) {
         const perspective = mode === "product" ? "focus" : mode || "map";
         graphPerspective = ["map", "focus", "deps"].includes(perspective) ? perspective : "focus";
-        document.querySelectorAll("[data-graph-mode]").forEach((item) => item.classList.toggle("active", item.dataset.graphMode === graphPerspective));
       }
 
       function render() {
@@ -2979,19 +2559,20 @@ ${VITAMIN_PLAY_TOKENS}
           : graph.includedProductIds.length
             ? graph.includedProductIds.join(" · ")
             : "No product configured";
+        agentContext.refresh();
         const initial = !cockpitRendered;
         const visible = name => initial || activeCockpitView === name;
         renderCurationQueue();
         if (visible("map")) {
           renderFocusSelector(); renderLegend(); renderGraphFilterPanel(); renderGraphFocusFilter();
-          renderGraphGroupControls(); renderGraphRelationQuickControls(); updateGraphIsolateControls();
-          renderGraph(); renderContextScopePanel();
+          renderGraphRelationQuickControls();
+          renderGraph();
         }
         if (visible("tasks")) renderTasks();
         if (visible("notes")) renderNotes();
         if (visible("inbox")) renderInbox();
         if (visible("help")) renderDocumentation();
-        if (visible("settings")) { renderSettings(); renderContextScopePanel(); }
+        if (visible("settings")) renderSettings();
         if (visible("workspace")) renderWorkspace();
         if (visible("today")) renderToday();
         if (activeCockpitView === "product") productPage.render();
@@ -3254,10 +2835,12 @@ ${VITAMIN_PLAY_TOKENS}
         const focus = graphPerspective === "map" || graphContainmentActive() ? undefined : focusedNodeId || ensureFocusedNode(graph);
         const perspectiveNodes = focus ? nodesWithinDepth(graph, focus, graphPerspective === "deps" ? 3 : 2) : undefined;
         let nodes = [];
+        // While choosing what the agent sees, every entity is there, whatever the page filters.
+        if (agentContext.choosing()) return { nodes: (graph.nodes || []).filter((node) => node.provider === "containment" || entityRefForNode(node)), hidden, capLimit: 0 };
         for (const node of graph.nodes || []) {
           if (memoryExplorer && node.provider !== "containment" && !memoryExplorer.matchesNode(node)) { mark(node, "memory", "Memory filter"); continue; }
           const pinned = graphPinnedNodeIds.has(node.id) || node.provider === "containment";
-          if (!pinned && !isNodeInContextScope(node)) {
+          if (!pinned) {
             const viewType = graphViewType(node);
             if (!activeGraphTypes.has(viewType)) { mark(node, "type", typeLabel(viewType) + " hidden"); continue; }
             if (viewType === "source" && !graphShowSources) { mark(node, "sources", "sources and captures hidden (Filters)"); continue; }
@@ -3274,13 +2857,6 @@ ${VITAMIN_PLAY_TOKENS}
           nodes = nodes.filter((node) => {
             if (within.has(node.id) || graphPinnedNodeIds.has(node.id)) return true;
             mark(node, "depth", "beyond depth " + graphDepth);
-            return false;
-          });
-        }
-        if (graphIsolateMode === "hide" && contextScopeHasSelection()) {
-          nodes = nodes.filter((node) => {
-            if (isNodeInContextScope(node) || graphPinnedNodeIds.has(node.id)) return true;
-            mark(node, "scope", "outside context scope");
             return false;
           });
         }
@@ -3523,14 +3099,47 @@ ${VITAMIN_PLAY_TOKENS}
         });
       }
 
-      function setGraphHiddenMode(mode) {
-        graphHiddenMode = mode === "fade" ? "fade" : "hide";
-        document.querySelectorAll("[data-hidden-mode]").forEach((button) => {
-          button.classList.toggle("active", button.dataset.hiddenMode === graphHiddenMode);
-        });
-        renderGraph();
-        scheduleGraphFiltersSave();
+      // ⋯: everything that sets how the whole graph is drawn, and nothing else. What is shown is in Filters.
+      function graphViewMenuHtml() {
+        const plain = !graphDetailed && !graphOpened.size, full = graphDetailed && !graphClosed.size;
+        const line = (value, title, on) => '<button type="button" class="gd-item' + (on ? " on" : "") + '" data-gd="' + value + '" role="menuitemradio" aria-checked="' + on + '"><span>' + title + '</span><i aria-hidden="true">' + (on ? "✓" : "") + '</i></button>';
+        return '<div class="gd-group" role="group" aria-label="Whole graph"><span class="gd-title">Whole graph</span>' + line("simple", "Simple view", plain) + line("detailed", "Detailed view", full) + '</div>';
       }
+      function renderGraphDisplay() {
+        const box = document.querySelector("#graphDisplay");
+        if (!box) return;
+        const pick = (id, title, value, options) => '<label class="gd-item"><span>' + title + '</span><select data-vp-native data-gd-set="' + id + '">' + options.map(([key, label]) => '<option value="' + key + '"' + (key === value ? " selected" : "") + '>' + label + '</option>').join("") + '</select></label>';
+        const tick = (id, title, on) => '<label class="gd-item"><span>' + title + '</span><input type="checkbox" data-vp-native data-gd-set="' + id + '"' + (on ? " checked" : "") + '></label>';
+        const html = graphViewMenuHtml() +
+          '<div class="gd-group"><button type="button" class="gd-item" data-gd="appearance"><span>Colours and shapes…</span></button>' +
+          pick("layout", "Layout", graphLayoutMode, [["force", "Automatic"], ["hierarchy", "By level"], ["circle", "Circle"], ["grid", "Grid"]]) +
+          (graphHasSelf ? pick("self", "My own links", selfLinksMode, [["show", "Shown"], ["fade", "Faded"], ["hide", "Hidden"]]) : "") +
+          pick("hidden", "What Filters leaves out", graphHiddenMode, [["hide", "Gone"], ["fade", "Faded"]]) +
+          tick("share", "Shared entities on their own", graphContainmentShare) + tick("group", "One line for several links", graphContainmentGroup) + '</div>' +
+          '<div class="gd-group"><button type="button" class="gd-item" data-gd="openFullCockpit"><span>Open in a tab</span></button><button type="button" class="gd-item" data-gd="openSidebarCockpit"><span>Open on the side</span></button><button type="button" class="gd-item" data-gd="refreshGraphify"><span>Read the code again</span></button></div>';
+        if (box.innerHTML !== html && !box.contains(document.activeElement)) box.innerHTML = html;
+        else box.querySelectorAll("[data-gd]").forEach((button) => { const on = button.dataset.gd === "simple" ? !graphDetailed && !graphOpened.size : button.dataset.gd === "detailed" ? graphDetailed && !graphClosed.size : undefined; if (on === undefined) return; button.classList.toggle("on", on); button.setAttribute("aria-checked", String(on)); button.querySelector("i").textContent = on ? "✓" : ""; });
+      }
+      document.addEventListener("click", (event) => {
+        if (!event.target.closest?.(".ax-view")) document.querySelectorAll(".ax-view[open]").forEach((menu) => { menu.open = false; });
+        const action = event.target.closest?.("[data-gd]")?.dataset.gd;
+        if (!action) return;
+        document.querySelectorAll("#memoryDisplay[open], .ax-view[open]").forEach((menu) => { menu.open = false; });
+        if (action === "simple" || action === "detailed") { setGraphDetailed(action === "detailed"); return; }
+        if (action === "appearance") { graphAppearanceOpen = true; if (graphFilterPanelOpen) toggleGraphFilterPanel(false); renderGraphContainmentChrome(); return; }
+        vscode?.postMessage({ type: action });
+      });
+      document.addEventListener("change", (event) => {
+        const name = event.target.dataset?.gdSet, value = event.target.value;
+        if (!name) return;
+        if (name === "layout") graphLayoutMode = value;
+        else if (name === "self") selfLinksMode = value;
+        else if (name === "hidden") graphHiddenMode = value;
+        else if (name === "share") graphContainmentShare = event.target.checked;
+        else if (name === "group") graphContainmentGroup = event.target.checked;
+        scheduleGraphFiltersSave();
+        renderGraph();
+      });
 
       function renderGraphVisibilityChip() {
         const chip = document.querySelector("#graphVisibilityChip");
@@ -3543,6 +3152,8 @@ ${VITAMIN_PLAY_TOKENS}
         if (dataTruncated) parts.push('<span class="warn">data truncated</span>');
         chip.innerHTML = parts.join(" · ");
         chip.classList.toggle("has-hidden", hiddenCount > 0 || dataTruncated);
+        // Filters already says how many it leaves out: the graph only warns when something is really missing.
+        chip.hidden = !dataTruncated && ![...lastGraphVisibility.hidden.values()].some((reason) => reason.cause === "cap");
         const breakdown = document.querySelector("#graphVisibilityBreakdown");
         if (breakdown && !breakdown.hidden) renderGraphVisibilityBreakdown();
       }
@@ -3557,7 +3168,6 @@ ${VITAMIN_PLAY_TOKENS}
           focus: "Focus level",
           text: "Text filter",
           depth: "Focus depth",
-          scope: "Context scope",
           cap: "Node display limit"
         };
         const counts = new Map();
@@ -3586,7 +3196,8 @@ ${VITAMIN_PLAY_TOKENS}
       // A search or a perimeter (like Me) looks across the whole memory: it shows its matches
       // wherever they are, so the levels step aside while it is on.
       function graphContainmentActive() {
-        if (!graphContainmentOn || memoryExplorer?.isList?.()) return false;
+        if (agentContext.choosing()) return true;
+        if (memoryExplorer?.isList?.()) return false;
         if (String(document.querySelector("#filter")?.value || "").trim()) return false;
         return !String(memoryExplorer?.pinnedSearch?.() || "").trim();
       }
@@ -3622,15 +3233,43 @@ ${VITAMIN_PLAY_TOKENS}
         return chain.map(containmentLabel).join(" › ") || "Top level";
       }
 
+      // Detailed view: what a group holds stands on its own, next to it. For the whole graph, or one group at a time.
+      function graphOnItsOwn(ix) {
+        const inside = (ids) => { const out = new Set(); for (const id of ids) for (const held of graphContainment.descendants(ix, id)) out.add(held); return out; };
+        if (!graphDetailed && !graphOpened.size) return graphPinnedOut;
+        const opened = inside(graphOpened), closed = graphDetailed ? inside(graphClosed) : new Set();
+        return { has: (id) => graphPinnedOut.has(id) || opened.has(id) || (graphDetailed && !closed.has(id)) };
+      }
+      function graphGroupIsDetailed(id) {
+        const ix = containmentIndex(), within = (set) => set.has(id) || [...set].some((other) => graphContainment.descendants(ix, other).has(id));
+        return within(graphOpened) || (graphDetailed && !within(graphClosed));
+      }
+      function setGraphDetailed(on, id) {
+        if (!id) { graphDetailed = on; graphOpened.clear(); graphClosed.clear(); }
+        else {
+          const ix = containmentIndex();
+          for (const held of [id, ...graphContainment.descendants(ix, id)]) { graphOpened.delete(held); graphClosed.delete(held); }
+          if (on && !graphGroupIsDetailed(id)) graphOpened.add(id);
+          // Inside a group opened as a whole: that one is opened no more, its other groups stay open.
+          if (!on && graphGroupIsDetailed(id)) {
+            for (const other of [...graphOpened]) if (graphContainment.descendants(ix, other).has(id)) { graphOpened.delete(other); for (const kid of ix.kidsOf(other)) if (kid !== id && ix.kidsOf(kid).length) graphOpened.add(kid); }
+            if (graphGroupIsDetailed(id)) graphClosed.add(id);
+          }
+        }
+        graphSideSelection = undefined;
+        scheduleGraphFiltersSave();
+        renderGraph();
+      }
+
       // The current level of the graph: what the entity you are in holds, folded and grouped.
       function containmentGraph() {
         const ix = containmentIndex();
         const view = graphContainment.view(state.graph || { nodes: [], edges: [] }, ix, {
           path: graphLevelPath,
-          isHidden: (node) => Boolean(node) && !graphPinnedNodeIds.has(node.id) && !isNodeInContextScope(node) && (!activeGraphTypes.has(graphViewType(node)) || (graphViewType(node) === "source" && !graphShowSources)),
+          isHidden: (node) => agentContext.choosing() ? Boolean(node) && !entityRefForNode(node) : Boolean(node) && !graphPinnedNodeIds.has(node.id) && (!activeGraphTypes.has(graphViewType(node)) || (graphViewType(node) === "source" && !graphShowSources)),
           share: graphContainmentShare,
           group: graphContainmentGroup,
-          pinned: graphPinnedOut,
+          pinned: graphOnItsOwn(ix),
           describe: describeHeld
         });
         graphLevelPath = view.path;
@@ -3724,22 +3363,26 @@ ${VITAMIN_PLAY_TOKENS}
       function renderGraphContainmentChrome() {
         const stage = document.querySelector('[data-panel="map"]');
         const levelBar = document.querySelector("#graphLevelBar");
-        const legend = document.querySelector("#graphLegend");
         const side = document.querySelector("#graphSidePanel");
-        if (!stage || !levelBar || !legend || !side) return;
+        if (!stage || !levelBar || !side) return;
         const list = Boolean(memoryExplorer?.isList?.());
         const active = graphContainmentActive();
-        const mode = list ? "" : graphAppearanceOpen ? "appearance" : graphFilterPanelOpen ? "" : active && (graphSideSelection || graphLevelPath.length) ? "details" : "";
+        const choosing = agentContext.choosing(), bar = document.querySelector("#agentBar");
+        document.querySelector(".topbar").classList.toggle("ax-choosing", choosing);
+        stage.classList.toggle("ax-choosing", choosing);
+        // The ⋯ menu of the bar stays open while the graph is drawn again.
+        if (bar) { const menuOpen = bar.querySelector("details")?.open; bar.hidden = !choosing; bar.innerHTML = choosing ? agentContext.bar() : ""; if (menuOpen && bar.querySelector("details")) bar.querySelector("details").open = true; }
+        const mode = choosing ? "agent" : list ? "" : graphAppearanceOpen ? "appearance" : graphFilterPanelOpen ? "" : active && (graphSideSelection || graphLevelPath.length) ? "details" : "";
         stage.classList.toggle("graph-column-open", !list && (Boolean(mode) || graphFilterPanelOpen));
         stage.classList.toggle("memory-filters-open", list && graphFilterPanelOpen);
-        levelBar.hidden = !active;
+        // At the top there is nowhere to go back to.
+        levelBar.hidden = !active || !graphLevelPath.length;
         if (active) levelBar.innerHTML = graphLevelBarHtml();
-        legend.hidden = list || !lastRenderedGraphTypes.length;
-        if (!legend.hidden) legend.innerHTML = graphLegendHtml();
         const scroll = side.scrollTop;
         side.hidden = !mode;
-        side.innerHTML = mode === "appearance" ? graphAppearanceHtml() : mode === "details" ? graphSideHtml() : "";
+        side.innerHTML = mode === "agent" ? agentContext.column() : mode === "appearance" ? graphAppearanceHtml() : mode === "details" ? graphSideHtml() : "";
         side.scrollTop = scroll;
+        if (choosing) { agentContext.afterRender(side); return; }
         const query = side.querySelector("[data-gc-pick-query]");
         if (query && graphParentPicker?.focus) { query.focus(); query.setSelectionRange(query.value.length, query.value.length); graphParentPicker.focus = false; }
         const linkQuery = side.querySelector("[data-gc-link-query]");
@@ -3758,12 +3401,6 @@ ${VITAMIN_PLAY_TOKENS}
           parts.push(index === graphLevelPath.length - 1 ? '<span class="gc-here">' + escapeHtml(containmentLabel(id)) + '</span>' : '<button type="button" class="gc-crumb" data-gc-level="' + index + '">' + escapeHtml(containmentLabel(id)) + '</button>');
         });
         return parts.join("");
-      }
-
-      function graphLegendHtml() {
-        return lastRenderedGraphTypes.filter((type) => type !== "group").map((type) =>
-          '<button type="button" class="gc-chip" data-gc-legend="' + escapeAttr(type) + '" aria-pressed="true" title="Hide ' + escapeAttr(typeLabel(type).toLowerCase()) + ' (Filters shows them again)">' + graphTypeIcon(type) + escapeHtml(typeLabel(type)) + '</button>').join("") +
-          '<button type="button" class="gc-chip gc-edit" data-gc-appearance aria-expanded="' + graphAppearanceOpen + '">Colours and shapes…</button>';
       }
 
       function graphSideHtml() {
@@ -3845,15 +3482,14 @@ ${VITAMIN_PLAY_TOKENS}
 
       function graphSideNodeHtml(node) {
         const ix = containmentIndex(), view = lastContainmentView, id = node.id, type = graphViewType(node);
-        const virtual = id === graphContainment.TO_SORT;
-        const ups = virtual ? [] : ix.parentsOf(id);
+        if (id === graphContainment.TO_SORT) return graphToSortHtml(node);
+        const ups = ix.parentsOf(id);
         const orphan = ups[0] === graphContainment.TO_SORT;
         const parents = ups.filter((parent) => parent !== graphContainment.TO_SORT);
         const container = view.container;
         const reps = [...new Set(ups.map((parent) => view.rep.get(parent)).filter(Boolean))];
         const bold = (ids) => ids.map((other) => "<b>" + escapeHtml(containmentLabel(other)) + "</b>").join(" and ");
-        const why = virtual ? "Entities that nothing holds yet. The agent proposes where each one belongs; until then they wait here."
-          : node.containment?.shared
+        const why = node.containment?.shared
             ? (graphPinnedOut.has(id) && reps.length < 2 ? "Pinned: shown next to " + bold([reps[0] || parents[0]]) + " instead of inside it." : "Out on its own here: it is inside " + bold(reps) + ", which you can both see.")
             : "Inside <b>" + escapeHtml(container ? containmentLabel(container) : "the top level") + "</b>" + (parents.filter((parent) => parent !== container).length && container ? ", and also inside " + bold(parents.filter((parent) => parent !== container)) : "") + ".";
         const kids = ix.kidsOf(id);
@@ -3869,19 +3505,50 @@ ${VITAMIN_PLAY_TOKENS}
           const remove = payload || parents.length > 1 ? '<button type="button" class="gc-x" data-gc-unparent="' + escapeAttr(parent) + '"' + (payload ? ' title="No longer inside ' + escapeAttr(containmentLabel(parent)) + (parents.length > 1 ? "" : ": it goes to To sort") + '" aria-label="No longer inside ' + escapeAttr(containmentLabel(parent)) + '"' : ' disabled title="Set in the organisation settings"') + '>×</button>' : "";
           return '<div class="gc-row"><div><button type="button" class="gc-link" data-gc-reveal="' + escapeAttr(parent) + '">' + escapeHtml(containmentLabel(parent)) + '</button><span class="gc-path">' + escapeHtml(containmentPathText(parent)) + (parent === container ? " · this level" : "") + '</span></div>' + remove + '</div>';
         }).join("");
-        const canAdd = !virtual && Boolean(graphContainment.PARENT_KINDS[type]) && Boolean(entityRefForNode(node));
-        const own = virtual ? [] : (state.graph?.edges || []).filter((edge) => !ix.holder(edge) && (edge.source === id || edge.target === id));
+        const canAdd = Boolean(graphContainment.PARENT_KINDS[type]) && Boolean(entityRefForNode(node));
+        const own = (state.graph?.edges || []).filter((edge) => !ix.holder(edge) && (edge.source === id || edge.target === id));
         const held = new Set(view.inside.get(id) || []);
         const carried = (state.graph?.edges || []).filter((edge) => !ix.holder(edge) && (held.has(edge.source) !== held.has(edge.target)) && edge.source !== id && edge.target !== id);
         const goInside = kids.length ? '<button type="button" class="gc-btn primary" data-gc-enter="' + escapeAttr(id) + '">Go inside · ' + (node.containment?.count ?? kids.length) + '</button>' : "";
-        const card = virtual ? "" : '<button type="button" class="gc-btn" data-gc-card="' + escapeAttr(id) + '">Open the card</button>';
-        const pin = !virtual && (parents.length || orphan) ? '<button type="button" class="gc-btn" data-gc-pin="' + escapeAttr(id) + '" aria-pressed="' + graphPinnedOut.has(id) + '" title="Show it next to what holds it instead of inside">Show on its own</button>' : "";
+        const card = '<button type="button" class="gc-btn" data-gc-card="' + escapeAttr(id) + '">Open the card</button>';
+        const pin = (parents.length || orphan) ? '<button type="button" class="gc-btn" data-gc-pin="' + escapeAttr(id) + '" aria-pressed="' + graphPinnedOut.has(id) + '" title="Show it next to what holds it instead of inside">Show on its own</button>' : "";
         return '<div class="gc-top"><div class="gc-head">' + gcKind(type) + '<button type="button" class="gc-x" data-gc-close aria-label="Close">✕</button></div><h2>' + escapeHtml(containmentLabel(id)) + '</h2><p class="gc-why">' + why + '</p><div class="gc-actions">' + goInside + card + pin + '</div></div>' +
-          (virtual ? "" : '<div class="gc-sec"><h3>Inside <span>' + parents.length + '</span></h3><div class="gc-group">' + (orphan ? '<p class="gc-why">No holder yet: it waits in To sort.</p>' : parentRows || '<p class="gc-why">Top level</p>') + '</div>' +
+          ('<div class="gc-sec"><h3>Inside <span>' + parents.length + '</span></h3><div class="gc-group">' + (orphan ? '<p class="gc-why">No holder yet: it waits in To sort.</p>' : parentRows || '<p class="gc-why">Top level</p>') + '</div>' +
             (canAdd ? (graphParentPicker?.id === id ? graphParentPickerHtml(node) : '<div><button type="button" class="gc-link" data-gc-picker="' + escapeAttr(id) + '">+ Also inside…</button></div>') : "") + '</div>') +
           (kids.length ? '<div class="gc-sec"><h3>Contains <span>' + kids.length + '</span></h3>' + contains + '</div>' : "") +
-          (virtual ? "" : gcLinksSection(node, own)) +
+          gcLinksSection(node, own) +
           (carried.length ? '<div class="gc-sec"><h3>Carried for what is inside <span>' + carried.length + '</span></h3>' + carried.slice(0, 12).map((edge) => '<div class="gc-row"><div><span>' + escapeHtml(containmentLabel(edge.source)) + ' <span class="gc-tag">' + escapeHtml(String(edge.predicate || "").replace(/_/g, " ")) + '</span> ' + escapeHtml(containmentLabel(edge.target)) + '</span></div></div>').join("") + '</div>' : "");
+      }
+
+      // What nothing holds yet: the agent looks for where each one belongs; the user decides in the Inbox.
+      let graphToSort = { off: new Set(), note: "", sent: 0, prompt: "", request: undefined };
+      function graphToSortHtml(node) {
+        const ix = containmentIndex(), waiting = ix.orphans.map((id) => ix.nodes.get(id)).filter((item) => item && entityRefForNode(item)), groups = new Map();
+        for (const item of waiting) { const type = graphViewType(item); if (!groups.has(type)) groups.set(type, []); groups.get(type).push(item); }
+        const chosen = waiting.filter((item) => !graphToSort.off.has(item.id)).length;
+        const rows = [...groups.entries()].map(([type, list]) => '<div class="gc-sec"><h3>' + escapeHtml(filterTypeLabel(type)) + ' <span>' + list.length + '</span></h3><div class="filter-values-list">' +
+          list.sort((left, right) => String(left.label).localeCompare(String(right.label))).map((item) => '<label class="filter-value-row"><input type="checkbox" data-gc-sort="' + escapeAttr(item.id) + '"' + (graphToSort.off.has(item.id) ? "" : " checked") + '><span>' + escapeHtml(item.label || item.id) + '</span></label>').join("") + '</div></div>').join("");
+        const done = graphToSort.prompt ? '<p class="gc-why">The chat could not be opened: copy this message and paste it there.</p><textarea class="control" rows="6" readonly>' + escapeHtml(graphToSort.prompt) + '</textarea>'
+          : graphToSort.sent ? '<p class="gc-why" role="status"><b>Sent to the chat.</b> What your documents say waits in the Inbox for your decision; the rest is asked in the chat.</p>' : "";
+        return '<div class="gc-top"><div class="gc-head"><span class="gc-kind">Nothing holds them yet</span><button type="button" class="gc-x" data-gc-close aria-label="Close">✕</button></div><h2>To sort</h2>' +
+          '<p class="gc-why">The agent looks in your memory for where each one belongs: a team, a product, a topic. You decide; nothing moves before.</p>' +
+          '<div class="gc-actions"><button type="button" class="gc-btn" data-gc-enter="' + escapeAttr(node.id) + '">Go inside · ' + (node.containment?.count ?? waiting.length) + '</button></div></div>' + rows +
+          (waiting.length ? '<div class="gc-sec"><label for="gcSortNote"><h3>Anything it should know? <span>optional</span></h3></label><textarea id="gcSortNote" class="control" rows="3" data-gc-sort-note placeholder="e.g. Tom joined the slot planning team in May">' + escapeHtml(graphToSort.note) + '</textarea>' +
+            '<button type="button" class="vp-button vp-button--small" data-gc-place' + (chosen && !graphToSort.request ? "" : " disabled") + '>' + (graphToSort.request ? "Sending…" : chosen === 1 ? "Ask the agent to place it" : "Ask the agent to place these " + chosen) + '</button>' + done + '</div>' : "");
+      }
+      function askToPlace() {
+        const ix = containmentIndex(), chosen = ix.orphans.map((id) => ix.nodes.get(id)).filter((item) => item && entityRefForNode(item) && !graphToSort.off.has(item.id));
+        if (!chosen.length) return;
+        const note = graphToSort.note.trim();
+        graphToSort = { ...graphToSort, sent: 0, prompt: "", request: "sort-" + Date.now() };
+        vscode?.postMessage({ type: "askAgentText", requestId: graphToSort.request, skill: "graph", text: "Place what waits in To sort: these entities of my memory have nothing that holds them yet. For each one, find where it belongs and propose it; I decide.\\n" +
+          chosen.map((item) => "- " + (item.label || item.id) + " (" + entityRefForNode(item) + ")").join("\\n") + (note ? "\\n\\nWhat I can tell you: " + note : "") });
+        renderGraphContainmentChrome();
+      }
+      function receiveToSort(message) {
+        if (message.type !== "agentAsked" || !graphToSort.request || message.requestId !== graphToSort.request) return;
+        graphToSort = { ...graphToSort, request: undefined, sent: message.sent ? Date.now() : 0, prompt: message.sent ? "" : message.prompt || "", note: message.sent ? "" : graphToSort.note };
+        renderGraphContainmentChrome();
       }
 
       function graphParentPickerHtml(node) {
@@ -3989,13 +3656,9 @@ ${VITAMIN_PLAY_TOKENS}
           const index = Number(crumb.dataset.gcLevel);
           setGraphLevel(graphLevelPath.slice(0, index + 1), graphLevelPath[index + 1]);
         });
-        document.querySelector("#graphLegend")?.addEventListener("click", (event) => {
-          const chip = event.target.closest("[data-gc-legend]");
-          if (chip) { activeGraphTypes.delete(chip.dataset.gcLegend); renderGraphFilterSurfaces(); return; }
-          if (event.target.closest("[data-gc-appearance]")) { graphAppearanceOpen = !graphAppearanceOpen; if (graphAppearanceOpen && graphFilterPanelOpen) toggleGraphFilterPanel(false); renderGraphContainmentChrome(); }
-        });
         const side = document.querySelector("#graphSidePanel");
         side?.addEventListener("input", (event) => {
+          if (event.target.matches?.("[data-gc-sort-note]")) { graphToSort.note = event.target.value; return; }
           if (event.target.matches?.("[data-gc-link-query]") && graphLinkComposer) {
             graphLinkComposer.q = event.target.value;
             graphLinkComposer.focus = true;
@@ -4010,6 +3673,7 @@ ${VITAMIN_PLAY_TOKENS}
         // Changing a link's type keeps its note and evidence: the relation is rewritten with the new type.
         side?.addEventListener("change", (event) => {
           const select = event.target;
+          if (select.dataset?.gcSort) { select.checked ? graphToSort.off.delete(select.dataset.gcSort) : graphToSort.off.add(select.dataset.gcSort); renderGraphContainmentChrome(); return; }
           if (select.matches?.("[data-gc-link-type]")) { if (graphLinkComposer) graphLinkComposer.type = select.value; return; }
           if (!select.matches?.("[data-gc-reltype]")) return;
           const edge = graphOriginalEdge(select.dataset.gcReltype);
@@ -4027,6 +3691,7 @@ ${VITAMIN_PLAY_TOKENS}
           const ix = containmentIndex();
           if ("gcClose" in data) { graphSideSelection = undefined; graphParentPicker = undefined; selectedNodeId = undefined; renderGraph(); }
           else if ("gcUp" in data) graphLevelUp();
+          else if ("gcPlace" in data) askToPlace();
           else if (data.gcEnter) enterGraphLevel(data.gcEnter);
           else if (data.gcEnterSelect) { const [holder, child] = data.gcEnterSelect.split("|"); setGraphLevel([...graphLevelPath, holder], child); }
           else if (data.gcSelect) selectGraphSide({ node: data.gcSelect });
@@ -4088,6 +3753,7 @@ ${VITAMIN_PLAY_TOKENS}
       function renderGraph() {
         renderGraphViewControls();
         memoryExplorer?.render();
+        renderGraphDisplay();
         // The Filters column follows the layout: the list hides what only the graph uses.
         const filterPanel = document.querySelector("#graphFilterPanel");
         if (graphFilterPanelOpen && filterPanel && filterPanel.dataset.mode && filterPanel.dataset.mode !== (memoryExplorer?.isList() ? "list" : "graph")) renderGraphFilterPanel();
@@ -4111,7 +3777,7 @@ ${VITAMIN_PLAY_TOKENS}
         edges = groupedGraph.edges;
         nodeIds = new Set(nodes.map((node) => node.id));
         let ghostCount = 0;
-        if (graphHiddenMode === "fade") {
+        if (graphHiddenMode === "fade" && !agentContext.choosing()) {
           const ghosts = collectGhostNodes(graph, visibility.hidden, nodeIds);
           ghostCount = ghosts.ghostNodes.length;
           nodes = nodes.concat(ghosts.ghostNodes);
@@ -4181,7 +3847,7 @@ ${VITAMIN_PLAY_TOKENS}
         for (const node of nodes) {
           const position = positions.get(node.id);
           const focusClass = isPrimaryFocus(node) ? " focus-primary" : isSupportingFocus(node) ? " focus-supporting" : "";
-          const group = createSvg("g", { class: "node" + focusClass + (node.ghost ? " ghost" : "") + (node.id === selectedNodeId ? " selected" : "") + (isNodeInContextScope(node) ? " in-context" : "") + (isRecentlyChanged(node) ? " pulse" : "") + (graphIsolateMode === "dim" && contextScopeHasSelection() && !isNodeInContextScope(node) ? " dimmed" : ""), transform: "translate(" + position.x + " " + position.y + ")" });
+          const group = createSvg("g", { class: "node" + focusClass + (node.ghost ? " ghost" : "") + (node.id === selectedNodeId ? " selected" : "") + (isRecentlyChanged(node) ? " pulse" : ""), transform: "translate(" + position.x + " " + position.y + ")" });
           group.addEventListener("click", () => selectNode(node));
           group.addEventListener("contextmenu", (event) => showGraphContextMenu(node, event));
           group.addEventListener("dblclick", () => {
@@ -4382,6 +4048,19 @@ ${VITAMIN_PLAY_TOKENS}
         return { nodes: nextNodes, edges: Array.from(aggregated.values()) };
       }
 
+      // The entities folded inside a node, which it stands for.
+      function heldRefs(id) {
+        const nodesById = containmentIndex().nodes;
+        return (lastContainmentView?.inside.get(id) || []).map((held) => entityRefForNode(nodesById.get(held) || {})).filter(Boolean);
+      }
+      // Past sixty nodes at once, names hide the graph: only the landmarks keep theirs until you zoom in or point at one.
+      const GRAPH_LANDMARKS = new Set(["domain", "subdomain", "team", "product", "project", "initiative", "mission"]);
+      function graphLook(nodes) {
+        if (agentContext.choosing()) return agentContext.look(nodes, heldRefs);
+        if (!graphContainmentActive() || nodes.length <= 60) return undefined;
+        return new Map(nodes.map((node) => [node.id, { named: GRAPH_LANDMARKS.has(graphViewType(node)) || Boolean(node.containment?.count) }]));
+      }
+
       function renderEnhancedGraph(nodes, edges, degrees) {
         const host = document.querySelector("#graphCanvas");
         const panel = document.querySelector('[data-panel="map"]');
@@ -4392,17 +4071,19 @@ ${VITAMIN_PLAY_TOKENS}
         if (!graphViewer) {
           graphViewer = window.OneAgentGraphViewer.create(host, {
             // With containment a click shows the entity in the right column; "Open the card" opens its card.
-            onNodeClick: (node) => (graphContainmentActive() && graphSelectionMode !== "context" ? selectGraphSide({ node: node.id }) : selectNode(node)),
-            onLinkClick: (edge) => (graphContainmentActive() ? selectGraphSide({ line: edge.id }) : selectRelation(edge)),
+            onNodeClick: (node) => (agentContext.choosing() ? agentContext.click(entityRefForNode(node), heldRefs(node.id)) : graphContainmentActive() ? selectGraphSide({ node: node.id }) : selectNode(node)),
+            onLinkClick: (edge) => (agentContext.choosing() ? undefined : graphContainmentActive() ? selectGraphSide({ line: edge.id }) : selectRelation(edge)),
             onNodeContextMenu: (node, event) => showGraphContextMenu(node, event),
             onLinkContextMenu: (edge, event) => showGraphRelationContextMenu(edge, event),
             onBackgroundClick: () => {
+              if (agentContext.choosing()) return;
               graphSideSelection = undefined;
               graphParentPicker = undefined;
               resetNodeDetail();
               renderGraph();
             },
             onNodeDoubleClick: (node) => {
+              if (agentContext.choosing()) agentContext.undoClick();
               if (graphContainmentActive()) {
                 if (node.containment?.outside) { showEntityInLevel(node.id); return; }
                 if (containmentIndex().kidsOf(node.id).length) { enterGraphLevel(node.id); return; }
@@ -4420,12 +4101,10 @@ ${VITAMIN_PLAY_TOKENS}
           .filter((edge) => edge.provider === "compressed")
           .map((edge) => edge.source + ">" + edge.target + ":" + edge.label)
           .join("|");
-        const selfLinksTabs = document.querySelector("#selfLinksTabs");
-        if (selfLinksTabs) {
-          selfLinksTabs.style.display = nodes.some((node) => node?.meta?.self) ? "" : "none";
-        }
+        graphHasSelf = nodes.some((node) => node?.meta?.self);
+        const look = graphLook(nodes);
         graphViewer.render({
-          nodes: nodes.map((node) => ({ ...node, degree: degrees.get(node.id) || 0, inContext: isNodeInContextScope(node), recentChange: isRecentlyChanged(node) ? recentGraphChanges.at : 0, dimmed: graphIsolateMode === "dim" && contextScopeHasSelection() && !isNodeInContextScope(node), foldSeedId: pendingFoldSeeds.get(node.id) })),
+          nodes: nodes.map((node) => { const seen = look?.get(node.id); return { ...node, degree: degrees.get(node.id) || 0, recentChange: isRecentlyChanged(node) ? recentGraphChanges.at : 0, dimmed: Boolean(seen?.dimmed), picked: Boolean(seen?.picked), named: seen?.named, containment: seen?.sub ? { ...node.containment, sub: seen.sub } : node.containment, foldSeedId: pendingFoldSeeds.get(node.id) }; }),
           edges,
           layoutMode: graphLayoutMode,
           selfLinks: selfLinksMode,
@@ -4638,28 +4317,52 @@ ${VITAMIN_PLAY_TOKENS}
         }
         const isFocused = focusedNodeId === node.id && graphPerspective === "focus";
         const contextRef = entityRefForNode(node);
-        const inContext = contextRef ? isNodeInContextScope(node) : false;
         const virtualTypeGroup = isVirtualTypeGroup(node);
         const viewType = graphViewType(node);
         // With containment, links are edited in the right column and grouping does not apply.
         const contained = graphContainmentActive() && !node.containment?.outside;
         const canEnter = contained && containmentIndex().kidsOf(node.id).length > 0;
+        const toSort = node.id === graphContainment.TO_SORT, held = canEnter ? (node.containment?.count ?? containmentIndex().kidsOf(node.id).length) : 0;
+        const detailed = canEnter && !toSort && graphGroupIsDetailed(node.id);
+        const place = () => {
+          // The menu alone: the card opens from "Open the card", never behind the menu.
+          menu.hidden = false;
+          menu.style.left = Math.max(8, Math.min((event?.clientX || 120), window.innerWidth - (menu.offsetWidth || 198) - 8)) + "px";
+          menu.style.top = Math.max(8, Math.min((event?.clientY || 120), window.innerHeight - (menu.offsetHeight || 156) - 8)) + "px";
+        };
+        const item = (action, label, main) => '<button type="button" class="graph-menu-item' + (main ? " main" : "") + '" data-graph-menu="' + action + '">' + escapeHtml(label) + '</button>';
+        const groupItems = canEnter && !toSort ? item("detail", detailed ? "Simple view" : "Detailed view", !agentContext.choosing()) : "";
+        const bindGroupItems = () => {
+          menu.querySelector('[data-graph-menu="detail"]')?.addEventListener("click", () => { closeGraphContextMenu(); setGraphDetailed(!detailed, node.id); });
+          menu.querySelector('[data-graph-menu="enter"]')?.addEventListener("click", () => { closeGraphContextMenu(); enterGraphLevel(node.id); });
+        };
+        const title = '<div class="graph-menu-title">' + escapeHtml(compactLabel(node.label || node.name || node.id, 26)) + (held ? " · " + held + " inside" : "") + '</div>';
+        if (agentContext.choosing()) {
+          const choice = agentContext.menu(contextRef, heldRefs(node.id)), items = choice.items.map(([id, label], index) => item("agent-" + id, label, index === 0)).join("");
+          menu.innerHTML = title + items + (canEnter ? (items ? '<div class="graph-menu-sep" role="separator"></div>' : "") + groupItems + item("enter", "Go inside") : "");
+          choice.items.forEach(([id]) => menu.querySelector('[data-graph-menu="agent-' + id + '"]')?.addEventListener("click", () => { closeGraphContextMenu(); choice.run(id); }));
+          bindGroupItems();
+          place();
+          return;
+        }
+        if (toSort) {
+          menu.innerHTML = title + item("place", "Ask the agent to place them", true) + item("enter", "Go inside");
+          menu.querySelector('[data-graph-menu="place"]')?.addEventListener("click", () => { closeGraphContextMenu(); selectGraphSide({ node: node.id }); });
+          bindGroupItems();
+          place();
+          return;
+        }
         const localTypeGrouped = graphCollapsedTypeGroups.has(typeGroupKey(viewType)) || (graphGroupMode !== "none" && GRAPH_GROUPABLE_TYPES.has(viewType) && !graphExpandedTypeGroups.has(typeGroupKey(viewType)));
         menu.innerHTML =
-          '<div class="graph-menu-title">' + escapeHtml(compactLabel(node.label || node.name || node.id, 26)) + '</div>' +
-          (contextRef && !virtualTypeGroup ? '<button type="button" class="graph-menu-item" data-graph-menu="links">Edit links…</button>' : "") +
-          (contained && canEnter ? '<button type="button" class="graph-menu-item" data-graph-menu="enter">Go inside</button>' : "") +
-          (contextRef && !virtualTypeGroup ? '<button type="button" class="graph-menu-item" data-graph-menu="card">Open the card</button>' : "") +
-          (contextRef && !virtualTypeGroup ? '<div class="graph-menu-sep" role="separator"></div>' : "") +
-          (virtualTypeGroup ? "" : '<button type="button" class="graph-menu-item" data-graph-menu="focus"' + (isFocused ? " disabled" : "") + '>' + (isFocused ? "Current focus" : "Set as focus") + '</button>') +
-          (!virtualTypeGroup && focusedNodeId ? '<button type="button" class="graph-menu-item" data-graph-menu="clear">Clear focus</button>' : "") +
+          title + groupItems + (canEnter ? item("enter", "Go inside") + '<div class="graph-menu-sep" role="separator"></div>' : "") +
+          (contextRef && !virtualTypeGroup ? item("card", "Open the card") + item("links", "Edit links…") + '<div class="graph-menu-sep" role="separator"></div>' : "") +
+          // One level at a time takes the place of the focus window.
+          (virtualTypeGroup || contained ? "" : '<button type="button" class="graph-menu-item" data-graph-menu="focus"' + (isFocused ? " disabled" : "") + '>' + (isFocused ? "Current focus" : "Set as focus") + '</button>') +
+          (!virtualTypeGroup && !contained && focusedNodeId ? '<button type="button" class="graph-menu-item" data-graph-menu="clear">Clear focus</button>' : "") +
           (contextRef && !virtualTypeGroup ? '<button type="button" class="graph-menu-item" data-graph-menu="perimeter" title="Everything filed under this entity, at any depth, and what is directly attached to it">Show the perimeter</button>' : "") +
           (!contextRef && !virtualTypeGroup && ["capture", "source"].includes(node.type) ? '<button type="button" class="graph-menu-item" data-graph-menu="from-source">Show what comes from this document</button>' : "") +
-          (contextRef ? '<button type="button" class="graph-menu-item" data-graph-menu="context">' + (inContext ? "Remove from context" : "Include in context") + '</button>' : "") +
-          (contextRef ? '<button type="button" class="graph-menu-item" data-graph-menu="context-pin">Pin in context</button>' : "") +
-          (contextRef ? '<button type="button" class="graph-menu-item" data-graph-menu="context-exclude">Exclude from context</button>' : "") +
+          (contextRef && !virtualTypeGroup ? item("agent", "Let the agent start here…") : "") +
           (virtualTypeGroup ? '<button type="button" class="graph-menu-item" data-graph-menu="expand-type-group">Expand ' + escapeHtml(typeLabel(node.meta?.groupType)) + '</button>' : "") +
-          (virtualTypeGroup && Array.isArray(node.meta?.memberRefs) && node.meta.memberRefs.length ? '<button type="button" class="graph-menu-item" data-graph-menu="context-group">Add group to context</button>' : "") +
           (!virtualTypeGroup && !contained && GRAPH_GROUPABLE_TYPES.has(viewType)
             ? '<button type="button" class="graph-menu-item" data-graph-menu="' + (localTypeGrouped ? "expand-similar" : "group-similar") + '">' + (localTypeGrouped ? "Keep " + escapeHtml(typeLabel(viewType)) + " expanded" : "Group visible " + escapeHtml(typeLabel(viewType))) + '</button>'
             : "") +
@@ -4682,10 +4385,7 @@ ${VITAMIN_PLAY_TOKENS}
             selectNode(node);
           }
         });
-        menu.querySelector('[data-graph-menu="enter"]')?.addEventListener("click", () => {
-          closeGraphContextMenu();
-          enterGraphLevel(node.id);
-        });
+        bindGroupItems();
         menu.querySelector('[data-graph-menu="card"]')?.addEventListener("click", () => {
           closeGraphContextMenu();
           selectNode(node);
@@ -4700,24 +4400,7 @@ ${VITAMIN_PLAY_TOKENS}
           closeGraphContextMenu();
           showGraphSearch('source:"' + String(node.label || node.id).replace(/"/g, "") + '"');
         });
-        menu.querySelector('[data-graph-menu="context"]')?.addEventListener("click", () => {
-          closeGraphContextMenu();
-          if (contextRef) contextScopeToggleRef(contextRef);
-          renderGraph();
-        });
-        menu.querySelector('[data-graph-menu="context-pin"]')?.addEventListener("click", () => {
-          closeGraphContextMenu();
-          if (contextRef) contextScopeSetRole(contextRef, "pinned");
-        });
-        menu.querySelector('[data-graph-menu="context-exclude"]')?.addEventListener("click", () => {
-          closeGraphContextMenu();
-          if (contextRef) contextScopeSetRole(contextRef, "excluded");
-        });
-        menu.querySelector('[data-graph-menu="context-group"]')?.addEventListener("click", () => {
-          closeGraphContextMenu();
-          addRefsToContextScope(node.meta?.memberRefs || []);
-          renderGraph();
-        });
+        menu.querySelector('[data-graph-menu="agent"]')?.addEventListener("click", () => { closeGraphContextMenu(); agentContext.open([contextRef]); });
         menu.querySelector('[data-graph-menu="group-similar"]')?.addEventListener("click", () => {
           closeGraphContextMenu();
           setTypeGroupExpanded(viewType, false);
@@ -4761,12 +4444,7 @@ ${VITAMIN_PLAY_TOKENS}
           closeGraphContextMenu();
           vscode?.postMessage({ type: "openFile", path: node.path });
         });
-        // The menu alone: the card opens from "Open the card", never behind the menu.
-        menu.hidden = false;
-        const x = Math.max(8, Math.min((event?.clientX || 120), window.innerWidth - (menu.offsetWidth || 198) - 8));
-        const y = Math.max(8, Math.min((event?.clientY || 120), window.innerHeight - (menu.offsetHeight || 156) - 8));
-        menu.style.left = x + "px";
-        menu.style.top = y + "px";
+        place();
       }
 
       function showGraphRelationContextMenu(edge, event) {
@@ -4884,7 +4562,7 @@ ${VITAMIN_PLAY_TOKENS}
 
       function applyGraphFocusFilter(nodes) {
         if (graphFocusThreshold === "informational") return nodes;
-        const filtered = nodes.filter((node) => isNodeInContextScope(node) || matchesGraphFocusFilter(node));
+        const filtered = nodes.filter((node) => matchesGraphFocusFilter(node));
         return filtered.length > 0 ? filtered : nodes;
       }
 
@@ -4899,17 +4577,6 @@ ${VITAMIN_PLAY_TOKENS}
         document.querySelectorAll("[data-graph-focus]").forEach((button) => {
           button.classList.toggle("active", button.dataset.graphFocus === graphFocusThreshold);
         });
-      }
-
-      function renderGraphGroupControls() {
-        const input = document.querySelector("#graphGroupMode");
-        if (input) {
-          input.value = graphGroupMode;
-        }
-        const layoutInput = document.querySelector("#graphLayoutMode");
-        if (layoutInput) {
-          layoutInput.value = graphLayoutMode;
-        }
       }
 
       function setGraphRelationQuickMode(mode) {
@@ -5076,18 +4743,7 @@ ${VITAMIN_PLAY_TOKENS}
 
       function selectNode(node, options) {
         const opts = options || {};
-        if (!opts.restore && graphSelectionMode === "context") {
-          if (isVirtualTypeGroup(node)) {
-            addRefsToContextScope(node.meta?.memberRefs || []);
-          } else {
-            const contextRef = entityRefForNode(node);
-            if (contextRef) {
-              contextScopeToggleRef(contextRef);
-            }
-          }
-        }
-        if (!opts.restore && graphSelectionMode === "context") { renderGraph(); return; }
-        if (!detailWindows.open("map", node.id, "Memory card")) return;
+        if (!detailWindows.open("map", node.id, node.label || "Detail")) return;
         selectedRelationId = undefined;
         selectedNodeId = node.id;
         document.querySelector("#detailType").textContent = graphViewType(node);
@@ -5095,12 +4751,13 @@ ${VITAMIN_PLAY_TOKENS}
         const ref = isVirtualTypeGroup(node) ? undefined : entityRefForNode(node);
         if (ref) {
           if (entityPanelUi.ref !== ref) {
-            entityPanelUi = { ref, tab: undefined, editing: false, composerOpen: false, descExpanded: false, expandedDocs: {} };
+            entityPanelUi = newEntityPanelUi(ref);
           }
           setDetailLegacyVisible(false);
           if (!entityContextCache[ref] && !entityContextFailures[ref]) requestEntityContext(ref);
           renderEntityContext(ref);
         } else {
+          showEntityCardWindow(false);
           setDetailLegacyVisible(true);
           const detailTag = document.querySelector("#detailType"), detailHead = typeof detailTag?.closest === "function" ? detailTag.closest(".side-head") : null;
           if (detailHead) detailHead.hidden = false;
@@ -5122,6 +4779,7 @@ ${VITAMIN_PLAY_TOKENS}
         if (!edge || !detailWindows.open("map", String(edge.id || graphRelationMenuTitle(edge)), "Relation")) return;
         selectedNodeId = undefined;
         selectedRelationId = String(edge.id || graphRelationMenuTitle(edge));
+        showEntityCardWindow(false);
         setDetailLegacyVisible(true);
         const relationType = graphRelationType(edge);
         document.querySelector("#detailTitle").textContent = relationType;
@@ -5354,14 +5012,6 @@ ${VITAMIN_PLAY_TOKENS}
       function relationCapturedFromRecords(edge) {
         const ids = Array.isArray(edge?.meta?.capturedFrom) ? edge.meta.capturedFrom.map(String) : [];
         return ids.map((id) => (state.captures || []).find((capture) => capture.id === id) || { id }).filter(Boolean);
-      }
-
-      function isNodeInContextScope(node) {
-        if (!contextScopeDraft) return false;
-        const ref = entityRefForNode(node);
-        if (!ref) return false;
-        const selection = contextScopeSelection(ref);
-        return Boolean(selection && ["pinned", "included", "exploratory"].includes(selection.role));
       }
 
       function ecMetric(label, value) {
@@ -5770,260 +5420,28 @@ ${VITAMIN_PLAY_TOKENS}
         if (workspaceRef === ref) renderWorkspace();
       }
 
-      function entityPanelStatusHtml(ref) {
-        const info = entityShortInfo(ref);
-        const error = entityContextFailures[ref];
-        return '<div class="ep"><div class="ep-head">' +
-          '<div class="ep-kindrow"><span class="ep-kind"><i class="ep-dot" style="background:' + escapeAttr(entityKindColor(info.kind)) + '"></i>' + escapeHtml(String(info.kind).replace(/_/g, " ")) + '</span></div>' +
-          '<h3 class="ep-name">' + escapeHtml(info.label || ref) + '</h3></div>' +
-          '<div class="ep-sec">' + (error
-            ? '<p class="summary" role="alert">Unable to load this entity.</p><p class="summary">' + escapeHtml(error) + '</p><button class="action" data-ec="retry" data-ref="' + escapeAttr(ref) + '">Retry</button>'
-            : '<p class="summary" style="margin:0" role="status">Loading entity context…</p>') + '</div></div>';
+      function entityPanelStatusHtml(ref, inWindow) {
+        return entityCard.statusHtml(ref, entityShortInfo(ref), entityContextFailures[ref], inWindow);
       }
 
-      // Entity card (prototypes/ui-proposals.html, screen 3): one structure for
-      // every kind (header, Summary, Links, Activity, Document, counters) and a
-      // block specific to the kind at the top of the synthesis.
+      // The entity card (entity-card.js): one window for every kind, drawn with the topic page's components.
       const CARD_KIND_LABELS = { domain: "Domain", subdomain: "Subdomain", team: "Team", person: "Person", product: "Product", repository: "Repository", project: "Project", discovery: "Discovery", initiative: "Initiative", topic: "Topic", feature: "Feature", practice: "Practice", mission: "Mission", okr: "OKR", kpi: "KPI", insight: "Insight", oneagent: "OneAgent" };
-      const CARD_STATUS_LABELS = { active: "Active", inactive: "Inactive", candidate: "To validate", archived: "Archived" };
-      const CARD_BLOCKS = {
-        domain: [["Organization", ["subdomain", "team"]], ["Products", ["product"]]],
-        subdomain: [["Teams", ["team"]], ["Products", ["product"]]],
-        team: [["Owns", ["product", "project", "topic", "feature", "initiative", "repository"]], ["Members", ["person"]]],
-        person: [["Teams", ["team", "subdomain", "domain"]], ["Subjects", ["product", "project", "topic", "feature", "initiative", "okr", "mission", "discovery"]]],
-        product: [["Team", ["team"]], ["Repositories", ["repository"]], ["Topics", ["topic"]], ["Features", ["feature"]], ["Projects", ["project", "initiative"]]],
-        repository: [["Product", ["product"]], ["Topics", ["topic"]], ["Features", ["feature"]]],
-        project: [["Team", ["team"]], ["Concerns", ["product", "topic", "feature"]], ["People", ["person"]]],
-        initiative: [["Projects", ["project"]], ["Objectives", ["okr", "kpi", "mission"]]],
-        // A sub-topic is a topic part_of another one: its topic first, a topic's sub-topics after who asked.
-        topic: [["Part of", ["topic"], ["part_of"], "outgoing"], ["Product", ["product"]], ["Asked by", ["person", "team"], ["requested_by", "reported_by"]], ["Sub-topics", ["topic"], ["part_of"], "incoming"], ["Study", ["discovery"]], ["Evidence", ["insight"]], ["Features", ["feature"]], ["Project", ["project", "initiative"]], ["Goal", ["kpi", "okr"]]],
-        feature: [["Product", ["product"]], ["Topics", ["topic"]], ["Study", ["discovery"]], ["Project", ["project", "initiative"]]],
-        mission: [["KPI", ["kpi"]]],
-        okr: [["Mission", ["mission"]], ["KPI", ["kpi"]]],
-        kpi: [["Measures", ["okr", "product", "project", "topic", "feature"]]],
-        practice: [["Applied by", ["team", "product", "project", "person"]]],
-        insight: [["Informs", ["product", "topic", "feature"]], ["Reported by", ["person"]]],
-        oneagent: []
-      };
-      const CARD_RELATIONS = { part_of: ["Part of", "Contains"], contains: ["Contains", "Part of"], owns: ["Owns", "Owned by"], owned_by: ["Owned by", "Owns"], depends_on: ["Depends on", "Required by"], related_to: ["Related to", "Related to"], measured_by: ["Measured by", "Measures"], contributes_to: ["Contributes to", "Contributions"], implements: ["Implements", "Implemented by"], requested_by: ["Requested by", "Requested"], reported_by: ["Reported by", "Reported"], scoped_to: ["Attached to", "Groups"], has_okr: ["OKR", "OKR of"], has_repository: ["Repositories", "Repository of"], supports: ["Supports", "Supported by"], blocks: ["Blocks", "Blocked by"], impacts: ["Impacts", "Impacted by"], drives: ["Drives", "Driven by"], informs: ["Informs", "Informed by"], informs_mission: ["Informs the mission", "Informed by"], owner: ["Responsible for", "Responsible"], manager: ["Manages", "Manager"], reviewer: ["Reviews", "Reviewers"], stakeholder_of: ["Stakeholder of", "Stakeholders"], contributor_to: ["Contributes to", "Contributors"], expert_on: ["Expert on", "Experts"], contact_for: ["Contact for", "Contacts"], decision_maker_for: ["Decides for", "Decision makers"], validates: ["Validates", "Validated by"], supersedes: ["Supersedes", "Superseded by"], addresses: ["Addresses", "Solutions"], applies_practice: ["Applies", "Applied by"], tracks_progress_for: ["Tracks", "Tracked by"], discussed_in: ["Discussed in", "Discusses"], subject: ["Subject of", "Subject"] };
-      const NL = String.fromCharCode(10);
       const cardKindLabel = (kind) => CARD_KIND_LABELS[kind] || CARD_KIND_LABELS[graphViewTypeForType(kind)] || (customEntityKinds().find((entry) => entry.id === kind) || {}).label || String(kind || "").replace(/_/g, " ");
-      const cardDate = (value) => { const date = value ? new Date(String(value).length === 10 ? value + "T00:00:00" : value) : null; return date && !isNaN(date) ? date.toLocaleDateString("en-GB") : ""; };
-      const cardNumber = (value) => typeof value === "number" && isFinite(value) ? (Math.round(value * 100) / 100).toLocaleString("en-GB") : "";
 
-      function cardRelationLabel(entry) {
-        if (entry.direction === "capture") return "Mentioned in";
-        const pair = CARD_RELATIONS[entry.relation];
-        if (!pair) return String(entry.relation || "Related to").replace(/_/g, " ");
-        return entry.direction === "incoming" ? pair[1] : pair[0];
+      /** What the open card remembers: its folded sections, its open menu, the link being written, the question to the agent. */
+      function newEntityPanelUi(ref) {
+        return { ref, editing: false, composerOpen: false, link: undefined, menu: "", folds: {}, all: {}, descExpanded: false, ask: undefined };
       }
-
-      function cardEntityChip(entry) {
-        const ref = entry.kind + ":" + entry.id;
-        return '<button type="button" class="ec-ent" data-ec="openEntity" data-target="' + escapeAttr(ref) + '" title="' + escapeAttr(cardKindLabel(entry.kind) + " · open the card") + '"><i class="ep-dot" style="background:' + escapeAttr(entityKindColor(entry.kind)) + '"></i><span>' + escapeHtml(entry.label || entry.id) + '</span></button>';
+      /** The entity card has its own header, with its name and Close: the window's generic one would repeat it. */
+      function showEntityCardWindow(shown, ref) {
+        const dialog = document.querySelector("#detailWindow");
+        dialog?.classList?.toggle("entity-card-window", Boolean(shown));
+        const title = shown && ref ? document.querySelector("#detailWindowTitle") : null;
+        if (title) title.textContent = entityShortInfo(ref).label || "Entity card";
       }
-
-      function cardChips(entries, limit = 8) {
-        return '<div class="ec-chips">' + entries.slice(0, limit).map(cardEntityChip).join("") + (entries.length > limit ? '<span class="ec-more">+ ' + (entries.length - limit) + '</span>' : "") + '</div>';
-      }
-
-      function cardRelated(ctx) {
-        const seen = new Set();
-        return (Array.isArray(ctx.relatedEntities) ? ctx.relatedEntities : []).concat(Array.isArray(ctx.relatedPeople) ? ctx.relatedPeople : []).filter((entry) => {
-          const key = entry.kind + ":" + entry.id + ":" + (entry.relation || "") + ":" + (entry.direction || "");
-          if (seen.has(key) || !entry.kind || !entry.id) return false;
-          seen.add(key);
-          return true;
-        });
-      }
-
       function cardEntityLabel(kind, id) {
         const entity = (state.entities || []).find((candidate) => candidate.id === id && (!kind || candidate.kind === kind));
         return entity ? entity.label || entity.id : id;
-      }
-
-      function cardFacts(ctx) {
-        const entity = ctx.entity;
-        const facts = [];
-        const byId = new Map((state.entities || []).map((candidate) => [candidate.kind + ":" + candidate.id, candidate]));
-        const record = byId.get(entity.kind + ":" + entity.id);
-        const chain = [];
-        let parent = record?.parentId;
-        for (let level = 0; parent && level < 5; level += 1) {
-          const next = (state.entities || []).find((candidate) => candidate.id === parent && ["domain", "subdomain", "team"].includes(candidate.kind));
-          if (!next) break;
-          chain.unshift(next.label || next.id);
-          parent = next.parentId;
-        }
-        if (chain.length) facts.push(chain.join(" › "));
-        const outcome = entity.metadata?.outcome || {};
-        if (outcome.periodStart || outcome.periodEnd) facts.push(cardDate(outcome.periodStart) + " → " + cardDate(outcome.periodEnd));
-        if (entity.kind === "kpi" && outcome.unit) facts.push("Unit: " + outcome.unit + (typeof outcome.targetValue === "number" ? " · target " + cardNumber(outcome.targetValue) : ""));
-        const owners = (entity.ownerIds || []).map((id) => cardEntityLabel("person", id));
-        if (owners.length) facts.push("Owner: " + owners.join(", "));
-        if (entity.focusLevel === "primary") facts.push("Focus principal");
-        return facts;
-      }
-
-      function cardOkrSummary(ctx) {
-        const outcomes = ctx.outcomes || {};
-        const okrs = (outcomes.missions || []).flatMap((mission) => mission.okrs || []).concat(outcomes.standaloneOkrs || []);
-        return okrs.find((okr) => okr.id === ctx.entity.id);
-      }
-
-      function cardKeyResultsHtml(ctx) {
-        const summary = cardOkrSummary(ctx);
-        const results = (summary && summary.keyResults) || (ctx.entity.metadata?.outcome?.keyResults) || [];
-        if (!results.length) return "";
-        const statusLabels = { not_started: ["Not started", "dim"], on_track: ["On track", "ok"], at_risk: ["At risk", "warn"], off_track: ["Off track", "bad"], achieved: ["Achieved", "ok"] };
-        const achieved = results.filter((result) => result.status === "achieved").length;
-        return '<div class="ec-sec"><p class="ep-sec-title">Key results · ' + achieved + ' / ' + results.length + ' atteints</p>' + results.map((result) => {
-          const span = typeof result.targetValue === "number" && typeof result.baselineValue === "number" ? result.targetValue - result.baselineValue : undefined;
-          const progress = typeof result.progress === "number" ? result.progress
-            : span && typeof result.currentValue === "number" ? (result.currentValue - result.baselineValue) / span
-            : typeof result.currentValue === "number" && typeof result.targetValue === "number" && result.targetValue ? result.currentValue / result.targetValue : undefined;
-          const percent = typeof progress === "number" ? Math.max(0, Math.min(100, Math.round(progress * 100))) : undefined;
-          const status = statusLabels[result.status] || [String(result.status || ""), "dim"];
-          const values = typeof result.targetValue === "number" ? cardNumber(typeof result.currentValue === "number" ? result.currentValue : result.baselineValue || 0) + " / " + cardNumber(result.targetValue) + (result.unit ? " " + result.unit : "") : "";
-          return '<div class="ec-kr"><div class="ec-kr-top"><strong>' + escapeHtml(result.title || "") + '</strong><span class="ep-pill ' + status[1] + '">' + escapeHtml(status[0]) + '</span></div>' +
-            (percent === undefined ? "" : '<div class="ec-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + percent + '"><i style="width:' + percent + '%"></i></div>') +
-            '<small>' + escapeHtml([values, result.dueDate ? "due " + cardDate(result.dueDate) : ""].filter(Boolean).join(" · ")) + '</small></div>';
-        }).join("") + '</div>';
-      }
-
-      function cardKpiHtml(ctx) {
-        const kpi = ((ctx.outcomes || {}).kpis || []).find((entry) => entry.id === ctx.entity.id);
-        if (!kpi) return "";
-        const unit = kpi.definition?.unit ? " " + kpi.definition.unit : "";
-        const trend = { improving: "improving", worsening: "worsening", stable: "stable", unknown: "" }[kpi.trend] || "";
-        return '<div class="ec-sec"><p class="ep-sec-title">Latest measurement</p><div class="ec-kpi"><strong>' + (kpi.latest ? escapeHtml(cardNumber(kpi.latest.value) + unit) : "No measurement") + '</strong>' +
-          '<span>' + escapeHtml([kpi.latest ? "on " + cardDate(kpi.latest.measuredAt) : "", typeof kpi.changePercent === "number" ? (kpi.changePercent > 0 ? "+" : "") + cardNumber(kpi.changePercent) + " %" : "", trend, kpi.targetMet === true ? "target met" : kpi.targetMet === false ? "target not met" : "", kpi.stale ? "old measurement" : ""].filter(Boolean).join(" · ")) + '</span></div></div>';
-      }
-
-      function cardMissionHtml(ctx) {
-        const mission = ((ctx.outcomes || {}).missions || []).find((entry) => entry.id === ctx.entity.id);
-        if (!mission || !(mission.okrs || []).length) return "";
-        return '<div class="ec-sec"><p class="ep-sec-title">OKR · ' + mission.okrs.length + '</p>' + mission.okrs.map((okr) => {
-          const percent = typeof okr.progress === "number" ? Math.round(Math.max(0, Math.min(1, okr.progress)) * 100) : undefined;
-          return '<div class="ec-kr"><div class="ec-kr-top"><button type="button" class="ec-linkish" data-ec="openEntity" data-target="okr:' + escapeAttr(okr.id) + '">' + escapeHtml(okr.label) + '</button>' + (okr.atRisk ? '<span class="ep-pill warn">At risk</span>' : "") + '</div>' +
-            (percent === undefined ? "" : '<div class="ec-bar"><i style="width:' + percent + '%"></i></div><small>' + percent + ' %</small>') + '</div>';
-        }).join("") + '</div>';
-      }
-
-      function cardDocBody(content) {
-        let text = String(content || "");
-        if (text.startsWith("---")) {
-          const close = text.indexOf(NL + "---", 3);
-          if (close >= 0) text = text.slice(close + 4);
-        }
-        return text.trim();
-      }
-
-      // The first section titled like a need, a problem or a context, from the main page.
-      function cardNeedHtml(wikiPages) {
-        const page = wikiPages.find((candidate) => candidate.content);
-        if (!page) return "";
-        const lines = cardDocBody(page.content).split(NL);
-        const start = lines.findIndex((line) => line.startsWith("#") && /besoin|need|probl|contexte|context|pourquoi|why/i.test(line));
-        if (start < 0) return "";
-        const level = lines[start].indexOf(" ");
-        const body = [];
-        for (const line of lines.slice(start + 1)) {
-          const hashes = line.startsWith("#") ? line.indexOf(" ") : 0;
-          if (hashes > 0 && hashes <= level) break;
-          body.push(line);
-          if (body.length > 14) break;
-        }
-        const markdown = body.join(NL).trim();
-        if (!markdown) return "";
-        return '<div class="ec-sec"><p class="ep-sec-title">' + escapeHtml(lines[start].replace(/^#+ /, "")) + '</p><div class="ec-excerpt ep-doc">' + mdToHtml(markdown) + '</div><button type="button" class="ec-linkish" data-ep-tab="content" data-ref="' + escapeAttr(entityPanelUi.ref || "") + '">Read the whole page →</button></div>';
-      }
-
-      // The start of the main page (YAML header and repeated title removed), so
-      // the card says what the page says without opening it.
-      function cardPageExcerptHtml(ref, ctx, wikiPages) {
-        const page = wikiPages.find((candidate) => candidate.content);
-        if (!page) return "";
-        const lines = cardDocBody(page.content).split(NL);
-        if (lines[0] && lines[0].startsWith("# ") && lines[0].slice(2).trim().toLowerCase() === String(ctx.entity.label || "").trim().toLowerCase()) lines.shift();
-        const body = [];
-        let headings = 0;
-        for (const line of lines) {
-          if (line.startsWith("#") && body.some((entry) => entry.trim())) { headings += 1; if (headings > 1) break; }
-          body.push(line);
-          if (body.length > 16) break;
-        }
-        const markdown = body.join(NL).trim();
-        if (!markdown || markdown === String(ctx.entity.description || "").trim()) return "";
-        return '<div class="ec-sec"><p class="ep-sec-title">Page excerpt</p><div class="ec-excerpt ep-doc">' + mdToHtml(markdown) + '</div><button type="button" class="ec-linkish" data-ep-tab="content" data-ref="' + escapeAttr(ref) + '">Read the whole page →</button></div>';
-      }
-
-      function cardTypeBlocks(ref, ctx, wikiPages, related, used) {
-        const kind = ctx.entity.kind;
-        let html = "";
-        if (kind === "discovery") html += discoveryPanelHtml(ref, ctx, []);
-        if (kind === "okr") html += cardKeyResultsHtml(ctx);
-        if (kind === "kpi") html += cardKpiHtml(ctx);
-        if (kind === "mission") html += cardMissionHtml(ctx);
-        if (["topic", "feature", "project", "discovery", "insight", "initiative"].includes(graphViewTypeForType(kind))) html += cardNeedHtml(wikiPages);
-        for (const [title, kinds, relations, direction] of CARD_BLOCKS[graphViewTypeForType(kind)] || []) {
-          const entries = related.filter((entry) => kinds.includes(graphViewTypeForType(entry.kind)) && (!relations || relations.includes(entry.relation)) && (!direction || entry.direction === direction) && !used.has(entry.kind + ":" + entry.id));
-          if (!entries.length) continue;
-          entries.forEach((entry) => used.add(entry.kind + ":" + entry.id));
-          html += '<div class="ec-sec"><p class="ep-sec-title">' + escapeHtml(title) + ' · ' + entries.length + '</p>' + cardChips(entries, 10) + '</div>';
-        }
-        return html;
-      }
-
-      function cardSynthesisHtml(ref, ctx, wikiPages) {
-        const related = cardRelated(ctx);
-        const used = new Set();
-        let html = cardTypeBlocks(ref, ctx, wikiPages, related, used);
-        if (!html.includes('class="ec-excerpt') && ctx.entity.kind !== "discovery") html += cardPageExcerptHtml(ref, ctx, wikiPages);
-        const groups = new Map();
-        for (const entry of related) {
-          if (used.has(entry.kind + ":" + entry.id)) continue;
-          const label = cardRelationLabel(entry);
-          if (!groups.has(label)) groups.set(label, []);
-          if (!groups.get(label).some((other) => other.kind === entry.kind && other.id === entry.id)) groups.get(label).push(entry);
-        }
-        if (groups.size) {
-          const sorted = [...groups].sort((a, b) => b[1].length - a[1].length).slice(0, 6);
-          html += '<div class="ec-sec"><p class="ep-sec-title">Related to</p>' + sorted.map(([label, entries]) => '<div class="ec-rel"><span>' + escapeHtml(label) + '</span>' + cardChips(entries) + '</div>').join("") +
-            (groups.size > 6 ? '<button type="button" class="ec-linkish" data-ep-tab="relations" data-ref="' + escapeAttr(ref) + '">See all links →</button>' : "") + '</div>';
-        }
-        const tasks = (Array.isArray(ctx.tasks) ? ctx.tasks : []).filter((task) => task.status !== "done");
-        if (tasks.length) {
-          html += '<div class="ec-sec"><p class="ep-sec-title">To do · ' + tasks.length + '</p>' + tasks.slice(0, 3).map((task) =>
-            '<div class="ec-row"><span class="ec-row-icon">○</span><div><strong>' + escapeHtml(task.title || "") + '</strong><small>' + escapeHtml([taskStatusLabel(task.status), task.priority && task.priority !== "medium" ? ({ critical: "Critical", high: "High", low: "Low" }[task.priority] || task.priority) : "", task.deadline ? cardDate(task.deadline) : ""].filter(Boolean).join(" · ")) + '</small></div></div>').join("") +
-            (tasks.length > 3 ? '<p class="ec-note">+ ' + (tasks.length - 3) + ' more open tasks</p>' : "") + '</div>';
-        }
-        const attention = [...(Array.isArray(ctx.risks) ? ctx.risks : []).map((item) => ["▲", "Risque", item]), ...(Array.isArray(ctx.questions) ? ctx.questions : []).map((item) => ["?", "Question", item])];
-        if (attention.length) {
-          html += '<div class="ec-sec"><p class="ep-sec-title">Points of attention · ' + attention.length + '</p>' + attention.slice(0, 4).map(([icon, label, item]) =>
-            '<div class="ec-row"><span class="ec-row-icon' + (icon === "▲" ? " risk" : "") + '">' + icon + '</span><div><strong>' + escapeHtml(item.title || "") + '</strong><small>' + escapeHtml(label + (item.createdAt ? " · " + cardDate(item.createdAt) : "")) + '</small></div></div>').join("") + '</div>';
-        }
-        const decisions = Array.isArray(ctx.decisions) ? ctx.decisions : [];
-        if (decisions.length) {
-          html += '<div class="ec-sec"><p class="ep-sec-title">Latest decisions</p>' + decisions.slice(0, 2).map((item) =>
-            '<div class="ec-row"><span class="ec-row-icon">◆</span><div><strong>' + escapeHtml(item.title || "") + '</strong><small>' + escapeHtml(cardDate(item.createdAt)) + '</small></div></div>').join("") + '</div>';
-        }
-        return html || '<div class="ec-sec"><p class="ec-note">Nothing else yet. Add a note or a capture to enrich this card.</p></div>';
-      }
-
-      function cardActivityHtml(ref, ctx) {
-        const observations = Array.isArray(ctx.observations) ? ctx.observations : [];
-        const captures = Array.isArray(ctx.captures) ? ctx.captures : [];
-        let html = "";
-        if (observations.length) {
-          html += '<div class="ec-sec"><p class="ep-sec-title">Observations · ' + observations.length + '</p>' + observations.slice(0, 8).map((observation) =>
-            '<div class="ep-capture"><b>' + escapeHtml(observation.title) + '</b><span>' + escapeHtml([observation.validationStatus, observation.sourceTitle || observation.sourceId].filter(Boolean).join(" · ")) + '</span>' + (observation.excerpt ? '<blockquote>“' + escapeHtml(String(observation.excerpt).slice(0, 280)) + '”</blockquote>' : "") + '</div>').join("") + '</div>';
-        }
-        if (captures.length) {
-          html += '<div class="ec-sec"><p class="ep-sec-title">Captures · ' + captures.length + '</p>' + captures.slice(0, 8).map((capture) =>
-            '<div class="ep-capture"><b>' + escapeHtml(capture.title) + '</b><span>' + escapeHtml([capture.contentType, cardDate(capture.createdAt)].filter(Boolean).join(" · ")) + '</span>' + (capture.path ? '<button type="button" class="ec-linkish" data-ec="openCapture" data-path="' + escapeAttr(capture.path) + '">Open ↗</button>' : "") + '</div>').join("") + '</div>';
-        }
-        return html || '<div class="ec-sec"><p class="ec-note">No observation or capture attached.</p></div>';
       }
 
       // The same four statuses as the Tasks page; a proposed task is still to validate.
@@ -6040,211 +5458,12 @@ ${VITAMIN_PLAY_TOKENS}
         selectNode(node, { restore: true });
       }
 
-      function entityPanelReadHtml(ref, ctx, wikiPages) {
-        const ui = entityPanelUi;
-        const entity = ctx.entity;
-        const primaryWikiPage = wikiPages.find((page) => page.absolutePath);
-        const s = ctx.summary || {};
-        const status = entity.status || "";
-        const statusClass = status === "active" ? "ok" : status === "candidate" ? "warn" : "dim";
-        const description = String(entity.description || (entity.kind === "okr" ? cardOkrSummary(ctx)?.objective : "") || "");
-        const relations = Array.isArray(ctx.relations) ? ctx.relations : [];
-        const activityCount = (s.observations || 0) + (s.captures || 0);
-        const long = description.length > 600;
-        let html = '<div class="ep ec-card">';
-        html += '<div class="ec-head">' +
-          '<div class="ec-top"><span class="ep-kind"><i class="ep-dot" style="background:' + escapeAttr(entityKindColor(entity.kind)) + '"></i>' + escapeHtml(cardKindLabel(entity.kind)) + '</span>' +
-          (status ? '<span class="ep-pill ' + statusClass + '"><i></i>' + escapeHtml(CARD_STATUS_LABELS[status] || status) + '</span>' : "") + '<span class="ec-grow"></span>' +
-          '<button type="button" class="ec-icon" data-ec="edit" data-ref="' + escapeAttr(ref) + '" title="Edit" aria-label="Edit">✎</button>' +
-          '<button type="button" class="ec-icon" data-ec="focus" data-ref="' + escapeAttr(ref) + '" title="Show in the graph" aria-label="Show in the graph">◎</button>' +
-          '<button type="button" class="ec-icon" data-ec="perimeter" data-ref="' + escapeAttr(ref) + '" title="Show the perimeter in the graph" aria-label="Show the perimeter">⊙</button>' +
-          (primaryWikiPage ? '<button type="button" class="ec-icon" data-ec="openWikiPage" data-path="' + escapeAttr(primaryWikiPage.absolutePath) + '" title="Open the Markdown page" aria-label="Open the Markdown page">↗</button>' : "") +
-          '<details class="ec-more-menu"><summary class="ec-icon" title="More actions" aria-label="More actions">⋯</summary><div class="ec-menu">' +
-          '<button type="button" class="ec-menu-item" data-ec="workspace" data-ref="' + escapeAttr(ref) + '">Workspace</button>' +
-          '<button type="button" class="ec-menu-item" data-ec="note" data-ref="' + escapeAttr(ref) + '">Add a note</button>' +
-          '<button type="button" class="ec-menu-item" data-ec="capture" data-ref="' + escapeAttr(ref) + '">Add a capture</button></div></details></div>' +
-          '<h3 class="ec-title">' + escapeHtml(entity.label || entity.id) + '</h3>' +
-          (description ? '<p class="ec-lead' + (long && !ui.descExpanded ? " clamped" : "") + '">' + escapeHtml(description) + '</p>' + (long ? '<button type="button" class="ec-linkish" data-ec="toggleDesc" data-ref="' + escapeAttr(ref) + '">' + (ui.descExpanded ? "Show less" : "Show more") + '</button>' : "") : "") +
-          '<div class="ec-facts">' + cardFacts(ctx).map((fact) => '<span class="ec-fact">' + escapeHtml(fact) + '</span>').join("") + '</div>' +
-          '</div>';
-        const tabs = [["synthesis", "Summary"], ["relations", "Links", relations.length], ["activity", "Activity", activityCount]];
-        if (wikiPages.length) tabs.push(["content", "Document", wikiPages.length > 1 ? wikiPages.length : undefined]);
-        html += '<div class="ep-tabs ec-tabs" role="tablist">' + tabs.map((tab) =>
-          '<button class="ep-tab' + (ui.tab === tab[0] ? " active" : "") + '" role="tab" aria-selected="' + (ui.tab === tab[0]) + '" data-ep-tab="' + escapeAttr(tab[0]) + '" data-ref="' + escapeAttr(ref) + '">' + escapeHtml(tab[1]) +
-          (tab[2] ? '<span class="ep-count">' + escapeHtml(String(tab[2])) + '</span>' : "") + '</button>').join("") + '</div>';
-        html += '<div class="ec-body">';
-        if (ui.tab === "content") html += entityPanelContentHtml(ref, wikiPages);
-        else if (ui.tab === "relations") html += entityPanelRelationsHtml(ref, relations);
-        else if (ui.tab === "activity") html += cardActivityHtml(ref, ctx);
-        else html += cardSynthesisHtml(ref, ctx, wikiPages);
-        html += '</div>';
-        html += '<div class="ec-foot"><span>' + (s.relatedEntities || 0) + ' links</span><span>' + (s.observations || 0) + ' observations</span><span>' + (s.captures || 0) + ' captures</span>' + (s.tasks ? '<span>' + s.tasks + ' tasks</span>' : "") + '</div>';
-        html += '</div>';
-        return html;
-      }
-
-      function entityPanelOverviewHtml(ref, ctx) {
-        let html = "";
-        const owners = Array.isArray(ctx.entity.ownerIds) ? ctx.entity.ownerIds : [];
-        const contributors = Array.isArray(ctx.entity.contributorIds) ? ctx.entity.contributorIds : [];
-        const observations = Array.isArray(ctx.observations) ? ctx.observations : [];
-        const captures = Array.isArray(ctx.captures) ? ctx.captures : [];
-        const related = Array.isArray(ctx.relatedEntities) ? ctx.relatedEntities : [];
-        if (observations.length) {
-          html += '<div class="ep-sec"><p class="ep-sec-title">Sourced observations</p>' + observations.slice(0, 4).map((observation) =>
-            '<div class="ep-capture"><b>' + escapeHtml(observation.title) + '</b><span>' + escapeHtml(observation.validationStatus + " · " + observation.evidenceStatus + " · " + (observation.sourceTitle || observation.sourceId) + (observation.sourceRevision ? " @" + observation.sourceRevision : "")) + '</span><blockquote>“' + escapeHtml(observation.excerpt) + '”</blockquote></div>'
-          ).join("") + (observations.length > 4 ? '<p class="summary" style="margin:4px 0 0">+ ' + (observations.length - 4) + ' more observation(s) in the entity workspace.</p>' : '') + '</div>';
-        }
-        if (captures.length) {
-          html += '<div class="ep-sec"><p class="ep-sec-title">Latest captures</p>' + captures.slice(0, 3).map((capture) =>
-            '<div class="ep-capture"><b>' + escapeHtml(capture.title) + '</b><span>' + escapeHtml(capture.contentType + " · " + capture.ingestionStatus + (capture.createdAt ? " · " + String(capture.createdAt).slice(0, 10) : "")) + '</span></div>'
-          ).join("") + '</div>';
-        }
-        if (related.length) {
-          const chips = related.slice(0, 8).map((entry) =>
-            '<span class="ep-chip" title="' + escapeAttr(entry.relation + " · " + entry.direction) + '"><i class="ep-dot" style="background:' + escapeAttr(entityKindColor(entry.kind)) + '"></i><span>' + escapeHtml(entry.label || entry.id) + '</span></span>'
-          ).join("");
-          const more = related.length > 8 ? '<span class="ep-chip"><span>+ ' + (related.length - 8) + ' more</span></span>' : "";
-          html += '<div class="ep-sec"><p class="ep-sec-title">Related entities</p><div class="ep-chips">' + chips + more + '</div></div>';
-        }
-        if (owners.length || contributors.length) {
-          html += '<div class="ep-sec"><p class="ep-sec-title">Ownership</p><p class="summary" style="margin:0">' +
-            (owners.length ? "Owners: " + escapeHtml(owners.join(", ")) : "") +
-            (owners.length && contributors.length ? "<br>" : "") +
-            (contributors.length ? "Contributors: " + escapeHtml(contributors.join(", ")) : "") + '</p></div>';
-        }
-        if (!html) {
-          html = '<div class="ep-sec"><p class="summary" style="margin:0">No sourced observations, captures or related entities yet. Use Capture to attach knowledge to this entity.</p></div>';
-        }
-        return html;
-      }
-
-      function discoveryPanelHtml(ref, ctx, wikiPages) {
-        const discovery = ctx.discovery || {};
-        const lifecycle = discovery.lifecycle || { phase: "framing" };
-        const observations = Array.isArray(ctx.observations) ? ctx.observations : [];
-        const decisions = Array.isArray(ctx.decisions) ? ctx.decisions : [];
-        const questions = Array.isArray(ctx.questions) ? ctx.questions : [];
-        const risks = Array.isArray(ctx.risks) ? ctx.risks : [];
-        const sources = Array.isArray(ctx.sources) ? ctx.sources : [];
-        const tasks = Array.isArray(ctx.tasks) ? ctx.tasks : [];
-        let html = '<div class="ep-sec"><p class="ep-sec-title">Research lifecycle</p><div class="ep-discovery-lifecycle">' +
-          discoveryFieldHtml("Phase", lifecycle.phase || "framing") +
-          discoveryFieldHtml("Outcome", lifecycle.outcome || "Pending") +
-          discoveryFieldHtml("Started", lifecycle.startedAt ? String(lifecycle.startedAt).slice(0, 10) : "—") +
-          discoveryFieldHtml("Target / concluded", lifecycle.concludedAt ? String(lifecycle.concludedAt).slice(0, 10) : lifecycle.targetEndAt ? String(lifecycle.targetEndAt).slice(0, 10) : "—") +
-          '</div>';
-        if (Array.isArray(lifecycle.conclusionCriteria) && lifecycle.conclusionCriteria.length) {
-          html += '<p class="ep-sec-title" style="margin-top:10px">Conclusion criteria</p><ul class="ep-discovery-criteria">' + lifecycle.conclusionCriteria.map((criterion) => '<li>' + escapeHtml(criterion) + '</li>').join("") + '</ul>';
-        }
-        html += '</div>';
-
-        if (wikiPages.length) {
-          html += '<div class="ep-sec"><p class="ep-sec-title">Curated discovery synthesis</p>' + wikiPages.map((page) => {
-            const key = page.relativePath;
-            const expanded = Boolean(entityPanelUi.expandedDocs[key]);
-            const long = String(page.content || "").length > 700;
-            return '<div class="ep-doc-page"><div class="ep-doc-meta"><span>' + escapeHtml(key) + '</span>' +
-              (page.absolutePath ? '<button class="ep-linkish" data-ec="openWikiPage" data-path="' + escapeAttr(page.absolutePath) + '">Open ↗</button>' : "") + '</div>' +
-              '<div class="ep-doc-wrap' + (long && !expanded ? " clamped" : "") + '"><div class="ep-doc">' + mdToHtml(page.content) + '</div></div>' +
-              (long ? '<button class="ep-linkish" data-ec="toggleDoc" data-doc="' + escapeAttr(key) + '" data-ref="' + escapeAttr(ref) + '">' + (expanded ? "Collapse" : "Show all") + '</button>' : "") + '</div>';
-          }).join("") + '</div>';
-        }
-
-        html += discoveryEntitiesSectionHtml("Products", discovery.products);
-        html += discoveryEntitiesSectionHtml("Projects", discovery.projects);
-        html += discoveryEntitiesSectionHtml("Insights", discovery.insights);
-        html += discoveryEntitiesSectionHtml("Topics", discovery.topicItems);
-        html += discoveryEntitiesSectionHtml("Participants & contributors", discovery.people);
-        if ((ctx.entity.ownerIds || []).length || (ctx.entity.contributorIds || []).length) {
-          html += '<div class="ep-sec"><p class="ep-sec-title">Ownership</p><p class="summary" style="margin:0">' +
-            ((ctx.entity.ownerIds || []).length ? "Owners: " + escapeHtml(ctx.entity.ownerIds.join(", ")) : "") +
-            ((ctx.entity.ownerIds || []).length && (ctx.entity.contributorIds || []).length ? "<br>" : "") +
-            ((ctx.entity.contributorIds || []).length ? "Contributors: " + escapeHtml(ctx.entity.contributorIds.join(", ")) : "") + '</p></div>';
-        }
-        html += discoveryCapturesSectionHtml("User interviews", discovery.interviews);
-        html += discoveryCapturesSectionHtml("Other research sources", discovery.evidence);
-        html += discoverySourcesSectionHtml("Indexed sources", sources);
-        html += discoveryObservationsSectionHtml("Sourced observations", observations);
-        html += discoveryCapturesSectionHtml("Decisions", decisions);
-        html += discoveryCapturesSectionHtml("Open questions", questions);
-        html += discoveryCapturesSectionHtml("Risks", risks);
-        html += discoveryTasksSectionHtml("Next steps & tasks", tasks);
-        if (!wikiPages.length && !observations.length && !(discovery.interviews || []).length && !(discovery.evidence || []).length) {
-          html += '<div class="ep-sec"><p class="summary" style="margin:0">This discovery has no curated synthesis or research evidence yet. Capture an interview, research note or document to start building it.</p></div>';
-        }
-        return html;
-      }
-
-      function discoveryFieldHtml(label, value) {
-        return '<div class="ep-discovery-field"><span>' + escapeHtml(label) + '</span><b>' + escapeHtml(String(value || "—").replace(/_/g, " ")) + '</b></div>';
-      }
-
-      function discoveryEntitiesSectionHtml(title, entries) {
-        if (!Array.isArray(entries) || !entries.length) return "";
-        return '<div class="ep-sec"><p class="ep-sec-title">' + escapeHtml(title) + '</p><div class="ep-chips">' + entries.map((entry) =>
-          '<span class="ep-chip" title="' + escapeAttr((entry.relation || "related") + " · " + (entry.direction || "unknown")) + '"><i class="ep-dot" style="background:' + escapeAttr(entityKindColor(entry.kind)) + '"></i><span>' + escapeHtml(entry.label || entry.id) + '</span></span>'
-        ).join("") + '</div></div>';
-      }
-
-      function discoveryCapturesSectionHtml(title, captures) {
-        if (!Array.isArray(captures) || !captures.length) return "";
-        return '<div class="ep-sec"><p class="ep-sec-title">' + escapeHtml(title) + '</p>' + captures.map((capture) =>
-          '<div class="ep-capture"><div class="ep-sec-head" style="margin:0"><b>' + escapeHtml(capture.title) + '</b>' +
-          (capture.path ? '<button class="ep-linkish" data-ec="openCapture" data-path="' + escapeAttr(capture.path) + '">Open ↗</button>' : "") + '</div>' +
-          '<span>' + escapeHtml(capture.contentType + " · " + capture.ingestionStatus + (capture.createdAt ? " · " + String(capture.createdAt).slice(0, 10) : "")) + '</span>' +
-          (capture.curationSummary ? '<blockquote>' + escapeHtml(capture.curationSummary) + '</blockquote>' : "") + '</div>'
-        ).join("") + '</div>';
-      }
-
-      function discoveryObservationsSectionHtml(title, observations) {
-        if (!Array.isArray(observations) || !observations.length) return "";
-        return '<div class="ep-sec"><p class="ep-sec-title">' + escapeHtml(title) + '</p>' + observations.map((observation) =>
-          '<div class="ep-capture"><b>' + escapeHtml(observation.title) + '</b><span>' + escapeHtml(observation.kind + " · " + observation.validationStatus + " · " + observation.evidenceStatus) + '</span>' +
-          (observation.body ? '<p class="summary" style="margin:6px 0 0">' + escapeHtml(observation.body) + '</p>' : "") +
-          (observation.excerpt ? '<blockquote>“' + escapeHtml(observation.excerpt) + '”</blockquote>' : "") + '</div>'
-        ).join("") + '</div>';
-      }
-
-      function discoverySourcesSectionHtml(title, sources) {
-        if (!Array.isArray(sources) || !sources.length) return "";
-        return '<div class="ep-sec"><p class="ep-sec-title">' + escapeHtml(title) + '</p>' + sources.map((source) =>
-          '<div class="ep-capture"><div class="ep-sec-head" style="margin:0"><b>' + escapeHtml(source.title || source.id) + '</b>' +
-          (source.rawPath ? '<button class="ep-linkish" data-ec="openCapture" data-path="' + escapeAttr(source.rawPath) + '">Open ↗</button>' : "") + '</div>' +
-          '<span>' + escapeHtml((source.sourceType || "source") + " · " + (source.status || "unknown") + (source.chunkCount != null ? " · " + source.chunkCount + " chunks" : "")) + '</span></div>'
-        ).join("") + '</div>';
-      }
-
-      function discoveryTasksSectionHtml(title, tasks) {
-        if (!Array.isArray(tasks) || !tasks.length) return "";
-        return '<div class="ep-sec"><p class="ep-sec-title">' + escapeHtml(title) + '</p>' + tasks.map((task) =>
-          '<div class="ep-capture"><b>' + escapeHtml(task.title) + '</b><span>' + escapeHtml((task.status || "unknown") + (task.priority ? " · " + task.priority : "") + (task.deadline ? " · due " + String(task.deadline).slice(0, 10) : "")) + '</span>' +
-          (task.body ? '<p class="summary" style="margin:6px 0 0">' + escapeHtml(task.body) + '</p>' : "") + '</div>'
-        ).join("") + '</div>';
-      }
-
-      function entityPanelContentHtml(ref, wikiPages) {
-        const ui = entityPanelUi;
-        return '<div class="ep-sec">' + wikiPages.map((page) => {
-          const key = page.relativePath;
-          const expanded = Boolean(ui.expandedDocs[key]);
-          const long = String(page.content || "").length > 700;
-          return '<div class="ep-doc-page">' +
-            '<div class="ep-doc-meta"><span>' + escapeHtml(key + (page.updatedAt ? " · " + String(page.updatedAt).slice(0, 10) : "")) + '</span>' +
-            (page.absolutePath ? '<button class="ep-linkish" data-ec="openWikiPage" data-path="' + escapeAttr(page.absolutePath) + '" title="Open the Markdown file in the editor">Open ↗</button>' : "") +
-            '</div>' +
-            '<div class="ep-doc-wrap' + (long && !expanded ? " clamped" : "") + '"><div class="ep-doc">' + mdToHtml(cardDocBody(page.content)) + '</div></div>' +
-            (long ? '<button class="ep-linkish" data-ec="toggleDoc" data-doc="' + escapeAttr(key) + '" data-ref="' + escapeAttr(ref) + '">' + (expanded ? "Collapse" : "Show all") + '</button>' : "") +
-            (page.truncated ? '<p class="summary" style="margin:4px 0 0">Content truncated — open the file for the full page.</p>' : "") +
-            '</div>';
-        }).join("") + '</div>';
-      }
-
-      // Links tab (prototypes/ui-proposals.html, screen 4): links grouped by
-      // meaning, and a composer that reads as the sentence it creates:
+      // Adding a link: a composer that reads as the sentence it creates,
       // "this entity · link · other entity", ⇄ to swap the direction.
       const LINK_VERBS = { part_of: "is part of", contains: "contains", owns: "owns", owned_by: "is owned by", scoped_to: "is attached to", depends_on: "depends on", related_to: "is related to", contributor_to: "is a member of", manager: "manages", contact_for: "is the contact for", requested_by: "is requested by", reported_by: "is reported by", informs: "informs", informs_mission: "informs the mission", contributes_to: "contributes to", drives: "drives", supports: "supports", blocks: "blocks", impacts: "impacts", implements: "implements", owner: "is responsible for", expert_on: "is an expert on", stakeholder_of: "is a stakeholder of", decision_maker_for: "decides for", reviewer: "reviews", has_okr: "has the OKR", has_repository: "has the repository", measured_by: "is measured by", validates: "validates", supersedes: "supersedes", applies_practice: "applies", tracks_progress_for: "tracks", discussed_in: "is discussed in", development_area: "has the development area", subject: "has the subject" };
       const linkVerb = (type) => LINK_VERBS[type] || String(type || "").replace(/_/g, " ");
+      // The same links read from the other end.
+      const LINK_INVERSES = { part_of: "contains", contains: "is part of", owns: "is owned by", owned_by: "owns", owner: "has the owner", manager: "has the manager", contributor_to: "has the member", contact_for: "has the contact", expert_on: "has the expert", requested_by: "asked for", reported_by: "reported", informs: "is informed by" };
       const LINK_WORK_KINDS = ["project", "topic", "feature", "initiative", "discovery"];
 
       /** Usual links between two kinds, from this entity's point of view: [label, predicate, this entity is the source]. */
@@ -6255,6 +5474,7 @@ ${VITAMIN_PLAY_TOKENS}
         if (["domain", "subdomain"].includes(targetKind)) add("is part of", "part_of", true);
         if (["person", "team"].includes(targetKind) && selfKind === "topic") add("asked by", "requested_by", true);
         if (["person", "team"].includes(selfKind) && targetKind === "topic") add("asked for", "requested_by", false);
+        if (selfKind === "person" && targetKind === "person") { add("has the manager", "manager", false); add("manages", "manager", true); add("related to", "related_to", true); return links; }
         if (targetKind === "person") {
           if (selfKind === "team") { add("has the member", "contributor_to", false); add("has the manager", "manager", false); }
           if (selfKind === "insight") add("reported by", "reported_by", true);
@@ -6296,7 +5516,7 @@ ${VITAMIN_PLAY_TOKENS}
           ...entity,
           parent: parentOf(entity),
           linked: linked.has(entity.ref),
-          why: linked.has(entity.ref) ? "already linked" : cited.has(entity.ref) ? "cited in a capture" : entity.parentId && (entity.parentId === self.parentId || entity.parentId === selfId) ? "same parent" : recent.includes(entity.ref) ? "viewed recently" : ""
+          why: linked.has(entity.ref) ? "already linked" : cited.has(entity.ref) ? "named in a document" : entity.parentId && (entity.parentId === self.parentId || entity.parentId === selfId) ? "same parent" : recent.includes(entity.ref) ? "viewed recently" : ""
         }));
       }
 
@@ -6308,7 +5528,7 @@ ${VITAMIN_PLAY_TOKENS}
         const target = link.target ? candidates.find((entry) => entry.ref === link.target) || { ref: link.target, kind: link.target.split(":")[0], label: link.target } : null;
         const chip = (entry) => '<i class="ep-dot" style="background:' + escapeAttr(entityKindColor(entry.kind)) + '"></i><span>' + escapeHtml(entry.label) + '</span>';
         const usual = target ? usualLinks(selfKind, target.kind) : [];
-        const relLabel = link.type ? (usual.find((entry) => entry[1] === link.type && entry[2] === link.out) || [])[0] || (link.out ? linkVerb(link.type) : linkVerb(link.type) + " (inverse)") : "";
+        const relLabel = link.type ? (usual.find((entry) => entry[1] === link.type && entry[2] === link.out) || [])[0] || (link.out ? linkVerb(link.type) : LINK_INVERSES[link.type] || linkVerb(link.type) + " (inverse)") : "";
         const allLinksHtml = '<div class="lk-relall">' + RELATION_TYPE_GROUPS.map(([group, types]) => '<div class="lk-relgroup"><span>' + escapeHtml({ Structure: "Structure", Work: "Work", People: "People", "Practice & mission": "Practice & mission" }[group] || group) + '</span><div class="lk-relchips">' + types.map((type) => '<button type="button" class="lk-relchip' + (link.type === type ? " on" : "") + '" data-lk-type="' + escapeAttr(type) + '" data-lk-out="true">' + escapeHtml(linkVerb(type)) + '</button>').join("") + '</div></div>').join("") + '</div>';
         let html = '<div class="lk-composer" data-detail-transient>' +
           '<div class="lk-head"><strong>Add a link</strong><button type="button" class="ec-icon" data-ec="toggleComposer" data-ref="' + escapeAttr(ref) + '" title="Cancel" aria-label="Cancel">✕</button></div>' +
@@ -6355,32 +5575,6 @@ ${VITAMIN_PLAY_TOKENS}
         return html + '</div>';
       }
 
-      function entityPanelRelationsHtml(ref, relations) {
-        const ui = entityPanelUi;
-        const ctx = entityContextCache[ref];
-        const groups = new Map();
-        for (const relation of relations) {
-          const source = relation.sourceKind + ":" + relation.sourceId;
-          const outgoing = source === ref;
-          const label = cardRelationLabel({ relation: relation.relationType, direction: outgoing ? "outgoing" : "incoming" });
-          if (!groups.has(label)) groups.set(label, []);
-          groups.get(label).push({ relation, outgoing, other: outgoing ? relation.targetKind + ":" + relation.targetId : source });
-        }
-        const ordered = [...groups.entries()].sort((left, right) => right[1].length - left[1].length || left[0].localeCompare(right[0], "fr"));
-        let html = '<div class="ec-sec">' + (ui.composerOpen ? linkComposerHtml(ref, ctx) : "") +
-          '<div class="lk-listhead"><p class="ep-sec-title">Links · ' + relations.length + '</p>' + (ui.composerOpen ? "" : '<button type="button" class="action" data-ec="toggleComposer" data-ref="' + escapeAttr(ref) + '">＋ Add a link</button>') + '</div>';
-        if (!ordered.length) html += '<p class="ec-note">No link yet.</p>';
-        html += ordered.map(([label, rows]) => '<div class="ec-rel"><span>' + escapeHtml(label) + (rows.length > 1 ? " · " + rows.length : "") + '</span><div class="lk-rows">' + rows.map(({ relation, other }) => {
-          const info = entityShortInfo(other);
-          const fullLabel = entityDisplayLabel(relation.sourceKind + ":" + relation.sourceId) + " —" + relation.relationType + "→ " + entityDisplayLabel(relation.targetKind + ":" + relation.targetId);
-          return '<div class="lk-row"><i class="ep-dot" style="background:' + escapeAttr(entityKindColor(info.kind)) + '"></i>' +
-            '<button type="button" class="ec-linkish lk-row-name" data-ec="openEntity" data-target="' + escapeAttr(other) + '">' + escapeHtml(info.label) + '</button>' +
-            '<small>' + escapeHtml(cardKindLabel(info.kind) + (relation.description ? " · “" + relation.description + "”" : "")) + '</small>' +
-            '<button type="button" class="lk-del" data-ec="deleteRelation" data-ref="' + escapeAttr(ref) + '" data-relation-id="' + escapeAttr(relation.id) + '" data-label="' + escapeAttr(fullLabel) + '" title="Delete this link" aria-label="Delete the link with ' + escapeAttr(info.label) + '">✕</button></div>';
-        }).join("") + '</div></div>').join("");
-        return html + '</div>';
-      }
-
       function entityPanelEditHtml(ref, ctx) {
         const entity = ctx.entity;
         const lifecycle = ctx.discovery?.lifecycle || { phase: "framing" };
@@ -6391,9 +5585,8 @@ ${VITAMIN_PLAY_TOKENS}
           '<div class="field"><label>Target end</label><input id="ecDiscoveryTarget" type="date" value="' + escapeAttr(lifecycle.targetEndAt ? String(lifecycle.targetEndAt).slice(0, 10) : "") + '"></div>' +
           '<div class="field"><label>Concluded</label><input id="ecDiscoveryConcluded" type="date" value="' + escapeAttr(lifecycle.concludedAt ? String(lifecycle.concludedAt).slice(0, 10) : "") + '"></div></div>' +
           '<div class="field"><label>Conclusion criteria</label><textarea id="ecDiscoveryCriteria" placeholder="One criterion per line">' + escapeHtml((lifecycle.conclusionCriteria || []).join("\\n")) + '</textarea></div>' : "";
-        return '<div class="ep">' +
-          '<div class="ep-head"><div class="ep-kindrow"><span class="ep-kind"><i class="ep-dot" style="background:' + escapeAttr(entityKindColor(entity.kind)) + '"></i>' + escapeHtml(String(entity.kind).replace(/_/g, " ")) + ' · editing</span></div>' +
-          '<h3 class="ep-name">' + escapeHtml(entity.label || entity.id) + '</h3></div>' +
+        return '<div class="ec-page"><header class="pm-wi-head"><div class="pm-wi-eyebrow">' + entityCard.kindPill(entity.kind, entity.label || entity.id) + '<span>Editing</span></div>' +
+          '<div class="pm-wi-title"><h1 class="vp-title-s">' + escapeHtml(entity.label || entity.id) + '</h1><div class="pm-row pm-wi-head-actions">' + entityCard.closeButton + '</div></div></header>' +
           '<div class="ep-edit-fields">' +
             '<div class="field"><label>Name</label><input id="ecLabel" maxlength="180" value="' + escapeAttr(entity.label || entity.id || "") + '"></div>' +
             '<div class="entity-edit-grid">' +
@@ -6407,38 +5600,31 @@ ${VITAMIN_PLAY_TOKENS}
             discoveryFields +
             (entityKindLocked(entity.kind) ? '<p class="summary" style="margin:0">This core node type cannot be changed after creation.</p>' : "") +
           '</div>' +
-          '<div class="ep-editbar"><button class="action" data-ec="cancelEdit" data-ref="' + escapeAttr(ref) + '">Cancel</button><button class="action" data-ec="saveEntity" data-ref="' + escapeAttr(ref) + '">Save</button></div>' +
+          '<div class="ep-editbar"><button class="action" data-ec="cancelEdit" data-ref="' + escapeAttr(ref) + '">Cancel</button><button class="action primary" data-ec="saveEntity" data-ref="' + escapeAttr(ref) + '">Save</button></div>' +
           '</div>';
       }
 
       function renderEntityContext(ref, force = false) { detailWindows.render("map", () => renderEntityContextContent(ref), force); }
       function renderEntityContextContent(ref) {
-        const ctx = entityContextCache[ref];
-        if (!ctx) {
-          const extra = document.querySelector("#detailExtra");
-          if (extra) {
-            extra.innerHTML = entityPanelStatusHtml(ref);
-            bindEntityContextActions(extra);
-          }
-          return;
-        }
-        if (entityPanelUi.ref !== ref) {
-          entityPanelUi = { ref, tab: undefined, editing: false, composerOpen: false, descExpanded: false, expandedDocs: {} };
-        }
-        const ui = entityPanelUi;
-        const wikiPages = Array.isArray(ctx.wikiPages) ? ctx.wikiPages : [];
-        if (!["synthesis", "relations", "activity", "content"].includes(ui.tab) || (ui.tab === "content" && wikiPages.length === 0)) {
-          ui.tab = "synthesis";
-        }
-        // The card shows its own kind and status: the window's generic tag would repeat it.
+        const ctx = entityContextCache[ref], extra = document.querySelector("#detailExtra");
+        if (!extra) return;
+        showEntityCardWindow(true, ref);
+        // The card says its own kind and status: the window's generic tag would repeat it.
         const detailTag = document.querySelector("#detailType"), detailHead = typeof detailTag?.closest === "function" ? detailTag.closest(".side-head") : null;
         if (detailHead) detailHead.hidden = true;
-        const extra = document.querySelector("#detailExtra");
-        extra.innerHTML = ui.editing ? entityPanelEditHtml(ref, ctx) : entityPanelReadHtml(ref, ctx, wikiPages);
+        // What had the focus keeps it: the card is drawn again at each click.
+        const active = typeof extra.contains === "function" && extra.contains(document.activeElement) ? document.activeElement : null;
+        const at = active ? { ec: active.dataset?.ec, key: active.dataset?.key, id: active.id, start: active.selectionStart, end: active.selectionEnd } : null;
+        if (ctx && entityPanelUi.ref !== ref) entityPanelUi = newEntityPanelUi(ref);
+        const ui = entityPanelUi;
+        extra.innerHTML = !ctx ? entityPanelStatusHtml(ref, true) : ui.editing ? entityPanelEditHtml(ref, ctx)
+          : entityCard.html(ref, ctx, ui, ui.composerOpen ? linkComposerHtml(ref, ctx) : "");
         bindEntityContextActions(extra);
-        if (!ui.editing && ui.tab === "relations" && ui.composerOpen) {
-          updateEntityLinkPreview(ref);
-        }
+        if (typeof extra.contains !== "function" || extra.contains(document.activeElement)) return;
+        const again = at?.id ? document.getElementById(at.id) : at?.ec ? [...extra.querySelectorAll("[data-ec]")].find((button) => button.dataset.ec === at.ec && button.dataset.key === at.key) : null;
+        const next = again || (at ? null : extra.querySelector(".ec-close"));
+        next?.focus({ preventScroll: true });
+        if (again && at.start !== undefined && at.start !== null && again.setSelectionRange && again.type !== "search") again.setSelectionRange(at.start, at.end);
       }
 
       function bindLinkComposer(root) {
@@ -6481,13 +5667,12 @@ ${VITAMIN_PLAY_TOKENS}
           outcome.disabled = event.target.value !== "concluded";
           if (outcome.disabled) outcome.value = "";
         });
-        ["#ecLinkTarget", "#ecLinkType", "#ecLinkDir"].forEach((selector) => {
-          root.querySelector(selector)?.addEventListener("change", () => updateEntityLinkPreview(root.querySelector("[data-ec='createRelation']")?.dataset.ref));
-        });
-        root.querySelectorAll("[data-ep-tab]").forEach((button) => button.addEventListener("click", () => {
-          entityPanelUi.tab = button.dataset.epTab;
-          renderEntityContext(button.dataset.ref);
-        }));
+        // A topic of the table opens its page.
+        root.querySelectorAll("tr[data-pm-open]").forEach((row) => row.addEventListener("click", () => openTopicFromCard(row.dataset.pmOpen)));
+        root.querySelectorAll("details[data-card-fold]").forEach((fold) => fold.addEventListener("toggle", () => { entityPanelUi.folds[fold.dataset.cardFold] = fold.open; }));
+        const askField = root.querySelector("#ecAsk");
+        askField?.addEventListener("input", () => { if (entityPanelUi.ask) entityPanelUi.ask.text = askField.value; });
+        askField?.addEventListener("keydown", (event) => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); sendEntityQuestion(entityPanelUi.ref); } });
         root.querySelectorAll("[data-ec]").forEach((button) => button.addEventListener("click", () => {
           const ref = button.dataset.ref;
           if (button.dataset.ec === "retry") {
@@ -6521,13 +5706,50 @@ ${VITAMIN_PLAY_TOKENS}
             entityPanelUi.composerOpen = !entityPanelUi.composerOpen;
             entityPanelUi.link = undefined;
             renderEntityContext(ref);
-            if (entityPanelUi.composerOpen) document.querySelector("#lkSearch")?.focus();
-          } else if (button.dataset.ec === "toggleDoc") {
-            entityPanelUi.expandedDocs[button.dataset.doc] = !entityPanelUi.expandedDocs[button.dataset.doc];
+            if (entityPanelUi.composerOpen) showLinkComposer();
+          } else if (button.dataset.ec === "linkTo") {
+            // "Not known" and "Link another…": the link is chosen already, only the other entity is to find.
+            entityPanelUi.menu = "";
+            entityPanelUi.composerOpen = true;
+            entityPanelUi.link = { query: "", kind: button.dataset.kind || "", target: "", type: button.dataset.type || "", out: button.dataset.out !== "false", noteOpen: false, relOpen: false };
             renderEntityContext(ref);
+            showLinkComposer();
+          } else if (button.dataset.ec === "cardMenu") {
+            entityPanelUi.menu = entityPanelUi.menu === button.dataset.key ? "" : button.dataset.key;
+            renderEntityContext(ref);
+          } else if (button.dataset.ec === "fold") {
+            entityPanelUi.folds[button.dataset.key] = !entityPanelUi.folds[button.dataset.key];
+            renderEntityContext(ref);
+          } else if (button.dataset.ec === "showAll") {
+            entityPanelUi.all[button.dataset.key] = !entityPanelUi.all[button.dataset.key];
+            renderEntityContext(ref);
+          } else if (button.dataset.ec === "openPage") {
+            entityPanelUi.folds.page = true;
+            renderEntityContext(ref);
+            document.querySelector('#detailExtra [data-card-fold="page"]')?.scrollIntoView?.({ block: "start" });
+          } else if (button.dataset.ec === "closeCard") {
+            detailWindows.requestClose();
+          } else if (button.dataset.ec === "ask") {
+            entityPanelUi.ask = entityPanelUi.ask && entityPanelUi.ask.status !== "sent" ? undefined : { text: "About " + entityQuestionName(ref) + ": " };
+            renderEntityContext(ref);
+            const field = document.querySelector("#ecAsk");
+            field?.focus(); field?.setSelectionRange(field.value.length, field.value.length);
+          } else if (button.dataset.ec === "askSend") {
+            sendEntityQuestion(ref);
+          } else if (button.dataset.ec === "askCancel") {
+            entityPanelUi.ask = undefined;
+            renderEntityContext(ref);
+          } else if (button.dataset.ec === "askCopy") {
+            navigator.clipboard?.writeText(entityPanelUi.ask?.text || "").then(() => { button.textContent = "Copied"; }, () => document.querySelector("#ecAsk")?.select());
+          } else if (button.dataset.ec === "openTopic") {
+            openTopicFromCard(button.dataset.target);
+          } else if (button.dataset.ec === "openTask") {
+            if (!detailWindows.requestClose()) return;
+            setActiveView("tasks");
+            openTaskDetail(button.dataset.id);
+          } else if (button.dataset.ec === "openDocument") {
+            openDocumentFromCard(button.dataset.id, button.dataset.path);
           } else if (button.dataset.ec === "openWikiPage") {
-            vscode?.postMessage({ type: "openFile", path: button.dataset.path });
-          } else if (button.dataset.ec === "openCapture") {
             vscode?.postMessage({ type: "openFile", path: button.dataset.path });
           } else if (button.dataset.ec === "workspace") {
             openEntityWorkspace(ref);
@@ -6540,7 +5762,7 @@ ${VITAMIN_PLAY_TOKENS}
             focusGraphOnEntity(ref);
           } else if (button.dataset.ec === "perimeter") {
             const ctx = entityContextCache[ref];
-            document.querySelector("#detailWindowClose")?.click();
+            if (detailWindows.isOpen("map") && !detailWindows.requestClose()) return;
             if (memoryExplorer?.isList()) setMemoryLayoutGraph();
             showGraphSearch(memoryExplorer.perimeterSearch(ref.split(":")[0], ctx?.entity?.label || ref.split(":").slice(1).join(":")));
           } else if (button.dataset.ec === "openEntity") {
@@ -6564,20 +5786,68 @@ ${VITAMIN_PLAY_TOKENS}
         }));
       }
 
-      function updateEntityLinkPreview(ref) {
-        const preview = document.querySelector("#ecLinkPreview");
-        if (!preview || !ref) return;
-        const picked = document.querySelector("#ecLinkTarget")?.value || "";
-        const relationType = document.querySelector("#ecLinkType")?.value || "related_to";
-        const inbound = document.querySelector("#ecLinkDir")?.value === "in";
-        if (!picked) {
-          preview.textContent = "Select a target to preview the relation direction.";
-          return;
-        }
-        const source = inbound ? picked : ref;
-        const target = inbound ? ref : picked;
-        preview.textContent = entityDisplayLabel(source) + " --" + relationType + "--> " + entityDisplayLabel(target);
+      function showLinkComposer() {
+        document.querySelector("#detailExtra .lk-composer")?.scrollIntoView?.({ block: "nearest" });
+        document.querySelector("#lkSearch")?.focus();
       }
+
+      /** A topic opens on its own page; anything else on its card. */
+      function openTopicFromCard(ref) {
+        if (!ref) return;
+        if (graphViewTypeForType(ref.split(":")[0]) !== "topic") { openEntityCard(ref); return; }
+        if (!detailWindows.requestClose()) return;
+        setActiveView("product");
+        productPage.open(ref);
+      }
+
+      /** A document opens in the Inbox, with what the agent learned from it; one the Inbox does not list opens as a file. */
+      function openDocumentFromCard(id, path) {
+        const listed = id && ibxDocsAll().find((doc) => doc.id === id && doc.status !== "archived");
+        if (!listed) { if (path) vscode?.postMessage({ type: "openFile", path }); return; }
+        if (!detailWindows.requestClose()) return;
+        inboxMode = "documents"; inboxDocFilter = "all"; inboxDocQuery = ""; inboxDocBefore = "";
+        inboxPick = "doc:" + id; inboxPickExplicit = true;
+        setActiveView("inbox");
+        renderInbox();
+      }
+
+      // A question about the entity, sent to the chat as the user wrote it.
+      const entityAsks = {};
+      function entityQuestionName(ref) {
+        const info = entityShortInfo(ref), kind = cardKindLabel(info.kind);
+        return "the " + (/^[A-Z]{2}/.test(kind) ? kind : kind.toLowerCase()) + " “" + (info.label || ref) + "” (" + ref + ") in OneAgent";
+      }
+      function sendEntityQuestion(ref) {
+        const ask = entityPanelUi.ask, text = String(ask?.text || "").trim();
+        if (!text || ask.status === "sending") return;
+        const requestId = "entity-ask-" + (++entityContextRequestSequence);
+        entityAsks[requestId] = ref;
+        ask.status = "sending";
+        vscode?.postMessage({ type: "askAgentText", requestId, text, skill: "memory" });
+        renderEntityContext(ref);
+      }
+      function receiveEntityAnswer(message) {
+        const ref = entityAsks[message.requestId];
+        if (!ref) return;
+        delete entityAsks[message.requestId];
+        if (entityPanelUi.ref !== ref || !entityPanelUi.ask) return;
+        entityPanelUi.ask.status = message.sent ? "sent" : "failed";
+        renderEntityContext(ref);
+      }
+
+      // Inside the card, a click elsewhere or Escape closes the open menu, not the window.
+      document.querySelector("#detailExtra")?.addEventListener("click", (event) => {
+        document.querySelectorAll("#detailExtra details.pm-menu[open]").forEach((menu) => { if (!menu.contains(event.target)) menu.removeAttribute("open"); });
+        if (entityPanelUi.menu && entityPanelUi.ref && !event.target.closest?.(".pm-wi-pv")) { entityPanelUi.menu = ""; renderEntityContext(entityPanelUi.ref); }
+      });
+      document.querySelector("#detailExtra")?.addEventListener("keydown", (event) => {
+        const menu = document.querySelector("#detailExtra details.pm-menu[open]");
+        if (event.key !== "Escape" || (!menu && !entityPanelUi.menu)) return;
+        event.preventDefault(); event.stopPropagation();
+        if (menu) { menu.removeAttribute("open"); menu.querySelector("summary")?.focus(); return; }
+        entityPanelUi.menu = "";
+        renderEntityContext(entityPanelUi.ref);
+      });
 
       function openEntityWorkspace(ref) {
         if (detailWindows.isOpen("map") && !detailWindows.requestClose()) return;
@@ -6693,7 +5963,7 @@ ${VITAMIN_PLAY_TOKENS}
             '<p class="summary">This is a visual group only. It does not exist in the memory database.</p>' +
             '<div class="chips">' + (memberList || '<span class="chip">No entity member</span>') + '</div>' +
             overflow +
-            '<div class="detail-actions"><button class="action" data-group-action="context" data-group-id="' + escapeAttr(node.id) + '">Add group to context</button><button class="action" data-group-action="expand" data-group-id="' + escapeAttr(node.id) + '">Expand group</button></div>' +
+            '<div class="detail-actions"><button class="action" data-group-action="expand" data-group-id="' + escapeAttr(node.id) + '">Expand group</button></div>' +
             '</div>';
         }
         const rows = [
@@ -6721,9 +5991,7 @@ ${VITAMIN_PLAY_TOKENS}
         document.querySelectorAll("[data-group-action]").forEach((button) => button.addEventListener("click", () => {
           const group = graphTypeGroupState.groups.get(button.dataset.groupId);
           if (!group) return;
-          if (button.dataset.groupAction === "context") {
-            addRefsToContextScope(group.meta?.memberRefs || []);
-          } else if (button.dataset.groupAction === "expand") {
+          if (button.dataset.groupAction === "expand") {
             setTypeGroupExpanded(group.meta?.groupType, true);
           }
         }));
@@ -6915,7 +6183,7 @@ ${VITAMIN_PLAY_TOKENS}
         const found = [...counts].sort((a, b) => b[1] - a[1]).map(([type, count]) => count + " " + filterTypeLabel(type).toLowerCase()).join(", ");
         const self = (state.graph.nodes || []).some((node) => node.meta?.self);
         return '<p class="filter-preset-help"><strong>What concerns me</strong>: ' + (found ? escapeHtml(found) + "." : "nothing in this graph yet.") +
-          ' Your tasks, your notes, your mission and its OKRs' + (self ? ", your perimeter and what you own or contribute to" : "") + '. Your one-to-ones and your review are in your mission card (Document tab) and in the table. Same as the search <code>me:</code>.' +
+          ' Your tasks, your notes, your mission and its OKRs' + (self ? ", your perimeter and what you own or contribute to" : "") + '. Your one-to-ones and your review are in your mission card (Whole page) and in the table. Same as the search <code>me:</code>.' +
           (self ? "" : '<br><span class="filter-preset-warn">OneAgent does not know which person is you yet, so your perimeter is not included. Choose your card in Settings → General → You, or tell the agent who you are.</span>') + '</p>';
       }
 
@@ -6997,7 +6265,7 @@ ${VITAMIN_PLAY_TOKENS}
         }
         hits.sort((a, b) => (b.exact - a.exact) || (a.at - b.at) || a.value.label.localeCompare(b.value.label));
         if (hits.length) {
-          html = '<div class="filter-group"><p class="filter-group-head"><span>Valeurs · ' + hits.length + '</span></p>' + hits.slice(0, 80).map((hit) => {
+          html = '<div class="filter-group"><p class="filter-group-head"><span>Entities · ' + hits.length + '</span></p>' + hits.slice(0, 80).map((hit) => {
             const checked = activeGraphTypes.has(hit.type) && !(graphExcludedValues[hit.type] || new Set()).has(hit.value.id);
             return '<label class="filter-value-row filter-value-hit"><input type="checkbox" data-filter-type="' + escapeAttr(hit.type) + '" data-filter-node="' + escapeAttr(hit.value.id) + '"' + (checked ? " checked" : "") + '><span class="filter-value-kind"><i class="dot" style="background:' + escapeAttr(graphFilterSectionColor(hit.type)) + '"></i>' + escapeHtml(filterTypeLabel(hit.type)) + '</span><span>' + highlightFilterText(hit.value.label, query) + '</span></label>';
           }).join("") + (hits.length > 80 ? '<p class="filter-empty">… ' + (hits.length - 80) + ' more: refine the search</p>' : "") + '</div>' + html;
@@ -7033,15 +6301,10 @@ ${VITAMIN_PLAY_TOKENS}
         const relationCount = graphRelationValues().length;
         const advanced =
           (relationCount ? '<details class="filter-adv" data-filter-details="relations"' + (graphFilterOpenDetails.has("relations") ? " open" : "") + '><summary>Relations <small>' + escapeHtml(graphRelationQuickMode === "all" ? "all" : graphRelationQuickMode === "important" ? "important" : "custom") + '</small></summary>' +
-            '<div class="relation-quick"><span>Preset</span>' + [["important", "Importantes"], ["all", "All"], ["custom", "Custom"]].map((entry) => '<button type="button" data-relation-quick="' + entry[0] + '"' + (graphRelationQuickMode === entry[0] ? ' class="active"' : "") + '>' + entry[1] + '</button>').join("") + '</div>' +
+            '<div class="relation-quick"><span>Preset</span>' + [["important", "Important"], ["all", "All"], ["custom", "Custom"]].map((entry) => '<button type="button" data-relation-quick="' + entry[0] + '"' + (graphRelationQuickMode === entry[0] ? ' class="active"' : "") + '>' + entry[1] + '</button>').join("") + '</div>' +
             renderRelationCategoryFilters() + '</details>' : "") +
           '<details class="filter-adv" data-filter-details="focus"' + (graphFilterOpenDetails.has("focus") ? " open" : "") + '><summary>Focus and depth <small>' + (focusedNodeId ? "on" : "none") + '</small></summary>' + renderGraphFocusSection() + '</details>';
         const containmentSwitch = (key, on, title, help) => '<div class="gc-switch"><b>' + title + '</b><span>' + help + '</span><button type="button" class="vp-toggle vp-toggle--small" role="switch" aria-checked="' + on + '"' + (on ? " data-checked" : "") + ' data-containment-switch="' + key + '" aria-label="' + escapeAttr(title) + '"></button></div>';
-        const containmentSection = '<div class="filter-containment"><strong>Containment</strong>' +
-          containmentSwitch("on", graphContainmentOn, "Fold entities inside what holds them", "Off shows everything at the same level, as before.") +
-          containmentSwitch("share", graphContainmentShare, "Bring shared entities out", "An entity inside two things you can see sits between them.") +
-          containmentSwitch("group", graphContainmentGroup, "Group lines", "Links between the same two entities become one line with their number.") +
-          '<p class="filter-preset-help">A hidden type is see-through: what it holds moves up. With <strong>Products only</strong>, the products come straight to the top level.</p></div>';
         const sourceCount = counts.get("source") || 0;
         // The list uses the types, products and Me; folding, relations and the focus window are the graph's.
         const listMode = Boolean(memoryExplorer?.isList?.());
@@ -7049,7 +6312,7 @@ ${VITAMIN_PLAY_TOKENS}
           containmentSwitch("sources", graphShowSources, "Show sources and captures (" + sourceCount + ")", "Hidden by default: entities come from them, and each card lists its own. All and Hide all leave them as they are.") + '</div>' : "";
         const body = valuesType ? renderGraphFilterValuesPage(valuesType)
           : query ? renderGraphFilterSearchResults(types, counts, query)
-          : '<div class="filter-presets">' + presetButtons + '</div>' + presetHelp + (groups || '<p class="filter-empty">No node in this graph.</p>') + (listMode ? '<p class="filter-preset-help">In the list, documents, notes, sources and captures always show: narrow them with the Type column.</p>' : sourcesSection + containmentSection + advanced);
+          : '<div class="filter-presets">' + presetButtons + '</div>' + presetHelp + (groups || '<p class="filter-empty">No node in this graph.</p>') + (listMode ? '<p class="filter-preset-help">In the list, documents, notes, sources and captures always show: narrow them with the Type column.</p>' : sourcesSection + advanced);
         const shown = lastGraphVisibility?.shown;
         const searchFocused = document.activeElement?.id === "graphFilterSearch";
         const caret = searchFocused ? document.activeElement.selectionStart : null;
@@ -7075,10 +6338,7 @@ ${VITAMIN_PLAY_TOKENS}
         panel.querySelectorAll("[data-filter-preset]").forEach((button) => button.addEventListener("click", () => applyGraphFilterPreset(button.dataset.filterPreset, types)));
         panel.querySelectorAll("[data-containment-switch]").forEach((button) => button.addEventListener("click", () => {
           const key = button.dataset.containmentSwitch;
-          if (key === "on") graphContainmentOn = !graphContainmentOn;
-          else if (key === "share") graphContainmentShare = !graphContainmentShare;
-          else if (key === "group") graphContainmentGroup = !graphContainmentGroup;
-          else if (key === "sources") graphShowSources = !graphShowSources;
+          if (key === "sources") graphShowSources = !graphShowSources;
           graphSideSelection = undefined;
           renderGraphFilterSurfaces();
         }));
@@ -7618,9 +6878,6 @@ ${VITAMIN_PLAY_TOKENS}
           if (ids.length) graphExcludedValues[type] = new Set(ids);
         }
         graphHiddenMode = saved.hiddenMode === "fade" ? "fade" : "hide";
-        document.querySelectorAll("[data-hidden-mode]").forEach((button) => {
-          button.classList.toggle("active", button.dataset.hiddenMode === graphHiddenMode);
-        });
         graphPinnedNodeIds = new Set(Array.isArray(saved.pinnedNodes) ? saved.pinnedNodes.map((id) => String(id)) : []);
         graphRelationValueMode = saved.relationValueMode === "selected" ? "selected" : "all";
         graphSelectedRelationTypes = new Set(Array.isArray(saved.selectedRelationTypes) ? saved.selectedRelationTypes : []);
@@ -7648,7 +6905,10 @@ ${VITAMIN_PLAY_TOKENS}
         }
         // Containment is on unless turned off; a view also brings back the level it was saved at.
         const containment = saved.containment && typeof saved.containment === "object" ? saved.containment : {};
-        graphContainmentOn = containment.on !== false;
+        // "On: false" is how everything was shown at once before Detailed view.
+        graphDetailed = containment.detailed === true || containment.on === false;
+        graphOpened = new Set(Array.isArray(containment.opened) ? containment.opened.map(String) : []);
+        graphClosed = new Set(Array.isArray(containment.closed) ? containment.closed.map(String) : []);
         graphContainmentShare = containment.share !== false;
         graphContainmentGroup = containment.group !== false;
         graphLevelPath = Array.isArray(containment.level) ? containment.level.map(String).slice(0, 12) : [];
@@ -7686,7 +6946,7 @@ ${VITAMIN_PLAY_TOKENS}
           selectedType: selectedGraphFilterType,
           panelOpen: graphFilterPanelOpen,
           expandedTypes: Array.from(graphExpandedFilterTypes),
-          containment: { on: graphContainmentOn, share: graphContainmentShare, group: graphContainmentGroup, level: graphLevelPath.slice(), pinnedOut: Array.from(graphPinnedOut) },
+          containment: { share: graphContainmentShare, group: graphContainmentGroup, level: graphLevelPath.slice(), pinnedOut: Array.from(graphPinnedOut), detailed: graphDetailed, opened: Array.from(graphOpened), closed: Array.from(graphClosed) },
           showSources: graphShowSources,
           appearance: graphAppearance
         };
@@ -7694,6 +6954,8 @@ ${VITAMIN_PLAY_TOKENS}
 
       function scheduleGraphFiltersSave() {
         window.clearTimeout(graphFilterSaveTimer);
+        // How the graph is drawn while choosing what the agent sees goes away with it.
+        if (graphBeforeChoosing) return;
         graphFilterSaveTimer = window.setTimeout(() => {
           vscode?.postMessage({ type: "saveGraphFilters", payload: serializeGraphFilters() });
         }, 350);
@@ -7701,18 +6963,6 @@ ${VITAMIN_PLAY_TOKENS}
 
       function activeGraphView() {
         return graphViews.find((view) => view.id === activeGraphViewId);
-      }
-
-      // Context view identity and revision are persistence metadata. They change
-      // after every successful save and must not make an otherwise identical
-      // local draft look dirty forever.
-      function comparableGraphViewContext(value) {
-        if (!value || typeof value !== "object") return undefined;
-        const comparable = normalizeContextScopeDraft(value);
-        delete comparable.viewId;
-        delete comparable.viewVersion;
-        delete comparable.updatedAt;
-        return comparable;
       }
 
       // A saved view is the full visual state minus camera and panel chrome.
@@ -7730,8 +6980,7 @@ ${VITAMIN_PLAY_TOKENS}
           depth: graphDepth,
           selfLinks: selfLinksMode,
           focusedNodeId: focusedNodeId || undefined,
-          memory: memoryExplorer?.snapshot(),
-          context: comparableGraphViewContext(contextScopeDraft)
+          memory: memoryExplorer?.snapshot()
         };
       }
 
@@ -7742,28 +6991,12 @@ ${VITAMIN_PLAY_TOKENS}
         setGraphPerspective(payload.perspective || "map");
         graphDepth = Number(payload.depth) || 0;
         selfLinksMode = payload.selfLinks === "fade" || payload.selfLinks === "hide" ? payload.selfLinks : "show";
-        document.querySelectorAll("[data-self-links]").forEach((button) => button.classList.toggle("active", button.dataset.selfLinks === selfLinksMode));
         focusedNodeId = payload.focusedNodeId || undefined;
         const filterInput = document.querySelector("#filter");
         if (filterInput) filterInput.value = payload.textFilter || "";
-        const savedContext = view?.context || payload.context || { mode: "guided", selectedEntities: [] };
-        if (savedContext) {
-          contextScopeDraft = normalizeContextScopeDraft(savedContext);
-          contextScopeDraftDirty = false;
-          contextScopeActivated = Boolean(state.contextScope?.scope?.viewId === view.id && state.contextScope?.scope?.viewVersion === view.version);
-          contextScopeCounts = { entities: 0, captures: 0, sources: 0 };
-          contextScopePreviewDetails = undefined;
-          contextPackHistory = [];
-          selectedContextPack = undefined;
-          contextPackOutdated = false;
-          renderContextScopePanel();
-          previewContextScopeDraft();
-          if (graphSelectionMode === "context") requestContextPackHistory();
-        }
         renderFocusSelector();
         renderGraphFilterPanel();
         renderGraphFocusFilter();
-        renderGraphGroupControls();
         renderGraphRelationQuickControls();
         renderGraph();
       }
@@ -7803,9 +7036,10 @@ ${VITAMIN_PLAY_TOKENS}
         for (const key of ["panelOpen", "selectedType", "expandedTypes", "activeGraphViewId", "appearance"]) delete filters[key];
         // Going inside or up does not change a view; the containment switches and pins do.
         const containment = filters.containment && typeof filters.containment === "object" ? filters.containment : {};
-        filters.containment = { on: containment.on !== false, share: containment.share !== false, group: containment.group !== false, pinnedOut: Array.isArray(containment.pinnedOut) ? containment.pinnedOut.map(String).sort() : [] };
-        const normalized = { perspective: "map", depth: 0, selfLinks: "show", ...payload, filters, memory: memoryExplorer?.sanitize(payload?.memory), context: comparableGraphViewContext(payload?.context) };
-        delete normalized.textFilter;
+        const ids = (value) => (Array.isArray(value) ? value.map(String).sort() : []);
+        filters.containment = { detailed: containment.detailed === true || containment.on === false, share: containment.share !== false, group: containment.group !== false, pinnedOut: ids(containment.pinnedOut), opened: ids(containment.opened), closed: ids(containment.closed) };
+        const normalized = { perspective: "map", depth: 0, selfLinks: "show", ...payload, filters, memory: memoryExplorer?.sanitize(payload?.memory) };
+        delete normalized.textFilter; delete normalized.context;
         return normalized;
       }
 
@@ -7813,23 +7047,12 @@ ${VITAMIN_PLAY_TOKENS}
         const view = activeGraphView();
         if (!view) return false;
         const current = normalizedGraphViewPayload(serializeGraphView());
-        const saved = normalizedGraphViewPayload({ ...(view.payload || {}), context: view.context || view.payload?.context });
-        if (!view.context && !view.payload?.context) { delete current.context; delete saved.context; }
-        return stableGraphViewString(current) !== stableGraphViewString(saved);
-      }
-
-      function graphViewVisualIsDirty() {
-        const view = activeGraphView();
-        if (!view) return false;
-        const current = normalizedGraphViewPayload(serializeGraphView());
-        const saved = normalizedGraphViewPayload({ ...(view.payload || {}), context: view.context });
-        delete current.context;
-        delete saved.context;
+        const saved = normalizedGraphViewPayload(view.payload || {});
         return stableGraphViewString(current) !== stableGraphViewString(saved);
       }
 
       function memoryViewLabel(view) {
-        return /^(all|tout)$/i.test(String(view.name).trim()) ? "Overview — " + (view.payload?.memory?.layout === "list" ? "tableau" : "graphe") : view.name;
+        return /^(all|tout)$/i.test(String(view.name).trim()) ? "Overview — " + (view.payload?.memory?.layout === "list" ? "table" : "graph") : view.name;
       }
 
       function renderGraphViewControls() {
@@ -7839,7 +7062,7 @@ ${VITAMIN_PLAY_TOKENS}
           activeGraphViewId = undefined;
         }
         const dirty = graphViewIsDirty();
-        let html = '<option value="">☷ Whole memory</option>';
+        let html = '<option value="">☷ All entities</option>';
         for (const view of graphViews) {
           const isActive = view.id === activeGraphViewId;
           html += '<option value="' + escapeAttr(view.id) + '"' + (isActive ? " selected" : "") + '>' + (view.payload?.memory?.layout === "list" ? "☷ " : "⌘ ") + escapeHtml(memoryViewLabel(view)) + (isActive && dirty ? " ●" : "") + '</option>';
@@ -7856,12 +7079,9 @@ ${VITAMIN_PLAY_TOKENS}
         if (renameBtn) renameBtn.style.display = activeGraphViewId ? "" : "none";
         const duplicateBtn = document.querySelector("#graphViewDuplicate");
         if (duplicateBtn) duplicateBtn.style.display = activeGraphViewId ? "" : "none";
-        const compareBtn = document.querySelector("#graphViewCompare");
-        if (compareBtn) compareBtn.style.display = activeGraphViewId && graphViews.length > 1 ? "" : "none";
         const deleteBtn = document.querySelector("#graphViewDelete");
         if (deleteBtn) deleteBtn.style.display = activeGraphViewId ? "" : "none";
         memoryExplorer?.refreshViews();
-        renderMemoryAccessStatus();
       }
 
       function parseEntityRefString(ref) {
@@ -7875,227 +7095,7 @@ ${VITAMIN_PLAY_TOKENS}
         return node?.label || ref;
       }
 
-      function initContextScopeFromState() {
-        const stored = state.contextScope && state.contextScope.scope ? state.contextScope.scope : undefined;
-        contextScopeDraft = normalizeContextScopeDraft(stored || {});
-        contextScopeCounts = state.contextScope && state.contextScope.counts ? state.contextScope.counts : { entities: 0, captures: 0, sources: 0 };
-        contextScopePreviewDetails = state.contextScope || undefined;
-        contextScopeActivated = Boolean(stored && Array.isArray(stored.selectedEntities) && stored.selectedEntities.length > 0);
-        contextScopeDraftDirty = false;
-      }
-
-      function normalizeContextScopeDraft(value) {
-        const source = value && typeof value === "object" ? value : {};
-        const byRef = new Map();
-        for (const selection of Array.isArray(source.nodeSelections) ? source.nodeSelections : []) {
-          const entity = selection?.entity;
-          if (!entity?.kind || !entity.id) continue;
-          const role = ["pinned", "included", "proposed", "exploratory", "excluded"].includes(selection.role) ? selection.role : "included";
-          byRef.set(entity.kind + ":" + entity.id, { ...selection, entity: { kind: entity.kind, id: entity.id }, role });
-        }
-        for (const entity of Array.isArray(source.selectedEntities) ? source.selectedEntities : []) {
-          if (!entity?.kind || !entity.id) continue;
-          const ref = entity.kind + ":" + entity.id;
-          if (!byRef.has(ref)) byRef.set(ref, { entity: { kind: entity.kind, id: entity.id }, role: "included" });
-        }
-        for (const entity of Array.isArray(source.excludedEntities) ? source.excludedEntities : []) {
-          if (!entity?.kind || !entity.id) continue;
-          const ref = entity.kind + ":" + entity.id;
-          const existing = byRef.get(ref) || { entity: { kind: entity.kind, id: entity.id } };
-          byRef.set(ref, { ...existing, role: "excluded" });
-        }
-        const draft = {
-          ...source,
-          depth: Number.isFinite(Number(source.depth)) ? Math.max(0, Math.min(3, Number(source.depth))) : 1,
-          mode: ["strict", "guided", "disabled"].includes(source.mode) ? source.mode : "guided",
-          includedTypes: Array.isArray(source.includedTypes) ? source.includedTypes.slice() : undefined,
-          nodeSelections: Array.from(byRef.values()),
-          allowedRelationTypes: Array.isArray(source.allowedRelationTypes) ? source.allowedRelationTypes.slice() : undefined,
-          validationStatuses: Array.isArray(source.validationStatuses) ? source.validationStatuses.slice() : undefined,
-          entityStatuses: Array.isArray(source.entityStatuses) ? source.entityStatuses.slice() : undefined,
-          sourceStatuses: Array.isArray(source.sourceStatuses) ? source.sourceStatuses.slice() : undefined,
-          observationValidationStatuses: Array.isArray(source.observationValidationStatuses) ? source.observationValidationStatuses.slice() : undefined,
-          observationEvidenceStatuses: Array.isArray(source.observationEvidenceStatuses) ? source.observationEvidenceStatuses.slice() : undefined,
-          observationMeasurement: ["any", "measured", "unmeasured"].includes(source.observationMeasurement)
-            ? source.observationMeasurement
-            : (Array.isArray(source.observationEvidenceStatuses) && source.observationEvidenceStatuses.includes("measured") ? "measured" : "any"),
-          sourceAccess: ["none", "metadata", "snippets", "full"].includes(source.sourceAccess) ? source.sourceAccess : "full",
-          refreshPolicy: ["frozen", "monitored", "dynamic"].includes(source.refreshPolicy) ? source.refreshPolicy : "monitored",
-          tokenBudget: contextTokenBudgetOrDefault(source.tokenBudget)
-        };
-        syncContextScopeDraft(draft);
-        return draft;
-      }
-
-      function syncContextScopeDraft(draft = contextScopeDraft) {
-        if (!draft) return;
-        const activeRoles = new Set(["pinned", "included", "exploratory"]);
-        draft.selectedEntities = (draft.nodeSelections || []).filter((selection) => activeRoles.has(selection.role)).map((selection) => selection.entity);
-        const excluded = (draft.nodeSelections || []).filter((selection) => selection.role === "excluded").map((selection) => selection.entity);
-        draft.excludedEntities = excluded.length ? excluded : undefined;
-      }
-
-      function contextScopeSelection(ref) {
-        return (contextScopeDraft?.nodeSelections || []).find((selection) => selection.entity.kind + ":" + selection.entity.id === ref);
-      }
-
-      function markContextDraftChanged() {
-        contextScopeActivated = false;
-        contextScopeDraftDirty = true;
-        contextPackOutdated = Boolean(selectedContextPack);
-      }
-
-      function contextScopeToggleRef(ref) {
-        const parsed = parseEntityRefString(ref);
-        if (!parsed || !contextScopeDraft) return;
-        const existing = contextScopeSelection(ref);
-        if (existing) {
-          contextScopeDraft.nodeSelections = contextScopeDraft.nodeSelections.filter((selection) => selection !== existing);
-        } else {
-          contextScopeDraft.nodeSelections.push({ entity: parsed, role: "included" });
-        }
-        syncContextScopeDraft();
-        markContextDraftChanged();
-        renderContextScopePanel();
-        updateGraphIsolateControls();
-        renderGraph();
-        previewContextScopeDraft();
-      }
-
-      function addRefsToContextScope(refs) {
-        if (!contextScopeDraft) return;
-        const known = new Set(contextScopeDraft.nodeSelections.map((entry) => entry.entity.kind + ":" + entry.entity.id));
-        for (const ref of refs || []) {
-          const parsed = parseEntityRefString(ref);
-          if (!parsed) continue;
-          const key = parsed.kind + ":" + parsed.id;
-          if (known.has(key)) continue;
-          known.add(key);
-          contextScopeDraft.nodeSelections.push({ entity: parsed, role: "included" });
-        }
-        syncContextScopeDraft();
-        markContextDraftChanged();
-        renderContextScopePanel();
-        updateGraphIsolateControls();
-        renderGraph();
-        previewContextScopeDraft();
-      }
-
-      function seedContextScopeFromView() {
-        const seen = new Set();
-        const selected = [];
-        const types = new Set();
-        const previousSelections = new Map((contextScopeDraft?.nodeSelections || []).map((selection) => [selection.entity.kind + ":" + selection.entity.id, selection]));
-        const filter = (document.querySelector("#filter")?.value || "").trim().toLowerCase();
-        const visibleNodes = computeGraphVisibility(state.graph || { nodes: [], edges: [] }, filter).nodes || [];
-        for (const node of visibleNodes) {
-          const ref = entityRefForNode(node);
-          if (!ref || seen.has(ref)) continue;
-          const parsed = parseEntityRefString(ref);
-          if (!parsed) continue;
-          seen.add(ref);
-          selected.push(parsed);
-          types.add(parsed.kind);
-        }
-        contextScopeDraft = normalizeContextScopeDraft({
-          ...(contextScopeDraft || {}),
-          selectedEntities: selected,
-          nodeSelections: selected.map((entity) => {
-            const previous = previousSelections.get(entity.kind + ":" + entity.id);
-            return previous ? { ...previous, entity } : { entity, role: "included" };
-          }),
-          depth: 0,
-          mode: (contextScopeDraft && contextScopeDraft.mode) || "guided",
-          includedTypes: types.size > 0 ? Array.from(types) : undefined,
-          sourceAccess: contextScopeDraft?.sourceAccess || "full",
-          refreshPolicy: contextScopeDraft?.refreshPolicy || "monitored",
-          tokenBudget: contextScopeDraft?.tokenBudget ?? defaultContextTokenBudget
-        });
-        markContextDraftChanged();
-        renderContextScopePanel();
-        updateGraphIsolateControls();
-        renderGraph();
-        previewContextScopeDraft();
-      }
-
-      function contextScopeSetRole(ref, role) {
-        const parsed = parseEntityRefString(ref);
-        if (!parsed || !contextScopeDraft || !["pinned", "included", "proposed", "exploratory", "excluded"].includes(role)) return;
-        const existing = contextScopeSelection(ref);
-        if (existing) existing.role = role;
-        else contextScopeDraft.nodeSelections.push({ entity: parsed, role });
-        syncContextScopeDraft();
-        markContextDraftChanged();
-        renderContextScopePanel();
-        updateGraphIsolateControls();
-        renderGraph();
-        previewContextScopeDraft();
-      }
-
-      function contextScopeSetMode(mode) {
-        if (!contextScopeDraft) return;
-        contextScopeDraft.mode = mode;
-        markContextDraftChanged();
-        renderContextScopePanel();
-        updateGraphIsolateControls();
-        renderGraph();
-        previewContextScopeDraft();
-      }
-
-      function contextScopeChangeDepth(delta) {
-        if (!contextScopeDraft) return;
-        contextScopeDraft.depth = Math.max(0, Math.min(3, (Number(contextScopeDraft.depth) || 0) + delta));
-        markContextDraftChanged();
-        renderContextScopePanel();
-        previewContextScopeDraft();
-      }
-
-      function previewContextScopeDraft() {
-        if (!contextScopeDraft || contextScopeDraft.selectedEntities.length === 0) {
-          contextScopeCounts = { entities: 0, captures: 0, sources: 0 };
-          renderContextScopeCounts();
-          return;
-        }
-        window.clearTimeout(contextScopePreviewTimer);
-        contextScopePreviewTimer = window.setTimeout(() => {
-          vscode?.postMessage({ type: "previewContextScope", scope: contextScopeDraft });
-        }, 250);
-      }
-
-      function activateContextScope() {
-        if (!contextScopeDraft || contextScopeDraft.selectedEntities.length === 0) return;
-        vscode?.postMessage({ type: "setContextScope", scope: contextScopeDraft });
-      }
-
-      function clearContextScope() {
-        vscode?.postMessage({ type: "clearContextScope" });
-      }
-
-      function renderContextScopeCounts() {
-        const status = document.querySelector("#contextScopeStatus");
-        if (status) status.textContent = agentSeesNow().chip;
-        updateGraphIsolateControls();
-      }
-
-      function contextBudgetControl(id, draft) {
-        const budget = contextTokenBudgetOrDefault(draft.tokenBudget);
-        return '<label class="context-panel-field">Context budget<select id="' + id + 'Mode"><option value="auto"' + (!budget ? ' selected' : '') + '>Automatic</option><option value="manual"' + (budget ? ' selected' : '') + '>Manual</option></select><input id="' + id + '" type="number" min="1" max="1000000" aria-label="Manual budget in tokens" value="' + (budget || 128000) + '"' + (!budget ? ' hidden' : '') + '></label>';
-      }
-      function bindContextBudget(id, container) {
-        container.querySelector("#" + id + "Mode")?.addEventListener("change", event => contextScopeUpdatePolicy("tokenBudget", event.target.value === "auto" ? 0 : 128000));
-      }
-
-      function renderContextScopePanel() {
-        renderGraphContextPanel();
-        const body = document.querySelector("#contextScopeBody");
-        if (!body || !contextScopeDraft) return;
-        renderAgentSeesPanel(body);
-        renderContextScopeCounts();
-      }
-
-      // Settings → Agent context: what the agent sees, in three choices. The policies are folded under Advanced.
-      let agentSeesChoice = undefined;
-      let agentSeesAdvanced = false;
+      // Settings → What the agent sees: what is not chosen on the graph, folded under Advanced.
       const AGENT_SEES_LINKS = [["Structure", "part of, depends on, owns…"], ["Work", "drives, blocks, implements…"], ["People", "owner, stakeholder, asked by…"], ["Practice & mission", "measured by, informs the mission…"]];
       /** Yours (Settings → My products), or any product while you have chosen none: groups and filters by product show only these. */
       function isMyProduct(nodeOrRef) {
@@ -8117,29 +7117,6 @@ ${VITAMIN_PLAY_TOKENS}
         myProductsMemo = { entities: state.entities, graph: state.graph, refs };
         return refs;
       }
-      function agentSeesRefs(scope, key = "selectedEntities") { return (Array.isArray(scope?.[key]) ? scope[key] : []).filter((entity) => entity?.kind && entity.id).map((entity) => entity.kind + ":" + entity.id); }
-      function agentSeesDraftChoice(draft) {
-        const refs = agentSeesRefs(draft);
-        if (!refs.length) return "all";
-        const mine = myProductRefs();
-        return mine.length && refs.length === mine.length && mine.every((ref) => refs.includes(ref)) && !agentSeesRefs(draft, "excludedEntities").length ? "products" : "selection";
-      }
-      function agentSeesNames(refs, max = 3) {
-        const names = refs.map((ref) => ibxEntityName(ref));
-        if (names.length > max) return names.slice(0, max).join(", ") + " and " + (names.length - max) + " more";
-        return names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names.at(-1) : names[0] || "";
-      }
-      // What applies now, from the stored context (not the draft being prepared).
-      function agentSeesNow() {
-        const stored = state.contextScope?.scope;
-        const refs = stored && stored.mode !== "disabled" ? agentSeesRefs(stored) : [];
-        if (!refs.length) return { active: false, chip: "Whole memory", text: "Right now the agent sees all of your memory." };
-        const depth = Number(stored.depth) || 0;
-        const around = depth ? ", with what is linked to " + (refs.length > 1 ? "them" : "it") + (depth > 1 ? " up to " + depth + " links away" : "") : "";
-        return stored.mode === "strict"
-          ? { active: true, chip: "Limited", text: "Right now the agent only sees " + agentSeesNames(refs) + around + ". It cannot read or change anything else." }
-          : { active: true, chip: "Focused", text: "Right now the agent focuses on " + agentSeesNames(refs) + around + ". It may use the rest of your memory, and tells you when it does." };
-      }
       function agentSeesSelect(attr, value, options) {
         return '<select class="ac-select" data-vp-native ' + attr + '>' + options.map(([key, label]) => '<option value="' + escapeAttr(key) + '"' + (key === value ? ' selected' : '') + '>' + escapeHtml(label) + '</option>').join("") + '</select>';
       }
@@ -8150,345 +7127,35 @@ ${VITAMIN_PLAY_TOKENS}
         const budget = contextTokenBudgetOrDefault(draft.tokenBudget);
         const links = RELATION_TYPE_GROUPS.map(([group, types], index) => {
           const on = !allowed || types.some((type) => allowed.has(type));
-          return '<label class="ac-check"><input type="checkbox" data-vp-native data-ac-links="' + index + '"' + (on ? ' checked' : '') + '><span><b>' + escapeHtml(group) + '</b> <span class="ac-quiet">' + escapeHtml(AGENT_SEES_LINKS[index][1]) + '</span></span></label>';
+          return '<label class="ac-check"><input type="checkbox" data-vp-native data-ax-policy="links:' + index + '"' + (on ? ' checked' : '') + '><span><b>' + escapeHtml(group) + '</b> <span class="ac-quiet">' + escapeHtml(AGENT_SEES_LINKS[index][1]) + '</span></span></label>';
         }).join("");
         const row = (label, control, hint) => '<div class="ac-field"><span class="ac-l">' + label + '</span><div class="ac-c">' + control + (hint ? '<small class="ac-quiet">' + hint + '</small>' : '') + '</div></div>';
-        return '<details class="ac-advanced"' + (agentSeesAdvanced ? ' open' : '') + ' data-ac-advanced><summary>Advanced</summary><div class="ac-advanced-body">' +
-          row("How far around it", agentSeesSelect("data-ac-depth", String(Number(draft.depth) || 0), [["0", "Only what you picked"], ["1", "And what is directly linked to it"], ["2", "Up to two links away"], ["3", "Up to three links away"]])) +
-          row("Documents it reads", agentSeesSelect("data-ac-sources", draft.sourceAccess || "full", [["full", "The whole text"], ["snippets", "The relevant passages"], ["metadata", "Their titles only"], ["none", "No documents"]]),
+        return '<div class="ac-advanced-body">' +
+          row("Documents it reads", agentSeesSelect('data-ax-policy="sources"', draft.sourceAccess || "full", [["full", "The whole text"], ["snippets", "The relevant passages"], ["metadata", "Their titles only"], ["none", "No documents"]]),
             "Reading documents again or checking a quote needs the passages or the whole text.") +
-          row("Dates", '<span class="ac-dates"><label>From <input type="date" class="ac-date" data-vp-native data-ac-from value="' + escapeAttr(draft.timeRange?.from?.slice(0, 10) || "") + '"></label><label>to <input type="date" class="ac-date" data-vp-native data-ac-to value="' + escapeAttr(draft.timeRange?.to?.slice(0, 10) || "") + '"></label></span>', "Leave empty for any date.") +
+          row("Dates", '<span class="ac-dates"><label>From <input type="date" class="ac-date" data-vp-native data-ax-policy="from" value="' + escapeAttr(draft.timeRange?.from?.slice(0, 10) || "") + '"></label><label>to <input type="date" class="ac-date" data-vp-native data-ax-policy="to" value="' + escapeAttr(draft.timeRange?.to?.slice(0, 10) || "") + '"></label></span>', "Leave empty for any date.") +
           row("Links it follows", '<div class="ac-checks">' + links + '</div>') +
-          row("What it learned from documents", agentSeesSelect("data-ac-obs", validation, [["", "Everything, even what you have not decided"], ["accepted,proposed", "What you accepted, and what waits in the Inbox"], ["accepted", "Only what you accepted"]])) +
-          row("When documents disagree", agentSeesSelect("data-ac-evidence", evidence, [["", "Keep everything"], ["corroborated,standalone", "Leave out what another document contradicts"], ["corroborated", "Only what another document confirms"]])) +
-          row("When your memory changes", agentSeesSelect("data-ac-refresh", draft.refreshPolicy || "monitored", [["monitored", "Suggest what to add"], ["dynamic", "Follow it on its own"], ["frozen", "Keep this context as it is"]])) +
-          row("Size", agentSeesSelect("data-ac-budget-mode", budget ? "manual" : "auto", [["auto", "Automatic"], ["manual", "Limit it"]]) + (budget ? '<label class="ac-budget"><input type="number" min="1000" step="1000" class="ac-number" data-vp-native data-ac-budget value="' + escapeAttr(budget) + '"> tokens</label>' : ''),
+          row("What it learned from documents", agentSeesSelect('data-ax-policy="obs"', validation, [["", "Everything, even what you have not decided"], ["accepted,proposed", "What you accepted, and what waits in the Inbox"], ["accepted", "Only what you accepted"]])) +
+          row("When documents disagree", agentSeesSelect('data-ax-policy="evidence"', evidence, [["", "Keep everything"], ["corroborated,standalone", "Leave out what another document contradicts"], ["corroborated", "Only what another document confirms"]])) +
+          row("When your memory changes", agentSeesSelect('data-ax-policy="refresh"', draft.refreshPolicy || "monitored", [["monitored", "Suggest what to add"], ["dynamic", "Follow it on its own"], ["frozen", "Keep this context as it is"]])) +
+          row("Size", agentSeesSelect('data-ax-policy="budgetMode"', budget ? "manual" : "auto", [["auto", "Automatic"], ["manual", "Limit it"]]) + (budget ? '<label class="ac-budget"><input type="number" min="1000" step="1000" class="ac-number" data-vp-native data-ax-policy="budget" value="' + escapeAttr(budget) + '"> tokens</label>' : ''),
             "Only the packs prepared for one task are cut to this size; what the agent can read does not change.") +
-          '</div></details>';
+          '</div>';
       }
-      function renderAgentSeesPanel(body) {
-        const draft = contextScopeDraft, now = agentSeesNow(), mine = myProductRefs();
-        const choice = agentSeesChoice || agentSeesDraftChoice(draft);
-        const refs = agentSeesRefs(draft), left = agentSeesRefs(draft, "excludedEntities");
-        const ready = choice === "all" || (choice === "products" ? mine.length > 0 : refs.length > 0);
-        const pending = choice === "all" ? now.active : (contextScopeDraftDirty || !contextScopeActivated);
-        const card = (id, title, text) => '<button type="button" class="ac-choice" data-ac-choice="' + id + '" aria-pressed="' + (choice === id) + '"><b>' + title + '</b><span>' + text + '</span></button>';
-        let detail = "";
-        if (choice === "products" && !mine.length) {
-          detail = '<p class="ac-note">None of your products is ticked yet. <button type="button" class="ac-link" data-ac-general>Tick yours in General → My products</button></p>';
-        } else if (choice !== "all") {
-          const strict = draft.mode === "strict";
-          detail += '<div class="ac-seg" role="group" aria-label="How the agent uses it">' +
-            '<button type="button" data-ac-mode="guided" aria-pressed="' + !strict + '"><b>Focus on it</b><small>It may use the rest of your memory, and tells you when it does</small></button>' +
-            '<button type="button" data-ac-mode="strict" aria-pressed="' + strict + '"><b>Only this</b><small>It cannot read or change anything else. What you ask it to add stays allowed</small></button></div>';
-          if (choice === "selection") {
-            const chip = (ref, out) => '<span class="ac-chip' + (out ? ' out' : '') + '">' + escapeHtml(ibxEntityName(ref)) + '<button type="button" class="ac-x" data-ac-remove="' + escapeAttr(ref) + '" aria-label="Remove ' + escapeAttr(ibxEntityName(ref)) + '">×</button></span>';
-            detail += '<div class="ac-pick">' + (refs.length ? '<div class="ac-chips">' + refs.map((ref) => chip(ref, false)).join("") + '</div>' : '<p class="ac-quiet">Nothing picked yet.</p>') +
-              (left.length ? '<div class="ac-chips"><span class="ac-quiet">Left out:</span>' + left.map((ref) => chip(ref, true)).join("") + '</div>' : '') +
-              '<div class="ac-add"><input class="ac-input" data-vp-native list="acEntities" autocomplete="off" placeholder="Add a product, a topic, a person…" data-ac-add-input aria-label="Add an entity">' +
-              '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ac-add>Add</button>' +
-              ((state.graph?.nodes || []).length ? '<button type="button" class="ac-link" data-ac-seed>Take what the Memory page shows</button>' : '') + '</div>' +
-              '<datalist id="acEntities">' + (state.entities || []).map((entity) => '<option value="' + escapeAttr(ibxEntityText(entity.kind + ":" + entity.id)) + '"></option>').join("") + '</datalist></div>';
-          }
-          const counts = contextScopeCounts || {};
-          if (refs.length && Number(counts.entities)) {
-            const parts = [[counts.entities, "entity", "entities"], [counts.captures, "document", "documents"], [counts.tasks, "task", "tasks"]].filter(([n]) => Number(n) > 0).map(([n, one, many]) => n + " " + (Number(n) === 1 ? one : many));
-            detail += '<p class="ac-quiet ac-counts">With what is linked: ' + escapeHtml(parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts.at(-1) : parts[0]) + '.</p>';
-          }
-          detail += agentSeesAdvancedHtml(draft);
-        }
-        const actions = pending ? '<div class="ac-actions"><button type="button" class="vp-button vp-button--small" data-ac-apply' + (!ready || contextActivationBusy ? ' disabled' : '') + '>' + (contextActivationBusy ? 'Applying…' : 'Apply') + '</button>' +
-          '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ac-cancel>Cancel changes</button><span class="ac-quiet">Not applied yet: the agent still works as described above.</span></div>' : '';
-        body.innerHTML = '<div class="ac-wrap"><p class="ac-now' + (now.active ? ' on' : '') + '" role="status">' + escapeHtml(now.text) + '</p>' +
-          '<div class="ac-choices" role="group" aria-label="What the agent sees">' +
-          card("all", "All of your memory", "Every product, topic, note and document.") +
-          card("products", "My products", mine.length ? escapeHtml(agentSeesNames(mine)) + ", with what is linked to " + (mine.length > 1 ? "them." : "it.") : "The products you ticked as yours.") +
-          card("selection", "A selection", "The products, topics or people you pick.") + '</div>' +
-          detail + actions +
-          '<p class="ac-quiet ac-foot">It applies to every chat with the agent, from its next message. A saved view and the packs prepared for one task are on the Memory page, in Context. <button type="button" class="ac-link" data-help-guide="context">How the agent context works</button></p></div>';
-        body.onclick = (event) => {
-          const button = event.target.closest("button");
-          if (!button || !body.contains(button)) return;
-          const data = button.dataset;
-          if (data.acChoice) { agentSeesPick(data.acChoice); return; }
-          if (data.acMode) { contextScopeSetMode(data.acMode); return; }
-          if (data.acRemove) { contextScopeToggleRef(data.acRemove); return; }
-          if (data.acAdd !== undefined) { agentSeesAdd(); return; }
-          if (data.acSeed !== undefined) { seedContextScopeFromView(); return; }
-          if (data.acGeneral !== undefined) { settingsTab = "general"; try { localStorage.setItem("oneagent.settingsTab", settingsTab); } catch {} renderSettings(); return; }
-          if (data.acApply !== undefined) { agentSeesApply(); return; }
-          if (data.acCancel !== undefined) { agentSeesChoice = undefined; initContextScopeFromState(); renderContextScopePanel(); updateGraphIsolateControls(); }
-        };
-        body.onkeydown = (event) => { if (event.key === "Enter" && event.target.matches?.("[data-ac-add-input]")) { event.preventDefault(); agentSeesAdd(); } };
-        body.onchange = (event) => {
-          const data = event.target.dataset || {}, value = event.target.value;
-          if (data.acDepth !== undefined) { contextScopeDraft.depth = Number(value) || 0; agentSeesChanged(); return; }
-          if (data.acSources !== undefined) { contextScopeUpdatePolicy("sourceAccess", value); return; }
-          if (data.acRefresh !== undefined) { contextScopeUpdatePolicy("refreshPolicy", value); return; }
-          if (data.acFrom !== undefined) { contextScopeUpdateTimeRange("from", value); return; }
-          if (data.acTo !== undefined) { contextScopeUpdateTimeRange("to", value); return; }
-          if (data.acObs !== undefined) { contextScopeDraft.validationStatuses = undefined; contextScopeUpdatePolicy("observationValidationStatuses", value ? value.split(",") : undefined); return; }
-          if (data.acEvidence !== undefined) { contextScopeUpdatePolicy("observationEvidenceStatuses", value ? value.split(",") : undefined); return; }
-          if (data.acBudgetMode !== undefined) { contextScopeUpdatePolicy("tokenBudget", value === "auto" ? 0 : 128000); return; }
-          if (data.acBudget !== undefined) { contextScopeUpdatePolicy("tokenBudget", Math.max(0, Number(value) || 0)); return; }
-          if (data.acLinks !== undefined) {
-            const known = new Set(RELATION_TYPE_GROUPS.flatMap(([, types]) => types));
-            const allowed = Array.isArray(contextScopeDraft.allowedRelationTypes) ? contextScopeDraft.allowedRelationTypes : [...known];
-            const groups = RELATION_TYPE_GROUPS.map(([, types], index) => body.querySelector('[data-ac-links="' + index + '"]')?.checked ? types : []);
-            const own = allowed.filter((type) => !known.has(type));
-            const next = [...groups.flat(), ...own];
-            contextScopeUpdatePolicy("allowedRelationTypes", groups.every((types, index) => types.length === RELATION_TYPE_GROUPS[index][1].length) && !own.length ? undefined : next);
-          }
-        };
-        body.querySelector("[data-ac-advanced]")?.addEventListener("toggle", (event) => { agentSeesAdvanced = event.target.open; });
-      }
-      function agentSeesChanged() {
-        markContextDraftChanged();
-        renderContextScopePanel();
-        previewContextScopeDraft();
-      }
-      function agentSeesPick(choice) {
-        agentSeesChoice = choice;
-        if (choice === "products") {
-          const mine = myProductRefs();
-          if (mine.length) {
-            contextScopeDraft.nodeSelections = mine.map((ref) => ({ entity: parseEntityRefString(ref), role: "included" }));
-            syncContextScopeDraft();
-            if (!Number(contextScopeDraft.depth)) contextScopeDraft.depth = 1;
-            agentSeesChanged();
-            updateGraphIsolateControls();
-            return;
-          }
-        }
-        renderContextScopePanel();
-      }
-      function agentSeesAdd() {
-        const field = document.querySelector("#contextScopeBody [data-ac-add-input]");
-        const ref = ibxResolveEntity(field?.value);
-        if (!ref) {
-          field?.focus();
-          field?.setCustomValidity("Pick an entity from the list.");
-          field?.reportValidity();
-          field?.addEventListener("input", () => field.setCustomValidity(""), { once: true });
-          return;
-        }
-        addRefsToContextScope([ref]);
-        document.querySelector("#contextScopeBody [data-ac-add-input]")?.focus();
-      }
-      function agentSeesApply() {
-        const choice = agentSeesChoice || agentSeesDraftChoice(contextScopeDraft);
-        contextActivationBusy = true;
-        renderContextScopePanel();
-        // The Apply click is the confirmation: the host does not ask again.
-        if (choice === "all") vscode?.postMessage({ type: "clearContextScope", confirmed: true });
-        else if (contextScopeDraft?.selectedEntities?.length) vscode?.postMessage({ type: "setContextScope", scope: contextScopeDraft, confirmed: true });
-        else { contextActivationBusy = false; renderContextScopePanel(); }
-      }
-
-      function renderGraphContextPanel() {
-        const panel = document.querySelector("#graphContextPanel");
-        const contextButton = document.querySelector('[data-graph-select="context"]');
-        const activeCount = contextScopeDraft?.selectedEntities?.length || 0;
-        if (contextButton) contextButton.textContent = activeCount > 0 ? "Context · " + activeCount : "Context";
-        if (!panel) return;
-        const visible = graphSelectionMode === "context" && !contextPanelDismissed;
-        panel.hidden = !visible;
-        if (!visible || !contextScopeDraft) return;
-
-        const draft = contextScopeDraft;
-        const savedView = activeGraphView();
-        const viewDirty = Boolean(savedView && graphViewIsDirty());
-        const status = activeCount === 0 ? "off" : (contextScopeActivated && !viewDirty ? "active" : "draft");
-        const statusLabel = contextActivationBusy ? "activating" : status;
-        const preview = contextScopePreviewDetails || {};
-        const counts = contextScopeCounts || {};
-        const estimated = Number(preview.estimatedTokens || 0);
-        const budget = Number(preview.budget ?? draft.tokenBudget ?? defaultContextTokenBudget);
-        const selections = (draft.nodeSelections || []).slice().sort((left, right) => left.role.localeCompare(right.role) || refLabel(left.entity.kind + ":" + left.entity.id).localeCompare(refLabel(right.entity.kind + ":" + right.entity.id)));
-        const roleOptions = (selected) => ["pinned", "included", "proposed", "exploratory", "excluded"].map((role) => '<option value="' + role + '"' + (role === selected ? " selected" : "") + '>' + role + '</option>').join("");
-        const roleRows = selections.length > 0
-          ? selections.map((selection) => {
-              const ref = selection.entity.kind + ":" + selection.entity.id;
-              const detail = [
-                selection.reason,
-                Number.isFinite(selection.confidence) ? Math.round(selection.confidence * 100) + "% confidence" : "",
-                Number.isFinite(selection.estimatedTokens) ? "~" + selection.estimatedTokens + " tokens" : ""
-              ].filter(Boolean).join(" · ");
-              return '<div class="context-role-row ' + escapeAttr(selection.role) + '"><div class="context-role-main"><span title="' + escapeAttr(ref) + '">' + escapeHtml(refLabel(ref)) + '</span>' + (detail ? '<small title="' + escapeAttr(detail) + '">' + escapeHtml(detail) + '</small>' : '') + '</div><select data-graph-context-role="' + escapeAttr(ref) + '" title="Review Context role">' + roleOptions(selection.role) + '</select><button type="button" data-graph-context-remove="' + escapeAttr(ref) + '" title="Reject or remove">×</button></div>';
-            }).join("")
-          : '<div class="context-pack-summary">No entity selected. Return to Navigate, prepare the graph, then reopen Context.</div>';
-        const modeButton = (mode) => '<button type="button" data-graph-context-mode="' + mode + '" class="' + (draft.mode === mode ? "active" : "") + '">' + (mode === 'strict' ? 'Limit to this selection' : 'Whole memory') + '</button>';
-        const viewLabel = savedView
-          ? savedView.name + " · v" + savedView.version + (viewDirty ? " · modified" : "")
-          : "Unsaved ad-hoc view";
-        const activateLabel = contextActivationBusy
-          ? "Activating…"
-          : savedView && viewDirty
-            ? "Save & activate"
-            : savedView
-              ? "Activate view"
-              : "Activate draft";
-        const previewWarning = budget > 0 && estimated > budget
-          ? '<div class="context-pack-summary warning">Estimated context exceeds the token budget. The compiled pack will be truncated.</div>'
-          : "";
-        const pack = selectedContextPack;
-        const packSummary = pack
-          ? '<div class="context-pack-summary' + (contextPackOutdated ? " warning" : "") + '"><strong>Pack v' + escapeHtml(pack.version) + '</strong> · ' + escapeHtml(pack.actualTokens || 0) + '/' + escapeHtml(pack.budget || 'automatic') + ' tokens · ' + escapeHtml(pack.entryCount ?? (pack.entries || []).length) + ' entries' + (pack.truncated ? ' · truncated' : '') + '<br>' + escapeHtml(pack.request || "") + (contextPackOutdated ? '<br>This pack predates the current Context View draft.' : '') + '</div>'
-          : '<div class="context-pack-summary">No Context Pack compiled yet. Activate the view, describe the agent objective, then prepare the concrete pack.</div>';
-        const packError = contextPackErrorMessage
-          ? '<div class="context-pack-summary warning">' + escapeHtml(contextPackErrorMessage) + '</div>'
-          : "";
-        const packEntries = pack && Array.isArray(pack.entries) && pack.entries.length > 0
-          ? '<div>' + pack.entries.map((entry) => '<details class="context-pack-entry"><summary>' + escapeHtml(entry.title || entry.ref) + ' · ' + escapeHtml(entry.kind) + ' · ' + escapeHtml(entry.tokenCount || 0) + ' tok</summary><div class="context-pack-entry-body">' + escapeHtml(entry.content ? compactLabel(entry.content, 1800) : entry.ref) + (entry.provenance?.length ? '\\n\\nProvenance: ' + escapeHtml(entry.provenance.join(", ")) : '') + (contextPackCitationText(entry) ? '\\nCitation: ' + escapeHtml(contextPackCitationText(entry)) : '') + '</div></details>').join("") + '</div>'
-          : "";
-        const history = contextPackHistory.length > 0
-          ? '<div class="context-pack-history">' + contextPackHistory.slice(0, 6).map((item) => '<button type="button" data-context-pack-id="' + escapeAttr(item.id) + '" class="' + (pack?.id === item.id ? "active" : "") + '"><span>' + escapeHtml(item.request || item.id) + '</span><small>v' + escapeHtml(item.version) + ' · ' + escapeHtml(item.actualTokens || 0) + ' tok</small></button>').join("") + '</div>'
-          : '<small style="color:var(--dim);">No pack history for this view.</small>';
-        const canCompile = activeCount > 0 && contextScopeActivated && contextPackObjective.trim().length > 0 && !contextPackBusy;
-
-        panel.innerHTML =
-          '<div class="graph-context-panel-head"><div class="graph-context-panel-title"><strong>View context</strong><small>' + escapeHtml(viewLabel) + '</small></div><div class="graph-context-panel-head-actions"><button type="button" class="graph-context-close" data-help-guide="context" title="Learn about agent context">?</button><span class="context-status ' + status + '">' + escapeHtml(statusLabel) + '</span><button type="button" class="graph-context-close" id="graphContextPanelClose" title="Close panel">×</button></div></div>'
-          + '<div class="graph-context-panel-body">'
-          + '<section class="context-panel-section"><div class="context-panel-section-head"><strong>Context View</strong><small>Agent access</small></div>'
-          + '<div class="context-panel-metrics"><div class="context-panel-metric"><span>Selected</span><strong>' + activeCount + '</strong></div><div class="context-panel-metric"><span>Resolved</span><strong>' + escapeHtml(counts.entities || 0) + '</strong></div><div class="context-panel-metric"><span>Sources</span><strong>' + escapeHtml(counts.sources || 0) + '</strong></div><div class="context-panel-metric"><span>Observations</span><strong>' + escapeHtml(counts.observations || 0) + '</strong></div></div>'
-          + '<div class="context-panel-tabs">' + modeButton("guided") + modeButton("strict") + '</div>'
-          + '<div class="context-role-list">' + roleRows + '</div>'
-          + '<div class="context-panel-row"><label class="context-panel-field">Depth<select id="graphContextDepth">' + [0,1,2,3].map((value) => '<option value="' + value + '"' + (Number(draft.depth) === value ? " selected" : "") + '>' + value + ' level' + (value === 1 ? "" : "s") + '</option>').join("") + '</select></label><label class="context-panel-field">Source access<select id="graphContextSourceAccess">' + ["none", "metadata", "snippets", "full"].map((value) => '<option value="' + value + '"' + (draft.sourceAccess === value ? " selected" : "") + '>' + value + '</option>').join("") + '</select></label></div>'
-          + '<details class="context-advanced"><summary>Advanced settings</summary><div class="context-advanced-body"><div class="context-panel-row"><label class="context-panel-field">Refresh policy<select id="graphContextRefreshPolicy">' + ["frozen", "monitored", "dynamic"].map((value) => '<option value="' + value + '"' + (draft.refreshPolicy === value ? " selected" : "") + '>' + value + '</option>').join("") + '</select></label> ' + contextBudgetControl("graphContextTokenBudget", draft) + ' </div><div class="context-panel-row"><label class="context-panel-field">From<input id="graphContextTimeFrom" type="date" value="' + escapeAttr(draft.timeRange?.from?.slice(0,10) || "") + '"></label><label class="context-panel-field">To<input id="graphContextTimeTo" type="date" value="' + escapeAttr(draft.timeRange?.to?.slice(0,10) || "") + '"></label></div><label class="context-panel-field">Allowed relations<input id="graphContextAllowedRelations" value="' + escapeAttr((draft.allowedRelationTypes || []).join(", ")) + '" placeholder="all relation types"></label><label class="context-panel-field">Observation validation<input id="graphContextObservationValidationStatuses" value="' + escapeAttr((draft.observationValidationStatuses || draft.validationStatuses || []).join(", ")) + '" placeholder="accepted, proposed"></label><div class="context-panel-row"><label class="context-panel-field">Evidence status<input id="graphContextObservationEvidenceStatuses" value="' + escapeAttr((draft.observationEvidenceStatuses || []).filter((value) => value !== "measured").join(", ")) + '" placeholder="standalone, corroborated, contradicted"></label><label class="context-panel-field">Measurement<select id="graphContextObservationMeasurement">' + ["any", "measured", "unmeasured"].map((value) => '<option value="' + value + '"' + (draft.observationMeasurement === value ? ' selected' : '') + '>' + value + '</option>').join("") + '</select></label></div></div></details>'
-          + '<div class="context-pack-summary">Included ' + escapeHtml(preview.included?.length || activeCount) + ' · proposed ' + escapeHtml(preview.proposed?.length || 0) + ' · excluded ' + escapeHtml(preview.excluded?.length || 0) + ' · stale ' + escapeHtml(preview.stale?.length || 0) + '<br>~' + estimated + ' / ' + (budget || 'automatic') + ' tokens</div>' + previewWarning
-          + '<div class="context-panel-actions"><button type="button" id="graphContextSync">Use visible nodes</button><button type="button" id="graphContextClear">Clear</button><button type="button" class="primary" id="graphContextActivate"' + (activeCount === 0 || contextActivationBusy ? " disabled" : "") + '>' + escapeHtml(activateLabel) + '</button></div></section>'
-          + '<section class="context-panel-section"><div class="context-panel-section-head"><strong>Context Pack</strong><small>Concrete agent payload</small></div>'
-          + '<label class="context-panel-field">Agent objective<textarea class="context-pack-objective" id="contextPackObjective" placeholder="What should the agent accomplish with this context?">' + escapeHtml(contextPackObjective) + '</textarea></label>'
-          + packError + packSummary + packEntries
-          + '<div class="context-panel-actions"><button type="button" id="contextPackRefresh">Refresh history</button><button type="button" class="primary" id="contextPackCompile"' + (canCompile ? "" : " disabled") + '>' + (contextPackBusy ? "Preparing…" : "Prepare pack") + '</button></div>'
-          + '<div class="context-panel-section-head"><strong>Recent packs</strong><small>Versioned and auditable</small></div>' + history + '</section></div>';
-
-        panel.querySelector("#graphContextPanelClose")?.addEventListener("click", () => { contextPanelDismissed = true; renderGraphContextPanel(); });
-        panel.querySelectorAll("[data-graph-context-mode]").forEach((button) => button.addEventListener("click", () => contextScopeSetMode(button.dataset.graphContextMode)));
-        panel.querySelectorAll("[data-graph-context-role]").forEach((select) => select.addEventListener("change", () => contextScopeSetRole(select.dataset.graphContextRole, select.value)));
-        panel.querySelectorAll("[data-graph-context-remove]").forEach((button) => button.addEventListener("click", () => contextScopeToggleRef(button.dataset.graphContextRemove)));
-        panel.querySelector("#graphContextDepth")?.addEventListener("change", (event) => contextScopeUpdatePolicy("depth", Number(event.target.value)));
-        panel.querySelector("#graphContextSourceAccess")?.addEventListener("change", (event) => contextScopeUpdatePolicy("sourceAccess", event.target.value));
-        panel.querySelector("#graphContextRefreshPolicy")?.addEventListener("change", (event) => contextScopeUpdatePolicy("refreshPolicy", event.target.value));
-        bindContextBudget("graphContextTokenBudget", panel);
-        panel.querySelector("#graphContextTokenBudget")?.addEventListener("change", (event) => contextScopeUpdatePolicy("tokenBudget", Math.max(0, Number(event.target.value) || 0)));
-        panel.querySelector("#graphContextTimeFrom")?.addEventListener("change", (event) => contextScopeUpdateTimeRange("from", event.target.value));
-        panel.querySelector("#graphContextTimeTo")?.addEventListener("change", (event) => contextScopeUpdateTimeRange("to", event.target.value));
-        panel.querySelector("#graphContextAllowedRelations")?.addEventListener("change", (event) => contextScopeUpdatePolicy("allowedRelationTypes", commaValues(event.target.value)));
-        panel.querySelector("#graphContextObservationValidationStatuses")?.addEventListener("change", (event) => contextScopeUpdatePolicy("observationValidationStatuses", commaValues(event.target.value)));
-        panel.querySelector("#graphContextObservationEvidenceStatuses")?.addEventListener("change", (event) => contextScopeUpdatePolicy("observationEvidenceStatuses", commaValues(event.target.value)));
-        panel.querySelector("#graphContextObservationMeasurement")?.addEventListener("change", (event) => contextScopeUpdatePolicy("observationMeasurement", event.target.value));
-        panel.querySelector("#graphContextSync")?.addEventListener("click", seedContextScopeFromView);
-        panel.querySelector("#graphContextClear")?.addEventListener("click", clearContextScope);
-        panel.querySelector("#graphContextActivate")?.addEventListener("click", activateContextFromGraphPanel);
-        panel.querySelector("#contextPackObjective")?.addEventListener("input", (event) => {
-          contextPackObjective = event.target.value;
-          const compileButton = panel.querySelector("#contextPackCompile");
-          if (compileButton) {
-            compileButton.disabled = !(activeCount > 0 && contextScopeActivated && contextPackObjective.trim().length > 0 && !contextPackBusy);
-          }
-        });
-        panel.querySelector("#contextPackCompile")?.addEventListener("click", compileContextPackFromGraphPanel);
-        panel.querySelector("#contextPackRefresh")?.addEventListener("click", requestContextPackHistory);
-        panel.querySelectorAll("[data-context-pack-id]").forEach((button) => button.addEventListener("click", () => {
-          contextPackBusy = true;
-          contextPackErrorMessage = "";
-          renderGraphContextPanel();
-          vscode?.postMessage({ type: "getContextPack", id: button.dataset.contextPackId });
-        }));
-      }
-
-      function activateContextFromGraphPanel() {
-        if (!contextScopeDraft || contextScopeDraft.selectedEntities.length === 0 || contextActivationBusy) return;
-        const view = activeGraphView();
-        const dirty = Boolean(view && graphViewIsDirty());
-        const visualState = serializeGraphView();
-        delete visualState.context;
-        contextActivationBusy = true;
-        contextPackErrorMessage = "";
-        renderGraphContextPanel();
-        vscode?.postMessage({
-          type: "activateContextDraft",
-          scope: contextScopeDraft,
-          viewId: view?.id,
-          saveChanges: dirty,
-          visualState
-        });
-      }
-
-      function compileContextPackFromGraphPanel() {
-        const request = contextPackObjective.trim();
-        if (!request || !contextScopeActivated || !contextScopeDraft?.selectedEntities?.length || contextPackBusy) return;
-        const cleanSavedView = activeGraphViewId && !graphViewIsDirty() && contextScopeDraft.viewId === activeGraphViewId;
-        contextPackBusy = true;
-        contextPackErrorMessage = "";
-        renderGraphContextPanel();
-        vscode?.postMessage({
-          type: "compileContextPack",
-          request,
-          viewId: cleanSavedView ? activeGraphViewId : undefined,
-          scope: cleanSavedView ? undefined : contextScopeDraft,
-          sessionId: cockpitContextPackSessionId,
-          tokenBudget: contextScopeDraft.tokenBudget
-        });
-      }
-
-      function requestContextPackHistory() {
-        contextPackErrorMessage = "";
-        vscode?.postMessage({ type: "listContextPacks", viewId: activeGraphViewId, limit: 8 });
-      }
-
-      function contextPackSummaryFromDetail(pack) {
-        if (!pack || typeof pack !== "object") return {};
-        return {
-          id: pack.id,
-          version: pack.version,
-          viewId: pack.viewId,
-          viewVersion: pack.viewVersion,
-          sessionId: pack.sessionId,
-          request: pack.request,
-          entryCount: Number.isFinite(Number(pack.entryCount)) ? Number(pack.entryCount) : (Array.isArray(pack.entries) ? pack.entries.length : 0),
-          entries: Array.isArray(pack.entries) ? pack.entries.map((entry) => ({ kind: entry.kind, ref: entry.ref, title: entry.title, role: entry.role, content: entry.content, tokenCount: entry.tokenCount, provenance: entry.provenance, citations: entry.citations })) : [],
-          exclusions: pack.exclusions,
-          provenance: pack.provenance,
-          estimatedTokens: pack.estimatedTokens,
-          actualTokens: pack.actualTokens,
-          budget: pack.budget,
-          truncated: Boolean(pack.truncated),
-          createdAt: pack.createdAt
-        };
-      }
-
-      function contextPackCitationText(entry) {
-        const citation = Array.isArray(entry?.citations) ? entry.citations[0] : undefined;
-        if (!citation) return "";
-        return [
-          citation.observationId ? "observation:" + citation.observationId : "",
-          citation.sourceId ? "source:" + citation.sourceId + (citation.sourceRevision ? "@" + citation.sourceRevision : "") : "",
-          citation.chunkId ? "chunk:" + citation.chunkId : ""
-        ].filter(Boolean).join(" · ");
-      }
-
-      function commaValues(value) {
-        const values = String(value || "").split(",").map((item) => item.trim()).filter(Boolean);
-        return values.length ? Array.from(new Set(values)) : undefined;
-      }
-
-      function contextScopeUpdatePolicy(key, value) {
-        if (!contextScopeDraft) return;
-        contextScopeDraft[key] = value;
-        markContextDraftChanged();
-        renderContextScopePanel();
-        previewContextScopeDraft();
-      }
-
-      function contextScopeUpdateTimeRange(key, value) {
-        if (!contextScopeDraft) return;
-        contextScopeDraft.timeRange = { ...(contextScopeDraft.timeRange || {}), [key]: value || undefined };
-        if (!contextScopeDraft.timeRange.from && !contextScopeDraft.timeRange.to) contextScopeDraft.timeRange = undefined;
-        markContextDraftChanged();
-        renderContextScopePanel();
-        previewContextScopeDraft();
+      /** What one Advanced field changes in the scope. */
+      function agentSeesPolicy(name, field, scope) {
+        const value = field.value, list = value ? value.split(",") : undefined;
+        if (name === "sources") return { sourceAccess: value };
+        if (name === "refresh") return { refreshPolicy: value };
+        if (name === "from" || name === "to") { const range = { ...(scope.timeRange || {}), [name]: value || undefined }; return { timeRange: range.from || range.to ? range : undefined }; }
+        if (name === "obs") return { validationStatuses: undefined, observationValidationStatuses: list };
+        if (name === "evidence") return { observationEvidenceStatuses: list };
+        if (name === "budgetMode") return { tokenBudget: value === "auto" ? 0 : 128000 };
+        if (name === "budget") return { tokenBudget: Math.max(0, Number(value) || 0) };
+        const known = new Set(RELATION_TYPE_GROUPS.flatMap(([, types]) => types)), allowed = Array.isArray(scope.allowedRelationTypes) ? scope.allowedRelationTypes : [...known];
+        const own = allowed.filter((type) => !known.has(type)), group = RELATION_TYPE_GROUPS[Number(name.split(":")[1])][1];
+        const next = [...allowed.filter((type) => known.has(type) && !group.includes(type)), ...(field.checked ? group : []), ...own];
+        return { allowedRelationTypes: [...known].every((type) => next.includes(type)) && !own.length ? undefined : next };
       }
 
       function renderLegend() {
@@ -8811,7 +7478,7 @@ ${VITAMIN_PLAY_TOKENS}
         const requestId = "task-" + (++taskAskSeq);
         taskAsks[requestId] = key;
         taskAskState[key] = { pending: true, prompt: text };
-        vscode?.postMessage({ type: "askAgentText", requestId, text });
+        vscode?.postMessage({ type: "askAgentText", requestId, text, skill: "topics" });
         if (activeCockpitView === "tasks") renderTasks();
         renderTaskDetail();
       }
@@ -9390,7 +8057,8 @@ ${VITAMIN_PLAY_TOKENS}
         const newest = (left, right) => time(right) - time(left);
         const learned = (state.curationPackages || []).filter((detail) => detail && detail.package).slice().sort(newest);
         const changes = [], help = [], auto = [];
-        for (const item of (state.inbox || []).filter((entry) => entry.status === "pending")) {
+        // A read of a shared sheet lives on the sheet's page, never in the Inbox (an older host may still send one).
+        for (const item of (state.inbox || []).filter((entry) => entry.status === "pending" && entry.type !== "sheet_review")) {
           const payload = item.payload || {};
           const violations = Array.isArray(payload.violations) ? payload.violations : [];
           if (payload.proposalKind === "curation_review") (violations.length ? help : auto).push(item);
@@ -9401,7 +8069,6 @@ ${VITAMIN_PLAY_TOKENS}
 
       // The groups of the list, each with its name at the top of the page and its title in the list.
       const IBX_GROUPS = [
-        ["sheets", "Shared sheets", "From your shared sheets"],
         ["priorities", "Moved from Priorities", "Moved from Priorities"],
         ["reread", "Read again", "Read again by the agent"],
         ["learned", "Learned from documents", "Learned from your documents"],
@@ -9419,7 +8086,7 @@ ${VITAMIN_PLAY_TOKENS}
           return [{ group: "learned", key, detail }, ...ibxNewSubjects(detail.capture?.id || detail.package.captureId).map((item) => line("learned", item, key))];
         });
         const nested = new Set(learned.filter((entry) => entry.item).map((entry) => entry.item.id));
-        const groupOf = (item) => item.type === "sheet_review" ? "sheets" : ibxFromPriorities(item) ? "priorities" : ibxReread(item) ? "reread" : "changes";
+        const groupOf = (item) => ibxFromPriorities(item) ? "priorities" : ibxReread(item) ? "reread" : "changes";
         return [...learned, ...groups.changes.filter((item) => !nested.has(item.id)).map((item) => line(groupOf(item), item)), ...groups.help.map((item) => line("help", item))];
       }
       function ibxWorkTitle(item) {
@@ -9549,7 +8216,6 @@ ${VITAMIN_PLAY_TOKENS}
       const IBX_FAMILY = { create: ["＋", "New"], update: ["↻", "Update"], link: ["⇄", "Link"] };
       function ibxFamily(item) {
         const payload = item?.payload || {}, kind = String(payload.proposalKind || ""), action = String(item?.previewAction || "");
-        if (item?.type === "sheet_review") return "update";
         if (kind === "topic") return payload.proposal?.existing ? "update" : "create";
         if (kind === "entity_created") return "create";
         if (kind === "relation_created" || kind === "organization_link_created") return "link";
@@ -9568,7 +8234,6 @@ ${VITAMIN_PLAY_TOKENS}
       const ibxFamTag = (family, text) => '<span class="ibx-fam-tag ibx-fam-' + family + '">' + IBX_FAMILY[family][0] + ' ' + escapeHtml(text || IBX_FAMILY[family][1]) + '</span>';
       function ibxChangeIcon(item) {
         const kind = String(item.payload?.proposalKind || ""), family = ibxFamily(item);
-        if (item.type === "sheet_review") return "▦";
         if (family) return IBX_FAMILY[family][0];
         if (kind === "curation_review") return "✓";
         return "✎";
@@ -9583,10 +8248,6 @@ ${VITAMIN_PLAY_TOKENS}
           const takeOn = item.takeOn, changed = (takeOn?.changes || []).filter((change) => change.action !== "keep").length;
           const meta = [proposal.existing ? "Updates this topic" + (changed ? " · " + changed + " " + ibxPlural("change", changed) : "") : "New topic", proposal.level ? String(proposal.level).toUpperCase() : "", proposal.due ? "due " + proposal.due : "", ibxDate(item.createdAt)].filter(Boolean).join(" · ");
           return ibxListItem("item:" + item.id, ibxChangeIcon(item), proposal.existing ? (takeOn?.item?.label || proposal.label || item.title) : edit.label || proposal.label || item.title, meta, proposal.existing ? "" : ibxFactKinds(item), 'data-inspect="' + escapeAttr(item.id) + '"', ibxFamily(item));
-        }
-        if (item.type === "sheet_review") {
-          const n = Number(payload.toReview || 0);
-          return ibxListItem("item:" + item.id, ibxChangeIcon(item), item.title, ["Shared sheet", n ? n + " to review" : "", ibxDate(item.createdAt)].filter(Boolean).join(" · "), "", "", "update");
         }
         const where = payload.targetPath || (typeof payload.primaryEntity === "string" && payload.primaryEntity ? ibxEntityName(payload.primaryEntity) : "") || inboxCaptureLabel(item);
         const work = payload.proposalKind === "topic", proposal = payload.proposal || {};
@@ -10020,20 +8681,60 @@ ${VITAMIN_PLAY_TOKENS}
       }
 
       function ibxTopicCard(item) {
+        // The agent's corrected version is back: what was sent is done.
+        const asked = inboxCorrect[item.id];
+        if (asked?.sent && String(item.payload?.corrected?.at || "") !== (asked.sentFor || "")) { delete inboxCorrect[item.id]; inboxTopicOpen.delete(item.id); }
         const proposal = item.payload?.proposal || {}, family = ibxFamily(item) || "create", id = escapeAttr(item.id), known = ibxFactsOf(item);
-        const busy = inboxQuickBusy.get(item.id), solutions = Array.isArray(proposal.solutions) ? proposal.solutions : [];
+        const busy = inboxQuickBusy.get(item.id), solutions = Array.isArray(proposal.solutions) ? proposal.solutions : [], leftOut = (inboxWorkEdits[item.id] || {}).off || [];
+        const corrected = item.payload?.corrected, was = corrected && corrected.was && corrected.was !== item.title ? String(corrected.was).replace(/^(Update|New topic|New sub-topic): /, "") : "";
         const title = family === "update" ? (item.takeOn?.item?.label || ibxEntityName(proposal.existing)) : (inboxWorkEdits[item.id] || {}).label ?? proposal.label ?? item.title ?? "";
-        const facts = [solutions.length ? (solutions.length === 1 ? "1 solution: " : solutions.length + " solutions: ") + solutions.map((solution) => solution.label).join(", ") : "", ...IBX_FACTS.filter(([key]) => known[key]).map(([key]) => ibxFactText(key, known[key])), proposal.product ? ibxEntityName(proposal.product) : "", proposal.quarter || ""].filter(Boolean);
+        const facts = [solutions.length ? (solutions.length === 1 ? "1 solution: " : solutions.length + " solutions: ") + solutions.map((solution) => solution.label).join(", ") : "", ...IBX_FACTS.filter(([key]) => known[key] && !leftOut.includes(key)).map(([key]) => ibxFactText(key, known[key])), ...["product", "quarter"].filter((key) => !leftOut.includes(key)).map((key) => key === "product" ? ibxPlanValue(item, key) && ibxEntityName(ibxPlanValue(item, key)) : ibxPlanValue(item, key))].filter(Boolean);
         const open = inboxTopicOpen.has(item.id), quick = inboxQuickActions(item), pending = item.status === "pending", like = family !== "update" && item.sameSubject;
         const actions = busy ? '<span class="ibx-busy" role="status">' + escapeHtml(busy) + '</span>' : !pending ? '' :
           (quick.accept ? '<button type="button" class="vp-button vp-button--small" data-quick-accept="' + id + '">' + escapeHtml(ibxTopicAcceptLabel(item)) + '</button>' : '') +
-          '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-topic-fix="' + id + '" aria-expanded="' + open + '">✎ ' + (open ? 'Close' : 'Correct') + '</button>' +
+          '<button type="button" class="vp-button vp-button--small vp-button--secondary" data-ibx-topic-fix="' + id + '" aria-expanded="' + open + '">✎ ' + (open ? 'Close' : corrected ? 'Correct again' : 'Correct') + '</button>' +
           (quick.reject ? '<button type="button" class="vp-button vp-button--small vp-button--tertiary" data-quick-reject="' + id + '">✕ Refuse</button>' : '');
         return '<div class="ibx-wi-card' + (open ? ' ibx-wi-open' : '') + '" data-ibx-topic="' + id + '">' + ibxFamTag(family, family === "update" ? "Update of a topic" : "New topic") +
-          '<div class="ibx-wi-b"><b>' + escapeHtml(title) + '</b>' + (facts.length ? '<span class="ibx-said">' + escapeHtml(facts.join(" · ")) + '</span>' : '') + '</div>' +
+          '<div class="ibx-wi-b"><b>' + escapeHtml(title) + '</b>' + (facts.length ? '<span class="ibx-said">' + escapeHtml(facts.join(" · ")) + '</span>' : '') +
+            (corrected ? '<span class="ibx-wi-fixed"><span class="ibx-k" style="--c:#0ca678"><i></i>Corrected by the agent</span>' + (was && was !== title ? ' <span class="ibx-quiet">Was:</span> <s>' + escapeHtml(was) + '</s>' : '') + '</span>' : '') + '</div>' +
           '<div class="ibx-wi-act">' + actions + '</div>' +
           (like && !open ? '<div class="ibx-wi-like">≈ It looks like <button type="button" class="ibx-linkish" data-ibx-open-item="' + escapeAttr(like.ref) + '">' + escapeHtml(like.label) + '</button>: Correct adds it to that one instead.</div>' : '') +
-          (open ? '<div class="ibx-wi-fix">' + ibxWorkView(item, { inline: true }) + '</div>' : '') + '</div>';
+          (open ? ibxTopicFix(item) : '') + '</div>';
+      }
+      // Correct a proposed topic as any card of the Inbox: tell the agent what is wrong (it reads the
+      // document again and the topic comes back corrected), or change it yourself, in place.
+      function ibxTopicFix(item) {
+        const id = escapeAttr(item.id), fix = inboxCorrect[item.id] || {}, self = fix.mode === "self";
+        if (fix.sent) return '<div class="ibx-wi-fix ibx-wi-ask"><div class="ibx-fix ibx-sent" role="status">✓ Sent to the agent. It reads the document again and the topic comes back here, marked “Corrected by the agent”.' + (fix.remember === false ? '' : ' It keeps your note as a rule for the next documents.') + '</div></div>';
+        if (fix.pending) return '<div class="ibx-wi-fix ibx-wi-ask"><div class="ibx-fix ibx-sent" role="status">Sending to the agent…</div></div>';
+        if (fix.prompt) return '<div class="ibx-wi-fix ibx-wi-ask"><div class="ibx-fix"><b class="ibx-fix-l">The chat could not be opened: copy this message into it.</b><textarea readonly rows="6" data-ibx-prompt="' + id + '">' + escapeHtml(fix.prompt) + '</textarea>' +
+          '<div class="ibx-act"><button type="button" class="vp-button vp-button--small" data-ibx-copy="' + id + '">Copy</button><button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-topic-cancel="' + id + '">Close</button></div></div></div>';
+        const seg = '<div class="ibx-seg2" role="group" aria-label="How to correct it">' +
+          '<button type="button" class="ibx-seg-b" data-ibx-mode="agent" data-ibx-for="' + id + '" aria-pressed="' + !self + '">✦ Ask the agent<small>to read the document again</small></button>' +
+          '<button type="button" class="ibx-seg-b" data-ibx-mode="self" data-ibx-for="' + id + '" aria-pressed="' + self + '">✎ Edit myself<small>change it in place</small></button></div>';
+        if (self) return '<div class="ibx-wi-fix">' + seg + ibxWorkView(item, { inline: true }) + '</div>';
+        return '<div class="ibx-wi-fix ibx-wi-ask"><div class="ibx-fix">' + seg + '<label class="ibx-fix-l" for="ibxFix-' + id + '">What is wrong, and how should it be?</label>' +
+          '<textarea id="ibxFix-' + id + '" rows="3" maxlength="2000" data-ibx-fix-text="' + id + '" placeholder="For example: it is the same subject as Live tracking of the parcel, and it is planned for Q2, not Q1.">' + escapeHtml(fix.text || "") + '</textarea>' +
+          '<label class="ibx-fix-mem"><input type="checkbox" data-ibx-fix-remember="' + id + '"' + (fix.remember === false ? '' : ' checked') + '> Remember it for the next documents <span class="ibx-quiet">— the agent keeps it as a rule when it reads your documents</span></label>' +
+          '<div class="ibx-act"><button type="button" class="vp-button vp-button--small" data-ibx-topic-send="' + id + '">Send to the agent</button><button type="button" class="vp-button vp-button--small vp-button--tertiary" data-ibx-topic-cancel="' + id + '">Cancel</button>' +
+          '<span class="ibx-hint">The agent reads the document again and the corrected topic comes back here to check.</span></div></div></div>';
+      }
+      function ibxSendTopicCorrection(id) {
+        const item = findInboxItem(id), fix = inboxCorrect[id] || (inboxCorrect[id] = {});
+        if (!item) return;
+        const text = String(fix.text || "").trim();
+        if (!text) { ibxInvalid('[data-ibx-fix-text="' + cssEscape(id) + '"]', "Write what is wrong and how it should be."); return; }
+        const proposal = item.payload?.proposal || {}, doc = ibxDocsAll().find((entry) => entry.id === proposal.captureId);
+        const what = proposal.existing ? "an update of the topic “" + (item.takeOn?.item?.label || ibxEntityName(proposal.existing)) + "” (" + proposal.existing + ")" : "a new topic “" + (proposal.label || item.title || "") + "”";
+        const prompt = [
+          "In the OneAgent Inbox, correct a topic you proposed" + (doc ? " from “" + (doc.title || "the document") + "”" : "") + " (Inbox " + id + "): " + what + ".",
+          "What is wrong, and how it should be: " + text,
+          "Read " + (proposal.captureId ? "the document (" + proposal.captureId + ")" : "its source") + " again, then call propose_topic with replaces " + id + " and the whole corrected definition" + (proposal.captureId ? ", with the same captureId" : "") + ", and existing when it is about a topic I already have. Leave it proposed: I decide in the Inbox.",
+          fix.remember === false ? "" : "Then keep this as a rule for the next documents: save a note titled “Curation rule: …” (the rule in a few words) under oneagent:oneagent, and follow it whenever you read a document."
+        ].filter(Boolean).join("\\n");
+        fix.remember = fix.remember !== false;
+        fix.sentFor = String(item.payload?.corrected?.at || "");
+        ibxAskAgent(id, prompt);
       }
       /** What accepting a proposed topic does, on its button. */
       function ibxTopicAcceptLabel(item) {
@@ -10075,10 +8776,12 @@ ${VITAMIN_PLAY_TOKENS}
           hint = "Accepted, the " + newKind.replace(/_/g, " ") + " is created in your memory.";
         } else if (subject) {
           where = ibxFamTag("update", "Adds to") + ibxPill(subject);
-          hint = "Accepted, it enriches " + ibxEntityName(subject) + ", with this quote as its source.";
+          hint = observation.kind === "task"
+            ? "Accepted, it goes to your Tasks, about " + ibxEntityName(subject) + ", with this quote as its source."
+            : "Accepted, it enriches " + ibxEntityName(subject) + ", with this quote as its source.";
         } else {
           where = '<span class="ibx-quiet">Stays with the document: no entity picked.</span>';
-          hint = "Correct it to attach it to an entity.";
+          hint = observation.kind === "task" ? "Accepted, it goes to your Tasks." : "Correct it to attach it to an entity.";
         }
         const quote = observation.excerpt
           ? '<blockquote class="ibx-quote" style="--c:' + kind.color + '">“' + escapeHtml(observation.excerpt) + '”<small>In the document' + (captureId ? ' · <button type="button" class="ibx-linkish" data-ibx-notes="' + escapeAttr(inboxPick) + '" data-ibx-at="' + id + '">see it in place</button>' : '') + '</small></blockquote>'
@@ -10156,7 +8859,7 @@ ${VITAMIN_PLAY_TOKENS}
       function ibxDoneRow(observation, readOnly) {
         const id = escapeAttr(observation.id), kind = ibxKind(observation), ok = observation.validationStatus === "accepted";
         const subject = observation.subjectKind && observation.subjectId ? ibxEntityName(observation.subjectKind + ":" + observation.subjectId) : "";
-        const status = ok ? "Accepted" + (subject ? " · on " + subject : "") : "Refused" + (observation.reviewNote ? " · “" + observation.reviewNote + "”" : " · it stays in the document only");
+        const status = ok ? "Accepted" + (observation.kind === "task" ? " · in Tasks" : "") + (subject ? " · on " + subject : "") : "Refused" + (observation.reviewNote ? " · “" + observation.reviewNote + "”" : " · it stays in the document only");
         const open = inboxDoneOpen[observation.id];
         const meta = observation.metadata && typeof observation.metadata === "object" ? observation.metadata : {};
         const history = ibxHistoryEvents(observation);
@@ -10314,7 +9017,7 @@ ${VITAMIN_PLAY_TOKENS}
             text ? "What should change: " + text : "Propose what should change: entities to create or update, links to add or remove.",
             "Show me the exact plan first, each change with the information behind it, and change nothing before my go-ahead."];
         }
-        ibxAskAgent("use:" + use.pkg + ":" + use.kind, prompt.filter(Boolean).join("\\n"));
+        ibxAskAgent("use:" + use.pkg + ":" + use.kind, prompt.filter(Boolean).join("\\n"), "graph");
       }
 
       // The document's text, with what was learned highlighted in place.
@@ -10390,6 +9093,35 @@ ${VITAMIN_PLAY_TOKENS}
       // Several facts can be true at once, and none is fine.
       const IBX_FACTS = [["askedBy", "Asked by", "#7a5af8"], ["promisedTo", "Promised to", "#1971c2"], ["waitingOn", "Waiting on", "#f08c00"], ["bug", "Bug", "#e03131"]];
       const IBX_STEPS = [["problem", "Problem"], ["study", "Study"], ["solution", "Solution"], ["plan", "Plan"], ["spec", "Spec"], ["delivery", "Delivery"], ["follow_up", "Follow-up"]];
+      // Correcting a proposed topic: its product and planning are chosen in place; for an update,
+      // each change can also be written again or left out. Leaving one out removes what makes it
+      // from the proposal (the people, the facts and the solutions are taken out apart).
+      const IBX_PLAN = ["product", "quarter", "level", "due"];
+      const IBX_LEAVE_OUT = { problem: { problem: null }, solution: { solution: null }, delivered: { delivered: null }, step: { at: null }, quarter: { quarter: null, start: null, end: null }, level: { level: null }, due: { due: null }, dates: { start: null, end: null }, value: { value: null }, effort: { effort: null }, impact: { impact: null }, outcome: { outcome: null }, spec: { spec: null }, severity: { severity: null }, source: { source: null }, documents: { links: null }, inProgress: { inProgress: [] }, verbatim: { verbatim: null }, product: { product: null }, links: { evidence: [], relations: [] } };
+      const ibxLeavable = (field) => field in IBX_LEAVE_OUT || field === "solutions" || IBX_FACTS.some(([key]) => key === field);
+      /** A product or planning value of the proposal, as corrected here. */
+      function ibxPlanValue(item, key) {
+        const plan = (inboxWorkEdits[item.id] || {}).plan || {};
+        return String(key in plan ? plan[key] : (item.payload?.proposal || {})[key] || "");
+      }
+      function ibxQuarters(value) {
+        const now = new Date(), start = now.getFullYear() * 4 + Math.floor(now.getMonth() / 3);
+        const list = [0, 1, 2, 3, 4, 5].map((n) => Math.floor((start + n) / 4) + "-Q" + ((start + n) % 4 + 1));
+        return value && !list.includes(value) ? [value, ...list].sort() : list;
+      }
+      /** The control that corrects one product or planning value, in place. */
+      function ibxPlanInput(item, key) {
+        const id = escapeAttr(item.id), value = ibxPlanValue(item, key), attrs = ' data-vp-native data-ibx-plan="' + id + '" data-key="' + key + '"';
+        const select = (name, choices, empty) => '<select class="ibx-select ibx-plan-in" aria-label="' + name + '"' + attrs + '><option value="">' + empty + '</option>' + choices.map(([choice, text]) => '<option value="' + escapeAttr(choice) + '"' + (choice === value ? ' selected' : '') + '>' + escapeHtml(text) + '</option>').join("") + '</select>';
+        if (key === "quarter") return select("Planned", ibxQuarters(value).map((quarter) => [quarter, quarter]), "Not planned");
+        if (key === "level") return select("Priority", ["p1", "p2", "p3", "p4"].map((level) => [level, level.toUpperCase()]), "Not set");
+        if (key === "product") {
+          const products = (state.entities || []).filter((entity) => entity.kind === "product" && entity.status !== "archived").map((entity) => ["product:" + entity.id, entity.label || entity.id]);
+          if (value && !products.some(([ref]) => ref === value)) products.push([value, ibxEntityName(value)]);
+          return select("Product", products.sort((left, right) => String(left[1]).localeCompare(String(right[1]))), "None");
+        }
+        return '<input type="text" class="vp-input vp-input--small ibx-plan-in" placeholder="YYYY-MM-DD" aria-label="Deadline" value="' + escapeAttr(value) + '"' + attrs + '>';
+      }
       const ibxWho = (key, fact) => key === "bug" || !fact ? [] : key === "waitingOn" ? fact.who || [] : fact;
       const ibxWhoName = (value) => parseEntityRefString(String(value || "")) ? ibxEntityName(value) : String(value || "");
       function ibxKnownFacts(proposal) {
@@ -10521,14 +9253,22 @@ ${VITAMIN_PLAY_TOKENS}
           const takeOn = item.takeOn || {}, changes = takeOn.changes || [], target = takeOn.item || { ref: proposal.existing, label: ibxEntityName(proposal.existing) };
           const matched = /^The agent matched/.test(reason), moves = changes.some((change) => change.field === "step");
           const IBX_STICKER = { fill: ["added", "positive"], replace: ["replaces", "info"], add: ["added", "positive"], keep: ["yours stays", "quiet"] };
+          const off = new Set(edit.off || []), fixing = item.status === "pending" && !proposal.reread;
           const rows = changes.map((change) => {
             const [text, tone] = change.field === "tasks" ? ["attached", "positive"] : IBX_STICKER[change.action] || [change.action, "quiet"];
-            return '<div class="ibx-ch' + (change.action === "keep" ? ' ibx-ch-keep' : '') + '"><span class="ibx-ch-k">' + escapeHtml(change.label) + '</span><span class="ibx-ch-v">' + (change.from ? '<del>' + escapeHtml(change.from) + '</del> → ' : change.action === "fill" ? '<span class="ibx-quiet">none</span> → ' : '') + '<ins>' + escapeHtml(change.to) + '</ins></span><span class="vp-sticker vp-sticker--small vp-sticker--' + tone + '">' + escapeHtml(text) + '</span></div>';
+            const left = off.has(change.field), can = fixing && change.action !== "keep" && ibxLeavable(change.field);
+            // Written again or chosen in place: a text the proposal brings, the product, the planning.
+            const written = can && !left && IBX_WRITTEN.includes(change.field) && ibxTexts && String(proposal[change.field] || "").trim();
+            const value = written ? '<div class="ibx-ch-in ibx-ctx-wr">' + ibxTexts.html(item.id + ":" + change.field, { value: ibxContextParts(edit.texts && change.field in edit.texts ? edit.texts[change.field] : proposal[change.field]).body.join("\\n\\n"), name: change.label, empty: "Nothing written", lines: 4, save: (text) => ibxWrite(item, change.field, text) }) + '</div>'
+              : can && !left && IBX_PLAN.includes(change.field) && (proposal[change.field] || change.field in (edit.plan || {})) ? '<span class="ibx-ch-in">' + ibxPlanInput(item, change.field) + '</span>' : '<ins>' + escapeHtml(change.to) + '</ins>';
+            return '<div class="ibx-ch' + (change.action === "keep" ? ' ibx-ch-keep' : '') + (left ? ' ibx-ch-off' : '') + '"><span class="ibx-ch-k">' + escapeHtml(change.label) + '</span><span class="ibx-ch-v">' + (change.from ? '<del>' + escapeHtml(change.from) + '</del> → ' : change.action === "fill" ? '<span class="ibx-quiet">none</span> → ' : '') + value + '</span>' +
+              '<span class="ibx-ch-end"><span class="vp-sticker vp-sticker--small vp-sticker--' + (left ? 'quiet' : tone) + '">' + escapeHtml(left ? "left out" : text) + '</span>' + (can ? '<button type="button" class="ibx-linkish" data-ibx-off="' + id + '" data-key="' + escapeAttr(change.field) + '">' + (left ? 'Put it back' : 'Leave out') + '</button>' : '') + '</span></div>';
           }).join("");
           const shown = rows
             ? '<div class="ibx-changes">' + rows + '<div class="ibx-ch ibx-ch-keep"><span class="ibx-ch-k">' + (moves ? 'Title' : 'Title, step') + '</span><span class="ibx-ch-v">' + (moves ? 'stays as it is' : 'stay as they are') + '</span><span class="vp-sticker vp-sticker--small vp-sticker--quiet">unchanged</span></div></div>'
             : '<p class="ibx-thint">Nothing changes on it: it already has all of this. Accepting only records the proposal as handled.</p>';
-          const why = proposal.reread ? "The agent sorted what was already written on it. What it replaces is crossed out." : takeOn.replaces ? "From the old Priorities page, your real follow-up: its values replace the topic’s." : changes.some((change) => change.action === "keep") ? "What the topic already has stays: only empty fields are filled." : "";
+          const why = [proposal.reread ? "The agent sorted what was already written on it. What it replaces is crossed out." : takeOn.replaces ? "From the old Priorities page, your real follow-up: its values replace the topic’s." : changes.some((change) => change.action === "keep") ? "What the topic already has stays: only empty fields are filled." : "",
+            fixing && rows ? "Change a value in place, or leave out a change: the topic keeps what it has for it." : ""].filter(Boolean).join(" ");
           return head(item, ibxFamTag("update", "Update of a topic"), proposal.sourceTaskId && matched ? "Matched by the agent with a Priorities row" : origin, ibxTopicAcceptLabel(item)) +
             '<div class="ibx-wk">' +
             '<div class="ibx-title"><div class="ibx-title-h">' + escapeHtml(target.label || "") + ' <button type="button" class="ibx-linkish" data-ibx-open-item="' + escapeAttr(target.ref || proposal.existing) + '">Open it ↗</button></div>' +
@@ -10542,15 +9282,17 @@ ${VITAMIN_PLAY_TOKENS}
         const label = edit.label ?? proposal.label ?? item.title ?? "", facts = ibxFactsOf(item);
         const solutions = Array.isArray(proposal.solutions) ? proposal.solutions : [], solutionsOff = new Set(edit.solutionsOff || []), keptSolutions = solutions.filter((_, index) => !solutionsOff.has(index));
         const linked = (Array.isArray(proposal.relations) ? proposal.relations : []).map((relation) => relation.target).filter((ref) => /^(project|initiative):/.test(String(ref || "")));
-        const level = proposal.level ? String(proposal.level).toUpperCase() : "";
-        const due = proposal.due ? escapeHtml(proposal.due) + (/^\\d{4}-Q\\d$/.test(String(proposal.due)) ? ' <span class="ibx-fk">approximate</span>' : '') : "";
+        const pending = item.status === "pending", product = ibxPlanValue(item, "product"), quarter = ibxPlanValue(item, "quarter"), level = ibxPlanValue(item, "level").toUpperCase(), dueValue = ibxPlanValue(item, "due");
+        // The quarter commits to its discovery only, not its delivery.
+        const discovery = quarter && proposal.commitment === "discovery";
+        const due = dueValue ? escapeHtml(dueValue) + (/^\\d{4}-Q\\d$/.test(dueValue) ? ' <span class="ibx-fk">approximate</span>' : '') : "";
         const where = '<div class="ibx-facts">' +
-          ibxFact("Product", proposal.product ? ibxRefName(proposal.product) : "", "None") +
+          ibxFact("Product", pending ? ibxPlanInput(item, "product") : product ? ibxRefName(product) : "", "None") +
           (proposal.partOf ? ibxFact("Part of", ibxRefName(proposal.partOf)) : ibxFact("Linked to", linked.map(ibxRefName).join(", "), "Nothing yet")) +
           ibxFact("Steps", ibxStepsHtml(item)) +
-          ibxFact("Planned", proposal.quarter ? escapeHtml(proposal.quarter) + (proposal.start && proposal.end ? ' <span class="ibx-fk">' + escapeHtml(proposal.start + " → " + proposal.end) + '</span>' : '') : "", "Not planned") +
-          ibxFact("Priority", level || proposal.severity ? (level ? '<span class="vp-sticker vp-sticker--small vp-sticker--neutral">' + escapeHtml(level) + '</span>' : '') + (proposal.severity ? ' <span class="ibx-fk">' + escapeHtml(proposal.severity) + '</span>' : '') : "", "Not set") +
-          ibxFact("Deadline", due, "None") +
+          ibxFact("Planned", (pending ? ibxPlanInput(item, "quarter") : quarter ? escapeHtml(quarter) : "") + (discovery ? ' <span class="ibx-fk" title="This quarter commits to its discovery only, not its delivery">discovery only</span>' : '') + (quarter && quarter === proposal.quarter && proposal.start && proposal.end ? ' <span class="ibx-fk">' + escapeHtml(proposal.start + " → " + proposal.end) + '</span>' : ''), "Not planned") +
+          ibxFact("Priority", (pending ? ibxPlanInput(item, "level") : level ? '<span class="vp-sticker vp-sticker--small vp-sticker--neutral">' + escapeHtml(level) + '</span>' : '') + (proposal.severity ? ' <span class="ibx-fk">' + escapeHtml(proposal.severity) + '</span>' : ''), "Not set") +
+          ibxFact("Deadline", pending ? ibxPlanInput(item, "due") + (/^\\d{4}-Q\\d$/.test(dueValue) ? ' <span class="ibx-fk">approximate</span>' : '') : due, "None") +
           // Only when the agent found them: nothing is asked for.
           (proposal.value ? ibxFact("Value", ibxLevelName(proposal.value)) : '') + (proposal.effort ? ibxFact("Effort", ibxLevelName(proposal.effort)) : '') +
           (proposal.spec ? ibxFact("Spec", '<button type="button" class="ibx-linkish" data-ibx-external="' + escapeAttr(proposal.spec) + '">' + escapeHtml(ibxLinkName(proposal.spec)) + ' ↗</button>') : '') +
@@ -10561,8 +9303,9 @@ ${VITAMIN_PLAY_TOKENS}
         const unknown = [...new Set(IBX_FACTS.flatMap(([key]) => ibxWho(key, facts[key])).filter((value) => value !== proposal.requesterText && !parseEntityRefString(String(value)) && !people.has(String(value).toLowerCase())))];
         const next = ibxContextParts(proposal.problem).next.length;
         const bullets = [
-          'A topic <b>' + escapeHtml(label || "…") + '</b>' + (proposal.partOf ? ', a part of ' + escapeHtml(ibxEntityName(proposal.partOf)) : '') + (proposal.product ? ', in ' + escapeHtml(ibxEntityName(proposal.product)) : '') + '.',
-          proposal.quarter && level ? 'Planned in ' + escapeHtml(proposal.quarter) + ' with priority ' + escapeHtml(level) + '.' : level ? 'Priority ' + escapeHtml(level) + ', not planned in a quarter yet.' : proposal.quarter ? 'Planned in ' + escapeHtml(proposal.quarter) + '.' : '',
+          'A topic <b>' + escapeHtml(label || "…") + '</b>' + (proposal.partOf ? ', a part of ' + escapeHtml(ibxEntityName(proposal.partOf)) : '') + (product ? ', in ' + escapeHtml(ibxEntityName(product)) : '') + '.',
+          quarter && level ? 'Planned in ' + escapeHtml(quarter) + (discovery ? ' for its discovery only' : '') + ' with priority ' + escapeHtml(level) + '.' : level ? 'Priority ' + escapeHtml(level) + ', not planned in a quarter yet.' : quarter ? 'Planned in ' + escapeHtml(quarter) + (discovery ? ' for its discovery only' : '') + '.' : '',
+          dueValue ? 'Due ' + escapeHtml(dueValue) + '.' : '',
           linked.length ? 'It is linked to ' + linked.map((ref) => escapeHtml(ibxEntityName(ref))).join(", ") + '.' : '',
           'It moves from step to step on its own, as it is filled in. You can add or leave out a step at any time.',
           proposal.verbatim ? 'Their words stay on it.' : '',
@@ -10588,34 +9331,6 @@ ${VITAMIN_PLAY_TOKENS}
           (item.sameSubject ? '' : ibxAlready(item)) +
           '</div>';
       }
-      // ▦ Updates read from a shared sheet: what the read found, decided in its review (Product → Shared sheets).
-      function ibxSheetView(item) {
-        const payload = item.payload || {}, found = payload.found, summary = payload.summary || {};
-        const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
-        const row = (family, html, hint) => '<div class="ibx-sr">' + (family ? '<span class="ibx-ic ibx-fam-' + family + '">' + IBX_FAMILY[family][0] + '</span>' : '<span class="ibx-ic">·</span>') + '<span>' + html + '</span><span class="ibx-fk">' + escapeHtml(hint || "") + '</span></div>';
-        const list = (values, more) => values.map((value) => escapeHtml(value)).join(", ") + (more > 0 ? ", …" : "");
-        let rows = "";
-        if (found) {
-          if (found.links.length) rows += row("update", '<b>' + plural(found.links.length + (found.moreLinks || 0), 'row is a topic you already have', 'rows are topics you already have') + '</b><ul class="ibx-srl">' + found.links.map((link) => '<li>' + escapeHtml(link.title) + ' <span class="ibx-quiet">→</span> ' + '<b>' + escapeHtml(link.item.label) + '</b></li>').join("") + (found.moreLinks ? '<li class="ibx-quiet">and ' + found.moreLinks + ' more</li>' : '') + '</ul>', "check them");
-          if (found.mine.count) rows += row("create", '<b>' + plural(found.mine.count, 'new row for you', 'new rows for you') + '</b> · ' + list(found.mine.titles, found.mine.count - found.mine.titles.length), "to create");
-          if (found.awaited.count) rows += row("create", '<b>' + plural(found.awaited.count, 'row you wait on', 'rows you wait on') + '</b>' + (found.awaited.owners.length ? ' · from ' + list(found.awaited.owners, 0) : ''), "waiting on them");
-          if (found.changed.count) rows += row("update", '<b>' + plural(found.changed.count, 'row changed', 'rows changed') + '</b> · ' + list(found.changed.titles, found.changed.count - found.changed.titles.length), "dates, status");
-          if (found.sameRow) rows += row("update", '<b>' + plural(found.sameRow, 'row maybe renamed', 'rows maybe renamed') + '</b>', "same row?");
-          if (found.gone) rows += row("", '<b>' + plural(found.gone, 'row gone from the tab', 'rows gone from the tab') + '</b>', "keep or close");
-          if (found.onHold) rows += row("", '<b>' + plural(found.onHold, 'row on hold', 'rows on hold') + '</b> in the sheet: set aside, unchecked', "not now");
-          const quiet = [found.done ? plural(found.done, 'row already done', 'rows already done') + ' (not proposed)' : "", found.notAboutYou ? plural(found.notAboutYou, 'row not about you', 'rows not about you') : "", found.unchanged ? found.unchanged + ' unchanged' : ""].filter(Boolean);
-          if (quiet.length) rows += row("", '<span class="ibx-quiet">' + escapeHtml(quiet.join(", ")) + ': kept as context</span>', "");
-        } else {
-          rows = [["New rows for you", summary.newForYou], ["Changed", summary.changed], ["Maybe renamed", summary.sameRow], ["Gone from the tab", summary.gone], ["Unchanged", summary.unchanged]].filter(([, n]) => Number(n) > 0).map(([name, n]) => row("", '<b>' + escapeHtml(String(n)) + '</b> · ' + escapeHtml(name.toLowerCase()), "")).join("");
-        }
-        const follows = payload.follows ? 'Follows the ' + escapeHtml(String(payload.follows.kind || "").replace(/_/g, " ")) + ' <b>' + escapeHtml(payload.follows.label) + '</b> · nothing changes before you apply' : 'Nothing changes before you apply';
-        return '<div class="ibx-d-head ibx-d-head-wk"><div class="ibx-meta">' + ibxFamTag("update", "Updates from a shared sheet") + '<span>' + escapeHtml(["Read " + ibxDate(payload.readAt || item.createdAt, true), payload.rows ? payload.rows + " rows" : ""].filter(Boolean).join(" · ")) + '</span></div>' +
-          '<div class="ibx-d-actions"><button type="button" class="vp-button vp-button--small" data-ibx-sheet="' + escapeAttr(String(payload.sheet || "")) + '">Review and apply ↗</button></div></div>' +
-          '<div class="ibx-wk"><div class="ibx-title"><div class="ibx-title-h">' + escapeHtml(payload.label || item.title || "") + '</div><span class="ibx-said">' + follows + '</span></div>' +
-          '<div class="ibx-sec"><span class="ibx-lbl">What the read found</span><div class="ibx-srows">' + rows + '</div>' +
-          '<span class="ibx-thint">Each row says what it would become: an update of a topic you have, a new topic, or nothing. You choose there, then apply; the sheet itself is never written from the review.</span></div></div>';
-      }
-
       function ibxChangeView(item, automatic) {
         const kind = inboxProposalKind(item, inboxDetailCache[item.id]);
         const payload = item.payload || {};
@@ -10625,7 +9340,6 @@ ${VITAMIN_PLAY_TOKENS}
         const page = Boolean(payload.targetPath) || ["markdown_document_review", "wiki_write_review"].includes(String(payload.proposalKind || ""));
         const date = ibxDate(item.createdAt, true);
         const primary = typeof payload.primaryEntity === "string" && payload.primaryEntity ? payload.primaryEntity : "";
-        if (item.type === "sheet_review") return ibxSheetView(item);
         if (payload.proposalKind === "topic") return ibxWorkView(item);
         const family = ibxFamily(item);
         const meta = '<div class="ibx-meta">' + (family ? ibxFamTag(family, kind.label) : '<span class="ibx-pill ibx-doc">' + escapeHtml(kind.label) + '</span>') + (date ? '<span>' + escapeHtml(date) + '</span>' : '') + (primary ? ibxPill(primary) : '') + '</div>';
@@ -10777,11 +9491,12 @@ ${VITAMIN_PLAY_TOKENS}
         renderInbox();
         document.querySelector('#inbox [data-ibx-fix-text="' + id + '"], #inbox [data-ibx-edit-title="' + id + '"], #inbox [data-ibx-link-source="' + id + '"]')?.focus();
       }
-      function ibxAskAgent(key, text) {
+      /** Corrections, help and English follow the capture skill; a page or graph change from accepted information, the graph skill. */
+      function ibxAskAgent(key, text, skill = "capture") {
         const requestId = "ibx-" + (++inboxAskSeq);
         inboxAsks[requestId] = key;
         inboxCorrect[key] = { ...(inboxCorrect[key] || {}), pending: true, lastPrompt: text, prompt: undefined, sent: false };
-        vscode?.postMessage({ type: "askAgentText", requestId, text });
+        vscode?.postMessage({ type: "askAgentText", requestId, text, skill });
         // Without an answer from the host, the message is shown to copy.
         window.setTimeout(() => { const fix = inboxCorrect[key]; if (fix?.pending) { fix.pending = false; fix.prompt = text; renderInbox(); } }, 10000);
         renderInbox();
@@ -11150,14 +9865,25 @@ ${VITAMIN_PLAY_TOKENS}
             if (inboxPick !== pick) { inboxNotesFor = undefined; inboxCurrentObs = undefined; }
             inboxPick = pick;
             inboxPickExplicit = true;
-            if (nested) inboxTopicOpen.add(nested.item.id);
+            // Chosen in the list, the topic opens in its card as the agent understood it.
+            if (nested) { inboxTopicOpen.add(nested.item.id); inboxCorrect[nested.item.id] = { ...(inboxCorrect[nested.item.id] || {}), mode: inboxCorrect[nested.item.id]?.mode || "self" }; }
             renderInbox();
             if (nested) root.querySelector('[data-ibx-topic="' + cssEscape(nested.item.id) + '"]')?.scrollIntoView?.({ block: "start" });
             return;
           }
-          if (data.ibxTopicFix) { if (inboxTopicOpen.has(data.ibxTopicFix)) inboxTopicOpen.delete(data.ibxTopicFix); else inboxTopicOpen.add(data.ibxTopicFix); renderInbox(); return; }
+          if (data.ibxOff) {
+            const off = new Set((inboxWorkEdits[data.ibxOff] || {}).off || []);
+            if (off.has(data.key)) off.delete(data.key); else off.add(data.key);
+            ibxWorkEdit(data.ibxOff, { off: [...off] }); renderInbox(); return;
+          }
+          if (data.ibxTopicSend) { ibxSendTopicCorrection(data.ibxTopicSend); return; }
+          if (data.ibxTopicCancel) { delete inboxCorrect[data.ibxTopicCancel]; inboxTopicOpen.delete(data.ibxTopicCancel); renderInbox(); return; }
+          if (data.ibxTopicFix) {
+            if (inboxTopicOpen.has(data.ibxTopicFix)) inboxTopicOpen.delete(data.ibxTopicFix); else inboxTopicOpen.add(data.ibxTopicFix);
+            if (inboxCorrect[data.ibxTopicFix]?.sent || inboxCorrect[data.ibxTopicFix]?.prompt) delete inboxCorrect[data.ibxTopicFix];
+            renderInbox(); return;
+          }
           if (data.ibxBack !== undefined) { inboxPickExplicit = false; if (inboxReadAgain && inboxReadAgain.ids.length > 1) inboxReadAgain = undefined; renderInbox(); return; }
-          if (data.ibxSheet !== undefined) { setActiveView("product"); productPage.openSheet(data.ibxSheet); return; }
           if (data.ibxFact) {
             const id = data.ibxFact, key = data.key, item = findInboxItem(id), known = ibxKnownFacts(item?.payload?.proposal || {})[key], edits = { ...((inboxWorkEdits[id] || {}).facts || {}) };
             if (ibxFactsOf(item)[key]) { if (known) edits[key] = false; else delete edits[key]; }
@@ -11280,6 +10006,13 @@ ${VITAMIN_PLAY_TOKENS}
           if (data.ibxFixRemember && inboxCorrect[data.ibxFixRemember]) inboxCorrect[data.ibxFixRemember].remember = event.target.checked;
           if (data.ibxEditKind) ibxEdit(data.ibxEditKind).kind = value;
           if (data.ibxFwho) renderInbox();
+          if (data.ibxPlan) {
+            const text = String(value).trim();
+            if (data.key === "due" && text && !/^\\d{4}-(\\d{2}-\\d{2}|Q[1-4])$/.test(text)) { ibxInvalid('[data-ibx-plan="' + cssEscape(data.ibxPlan) + '"][data-key="due"]', "Write a date as YYYY-MM-DD, or a quarter as YYYY-Q1."); return; }
+            ibxWorkEdit(data.ibxPlan, { plan: { ...((inboxWorkEdits[data.ibxPlan] || {}).plan || {}), [data.key]: text } });
+            renderInbox();
+            return;
+          }
           if (data.ibxSol) {
             const edit = inboxWorkEdits[data.ibxSol] || {}, off = new Set(edit.solutionsOff || []), index = Number(data.index);
             if (event.target.checked) off.delete(index); else off.add(index);
@@ -11409,8 +10142,29 @@ ${VITAMIN_PLAY_TOKENS}
       const ibxWorkEdit = (id, change) => { inboxWorkEdits[id] = { ...(inboxWorkEdits[id] || {}), ...change }; };
       /** What the reader changed on a proposed topic: only what differs from the proposal. */
       function ibxWorkSet(item) {
-        const proposal = item?.payload?.proposal || {}, edit = inboxWorkEdits[item?.id] || {}, set = {};
-        if (item?.payload?.proposalKind !== "topic" || proposal.existing) return undefined;
+        const proposal = item?.payload?.proposal || {}, edit = inboxWorkEdits[item?.id] || {}, set = {}, off = new Set(edit.off || []);
+        if (item?.payload?.proposalKind !== "topic" || proposal.reread) return undefined;
+        // The product and planning chosen here; another quarter drops the dates the agent read.
+        for (const key of IBX_PLAN) {
+          const plan = edit.plan || {};
+          if (!(key in plan) || off.has(key) || plan[key] === String(proposal[key] || "")) continue;
+          set[key] = plan[key] || null;
+          if (key === "quarter") { set.start = null; set.end = null; }
+        }
+        if (proposal.existing) {
+          // An update: what was left out is taken out of the proposal, the rest applies as written here.
+          for (const key of off) if (IBX_LEAVE_OUT[key]) Object.assign(set, IBX_LEAVE_OUT[key]);
+          if (IBX_FACTS.some(([key]) => off.has(key))) {
+            const kept = { ...(proposal.facts || {}) };
+            for (const [key] of IBX_FACTS) if (off.has(key)) delete kept[key];
+            set.facts = kept;
+            if (off.has("askedBy") && proposal.requesterText) set.requesterText = null;
+          }
+          const solutions = (Array.isArray(proposal.solutions) ? proposal.solutions : []).map((_, index) => index);
+          if (solutions.length && (off.has("solutions") || (off.has("solution") && !proposal.solution))) set.solutionsOff = solutions;
+          for (const key of IBX_WRITTEN) if (!off.has(key) && edit.texts && key in edit.texts && edit.texts[key] !== String(proposal[key] || "")) set[key] = edit.texts[key];
+          return Object.keys(set).length ? set : undefined;
+        }
         if (Object.keys(edit.facts || {}).length) {
           const facts = ibxFactsOf(item);
           // A name only written on a row stays written: it never becomes a person by itself.
@@ -11607,7 +10361,7 @@ ${VITAMIN_PLAY_TOKENS}
             ["Good to know", IBX_FACTS.filter(([key]) => known[key]).map(([key]) => ibxFactText(key, known[key])).join(", ")],
             ["Part of", proposal.partOf ? inboxEntityRefLabel(proposal.partOf) : ""], ["Product", proposal.product ? inboxEntityRefLabel(proposal.product) : ""],
             ["Steps", proposal.existing ? "" : ibxStepsOf(item).map((key) => IBX_STEPS.find(([step]) => step === key)[1]).join(" → ")],
-            ["Planned", proposal.quarter], ["Priority", proposal.level ? String(proposal.level).toUpperCase() : ""], ["Severity", proposal.severity], ["Deadline", proposal.due], ["Planned dates", proposal.start && proposal.end ? proposal.start + " → " + proposal.end : ""], ["Value", proposal.value ? ibxLevelName(proposal.value) : ""], ["Effort", proposal.effort ? ibxLevelName(proposal.effort) : ""], ["Spec", proposal.spec],
+            ["Planned", proposal.quarter ? proposal.quarter + (proposal.commitment === "discovery" ? " (discovery only)" : "") : ""], ["Priority", proposal.level ? String(proposal.level).toUpperCase() : ""], ["Severity", proposal.severity], ["Deadline", proposal.due], ["Planned dates", proposal.start && proposal.end ? proposal.start + " → " + proposal.end : ""], ["Value", proposal.value ? ibxLevelName(proposal.value) : ""], ["Effort", proposal.effort ? ibxLevelName(proposal.effort) : ""], ["Spec", proposal.spec],
             ["Evidence", Array.isArray(proposal.evidence) && proposal.evidence.length ? proposal.evidence.map(inboxEntityRefLabel).join(", ") : ""],
             ["From Priorities", proposal.sourceTaskId ? "yes: the row leaves Priorities and stays a task attached to the item" : ""]
           ].filter(([, value]) => value);
@@ -11760,7 +10514,6 @@ ${VITAMIN_PLAY_TOKENS}
         if (proposalKind === "topic") return payload.proposal?.existing
           ? { label: "Update of a topic", className: "update" }
           : { label: "New topic", className: "create" };
-        if (item?.type === "sheet_review") return { label: "Updates from a shared sheet", className: "update" };
         if (proposalKind === "entity_created") return { label: "Entity creation", className: "create" };
         if (proposalKind === "relation_created") return { label: "Link creation", className: "link" };
         if (proposalKind === "organization_link_created") return { label: "Organization link", className: "link" };
@@ -11898,7 +10651,7 @@ ${VITAMIN_PLAY_TOKENS}
         let body = "";
         if (settingsTab === "general") body = '<div class="list-grid">' + youCard() + myProductsCard() + cards.version + githubBackupCard() + gettingStartedCard() + tourCard() + cards.help + quick + '</div>';
         else if (settingsTab === "taxonomy") body = '<section class="settings-section"><div class="side-head"><h2>Memory types</h2><span class="chip">workspace</span></div><div class="side-body" id="taxonomyBody"></div></section>';
-        else if (settingsTab === "context") body = '<section class="settings-section"><div class="side-head"><h2>What the agent sees</h2><span class="chip" id="contextScopeStatus">' + escapeHtml(agentSeesNow().chip) + '</span></div><div class="side-body" id="contextScopeBody"></div></section>';
+        else if (settingsTab === "context") body = '<section class="settings-section"><div class="side-head"><h2>What the agent sees</h2><span class="chip">' + escapeHtml(agentContext.now().chip) + '</span></div><div class="side-body" id="contextScopeBody"></div></section>';
         else if (settingsTab === "system") body = '<div class="list-grid">' + cards.runtime + cards.storage + cards.scope + cards.graph + indexedFilesCard() + '</div>';
         document.querySelector("#settings").innerHTML =
           '<div class="title-row"><div><h1>Settings</h1><p>' + escapeHtml(intros[settingsTab]) + '</p></div><button class="action" id="openRuntimeActions">Actions and diagnostics</button></div>' +
@@ -11910,10 +10663,12 @@ ${VITAMIN_PLAY_TOKENS}
         document.querySelectorAll("[data-settings-tab]").forEach((button) => button.addEventListener("click", () => {
           settingsTab = button.dataset.settingsTab;
           try { localStorage.setItem("oneagent.settingsTab", settingsTab); } catch {}
-          renderSettings(); renderContextScopePanel();
+          renderSettings();
           if (settingsTab === "workflows" || settingsTab === "studies") { workflowsPage.showSection(settingsTab); workflowsPage.mount(); }
         }));
         bindSettingsActions(document.querySelector("#settings"));
+        const contextBody = document.querySelector("#contextScopeBody");
+        if (contextBody) agentContext.renderSettings(contextBody);
         document.querySelectorAll("#settings [data-my-product]").forEach((input) => input.addEventListener("change", () => {
           vscode?.postMessage({ type: "setMyProduct", ref: input.dataset.myProduct, label: input.dataset.label || "", mine: input.checked });
         }));
@@ -13178,7 +11933,7 @@ ${VITAMIN_PLAY_TOKENS}
         const neighbours = node ? (ix.around.get(node.id) || []).map((link) => ix.byId.get(link.id)).filter(Boolean) : [];
         const people = [...new Map(neighbours.filter((other) => graphViewType(other) === "person").map((other) => [other.id, other.label])).values()];
         const evidence = new Set(neighbours.filter((other) => ["insight", "capture", "source"].includes(other.type) || ["insight", "capture", "source"].includes(graphViewType(other))).map((other) => other.id)).size;
-        const quarter = pm.quarter ? (pm.quarter === "later" ? "Later" : pm.quarter.slice(5) + " " + pm.quarter.slice(0, 4)) + (pm.level ? " · " + String(pm.level).toUpperCase() : "") : pm.level ? String(pm.level).toUpperCase() : "";
+        const quarter = pm.quarter ? (pm.quarter === "later" ? "Later" : pm.quarter.slice(5) + " " + pm.quarter.slice(0, 4)) + (pm.commitment === "discovery" ? " · discovery" : "") + (pm.level ? " · " + String(pm.level).toUpperCase() : "") : pm.level ? String(pm.level).toUpperCase() : "";
         const details = {
           icon: document ? '<span class="memory-doc-icon">' + LIST_DOC_ICON + '</span>' : graphTypeIcon(kind),
           kind, path, belongs, status, people, links: node ? (ix.around.get(node.id) || []).length : (entry.refs || []).length, evidence,
@@ -13193,7 +11948,7 @@ ${VITAMIN_PLAY_TOKENS}
       function graphListAllows(entry) {
         const node = listNodeOf(entry);
         if (!node || ["source", "capture"].includes(node.type) || ["document", "note", "source", "capture", "task"].includes(entry.category)) return true;
-        if (graphPinnedNodeIds.has(node.id) || isNodeInContextScope(node)) return true;
+        if (graphPinnedNodeIds.has(node.id)) return true;
         const viewType = graphViewType(node);
         if (viewType === "source") return true;
         if (!activeGraphTypes.has(viewType)) return false;
@@ -13224,11 +11979,10 @@ ${VITAMIN_PLAY_TOKENS}
       memoryExplorer = (${createMemoryExplorer.toString()})({
         state: () => state, typeLabel, entityRef: entityRefForNode, query: (${createMemoryQuery.toString()})(),
         refresh: () => document.querySelector("#refresh").click(),
-        reset: resetMemoryView,
+        reset: () => selectMemoryView(undefined), choosing: () => agentContext.choosing(),
         viewLabel: memoryViewLabel,
         createView: ({ name, layout, copy }) => {
-          if (memoryViewPending) return;
-          const payload = copy ? serializeGraphView() : { perspective: "map", depth: 0, selfLinks: "show", filters: {}, context: normalizeContextScopeDraft({ mode: "guided", selectedEntities: [], sourceAccess: "full" }) };
+          const payload = copy ? serializeGraphView() : { perspective: "map", depth: 0, selfLinks: "show", filters: {} };
           payload.memory = { ...(copy ? memoryExplorer.snapshot() : memoryExplorer.defaults()), layout };
           vscode?.postMessage({ type: "saveGraphView", name, payload });
         },
@@ -13244,7 +11998,7 @@ ${VITAMIN_PLAY_TOKENS}
         details: (entry) => listDetails(entry),
         levels: LIST_LEVELS.map(([id, title]) => [id, title]),
         showInGraph: (entries) => showEntriesInGraph(entries),
-        addToContext: (entries) => { addRefsToContextScope(entries.map((entry) => entry.detailRef || (listNodeOf(entry) ? entityRefForNode(listNodeOf(entry)) : "")).filter(Boolean)); renderGraph(); },
+        addToContext: (entries) => agentContext.open(entries.map((entry) => entry.detailRef || (listNodeOf(entry) ? entityRefForNode(listNodeOf(entry)) : "")).filter(Boolean)),
         open: (entry, action) => vscode?.postMessage({ type: "openMemoryEntry", id: entry.id, action }),
         inspect: (entry) => {
           // A note or capture opens itself, never the fiche of its main entity (its detailRef).

@@ -9,6 +9,9 @@
   };
   let viewState, connected = false, ready = false;
   const queued = [], dialogs = new Map();
+  // "panel": a Copilot canvas that can open the window; "own": the cockpit in its own window.
+  const place = document.querySelector('meta[name="oneagent-window"]')?.content;
+  let lost;
   const element = (tag, text, className) => { const item = document.createElement(tag); if (text !== undefined) item.textContent = text; if (className) item.className = className; return item; };
   const banner = (message, error = false) => {
     if (!ready) { queued.push({ type: "host", kind: "notice", message, level: error ? "error" : "info" }); return; }
@@ -105,8 +108,17 @@
   }
   const events = new EventSource(`/events?token=${token}`);
   events.onmessage = (event) => { try { void handle(JSON.parse(event.data)); } catch { banner("Unreadable OneAgent answer.", true); } };
-  events.onopen = () => { if (connected) banner("Connection restored. Refresh to check the latest changes."); connected = true; };
-  events.onerror = () => banner("Connection to the plugin interrupted. Writes are not retried automatically.", true);
+  events.onopen = () => { clearTimeout(lost); lost = undefined; if (connected) banner("Connection restored. Refresh to check the latest changes."); connected = true; };
+  events.onerror = () => {
+    banner("Connection to the plugin interrupted. Writes are not retried automatically.", true);
+    if (place === "own") lost ??= setTimeout(ended, 15_000);
+  };
+  // The conversation that opened this window is over: nothing can be saved from here any more.
+  const ended = () => {
+    events.close();
+    banner("The Copilot conversation that opened this window has ended. Copy the text you were writing, then close the window.", true);
+    if (!window.oneagentUnsaved?.()) window.close();
+  };
   window.addEventListener("pagehide", () => events.close());
   // The welcome page, before a memory exists: Vitamin Play classes set here, as the cockpit's enhancer is not loaded.
   const field = (tag, className, containerClass) => {
@@ -119,7 +131,7 @@
     const root = document.getElementById("onboarding");
     if (!root) return;
     root.className = "oneagent-onboarding vp-body-m";
-    root.append(element("p", "OneAgent", "vp-overline"), element("h1", "Welcome to your work memory", "vp-title-m"), element("p", "Find your graph, notes, tasks and priorities. Choose where to keep your memory on this Mac."));
+    root.append(element("p", "OneAgent", "vp-overline"), element("h1", "Welcome to your work memory", "vp-title-m"), element("p", "Find your graph, notes, topics and tasks. Choose where to keep your memory on this Mac."));
     try {
       const status = await api("status");
       if (status.status === "ready") { location.reload(); return; }
@@ -155,10 +167,29 @@
       });
     } catch (error) { root.append(element("p", error.message)); }
   }
+  const windowButton = () => {
+    const open = element("button", undefined, "vp-icon-button vp-icon-button--small vp-icon-button--ghost vp-icon-button--icon");
+    open.type = "button"; open.id = "oneagent-own-window"; open.title = "Open in its own window"; open.setAttribute("aria-label", open.title); open.dataset.vp = "1";
+    open.innerHTML = '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" width="24" height="24" stroke-width="1.5" aria-hidden="true" class="vp-icon"><path d="M14.6 3.70001H20.3V9.40001M11 13L20.0108 3.98928M11.8 5.20001H5.80005C5.20005 5.20001 4.80005 5.60001 4.80005 6.20001V18.2C4.80005 18.8 5.20005 19.2 5.80005 19.2H17.8C18.4 19.2 18.8 18.8 18.8 18.2V12.2" stroke="currentColor"></path></svg>';
+    open.addEventListener("click", async () => {
+      open.disabled = true;
+      try {
+        const { message } = await api("window"); banner(message);
+        setTimeout(() => { const status = document.getElementById("oneagent-host-status"); if (status.textContent === message) banner(""); }, 10_000);
+      } catch (error) { banner(error.message, true); }
+      finally { open.disabled = false; }
+    });
+    document.querySelector(".rail-foot")?.prepend(open);
+  };
+  // The window opens again where the user left it, at the size they gave it.
+  const rememberSize = () => {
+    const read = () => ({ width: window.outerWidth, height: window.outerHeight, left: window.screenX, top: window.screenY });
+    let saved = JSON.stringify(read());
+    setInterval(() => { const now = read(), text = JSON.stringify(now); if (text === saved) return; saved = text; void api("window", now).catch(() => {}); }, 1000);
+  };
   const boot = () => {
-    // Copilot owns its canvas layout; VS Code editor/sidebar controls do not apply.
-    for (const id of ["openFullCockpit", "openSidebarCockpit"]) { const control = document.getElementById(id); if (control) control.style.display = "none"; }
     const status = element("div", "", "oneagent-host-status"); status.id = "oneagent-host-status"; status.setAttribute("role", "status"); status.hidden = true; document.body.append(status);
+    if (place === "panel") windowButton(); else if (place === "own") rememberSize();
     ready = true; for (const value of queued.splice(0)) void handle(value); void onboard();
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot, { once: true }); else boot();

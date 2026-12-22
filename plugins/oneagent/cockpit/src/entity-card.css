@@ -1,0 +1,56 @@
+/* The entity card: the topic page's components, in the detail window. Only what the topic page has not. */
+.detail-window.entity-card-window { height: fit-content; min-height: min(320px, calc(100dvh - 48px)); }
+.detail-window.entity-card-window[open] { grid-template-rows: minmax(0, 1fr) auto; }
+/* Vitamin Play is outside the cockpit's layer, so its modal header wins without !important. */
+.detail-window.entity-card-window > .inbox-review-header { display: none !important; }
+.detail-window.entity-card-window .side-body { padding: 0; }
+
+.ec-page { container-type: inline-size; min-width: 0; }
+.ec-page > .pm-wi-head { padding-top: 0; }
+.ec-page .ec-person { padding-left: 3px; }
+.ec-page .pm-menu-list { z-index: 8; }
+
+/* A linked entity: its shape, its name, why it is here, and × when one reason can be removed. */
+.ec-page .pm-wi-link { grid-template-columns: 20px minmax(0, 1fr) auto auto; min-height: 32px; }
+.ec-page .pm-wi-link > .pm-wi-shape { justify-self: center; }
+.ec-page .pm-wi-link > .pm-wi-pv { grid-column: 3 / -1; }
+.ec-page .ec-why { margin: 0; padding: 2px 8px; white-space: nowrap; }
+.ec-page .ec-why .pm-caption, .ec-page .ec-one { white-space: nowrap; overflow-wrap: normal; }
+.ec-page .ec-menu { min-width: 240px; max-width: 290px; }
+.ec-page .pm-wi-link .ec-menu { left: auto; right: -8px; }
+.ec-page .ec-menu .pm-wi-menu-item { grid-template-columns: minmax(0, 1fr) auto; }
+.ec-page .ec-menu .ec-note { display: block; }
+.ec-page .ec-add { margin-top: 4px; }
+
+/* Risks, questions, decisions and tasks: the Inbox's grey pill with its dot, then what it says. */
+.ec-points { display: grid; gap: 8px; }
+.ec-page .ec-point { grid-template-columns: 78px minmax(0, 1fr) auto; }
+.ec-page .ec-point > .pm-caption { grid-column: auto; white-space: nowrap; }
+.ec-k { justify-self: start; display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 10px; background: var(--hover); color: var(--vp-semantic-color-content-neutral); font-size: 11.5px; font-weight: 600; line-height: 1.45; white-space: nowrap; }
+.ec-k i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+
+.ec-topics { overflow-x: auto; }
+.ec-page .pm-topics { display: table; width: 100%; }
+.ec-page .pm-topics th:first-child { width: auto; }
+.ec-page .ec-inline { display: inline; min-height: 0; height: auto; padding: 0; font: inherit; }
+.ec-list { margin: 0; padding-left: 20px; }
+
+/* Goals. */
+.ec-kr { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--vp-semantic-color-border-quiet); border-radius: 10px; }
+.ec-kr-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.ec-bar { height: 6px; border-radius: 3px; background: var(--vp-semantic-color-background-alternative); overflow: hidden; }
+.ec-bar i { display: block; height: 100%; border-radius: 3px; background: var(--vp-semantic-color-border-brand); }
+.ec-figure { font-size: var(--vp-typography-title-s-font-size); line-height: 1.2; }
+.ec-page-text { display: grid; gap: var(--vp-semantic-spacing-xs); min-width: 0; }
+.ec-page-text h3 { margin: 0; font-size: 14px; font-weight: 700; }
+
+/* The link form and the edit form, inside the card. */
+.ec-page > .lk-composer { margin-bottom: var(--vp-semantic-spacing-m); }
+.ec-page > .ep-edit-fields { padding: 0 0 var(--vp-semantic-spacing-m); }
+.ec-page > .ep-editbar { padding-inline: 0; background: var(--vp-semantic-color-container-on-overlay); }
+
+@container (max-width: 559px) {
+  .ec-page .ec-point { grid-template-columns: auto minmax(0, 1fr); }
+  .ec-page .ec-point > .pm-caption { grid-column: 2; }
+  .ec-page .pm-wi-head-actions { flex-wrap: wrap; }
+}

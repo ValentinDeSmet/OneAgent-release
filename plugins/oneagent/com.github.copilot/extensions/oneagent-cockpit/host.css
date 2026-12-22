@@ -11,3 +11,5 @@ body:has(#onboarding){margin:0;background:var(--vp-semantic-color-background-mai
 .oneagent-onboarding-about legend{padding:0;margin-bottom:var(--vp-semantic-spacing-xs);font-weight:600;color:var(--vp-semantic-color-content-neutral)}
 .oneagent-onboarding-about .oneagent-onboarding-hint{margin:0}
 .oneagent-onboarding-about label{margin:0}
+/* Copilot owns its canvas layout: the VS Code entries of the graph menu do not apply. */
+.gd-item:is([data-gd="openFullCockpit"],[data-gd="openSidebarCockpit"]){display:none!important}

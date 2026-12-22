@@ -1,4 +1,5 @@
 export * from "./context-scope.ts";
+export { memoryLinks } from "./context-reach.ts";
 export * from "./context-control-plane.ts";
 export * from "./entity-context.ts";
 export * from "./entity-resolve.ts";

@@ -89,7 +89,7 @@ function createDocumentReview({ postMessage, render, format, escape, schedule = 
 }
 
 function documentReviewBootstrap() {
-  return 'const documentReview = (' + createDocumentReview.toString() + ')({ postMessage: (message) => vscode?.postMessage(message), render: renderInboxDetail, format: (content) => mdToHtml(cardDocBody(content)), escape: escapeHtml });';
+  return 'const documentReview = (' + createDocumentReview.toString() + ')({ postMessage: (message) => vscode?.postMessage(message), render: renderInboxDetail, format: (content) => mdToHtml(entityCard.pageBody(content)), escape: escapeHtml });';
 }
 
 module.exports = { createDocumentReview, documentReviewBootstrap };

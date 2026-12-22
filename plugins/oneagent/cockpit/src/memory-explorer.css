@@ -29,19 +29,14 @@
 .memory-view-actions .view-preset { display:flex; flex-direction:column; align-items:stretch; width:100%; gap:var(--vp-semantic-spacing-2xs); }
 .memory-view-actions .view-preset .control { min-width:0; width:100%; text-align:start; padding:var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-xs); height:auto; }
 .memory-graph-options .map-toolbar { display:flex!important; flex-direction:column; align-items:stretch; overflow:visible; gap:var(--vp-semantic-spacing-xs); }
-.memory-graph-options .scope-tabs { display:flex; flex-wrap:wrap; overflow:visible; max-width:100%; }
-.memory-graph-options .scope-tabs .tab { flex:1; min-width:0; }
-.memory-graph-options #graphGroupMode, .memory-graph-options #graphLayoutMode { width:100%; max-width:none; }
-.memory-graph-options .hidden-mode { margin-top:var(--vp-semantic-spacing-xs); }
 .memory-layout-choice { display:flex; gap:var(--vp-semantic-spacing-2xs); }
 .memory-layout-choice button { flex:1; }
 .memory-list-options { display:flex; flex-direction:column; gap:var(--vp-semantic-spacing-s); }
 .memory-filter-chips { display:flex; flex-wrap:wrap; gap:var(--vp-semantic-spacing-2xs); margin-top:var(--vp-semantic-spacing-2xs); }
 .memory-filter-chips:empty { display:none; }
 .memory-chip { border:1px solid var(--accent-soft-border); background:var(--accent-soft-bg); color:var(--text); border-radius:var(--vp-semantic-border-radius-main); padding:var(--vp-semantic-spacing-3xs) var(--vp-semantic-spacing-2xs); font:inherit; font-size:var(--vp-typography-caption-font-size); cursor:pointer; max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.memory-context-slot .scope-tabs { display:flex; }
 .memory-active { position:relative; grid-template-columns:minmax(0,1fr); }
-.graph-stage.memory-list-active > :not(#memoryList):not(#graphContextPanel):not(#graphFilterPanel) { display:none!important; }
+.graph-stage.memory-list-active > :not(#memoryList):not(#graphFilterPanel) { display:none!important; }
 /* The list keeps the graph's Filters column at its right when it is open. */
 .graph-stage.memory-list-active:not(.memory-filters-open) > #graphFilterPanel { display:none!important; }
 .graph-stage.memory-list-active.memory-filters-open > #memoryList { margin-inline-end:min(400px, 100%); }
@@ -84,9 +79,6 @@
 
 .memory-quick-layout { display:flex; gap:var(--vp-semantic-spacing-3xs); }
 
-.memory-access-row { display:flex; align-items:center; flex-wrap:wrap; gap:var(--vp-semantic-spacing-xs); margin-top:var(--vp-semantic-spacing-xs); color:var(--muted); font-size:var(--vp-typography-caption-font-size); }
-#memoryAccessStatus { flex:1; min-width:0; overflow-wrap:anywhere; }
-#memoryAccessStatus[data-restricted="true"] { color:var(--blue); }
 
 /* Table views use the entire panel. A detail sheet is opened only by Fiche. */
 .content.memory-active.memory-table-active { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); overflow:hidden; }
@@ -135,8 +127,7 @@
 .memory-view-empty { margin:0; padding:var(--vp-semantic-spacing-xs); color:var(--muted); font-size:var(--vp-typography-caption-font-size); }
 .memory-view-sep { height:1px; margin:var(--vp-semantic-spacing-2xs) 0; background:var(--border); }
 .memory-menu-item { justify-content:flex-start; width:100%; }
-.memory-view-popover .memory-access-row { display:flex; align-items:center; justify-content:space-between; gap:var(--vp-semantic-spacing-xs); color:var(--muted); font-size:var(--vp-typography-caption-font-size); }
-.memory-layout-seg { display:inline-flex; flex:none; border:1px solid var(--border); border-radius:var(--vp-semantic-border-radius-s); overflow:hidden; }
+.memory-view-popover .memory-layout-seg { display:inline-flex; flex:none; border:1px solid var(--border); border-radius:var(--vp-semantic-border-radius-s); overflow:hidden; }
 .memory-layout-seg button { height:34px; min-width:36px; border:0; border-radius:0; background:transparent; color:var(--muted); cursor:pointer; }
 .memory-layout-seg button.active { background:var(--accent-soft-bg); color:var(--blue); }
 .memory-status-slot { display:flex; align-items:center; min-width:0; flex:0 1 auto; }

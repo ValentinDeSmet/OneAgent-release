@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { acquireMemoryLock, isPathInside, resolvePhysicalPath, type WorkMemoryConfig } from "../../shared/src/index.ts";
-import { loadConfig } from "../../registry/src/index.ts";
+import { CONFIG_FORMAT, loadConfig } from "../../registry/src/index.ts";
 import { copyStableDatabase } from "../../storage/src/snapshot.ts";
 
 export interface BackupFile { path: string; bytes: number; sha256: string }
@@ -165,7 +165,7 @@ export function restoreMemoryBackup(directory: string, destination: string): { r
 
 function recoveryConfig(config: WorkMemoryConfig): Record<string, unknown> {
   return {
-    workspace: { name: config.workspace.name, memoryRoot: ".work-memory", self: config.workspace.self },
+    workspace: { name: config.workspace.name, memoryRoot: ".work-memory", format: CONFIG_FORMAT, self: config.workspace.self },
     storage: { databasePath: ".work-memory/work-memory.db" },
     entities: config.entities, entityLinks: config.entityLinks,
     products: config.products.map((product) => ({ ...product, repositories: product.repositories.map((repository) => ({

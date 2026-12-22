@@ -660,7 +660,7 @@ function createNotesPage(deps) {
     $(root, "#archiveManualNote")?.addEventListener("click", () => post({ type: "archiveManualNote", id: note.id, primary: note.primaryEntityKind + ":" + note.primaryEntityId }));
     $(root, "#restoreManualNote")?.addEventListener("click", () => post({ type: "restoreManualNote", id: note.id, primary: note.primaryEntityKind + ":" + note.primaryEntityId }));
     $(root, "[data-note-review]")?.addEventListener("click", () => openInbox(note.id));
-    $(root, "[data-note-ask]")?.addEventListener("click", () => post({ type: "askAgentText", requestId: "note-ask-" + (++sequence),
+    $(root, "[data-note-ask]")?.addEventListener("click", () => post({ type: "askAgentText", requestId: "note-ask-" + (++sequence), skill: "memory",
       text: "About my OneAgent note “" + (note.title || "Untitled note") + "” (capture " + note.id + "): read it with oneagent_read_note, tell me what is still open in it and what I should do next." }));
     requestAnimationFrameSafe(() => { grow(title); grow(body); });
   }

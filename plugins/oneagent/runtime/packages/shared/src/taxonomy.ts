@@ -290,6 +290,8 @@ export interface PmMetadata {
   tracked?: false;
   /** The quarter the work is planned for (YYYY-Qn), or "later". Replaces the now/next/later horizon. */
   quarter?: string;
+  /** What its quarter commits to: "discovery" when only its study is planned there. Absent: the whole topic, up to its delivery. */
+  commitment?: PmCommitment;
   /** Priority level inside the quarter: p1 critical … p4 low. */
   level?: PmPriorityLevel;
   /** Planned dates of the work (YYYY-MM-DD), set together; the quarter follows the end. Distinct from the deadline. */
@@ -783,6 +785,16 @@ function pmChoice<T extends string>(value: unknown, field: string, allowed: read
   return value as T;
 }
 
+/** What a quarter commits to: only the discovery (its study), or, absent, the whole topic up to its delivery. */
+export const PM_COMMITMENTS = ["discovery", "delivery"] as const;
+export type PmCommitment = "discovery";
+
+/** "delivery" is what a quarter commits to when nothing is said: it is not stored. */
+function pmCommitment(value: unknown): PmCommitment | undefined {
+  const choice = pmChoice(value, "commitment", PM_COMMITMENTS);
+  return choice === "discovery" ? choice : undefined;
+}
+
 function pmQuarter(value: unknown): string | undefined {
   if (value === undefined || value === null || value === "") return undefined;
   if (typeof value !== "string" || !(/^\d{4}-Q[1-4]$/.test(value) || value === "later")) throw new Error("Product field quarter must be a quarter (YYYY-Qn) or later.");
@@ -1031,6 +1043,7 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
     rank,
     tracked: input.tracked === false || input.tracked === "false" ? false as const : undefined,
     quarter: pmQuarter(input.quarter),
+    commitment: pmCommitment(input.commitment),
     level: pmChoice(input.level, "level", PM_PRIORITY_LEVELS),
     start,
     end,
@@ -1086,6 +1099,8 @@ export function mergePmMetadata(
     }
   }
   if (previous.state !== "closed") delete previous.closure;
+  // What a quarter commits to goes with it: checked all the same.
+  if (!previous.quarter) { pmCommitment(previous.commitment); delete previous.commitment; }
   const pm = normalizePmMetadata(previous);
   if (pm) root.pm = pm;
   else delete root.pm;

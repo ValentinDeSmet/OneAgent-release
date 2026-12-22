@@ -65,7 +65,7 @@ export class MemoryConnection {
 
   private inspectConfig(file: string, requireDatabase = false) {
     requireMemoryConfig(file);
-    if (!/\.(json|ya?ml)$/i.test(file) || fs.statSync(file).size > 1024 * 1024) throw new Error("Choose a OneAgent JSON or YAML configuration file.");
+    if (!/\.(json|ya?ml)$/i.test(file)) throw new Error("Choose a OneAgent JSON or YAML configuration file.");
     const config = loadConfig(file); // Reads config/taxonomy only; no migration or synchronization.
     if (requireDatabase && !fs.statSync(config.storage.databasePath, { throwIfNoEntry: false })?.isFile()) throw new Error("This configuration does not point to an existing memory. Choose its folder or create a new memory.");
     return { configPath: config.configPath, memoryRoot: config.workspaceRoot, name: config.workspace.name };

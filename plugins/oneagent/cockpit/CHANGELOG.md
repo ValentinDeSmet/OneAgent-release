@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.1.196
+
+- Copilot 0.6.73 and VS Code 0.1.196: **OneAgent in its own window, beside Copilot.** On a Mac, **Open in its own window**, at the bottom of the menu, or “Open OneAgent in its own window” in the chat, opens all of OneAgent in a separate window. You can then close its panel in Copilot: the window stays as long as the conversation. **Ask agent** still writes in that conversation, links open in your usual browser, and the window comes back at the size and place you gave it. It needs Google Chrome or Microsoft Edge.
+- **Choose what the agent sees, on the graph.** The **Agent sees everything** button starts it: pick where to start (a product, a topic, a person), how far around it, then what to leave out, with the graph's own filters and one search. The graph shows what the agent will see in colour and the rest pale, and nothing changes before **Apply**. When the agent does not see everything, the button says it on every page.
+- **Looking never changes what the agent sees.** Views, filters, search and clicks on the Memory page are only for you.
+- **Hidden from the agent really is hidden**: topics, information to collect, what waits to be sorted, shared sheets and memory checks no longer list what you left out.
+- **Simple or detailed graph**, in the **⋯** menu of the graph, and **Ask the agent to place them** on **To sort**: the agent looks for where each one belongs and proposes it in the Inbox.
+
+## 0.1.195
+
+- Copilot 0.6.72 and VS Code 0.1.195: **a memory that no longer opened opens again.** If you saw “Choose a OneAgent JSON or YAML configuration file”, a quote in the description of a team, a domain or a product was the cause: OneAgent added backslashes to it at each save, until its configuration file was too big to be accepted. Texts are now kept exactly as you write them, and a damaged memory repairs itself the next time it opens: there is nothing to click.
+- **The entity card** replaces the memory card. A person, a product, a team, a goal or an insight now has a card that looks like a topic's page, and **what it is linked to shows once**: a product linked to someone in three ways is one line, with its reason and **+2** to see the others.
+- **A block shows only when it has something to say**, and its title says why it is there. A developer's card has no topics; the card of someone who asks for things starts with **What Zoé asked for**; a product's card shows its topics first, then its risks, questions and decisions.
+- From the card, **Ask the agent** opens a question with the name already written, a document opens in the Inbox with what was learned from it, and a team or a manager that is not known can be added in one click.
+- A goal's progress bars show the real progress of each key result, and the lines of a topic's **⋯** menu no longer look like large buttons.
+
+## 0.1.194
+
+- Copilot 0.6.71 and VS Code 0.1.194: **the agent behaves the same way for the same request.** Its instructions were one long guide; they are now nine short ones, one per kind of work (set-up, searching the memory, recording a document, collecting, topics, planning, shared sheets, the graph, your mission), and it reads only the one it needs. Each button of the cockpit tells it which one to follow.
+- **A subject goes through the Inbox first.** When you tell the agent that someone asked you something (“Claire asked me for the slot API by Friday”), it records what you said and proposes the topic in the Inbox, with who asked, their words and the deadline: you validate it in one click instead of correcting a topic afterwards. Ask it to create the topic and it creates it at once.
+- **One way to show what the agent proposes** after reading a document: the topics first, then what feeds them, numbered, then the people to add, and what waits in the Inbox.
+- **The old Priorities page is gone**, with its tab in the Copilot app and its agent tools. Rows still there are moved to your topics from the banner on Product, as before.
+- **Filter on any field of a topic**: one **Filter** on All topics, Board, Matrix, Roadmap and Goals, by quarter, what the quarter commits to, deadline, priority, impact, effort, step, product, goal, shared sheet, who asked, what is good to know… The Matrix goal and quarter choices moved into it. The menu says what each field means: the **quarter** is when you plan to do it, the **deadline** the date it must be done by.
+- **A quarter can commit to the discovery only.** In a topic's Quarter menu, **What this quarter commits to**: the whole topic, or its **Discovery**. A Discovery tag shows on the cards and lists, its effort is not counted in the quarter's capacity, and the agent fills it when a document says “discovery in Q1, delivery in Q2”.
+- **Shared sheets show the sheet as it is**, row by row, each with what it is in OneAgent: the topic it follows, **Looks like** a topic you have, **Not followed**, or **Set aside**. Reading a sheet puts nothing in the Inbox: what changed on a followed row goes into its topic at once, marked **from the sheet** (never its quarter or priority). **Update the row**, on the row or on its topic, has the agent draft what to write on your row; you correct it, and it writes only those cells.
+- **An accepted task becomes a task.** When you accept, in the Inbox, something you must do yourself, it shows on the Tasks page, linked to what it is about, with its document as source. Tasks accepted before are added once.
+- **Correct** on a topic proposed from a document asks how, as on the other cards: tell the agent what is wrong, or edit it yourself; on an update, you can change or leave out each change first.
+- **✦ Ask the agent**, beside *To assess* on the Matrix, leaves a topic there when its documents do not say its impact or effort, for you to place, instead of asking you for more.
+
 ## 0.1.193
 
 - Copilot 0.6.70 and VS Code 0.1.193: **work items are now called topics.** A topic is what you prioritise and move forward: its problem, its solutions, its planning and what is good to know. The name changes everywhere: the pages, the Inbox, the agent and the memory itself. Your memory is converted by itself the first time OneAgent opens it after the update, after a verified copy beside it: there is nothing to click. If the conversion fails, the memory stays as it was, Product says why, and the next start tries again. Old links to your items keep opening the right topic.

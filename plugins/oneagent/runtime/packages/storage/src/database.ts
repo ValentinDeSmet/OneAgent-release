@@ -295,6 +295,8 @@ export class WorkMemoryDatabase {
   private transactionDepth = 0;
   private rollbackActions: Array<Array<() => void>> = [];
   private entityPageWriter?: (entity: EntityRecord, content?: string) => { undo: () => void };
+  /** The configuration this memory was opened with: it holds the organisation's links, which are not relations here. */
+  configuration?: Pick<WorkMemoryConfig, "entities" | "entityLinks" | "products">;
 
   setEntityPageWriter(writer: (entity: EntityRecord, content?: string) => { undo: () => void }): void {
     this.entityPageWriter = writer;
@@ -468,6 +470,7 @@ export class WorkMemoryDatabase {
   }
 
   syncConfig(config: WorkMemoryConfig): void {
+    this.configuration = config;
     this.transaction(() => {
       for (const entity of config.entities) {
         this.upsertEntity({
@@ -505,6 +508,30 @@ export class WorkMemoryDatabase {
           });
         }
       }
+    });
+  }
+
+  /**
+   * Past versions of the pages written with descriptions full of repeated escapes (see CONFIG_FORMAT):
+   * megabytes of backslashes in the search index, of no use to anyone. Once per memory, and when a
+   * configuration was mended. A text something cites is kept.
+   */
+  clearRepeatedEscapes(again = false): number {
+    const done = "018_repeated_escapes";
+    if (!again && this.db.prepare("SELECT id FROM schema_migrations WHERE id = ?").get(done)) return 0;
+    return this.transaction(() => {
+      const chunks = this.db.prepare(`
+        SELECT chunk.id FROM source_chunks chunk JOIN sources source ON source.id = chunk.source_id
+        WHERE source.source_type = 'wiki_page' AND source.status = 'superseded' AND instr(chunk.content, ?) > 0
+          AND NOT EXISTS (SELECT 1 FROM observations WHERE source_chunk_id = chunk.id)
+          AND NOT EXISTS (SELECT 1 FROM observation_evidence WHERE source_chunk_id = chunk.id)
+      `).all("\\".repeat(63)) as Array<{ id: string }>;
+      for (const { id } of chunks) {
+        this.db.prepare("DELETE FROM source_chunks_fts WHERE chunk_id = ?").run(id);
+        this.db.prepare("DELETE FROM source_chunks WHERE id = ?").run(id);
+      }
+      this.db.prepare("INSERT OR IGNORE INTO schema_migrations (id, applied_at) VALUES (?, ?)").run(done, nowIso());
+      return chunks.length;
     });
   }
 

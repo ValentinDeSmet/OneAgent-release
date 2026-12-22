@@ -9,11 +9,11 @@ export function normalizePath(value: string): string {
  * Write a file atomically: write to a sibling .tmp file, then rename over the target.
  * A rename is atomic on the same filesystem, so a crash never leaves a half-written capture.
  */
-export function atomicWriteFile(filePath: string, content: string): void {
+export function atomicWriteFile(filePath: string, content: string, mode = 0o666): void {
   const directory = path.dirname(filePath);
   fs.mkdirSync(directory, { recursive: true });
   const tempPath = path.join(directory, `.${path.basename(filePath)}.${process.pid}.tmp`);
-  const handle = fs.openSync(tempPath, "w");
+  const handle = fs.openSync(tempPath, "w", mode);
   try {
     fs.writeSync(handle, content);
     fs.fsyncSync(handle);

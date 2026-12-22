@@ -1,6 +1,6 @@
 # Memory views: table and graph
 
-**Memory** finds every known item and its documents. **Whole memory** opens a table without a filter. Saved views have a name and a type chosen when they are created: **Table** to find documents, **Graph** to explore their relations.
+**Memory** finds every known item and its documents. **All entities** opens a table without a filter. Saved views have a name and a type chosen when they are created: **Table** to find documents, **Graph** to explore their relations.
 
 ## Search and filter in the table
 
@@ -20,9 +20,9 @@ Unknown dates show a dash, stay at the end of the sort and are excluded when a p
 
 ## Select and open
 
-Clicking anywhere on a row opens what it represents: its card, its task or its note, otherwise its file or its source. The checkbox (shown on hover) and Cmd/Ctrl-click select rows, kept while sorting and filtering; a bar then offers **Add to the agent context**, **Show in the graph** and **Clear**. On hover, a row also shows its quiet actions: ↗ opens the document in the host, ⧉ its source, ▤ its card, note or task, ◎ shows it in the graph. An entity card opens above the table; **Back to results** or Escape closes it.
+Clicking anywhere on a row opens what it represents: its card, its task or its note, otherwise its file or its source. The checkbox (shown on hover) and Cmd/Ctrl-click select rows, kept while sorting and filtering; a bar then offers **Add to what the agent sees…**, **Show in the graph** and **Clear**. On hover, a row also shows its quiet actions: ↗ opens the document in the host, ⧉ its source, ▤ its card, note or task, ◎ shows it in the graph. An entity card opens above the table; **Back to results** or Escape closes it.
 
-Opening or selecting never changes the agent's context; only **Add to the agent context** does.
+Opening or selecting never changes what the agent sees. **Add to what the agent sees…** opens the choice with these entities as starting points; nothing applies before **Apply**.
 
 The catalog covers entities, Markdown pages, known sources (including Google Docs and Sheets), notes and tasks. It runs no remote search in Google Drive or in the full body of documents. Repositories are reachable when they are configured in the memory.
 
@@ -32,35 +32,33 @@ Representations that certainly point to the same file are grouped in one row, wi
 
 The header fits on one line, for Copilot's narrow panel:
 
-- the **view selector** (view name, “● Edited” when needed) opens the list of views with a search, **＋ New view**, the view actions (save as, rename, duplicate as table or graph, compare, delete) and the agent's access;
+- the **view selector** (view name, “● Edited” when needed) opens the list of views with a search, **＋ New view**, the view actions (save as, rename, duplicate as table or graph, delete);
 - **Save** appears only when the view is edited;
+- a button says [what the agent sees](active-context.md);
 - the **Table / Graph** switch changes the view's layout (to save);
-- **⋯** gathers the table's columns, or the graph's display settings;
+- **⋯** gathers the table's grouping, or everything that sets how the whole graph is drawn;
 - the operation status and the curation badge follow, without overlapping the views.
 
-**＋ New view** asks for a name and a **Table** or **Graph** type. The new view starts without a filter, with access to the whole memory. **Duplicate as table** or **Duplicate as graph** copies an existing view, keeping its filters, sort and explicit context; the original view stays as it is.
+**＋ New view** asks for a name and a **Table** or **Graph** type. The new view starts without a filter. **Duplicate as table** or **Duplicate as graph** copies an existing view, keeping its filters and sort; the original view stays as it is.
 
-Each view keeps its column filters, its sort and direction, the grouping, the visible columns, their order and width, as well as the graph settings and its context. Changes stay temporary until **Save**. **Restore the view** brings back the saved settings. Renaming, duplicating or deleting a view deletes no item from the memory.
+Each view keeps its column filters, its sort and direction, the grouping, the visible columns, their order and width, as well as the graph settings. Changes stay temporary until **Save**. **Restore the view** brings back the saved settings. Renaming, duplicating or deleting a view deletes no item from the memory.
 
-The view selector gives access to the saved views. Old views keep their settings and their type. An old view named “All” appears as **Overview — graph/table** to tell it apart from **Whole memory**; its stored name and context stay intact.
+The view selector gives access to the saved views. Old views keep their settings and their type. An old view named “All” appears as **Overview — graph/table** to tell it apart from **All entities**; its stored name stays intact.
 
-## View and agent context (Active Context)
+## A view is a way to look
 
-**Whole memory** removes the filters, the search, the focus, manual groupings and the active context. The agent gets the whole connected memory back from its next calls, in the same conversation. New documents stay reachable; no frozen list of nodes acts as a permission. Saved views stay intact.
-
-Choosing a view applies its saved context. A view without context never keeps the previous restriction. Old strict views keep their restriction. **Context**, in the view menu, prepares a selection, then limits it explicitly and saves it.
-
-**Agent access: whole memory / limited to…** describes the engine's real context, independently of the draft. Resetting waits for its confirmation; on error, the previous restriction stays shown. The context is shared between the hosts connected to the same memory. Resetting it does not remove information already present in the chat history.
+Choosing a view, filtering or searching never changes what the agent sees. That is chosen apart, with the **Agent sees…** button: see [Manage the agent context](active-context.md) (the Active Context). A part of the memory saved in an older view is not lost: it is in **Quick picks**, under the view's name, when you choose what the agent sees.
 
 ## One level at a time (containment)
 
-Entities live inside the ones that hold them: a person in their team, a product in the team or domain that owns it, a topic in its product (`scoped_to`), a sub-topic in its topic (`part_of`), a discovery in the topic it addresses, an insight in what it informs, a capture in its entity, a task in what it belongs to. The graph shows **one level at a time**: at the top, the domains and teams; **double-click** an entity (or **Go inside** in the right column) to see what it holds. The **Level** bar at the top left takes you back up; so does **Esc**.
+Entities live inside the ones that hold them: a person in their team, a product in the team or domain that owns it, a topic in its product (`scoped_to`), a sub-topic in its topic (`part_of`), a discovery in the topic it addresses, an insight in what it informs, a capture in its entity, a task in what it belongs to. The graph shows **one level at a time**: at the top, the domains and teams; **double-click** an entity (or **Go inside** in the right column) to see what it holds. Once inside, the **Level** bar at the top left takes you back up; so does **Esc**.
 
+- **Detailed view** opens what a group holds without going inside: right-click the group, or **⋯ → Detailed view** for the whole graph. **Simple view** closes it again. With many entities at once, only the landmarks (domains, teams, products, projects) keep their name: zoom in, or point at one, to read the others.
 - A node that holds others shows **their number** and, under its name, what they are (“2 teams · 3 products”). These counts follow the filters.
 - An entity held by **two things you can see** comes out on its own, between them: a person in two teams, a discovery for two topics, a feature shared by two products. Most entities have one holder; several are always possible.
 - Links of entities folded inside are **carried by what you see**: links between the same two nodes become one line with their number. Click the line to read each link; it is still stored once, on the entities that really carry it.
 - Inside an entity, a frame shows its name; entities **outside** the level that something inside links to sit on the right, dashed. Double-click one to go where it lives.
-- What nothing holds yet waits in **To sort**; the agent proposes where each one belongs. Your own person card is the exception: without a team, it stays at the top level with its links, once the agent knows it is you (tell it who you are). To sort is a waiting area, not a holder: it draws no line, and an entity held elsewhere never comes out because of it.
+- What nothing holds yet waits in **To sort**. Click it, or right-click it and choose **Ask the agent to place them**: untick what you want to leave there, add what you know, and the agent looks for where each one belongs. What a document says waits in the Inbox for your decision; the rest is asked in the chat. Nothing moves before. Your own person card is the exception: without a team, it stays at the top level with its links, once the agent knows it is you (tell it who you are). To sort is a waiting area, not a holder: it draws no line, and an entity held elsewhere never comes out because of it.
 - A node's size says only how much it holds, on a gentle scale; the number of links does not count.
 - Only a coarser type holds a finer one: organisation, then products and projects (on the same level), feature, topic, discovery, insight, then the rest (tasks, captures…). A topic holding its sub-topics is the one exception. A project is cross-product: a product and a project never hold each other, so link a product to a project it takes part in with `contributes_to`.
 - **Sources and captures are hidden by default**: entities come from them, and each card lists its own. **Show sources and captures**, their own switch in Filters, brings them back; **All**, **Hide all** and the presets leave them as they are.
@@ -73,12 +71,10 @@ Clicking a **line** opens it in the column and keeps it **highlighted** in the g
 
 **Filters** lists the types by level, from the coarsest to the most detailed: 1 · Organization, 2 · Products, 3 · Topics, 4 · Discovery & evidence, then Goals & steering and Follow-up; **all · none** turns a whole level on or off. A sub-topic sits inside its topic, and a topic inside its product.
 
-In **Filters**, below the types, the **Containment** section has three switches: fold entities inside what holds them (off shows everything at the same level, as before), bring shared entities out, and group lines. A hidden type is **see-through**: what it holds moves up, so **Products only** shows the products straight at the top level. A saved view keeps the level it was saved at, the switches and the filters; going inside or up does not mark it as edited.
+**⋯** sets how the whole graph is drawn: simple or detailed view, colours and shapes, layout, your own links, what Filters leaves out (gone or faded), shared entities on their own, and one line for several links. A hidden type is **see-through**: what it holds moves up, so **Products only** shows the products straight at the top level. A saved view keeps the level it was saved at, these settings and the filters; going inside or up does not mark it as edited.
 
-Each type has **one shape and one colour**, the same everywhere: hexagons for domains, octagons for teams, circles for people, rounded squares for products, features and tasks, diamonds for topics (drawn bigger: they are what you work on), triangles for discoveries, pentagons for goals, stars for insights. **Colours and shapes…**, at the end of the legend, lets you change them for the whole memory.
+Each type has **one shape and one colour**, the same everywhere: hexagons for domains, octagons for teams, circles for people, rounded squares for products, features and tasks, diamonds for topics (drawn bigger: they are what you work on), triangles for discoveries, pentagons for goals, stars for insights. **⋯ → Colours and shapes…** lets you change them for the whole memory; **Filters** shows which is which.
 
-The graph loads every node and link, without a 500/1,000-item threshold. The canvas keeps positions, adapts labels and batches refreshes. The filters of a table duplicated as a graph stay visible as removable chips. Graph settings are in **Display** and **Filters**.
-
-The **Automatic** budget replaces the default fixed ceiling. A **Manual** budget stays possible in Context's advanced settings. Positive budgets of old views are kept. The model's capacity and the host's transport limits always apply; a whole document can be read by sections.
+The graph loads every node and link, without a 500/1,000-item threshold. The canvas keeps positions, adapts labels and batches refreshes. The filters of a table duplicated as a graph stay visible as removable chips. What is shown is in **Filters**, how it is drawn in **⋯**.
 
 See also: [entities and graph](entities-and-graph.md), [active context](active-context.md), [Context Packs](context-packs.md).

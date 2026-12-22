@@ -2,17 +2,11 @@
 
 A Context Pack is the concrete information OneAgent prepares for one agent objective. It is versioned, bounded, and traceable to its sources.
 
-## Prepare a pack
+## How a pack is prepared
 
-1. Build and activate an [Active Context](active-context.md).
-2. In the graph context panel, describe the objective, for example:
-   - “Prepare the checkout redesign review.”
-   - “Summarize open risks before the steering meeting.”
-   - “Draft the next implementation plan.”
-3. Select **Prepare pack**.
-4. Check the entity, source, observation, task, Inbox, and token counts.
+The agent prepares it on its own when a request needs more than one source: “Prepare the checkout redesign review”, “Summarize open risks before the steering meeting”, “Draft the next implementation plan”. There is nothing to click in the cockpit. To have it work from one part of your memory, choose [what the agent sees](active-context.md) first.
 
-OneAgent ranks relevant material within the active boundary, removes duplicates, respects source-access rules, and records provenance.
+OneAgent ranks relevant material within what the agent sees, removes duplicates, respects source-access rules, and records provenance.
 
 ## Why the objective matters
 
@@ -22,14 +16,14 @@ Preparing a new pack does not alter the graph or accept any suggestion.
 
 ## Versions and history
 
-Each prepared pack is a snapshot with its own version. History helps you see what the agent received at a particular time.
+Each prepared pack is a snapshot with its own version. The history lets the agent say what it worked from at a particular time.
 
-Prepare a new pack when:
+Ask for a new one when:
 
 - the objective changes;
 - the Active Context changes;
 - important memory was added or reviewed;
-- the panel reports that the selected pack is outdated.
+- the agent says that its pack is outdated.
 
 Do not treat an old pack as automatically current. It preserves provenance; it does not silently absorb later changes.
 
@@ -39,9 +33,9 @@ Do not treat an old pack as automatically current. It preserves provenance; it d
 - The **Active Context** defines the live boundary and policies.
 - A **Context Pack** contains the actual selected information for one request.
 
-You can reuse one Graph View, activate its context, and prepare several Context Packs for different objectives.
+One choice of what the agent sees can serve several Context Packs, for different objectives.
 
-See [Graph views](graph-views.md) for visual presets and [Manage the agent context](active-context.md) for guided and strict boundaries.
+See [Graph views](graph-views.md) for visual presets and [Manage the agent context](active-context.md) to choose what the agent sees.
 
 ## Automatic budget and complete document reads
 

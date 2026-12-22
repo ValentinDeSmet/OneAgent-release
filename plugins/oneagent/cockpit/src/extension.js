@@ -17,7 +17,6 @@ const pageLoads = {
   settings: ["graph", "diagnostics", "taxonomy", "entities", "cockpitTheme", "contextScope", "githubBackup", "sources", "onboarding"],
   help: ["documentation", "documentationState"],
   career: [],
-  priorities: [],
   product: ["graph", "entities", "contextScope", "productBoard", "collections", "onboarding"]
 };
 
@@ -2585,25 +2584,6 @@ async function handleCockpitMessage(cli, webview, message) {
       }
       return;
     }
-    if (message.type === "priorityRequest") {
-      try {
-        if (!["list", "save", "reorder", "delete", "promote", "tasks", "task-attach", "task-detach", "task-save", "views", "view-save", "view-delete"].includes(message.operation)) throw new Error("Unknown priorities action.");
-        const payload = JSON.parse(await cli.run(["priorities", message.operation, "--stdin", "--json"], { input: JSON.stringify({ ...message.input, scope: "portfolio" }), logOutput: false }));
-        await webview.postMessage({ type: "priorityResult", requestId: message.requestId, payload });
-        if (!["list", "tasks", "views", "view-save", "view-delete"].includes(message.operation)) {
-          // Priorities already receive their canonical write result. Other pages
-          // refresh on demand instead of placing a full cockpit read in this queue.
-          if (message.cockpitPage) await webview.postMessage({ type: "cockpitInvalidated", except: ["priorities"] });
-          else if (message.operation !== "reorder") {
-            try { await postCockpitState(cli, webview); }
-            catch (error) { cli.output?.appendLine?.(`Priority saved; cockpit refresh unavailable: ${error.message}`); }
-          }
-        }
-      } catch (error) {
-        await webview.postMessage({ type: "priorityResult", requestId: message.requestId, error: error.message });
-      }
-      return;
-    }
     if (message.type === "refresh") {
       await postCockpitState(cli, webview, { readOnly: true, page: message.cockpitPage });
     }
@@ -2648,12 +2628,6 @@ async function handleCockpitMessage(cli, webview, message) {
     if (message.type === "renameGraphView") {
       await renameGraphView(cli, webview, message);
     }
-    if (message.type === "duplicateGraphView") {
-      await duplicateGraphView(cli, webview, message);
-    }
-    if (message.type === "compareGraphView") {
-      await compareGraphView(cli, message);
-    }
     if (message.type === "deleteGraphView") {
       await deleteGraphView(cli, webview, message);
     }
@@ -2675,25 +2649,15 @@ async function handleCockpitMessage(cli, webview, message) {
       const preview = JSON.parse(await cli.run(["context-scope", "preview", "--stdin", "--json"], { input: JSON.stringify(message.scope || {}), logOutput: false }));
       await webview.postMessage({ type: "contextScopePreview", payload: preview });
     }
-    if (message.type === "selectMemoryView") {
-      // Canonical saved context only: never trust a scope supplied in this message.
-      // This action comes from an explicit click on a view or Reset.
-      try {
-        const view = message.id ? (await loadGraphViews(cli)).find(item => item.id === message.id) : undefined;
-        if (message.id && !view) throw new Error("This view no longer exists. Refresh the memory.");
-        if (view?.context?.mode === "strict" && !view.context.selectedEntities?.length) throw new Error("This restricted view has no selected entity.");
-        let payload = null;
-        if (view?.context?.selectedEntities?.length) {
-          const activation = await cli.json(["context-view", "activate", view.id, "--allow-boundary-change", "--json"]);
-          payload = { ...activation.preview, scope: activation.view.context, counts: activation.preview?.resolved?.counts || {} };
-        } else {
-          await cli.run(["context-scope", "clear", "--allow-boundary-change"], { logOutput: false });
-        }
-        await webview.postMessage({ type: "memoryViewSelected", requestId: message.requestId, view, payload });
-      } catch (error) {
-        await webview.postMessage({ type: "memoryViewSelected", requestId: message.requestId, error: error.message || String(error) });
-      }
-      return;
+    // Every entity and link: the page shows a choice of what the agent sees while it is being made.
+    if (message.type === "loadContextLinks") {
+      await webview.postMessage({ type: "contextLinks", payload: await cli.json(["context-scope", "links"]) });
+    }
+    if (message.type === "saveAgentSelection") {
+      const name = String(message.name || "").trim().slice(0, 120);
+      if (!name || !message.scope?.selectedEntities?.length) throw new Error("Name this quick pick and choose where it starts.");
+      await cli.run(["context-view", "create", "--stdin", "--json", "--allow-boundary-change"], { input: JSON.stringify({ name, visualState: { selectionOnly: true }, context: message.scope }), logOutput: false });
+      await postGraphViews(cli, webview, undefined);
     }
     if (message.type === "clearContextScope") {
       const result = await runContextBoundaryCommand(
@@ -2715,125 +2679,6 @@ async function handleCockpitMessage(cli, webview, message) {
         await webview.postMessage({ type: "contextScopePreview", payload });
       } catch (error) {
         await webview.postMessage({ type: "contextScopePreview", error: error instanceof Error ? error.message : String(error) });
-      }
-    }
-    if (message.type === "activateContextDraft") {
-      const scope = message.scope && typeof message.scope === "object" ? message.scope : {};
-      const viewId = typeof message.viewId === "string" && message.viewId ? message.viewId : undefined;
-      const authorization = { approved: false };
-      if (viewId) {
-        if (message.saveChanges) {
-          const updated = await runContextBoundaryCommand(
-            cli,
-            ["context-view", "update", viewId, "--stdin", "--json", "--context-scope", "active"],
-            {
-              input: JSON.stringify({
-                context: scope,
-                visualState: message.visualState && typeof message.visualState === "object" ? message.visualState : {}
-              }),
-              logOutput: false
-            },
-            authorization,
-            "Saving and activating this Context view"
-          );
-          if (updated.cancelled) {
-            await cancelContextBoundaryChange(webview);
-            return;
-          }
-        }
-        const activation = await runContextBoundaryCommand(
-          cli,
-          ["context-view", "activate", viewId, "--json", "--context-scope", "active"],
-          { logOutput: false },
-          authorization,
-          "Activating this Context view"
-        );
-        if (activation.cancelled) {
-          await cancelContextBoundaryChange(webview);
-          return;
-        }
-        const activated = JSON.parse(activation.output);
-        const payload = {
-          ...activated.preview,
-          scope: activated.view.context,
-          counts: activated.preview?.resolved?.counts || {}
-        };
-        await webview.postMessage({ type: "contextScope", payload });
-        await webview.postMessage({ type: "contextViewActivated", payload: activated });
-        await postGraphViews(cli, webview, viewId);
-      } else {
-        const activation = await runContextBoundaryCommand(
-          cli,
-          ["context-scope", "set", "--stdin", "--json"],
-          { input: JSON.stringify(scope), logOutput: false },
-          authorization,
-          "Activating this context"
-        );
-        if (activation.cancelled) {
-          await cancelContextBoundaryChange(webview);
-          return;
-        }
-        const resolved = JSON.parse(activation.output);
-        const preview = JSON.parse(await cli.run(["context-scope", "preview", "--stdin", "--json"], {
-          input: JSON.stringify(resolved.scope || scope),
-          logOutput: false
-        }));
-        const payload = { ...preview, scope: resolved.scope || scope, counts: preview.resolved?.counts || resolved.counts || {} };
-        await webview.postMessage({ type: "contextScope", payload });
-        await webview.postMessage({ type: "contextViewActivated", payload: { view: null, preview } });
-      }
-    }
-    if (message.type === "compileContextPack") {
-      try {
-        const request = String(message.request || "").trim();
-        if (!request) throw new Error("An agent objective is required to prepare a Context Pack.");
-        const input = {
-          request,
-          viewId: typeof message.viewId === "string" && message.viewId ? message.viewId : undefined,
-          scope: message.scope && typeof message.scope === "object" ? message.scope : undefined,
-          sessionId: typeof message.sessionId === "string" && message.sessionId ? message.sessionId : undefined,
-          tokenBudget: Number.isFinite(Number(message.tokenBudget)) ? Number(message.tokenBudget) : undefined
-        };
-        const result = await runContextBoundaryCommand(
-          cli,
-          ["context-pack", "compile", "--stdin", "--json", "--context-scope", "active"],
-          { input: JSON.stringify(input), logOutput: false },
-          { approved: false },
-          "Compiling this Context Pack"
-        );
-        if (result.cancelled) {
-          await cancelContextBoundaryChange(webview);
-          return;
-        }
-        const pack = JSON.parse(result.output);
-        await webview.postMessage({ type: "contextPackCompiled", payload: pack });
-        await postOperation(webview, "success", `Context Pack v${pack.version}: ${pack.entries?.length || 0} entries · ${pack.actualTokens}/${pack.budget} tokens${pack.truncated ? " · truncated" : ""}`);
-      } catch (error) {
-        await webview.postMessage({ type: "contextPackError", error: error instanceof Error ? error.message : String(error) });
-        throw error;
-      }
-    }
-    if (message.type === "listContextPacks") {
-      try {
-        const viewId = typeof message.viewId === "string" && message.viewId ? message.viewId : undefined;
-        const args = ["context-pack", "list", "--summary", "--json", "--context-scope", "active", "--limit", String(Math.max(1, Math.min(50, Number(message.limit) || 8)))];
-        if (viewId) args.push("--view", viewId);
-        const packs = await cli.json(args);
-        await webview.postMessage({ type: "contextPacks", viewId, payload: (packs || []).map(contextPackSummary) });
-      } catch (error) {
-        await webview.postMessage({ type: "contextPackError", error: error instanceof Error ? error.message : String(error) });
-        throw error;
-      }
-    }
-    if (message.type === "getContextPack") {
-      try {
-        const id = String(message.id || "").trim();
-        if (!id) throw new Error("Missing Context Pack id.");
-        const pack = await cli.json(["context-pack", "get", id, "--json", "--context-scope", "active"]);
-        await webview.postMessage({ type: "contextPackDetail", payload: pack });
-      } catch (error) {
-        await webview.postMessage({ type: "contextPackError", error: error instanceof Error ? error.message : String(error) });
-        throw error;
       }
     }
     if (message.type === "setCockpitTheme") {
@@ -3372,7 +3217,7 @@ async function handleCockpitMessage(cli, webview, message) {
       const text = String(message.text || "").trim().slice(0, 8000);
       if (!text) throw new Error("Write what the agent should do.");
       let sent = false;
-      if (typeof vscode.oneagentAskAgent === "function") { await vscode.oneagentAskAgent(text); sent = true; }
+      if (typeof vscode.oneagentAskAgent === "function") { await vscode.oneagentAskAgent(withSkill(String(message.skill || ""), text)); sent = true; }
       else { try { await vscode.commands.executeCommand("workbench.action.chat.open", { query: text }); sent = true; } catch { sent = false; } }
       await webview.postMessage({ type: "agentAsked", requestId: message.requestId, sent, prompt: sent ? undefined : text });
     }
@@ -3409,81 +3254,6 @@ async function handleCockpitMessage(cli, webview, message) {
       if (message.reason) args.push("--reason", String(message.reason));
       await cli.run(args, { logOutput: false });
       await postCockpitState(cli, webview);
-    }
-    if (message.type === "setTaskPriorityLink") {
-      let payload, feedback;
-      try {
-        if (typeof message.id !== "string" || typeof message.revision !== "string" || !/^[a-f0-9]{64}$/.test(message.revision)) throw new Error("Refresh the card before changing its links.");
-        const task = (await cli.json(["tasks", "--scope", "portfolio", "--json"])).find(task => task.id === message.id);
-        if (!task?.priorityRevision || task.status === "archived") throw new Error("Choose an existing native task.");
-        if (task.priorityRevision !== message.revision) throw new Error("The task changed. Refresh its card before trying again.");
-        const priorities = [];
-        for (const view of ["all", "excluded"]) {
-          let offset = 0;
-          do {
-            const page = JSON.parse(await cli.run(["priorities", "list", "--stdin", "--json"], { input: JSON.stringify({ scope: "portfolio", view, offset, limit: 100 }), logOutput: false }));
-            priorities.push(...page.items); offset = page.nextOffset;
-          } while (offset !== null);
-        }
-        const choices = priorities.filter(priority => priority.id !== task.id && (priority.inPriorities || task.priorityIds?.includes(priority.id))).map(priority => ({
-          label: (task.priorityIds?.includes(priority.id) ? "Detach from: " : "Attach to: ") + priority.title,
-          description: priority.entityLabel || "Entity to attach", priority, detach: task.priorityIds?.includes(priority.id) === true
-        }));
-        if (!choices.length) throw new Error("Create a priority from the Priorities page first.");
-        const chosen = await vscode.window.showQuickPick(choices, { title: "Priorities linked to the task", placeHolder: "Attach the same task or remove a link; the task is kept" });
-        if (!chosen) { await webview.postMessage({ type: "taskPriorityResult", id: task.id, cancelled: true }); return; }
-        payload = JSON.parse(await cli.run(["priorities", chosen.detach ? "task-detach" : "task-attach", "--stdin", "--json"], {
-          input: JSON.stringify({ scope: "portfolio", priorityId: chosen.priority.id, priorityRevision: chosen.priority.revision, taskId: task.id, taskRevision: message.revision }), logOutput: false
-        }));
-        feedback = chosen.detach ? "Link removed; the task is kept." : "Task attached to the priority; its own tracking in Priorities is unchanged.";
-      } catch (error) { await webview.postMessage({ type: "taskPriorityResult", id: message.id, error: error.message }); return; }
-      await webview.postMessage({ type: "taskPriorityResult", id: message.id, payload, message: feedback });
-      try { await postCockpitState(cli, webview); }
-      catch (error) {
-        cli.output?.appendLine?.(`Task priority link saved; cockpit refresh unavailable: ${error.message}`);
-        await webview.postMessage({ type: "taskPriorityResult", id: message.id, payload, message: feedback, refreshError: true });
-      }
-      return;
-    }
-    if (message.type === "setTaskPriorityMembership") {
-      let payload;
-      try {
-        if (typeof message.inPriorities !== "boolean" || typeof message.id !== "string" || !message.id.trim()
-          || typeof message.revision !== "string" || !/^[a-f0-9]{64}$/.test(message.revision)) throw new Error("Refresh the card to get the task’s revision.");
-        const input = { scope: "portfolio", taskId: message.id, revision: message.revision };
-        if (message.inPriorities) {
-          const tasks = await cli.json(["tasks", "--scope", "portfolio", "--json"]);
-          const task = tasks.find(task => task.id === message.id);
-          if (!task?.priorityRevision || task.assignee !== "me" || task.status === "archived") throw new Error("Choose an existing personal task.");
-          if (task.priorityRevision !== message.revision) throw new Error("This task changed. Refresh the card before adding it to priorities.");
-          const { entities } = JSON.parse(await cli.run(["priorities", "list", "--stdin", "--json"], { input: JSON.stringify({ scope: "portfolio", limit: 1 }), logOutput: false }));
-          const choices = new Map(entities.map(entity => [entity.ref, entity]));
-          const about = task.links.filter(link => link.relationType === "about" && choices.has(`${link.targetKind}:${link.targetId}`));
-          const primary = about.find(link => link.metadata?.priorityPrimary === true);
-          const link = primary || (about.length === 1 ? about[0] : undefined);
-          input.entity = link ? `${link.targetKind}:${link.targetId}` : !about.length && choices.has(`product:${task.productId}`) ? `product:${task.productId}` : undefined;
-          if (!input.entity) {
-            const selected = await vscode.window.showQuickPick(entities.map(entity => ({ label: entity.label, description: entity.ref, ref: entity.ref })), {
-              title: "Attach this priority", placeHolder: "Choose the product, team or entity concerned"
-            });
-            if (!selected) { await webview.postMessage({ type: "taskPriorityResult", id: message.id, cancelled: true }); return; }
-            input.entity = selected.ref;
-          }
-        }
-        payload = JSON.parse(await cli.run(["priorities", message.inPriorities ? "promote" : "delete", "--stdin", "--json"], {
-          input: JSON.stringify(input), logOutput: false
-        }));
-      } catch (error) {
-        await webview.postMessage({ type: "taskPriorityResult", id: message.id, error: error.message });
-        return;
-      }
-      await webview.postMessage({ type: "taskPriorityResult", id: message.id, payload, inPriorities: message.inPriorities });
-      try { await postCockpitState(cli, webview); }
-      catch (error) {
-        cli.output?.appendLine?.(`Task priority membership saved; cockpit refresh unavailable: ${error.message}`);
-        await webview.postMessage({ type: "taskPriorityResult", id: message.id, payload, inPriorities: message.inPriorities, refreshError: true });
-      }
-      return;
     }
     if (message.type === "updateTask") {
       await updateTaskFromCockpit(cli, message);
@@ -3569,7 +3339,8 @@ async function deleteCaptureFromCockpit(cli, webview, message) {
 function normalizeGraphContainment(value) {
   const input = value && typeof value === "object" ? value : {};
   const ids = (list, max) => Array.isArray(list) ? list.map((item) => String(item)).filter((item) => item && item.length <= 300).slice(0, max) : [];
-  return { on: input.on !== false, share: input.share !== false, group: input.group !== false, level: ids(input.level, 12), pinnedOut: ids(input.pinnedOut, 200) };
+  // "on: false" is how everything was shown at once before Detailed view.
+  return { detailed: input.detailed === true || input.on === false, share: input.share !== false, group: input.group !== false, level: ids(input.level, 12), pinnedOut: ids(input.pinnedOut, 200), opened: ids(input.opened, 200), closed: ids(input.closed, 200) };
 }
 
 const GRAPH_APPEARANCE_TOKENS = new Set(["content-brand", "extended-cobalt", "extended-purple", "extended-pink", "extended-red", "extended-orange", "extended-yellow", "extended-green", "extended-turquoise", "extended-grey", "content-neutral"]);
@@ -3709,26 +3480,15 @@ async function postGraphViews(cli, webview, activeId, applyView = false) {
   await webview.postMessage({ type: "graphViews", views: await loadGraphViews(cli), activeId, applyView });
 }
 
+/** A view is a way to look at the memory: saving one never changes what the agent sees. */
 async function saveGraphView(cli, webview, message) {
   const payload = message.payload && typeof message.payload === "object" ? { ...message.payload } : {};
-  const context = payload.context && typeof payload.context === "object" ? payload.context : undefined;
   delete payload.context;
   const views = await loadGraphViews(cli);
   const existing = message.id ? views.find((view) => view.id === message.id) : undefined;
-  const authorization = { approved: !existing };
   if (existing) {
     await postOperation(webview, "running", `Updating memory view "${existing.name}"...`);
-    const result = await runContextBoundaryCommand(
-      cli,
-      ["context-view", "update", existing.id, "--stdin", "--json", "--context-scope", "active"],
-      { input: JSON.stringify({ visualState: payload, context }), logOutput: false },
-      authorization,
-      "Saving this Context view"
-    );
-    if (result.cancelled) {
-      await cancelContextBoundaryChange(webview);
-      return;
-    }
+    await cli.run(["context-view", "update", existing.id, "--stdin", "--json", "--allow-boundary-change"], { input: JSON.stringify({ visualState: payload }), logOutput: false });
     await postGraphViews(cli, webview, existing.id);
     await postOperation(webview, "success", `Memory view "${existing.name}" updated.`);
     return;
@@ -3741,25 +3501,7 @@ async function saveGraphView(cli, webview, message) {
   }) || "").trim();
   if (!name) return;
   await postOperation(webview, "running", `Saving memory view "${name}"...`);
-  const result = await runContextBoundaryCommand(
-    cli,
-    ["context-view", "create", "--stdin", "--json", "--context-scope", "active"],
-    { input: JSON.stringify({ name, visualState: payload, context }), logOutput: false },
-    authorization,
-    "Saving this Context view"
-  );
-  if (result.cancelled) {
-    await cancelContextBoundaryChange(webview);
-    return;
-  }
-  const view = JSON.parse(result.output);
-  if (view.context?.selectedEntities?.length) {
-    const activated = await cli.json(["context-view", "activate", view.id, "--allow-boundary-change", "--json"]);
-    await webview.postMessage({ type: "contextScope", payload: { ...activated.preview, scope: activated.view.context, counts: activated.preview?.resolved?.counts || {} } });
-  } else {
-    await cli.run(["context-scope", "clear", "--allow-boundary-change"], { logOutput: false });
-    await webview.postMessage({ type: "contextScope", payload: null });
-  }
+  const view = JSON.parse(await cli.run(["context-view", "create", "--stdin", "--json", "--allow-boundary-change"], { input: JSON.stringify({ name, visualState: payload }), logOutput: false }));
   await postGraphViews(cli, webview, view.id, true);
   await postOperation(webview, "success", `Memory view "${view.name || name}" saved.`);
 }
@@ -3770,42 +3512,8 @@ async function renameGraphView(cli, webview, message) {
   if (!view) return;
   const name = (await vscode.window.showInputBox({ ignoreFocusOut: true, prompt: "Rename memory view", value: view.name }) || "").trim();
   if (!name || name === view.name) return;
-  await cli.run(["context-view", "rename", view.id, "--name", name, "--json", "--context-scope", "active"], { logOutput: false });
+  await cli.run(["context-view", "rename", view.id, "--name", name, "--json"], { logOutput: false });
   await postGraphViews(cli, webview, view.id);
-}
-
-async function duplicateGraphView(cli, webview, message) {
-  const views = await loadGraphViews(cli);
-  const view = views.find((item) => item.id === message.id);
-  if (!view) return;
-  const name = (await vscode.window.showInputBox({
-    ignoreFocusOut: true,
-    prompt: "Duplicate the memory view",
-    value: `${view.name} copy`
-  }) || "").trim();
-  if (!name) return;
-  const copy = await cli.json(["context-view", "duplicate", view.id, "--name", name, "--json", "--context-scope", "active"]);
-  await postGraphViews(cli, webview, copy.id);
-}
-
-async function compareGraphView(cli, message) {
-  const views = await loadGraphViews(cli);
-  const current = views.find((item) => item.id === message.id);
-  if (!current) return;
-  const candidates = views.filter((item) => item.id !== current.id);
-  const picked = await vscode.window.showQuickPick(
-    candidates.map((view) => ({ label: view.name, description: `v${view.version}`, view })),
-    { ignoreFocusOut: true, placeHolder: `Compare “${current.name}” with…` }
-  );
-  if (!picked) return;
-  const diff = await cli.json(["context-view", "compare", current.id, picked.view.id, "--json", "--context-scope", "active"]);
-  const summary = [
-    `${diff.added?.length || 0} added`,
-    `${diff.removed?.length || 0} removed`,
-    `${diff.roleChanges?.length || 0} role changes`,
-    `${diff.policyChanges?.length || 0} policy changes`
-  ].join(" · ");
-  await vscode.window.showInformationMessage(`${current.name} ⇄ ${picked.view.name}: ${summary}`, { modal: true, detail: JSON.stringify(diff, null, 2) });
 }
 
 async function deleteGraphView(cli, webview, message) {
@@ -3814,7 +3522,7 @@ async function deleteGraphView(cli, webview, message) {
   if (!view) return;
   const choice = await vscode.window.showWarningMessage(`Delete memory view "${view.name}"?`, { modal: true }, "Delete");
   if (choice !== "Delete") return;
-  await cli.run(["context-view", "delete", view.id, "--json", "--context-scope", "active", "--allow-boundary-change"], { logOutput: false });
+  await cli.run(["context-view", "delete", view.id, "--keep-scope", "--json"], { logOutput: false });
   await postGraphViews(cli, webview, undefined);
 }
 
@@ -4162,35 +3870,6 @@ async function loadActiveContextPreview(cli) {
   } catch {
     return active;
   }
-}
-
-function contextPackSummary(pack) {
-  return {
-    id: pack.id,
-    version: pack.version,
-    viewId: pack.viewId,
-    viewVersion: pack.viewVersion,
-    sessionId: pack.sessionId,
-    request: pack.request,
-    entryCount: Number.isFinite(Number(pack.entryCount)) ? Number(pack.entryCount) : (Array.isArray(pack.entries) ? pack.entries.length : 0),
-    entries: Array.isArray(pack.entries) ? pack.entries.map((entry) => ({
-      kind: entry.kind,
-      ref: entry.ref,
-      title: entry.title,
-      role: entry.role,
-      content: entry.content,
-      tokenCount: entry.tokenCount,
-      provenance: entry.provenance,
-      citations: entry.citations
-    })) : [],
-    exclusions: pack.exclusions,
-    provenance: pack.provenance,
-    estimatedTokens: pack.estimatedTokens,
-    actualTokens: pack.actualTokens,
-    budget: pack.budget,
-    truncated: Boolean(pack.truncated),
-    createdAt: pack.createdAt
-  };
 }
 
 async function enrichInboxSummaries(cli, inbox) {
@@ -5068,6 +4747,16 @@ async function maybeCurateCapture(cli, webview, captureId) {
  * chat the plugin runs in; VS Code: the chat opens with it.
  */
 /**
+ * The OneAgent skill a request from the cockpit follows. In the Copilot app the message names
+ * it, so the agent loads that skill instead of guessing it from the words, and the same button
+ * gives the same behaviour. VS Code has no such skills: its chat gets the message alone.
+ */
+const AGENT_SKILLS = ["setup", "memory", "capture", "collect", "topics", "roadmap", "shared-sheets", "graph", "mission"];
+function withSkill(skill, text) {
+  return AGENT_SKILLS.includes(skill) ? `Use the /oneagent-${skill} skill.\n${text}` : text;
+}
+
+/**
  * Collect: remember what to look for and that a collection is under way, then hand
  * the message to the chat agent, which searches the user's tools (OneAgent never
  * reads mail or chat itself) and comes back with its list before importing.
@@ -5085,7 +4774,7 @@ async function sendCollectToAgent(cli, input) {
   if (sources.length) await cli.run(["collect", "save", "--stdin", "--json"], { input: JSON.stringify({ subject, lookFor: String(input.lookFor || ""), sources }), logOutput: false });
   let sent = false;
   try {
-    if (typeof vscode.oneagentAskAgent === "function") { await vscode.oneagentAskAgent(text); sent = true; }
+    if (typeof vscode.oneagentAskAgent === "function") { await vscode.oneagentAskAgent(withSkill("collect", text)); sent = true; }
     else { await vscode.commands.executeCommand("workbench.action.chat.open", { query: text }); sent = true; }
   } catch { sent = false; }
   // Not sent: nothing is under way, the user copies the message instead.
@@ -5130,7 +4819,7 @@ function saveImportPiece(cli, message) {
  */
 async function sendSheetRequestToAgent(cli, input) {
   const kind = String(input.kind || "");
-  if (!["read", "send", "meeting", "connect"].includes(kind)) throw new Error("Unknown request for a shared sheet.");
+  if (!["read", "send", "meeting", "connect", "draft"].includes(kind)) throw new Error("Unknown request for a shared sheet.");
   const text = String(input.text || "").trim().slice(0, 12000);
   if (!text) throw new Error("Write what the agent should do with the sheet.");
   const sheet = input.sheet === undefined || input.sheet === null ? undefined : String(input.sheet);
@@ -5138,7 +4827,7 @@ async function sendSheetRequestToAgent(cli, input) {
   if (sheet) await cli.run(["sheets", "request", "--stdin", "--json"], { input: JSON.stringify({ sheet, kind }), logOutput: false });
   let sent = false;
   try {
-    if (typeof vscode.oneagentAskAgent === "function") { await vscode.oneagentAskAgent(text); sent = true; }
+    if (typeof vscode.oneagentAskAgent === "function") { await vscode.oneagentAskAgent(withSkill("shared-sheets", text)); sent = true; }
     else { await vscode.commands.executeCommand("workbench.action.chat.open", { query: text }); sent = true; }
   } catch { sent = false; }
   if (!sent && sheet) await cli.run(["sheets", "request", "--stdin", "--json"], { input: JSON.stringify({ sheet, kind: null }), logOutput: false }).catch(() => {});
@@ -5172,7 +4861,7 @@ async function askAgentToPrepareStep(cli, input) {
     if (!topics.length) throw new Error("No topic to assess.");
     prompt = `Assess the impact and the effort of these topics in OneAgent: ${topics.map((topic) => `“${topic.label || topic.ref}” (${topic.ref})`).join(", ")}. ` +
       "For each, read its context, links and evidence (oneagent_get_topic). When the evidence supports it, set value (the impact) and effort with oneagent_update_product_fields (low, medium, high or very_high) and tell me why, with the source. " +
-      "Leave one unset when you cannot judge it and tell me what you would need. Do not change its step, its quarter or its priority level.";
+      "When the evidence does not say, leave it unset: I place it myself on the matrix, so do not ask me for it. Do not change its step, its quarter or its priority level.";
   } else {
     const ref = String(input.ref || "").trim();
     if (!REF.test(ref)) throw new Error("Invalid item reference.");
@@ -5223,12 +4912,15 @@ async function askAgentToPrepareStep(cli, input) {
   // The page shows the message first: the user edits it, then sends their own text.
   if (input.preview === true) return { sent: false, prompt };
   if (typeof input.text === "string" && input.text.trim()) prompt = input.text.trim().slice(0, 8000);
+  // Planning, deciding, answering and studies follow the roadmap skill; the rest of a topic's work, the topics skill.
+  const skill = input.free === true ? String(input.skill || "")
+    : input.plan === true || input.next === true || Array.isArray(input.assess) || ["decide", "study", "bmad", "answers", "answer"].includes(input.purpose) ? "roadmap" : "topics";
   if (typeof vscode.oneagentAskAgent === "function") {
     // The chat must take the message quickly: a refused or stuck send comes back to the page with its reason.
     let timer;
     try {
       await Promise.race([
-        vscode.oneagentAskAgent(prompt),
+        vscode.oneagentAskAgent(withSkill(skill, prompt)),
         new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("the chat did not answer within 20 seconds")), 20000); })
       ]);
     } finally { clearTimeout(timer); }
@@ -5264,7 +4956,7 @@ async function handOffCurationToChat(cli, captureIds, options = {}) {
     : "Curate these " + captureIds.length + " pending OneAgent captures, one by one") +
     " with the OneAgent tools (oneagent_list_curation_queue, oneagent_read_note, oneagent_resolve_entities, oneagent_propose_topic, oneagent_propose_observation, oneagent_finish_curation). Fill in every field the document gives, the quarter and the deadline included: I correct what is wrong. Then show me what you propose so I can validate them:\n" + list;
   try {
-    await vscode.oneagentAskAgent(prompt);
+    await vscode.oneagentAskAgent(withSkill("capture", prompt));
   } catch (error) {
     cli.output?.appendLine?.(`Curation hand-off to the chat failed: ${error instanceof Error ? error.message : String(error)}`);
     return false;

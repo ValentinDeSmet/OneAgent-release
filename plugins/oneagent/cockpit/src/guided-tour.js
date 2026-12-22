@@ -35,8 +35,8 @@ function createGuidedTour(spec) {
         whole("inbox", "Documents and proposals", "Click a document on the left: on the right, everything the agent proposes from it."),
         part("inbox", "list", "Your documents", "The documents the agent read, newest first, each with what it brought. To decide shows those still waiting for you; All documents keeps every one."),
         part("inbox", "topics", "A topic first", "Did the agent find a subject you work on? It shows first: a new topic, or a change to one of yours. If it found none, nothing shows here."),
-        part("inbox", "decide", "How you validate it", "Right there, without leaving the document: Create the topic, and it becomes one of yours; Refuse it, and it stays in the document only. For a change to one of your topics, Update applies it."),
-        part("proposal", "proposal", "Correct it first", "Correct unfolds the topic as the agent understood it, in its card: change the title, the product, the planning, the problem or the solution in place, or say it is a topic you already have. Then create it."),
+        part("inbox", "decide", "How you validate it", "Right there, without leaving the document: Create the topic, and it becomes one of yours; Refuse it, and it stays in the document only. For a change to one of your topics, Update applies it, and Correct lets you change or leave out each change first."),
+        part("proposal", "proposal", "Correct it first", "Correct asks how, as on every card of the Inbox: tell the agent what is wrong, and it reads the document again; or Edit myself, which unfolds the topic in its card: change the title, the product, the planning, the problem or the solution in place, or say it is a topic you already have. Then create it."),
         part("inbox", "learned", "Then what it learned", "Below, everything else, one proposal at a time, each with its kind: here a link between a person and a product, a task, an insight."),
         part("inbox", "quote", "Check it", "Each proposal shows the exact sentence it comes from. Is it true? Is it linked to the right product, topic or person?"),
         part("inbox", "act", "Accept, correct or refuse", "Accepted, it enters your memory with its source. Refused, it stays in its document only. Once you have checked, Accept the rest does the others."),
@@ -46,7 +46,7 @@ function createGuidedTour(spec) {
       why: "A topic is a subject you carry: a problem to solve, a request, an idea, a promise. Topics are what you prioritise and move forward, and every other page follows them.",
       moments: [
         whole("topics", "All topics", "Product, lit in the menu, gathers your topics. All topics lists them in roadmap order, each with where it is: step, quarter, priority, impact, effort and deadline."),
-        part("topics", "tools", "Filters", "Filter by product, priority, or what is good to know: asked by someone, waiting on someone, a bug. Search, and group the list by product or quarter."),
+        part("topics", "tools", "Filters", "Filter on any field of a topic: quarter, deadline, priority, product, goal, who asked, a bug… The same filters on every page. Search, and group the list by product or quarter."),
         part("topics", "next", "Ask the agent", "What should I work on next? asks the agent to read the same list and tell you what to take first, and why.")] },
     { chapter: 3, short: "A topic", page: "product:list",
       title: "A topic, built with the agent",
@@ -92,6 +92,7 @@ function createGuidedTour(spec) {
       moments: [
         whole("memory", "The graph", "Memory, lit in the menu: products, topics, people and how they are linked. One level at a time: double-click to go inside."),
         part("memory", "search", "Search", "Find anything by name, or combine kinds and tags."),
+        part("memory", "agent", "What the agent sees", "Everything by default. Click here to limit it to a product and what is around it; looking at your memory never changes it."),
         part("table", "list", "The table", "The same memory as a list: filter it, sort it, open an entity to see everything linked to it.")] },
     { chapter: 5, short: "Settings", page: "settings",
       title: "Settings",
@@ -101,7 +102,7 @@ function createGuidedTour(spec) {
         part("settings", "you", "You and your products", "Who you are and the products you carry. The agent uses them to put each answer in your context."),
         part("settings", "specs", "A spec repository per product", "Link each product to its spec repository: the product knowledge (briefs, PRDs, architecture) the agent reads when it works on that product. In the chat too: “Home delivery specs are in acme/home-delivery-specs”."),
         part("settings", "backup", "GitHub backup", "A private repository keeps a copy of your memory, so nothing is lost with this computer."),
-        part("settings", "context", "Agent context", "What the agent sees: your whole memory, your products only, or a part you choose.")] }
+        part("settings", "context", "Agent context", "What the agent sees: your whole memory, or a part you choose on the graph.")] }
   ];
   const minutes = Math.max(1, Math.round(STOPS.reduce((sum, one) => sum + one.moments.length, 0) * 12 / 60));
   const WELCOME = { title: "Welcome to OneAgent",

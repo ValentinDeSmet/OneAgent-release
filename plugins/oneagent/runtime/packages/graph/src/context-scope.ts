@@ -6,8 +6,9 @@ import type {
   GraphViewNode,
   ResolvedContextScope
 } from "../../shared/src/index.ts";
-import { contextSelectionRole, normalizeContextScope } from "../../shared/src/index.ts";
+import { contextProductIds, contextSelectionRole, normalizeContextScope } from "../../shared/src/index.ts";
 import { inspectInboxPayloadReferences, type WorkMemoryDatabase } from "../../storage/src/index.ts";
+import { memoryReachIndex, reachFrom, refFromKey } from "./context-reach.ts";
 import { entityNodeId } from "./view-model.ts";
 
 export interface ResolveContextScopeInput {
@@ -68,6 +69,7 @@ export function resolveContextScope(input: ResolveContextScopeInput): ResolvedCo
     for (const entity of db.listEntitiesByRefs(missing)) entitiesByRef.set(refKey(entity), entity);
   };
   const excluded = new Set((scope.excludedEntities ?? []).map(refKey));
+  const excludedTypes = new Set<string>(scope.excludedTypes ?? []);
   const explicitRoots = new Set(scope.selectedEntities.map(refKey));
   const allowed = (ref: EntityRef): boolean => {
     if (excluded.has(refKey(ref))) return false;
@@ -76,6 +78,7 @@ export function resolveContextScope(input: ResolveContextScopeInput): ResolvedCo
     const selectedRole = contextSelectionRole(scope, ref);
     if (selectedRole === "proposed" || selectedRole === "excluded") return false;
     if (includedTypes && !includedTypes.has(ref.kind)) return false;
+    if (excludedTypes.has(ref.kind)) return false;
     if (!entityStatuses) return true;
     hydrateEntities([ref]);
     const entity = entitiesByRef.get(refKey(ref));
@@ -131,6 +134,31 @@ export function resolveContextScope(input: ResolveContextScopeInput): ResolvedCo
     }
   }
 
+  /*
+   * Starting points with their own distance (chosen on the graph). What is inside a starting point and
+   * the levels around it are computed on the whole memory, then what was left out is removed. People,
+   * other products and organisations reached through a link are known by name: their content, and what
+   * they touch, stay out.
+   */
+  const reaching = (scope.nodeSelections ?? []).filter((selection) => selection.reach && explicitRoots.has(refKey(selection.entity)));
+  if (reaching.length > 0) {
+    const index = memoryReachIndex(db, allowedRelations);
+    const owned = new Set<string>(), named = new Set<string>();
+    for (const selection of reaching) {
+      const result = reachFrom(index, refKey(selection.entity), selection.reach!, selection.above === true);
+      for (const key of result.keys) (result.byName.has(key) ? named : owned).add(key);
+    }
+    hydrateEntities([...owned, ...named].map(refFromKey));
+    for (const key of [...owned, ...named]) {
+      const ref = refFromKey(key);
+      if (seen.has(key) || !allowed(ref)) continue;
+      seen.set(key, ref);
+      roles[key] = contextSelectionRole(scope, ref) ?? "included";
+      if (!owned.has(key)) contentBlocked.add(key);
+    }
+    frontier = frontier.filter((ref) => !reaching.some((selection) => refKey(selection.entity) === refKey(ref)));
+  }
+
   for (let level = 0; level < scope.depth && frontier.length > 0; level += 1) {
     hydrateEntityRelations(frontier);
     const frontierNeighbors = frontier.flatMap((ref) =>
@@ -176,7 +204,7 @@ export function resolveContextScope(input: ResolveContextScopeInput): ResolvedCo
   const captureIds = new Set<string>();
   const contentEntityKeys = new Set(entities.filter((ref) => !contentBlocked.has(refKey(ref))).map(refKey));
   const contentEntities = entities.filter((ref) => contentEntityKeys.has(refKey(ref)));
-  const productIds = entities.filter((ref) => ref.kind === "product").map((ref) => ref.id);
+  const productIds = contentEntities.filter((ref) => ref.kind === "product").map((ref) => ref.id);
   const captureCandidates = db.listEntityCaptureContextRecords(contentEntities);
   const entitySourceIds = db.listSourceIdsForEntities(contentEntities, scope.sourceStatuses ?? ["indexed"]);
   const candidateSourceIds = [
@@ -401,7 +429,8 @@ export function resolveContextScope(input: ResolveContextScopeInput): ResolvedCo
     scope,
     entities,
     roles,
-    metadataOnlyEntityRefs: [...contentBlocked],
+    // Focused rather than limited, the agent may read the rest anyway: nothing is known by name only.
+    metadataOnlyEntityRefs: scope.mode === "strict" ? [...contentBlocked] : [],
     sourceIds: [...sourceIds],
     captureIds: [...captureIds],
     taskIds: [...taskIds],
@@ -536,11 +565,7 @@ export function applyContextScopeToGraphView(model: GraphViewModel, resolved: Re
     inScopeNodeIds.has(node.id) || Boolean(node.id.startsWith("source:") && node.sourceId && sourceIds.has(node.sourceId));
 
   if (resolved.scope.mode === "strict") {
-    const allowedProductIds = new Set(
-      resolved.entities
-        .filter((ref) => ref.kind === "product")
-        .map((ref) => ref.id)
-    );
+    const allowedProductIds = new Set(contextProductIds(resolved));
     const nodes = model.nodes.filter(inScope).map((node) => sanitizeStrictGraphNode(node, {
       allowedProductIds,
       sourceIds,

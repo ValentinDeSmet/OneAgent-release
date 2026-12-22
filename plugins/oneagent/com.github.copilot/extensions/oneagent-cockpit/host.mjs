@@ -17,7 +17,7 @@ const { runMemoryTextCommand, createMemoryEngine } = await import(pathToFileURL(
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 
 /** One UI instance, one injected host. No VS Code module or real workspace activation. */
-export function createCockpitHost({ connection, updates, emit, runAgentLoop, openFile, manageUpdate, askAgent, draftCareer = runCareerDraft, runCommand }) {
+export function createCockpitHost({ connection, updates, emit, runAgentLoop, openFile, manageUpdate, askAgent, openUrl, draftCareer = runCareerDraft, runCommand }) {
   // One engine process serves this cockpit's commands (an Inbox refresh is about ten of them);
   // a GitHub backup, long and rare, keeps its own worker so it never holds the cockpit's queue.
   const engine = runCommand ? undefined : createMemoryEngine();
@@ -115,7 +115,7 @@ export function createCockpitHost({ connection, updates, emit, runAgentLoop, ope
       getConfiguration: () => ({ get: (name, fallback) => name === "configPath" ? connection.requireConfig() : state[`setting.${name}`] ?? fallback, update: (name, value) => saveState(`setting.${name}`, value) }),
       openTextDocument: openDocument
     },
-    env: { openExternal: async (target) => { const url = new URL(target.toString()); if (!["http:", "https:"].includes(url.protocol)) throw new Error("HTTP(S) link required."); emitHost({ kind: "link", url: url.href }); return true; } },
+    env: { openExternal: async (target) => { const url = new URL(target.toString()); if (!["http:", "https:"].includes(url.protocol)) throw new Error("HTTP(S) link required."); if (openUrl) { await openUrl(url.href); return true; } emitHost({ kind: "link", url: url.href }); return true; } },
     commands: { executeCommand: async (command, target) => {
       if (["workMemory.openCockpit", "workMemory.cockpit.focus", "workMemory.refresh"].includes(command)) return emitHost({ kind: "focus" });
       if (command === "revealFileInOS") return showDocument(await openDocument(target));

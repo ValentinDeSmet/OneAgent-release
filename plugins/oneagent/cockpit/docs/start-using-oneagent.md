@@ -67,21 +67,23 @@ started** shows it again.
   [Topics and studies](product-work.md)). A sub-topic is a topic that is part of another one.
   **All topics** opens first and lists every topic with its step, quarter, priority, impact, demand,
   effort and deadline (sort or filter any column, group by topic, product, good to know or quarter);
+  **Filter** filters any field of a topic (quarter, deadline, priority, step, product, goal, who asked…),
+  with the same filters on every page of topics;
   the **Board** shows every topic by step, on
   the same board as Tasks, with quick filters (**Your move**, **Stuck 14+ days**, **P1**, **Overdue**):
   drag a card between priorities to change its level; the **Matrix** places them by impact and effort
   (drag a topic to change both); the **Roadmap** plans each item in a quarter with a priority level
-  (P1 to P4), in two views with the same grouping, sort and filters: **Quarters**, a board you drag
+  (P1 to P4), the whole topic or its **Discovery** only, in two views with the same grouping, sort and filters: **Quarters**, a board you drag
   cards across, with the effort of each quarter against the capacity you set, and **Timeline**, where
   you move a bar or stretch its edges to set its start and end dates (the quarter follows the end
   date); **Goals** shows the outcomes you expect and the OKRs they support; **Shared sheets** follows the
   Google Sheets you share with another team (a sync sheet) or on a project (a follow-up sheet): the
-  agent reads a sheet with your Google tools, OneAgent shows the new rows for you, what changed and what
-  it changes (their date becomes the deadline, a row late or delivered), rows that may have been renamed
-  (a sheet has no row ids: you confirm “same row?”) and rows gone from the tab; you decide, then **Send
-  my updates** prepares the cells to write on your rows only (your step as their status word, a comment
-  you wrote for the sheet), shows the conflicts when someone changed a cell meanwhile, and the agent
-  writes exactly the cells you agreed to. **Prepare the meeting** gives the agenda from the sheet and
+  agent reads a sheet with your Google tools and OneAgent shows it as it is, each row with its topic;
+  what changed on a followed row goes into its topic at once (their date becomes the deadline, a row
+  late or delivered), rows that may have been renamed ask “same row?” (a sheet has no row ids) and you
+  follow, link or set aside the other rows one by one; **Update the row**, on the row or on its topic,
+  has the agent draft what to write on your rows only (the status, a comment, the date), you correct
+  it, and the agent writes exactly those cells, stopping if someone changed one meanwhile. **Prepare the meeting** gives the agenda from the sheet and
   your items. A sheet follows a team, a project or a product; its meeting is optional, and a topic
   does not need a sheet. The **Filter** menu (good to know, product, priority) and the search stay the
   same from one view to the next. **Collect evidence** on a topic asks the agent to fetch what is
@@ -94,6 +96,19 @@ started** shows it again.
 - **Inbox** holds information and changes that need your review, and, under **All documents**, every document you gave OneAgent with what was learned from it.
 - **Settings** has one tab per area: General, Topic steps, Study templates, Memory types,
   Agent context and System.
+
+## Keep OneAgent open beside Copilot
+
+In the Copilot app on a Mac, the **Open in its own window** button, at the bottom of the menu, opens
+OneAgent in a window of its own, to place next to the chat or on another screen. You can also ask in
+the chat: “Open OneAgent in its own window”.
+
+- You can close the OneAgent panel in Copilot: the window stays. It closes with the conversation that
+  opened it, unless you are writing something in it.
+- **Ask agent** still writes in that conversation. A link opens in your usual browser, and a Markdown
+  file opens in Copilot.
+- It comes back at the size and place you gave it. After an update, it opens again by itself.
+- It needs Google Chrome or Microsoft Edge, and shows that browser's icon in the Dock.
 
 ## Save something useful
 

@@ -49,11 +49,12 @@ function createMemoryExplorer(api, createMemoryTable) {
   // when modified, table/graph switch, display menu, status. Then search and
   // Filters. Fits the half-screen Copilot panel.
   head.innerHTML = '<div class="memory-bar">' +
-    '<details class="memory-menu memory-view-menu" id="memoryViewMenu"><summary class="memory-view-current" aria-label="Change view"><span id="memoryViewIcon" class="memory-view-icon" aria-hidden="true">☷</span><span id="memoryViewCurrent" class="memory-view-name">Whole memory</span><span id="memoryDirty" role="status"></span><span class="memory-caret" aria-hidden="true">▾</span></summary>' +
-      '<div class="memory-menu-body memory-view-popover"><input id="memoryViewSearch" class="control" type="search" placeholder="Search a view…" aria-label="Search a view"><div class="memory-view-list" role="listbox" aria-label="Memory views"></div><div class="memory-view-sep"></div><button type="button" id="memoryNewView" class="memory-button memory-menu-item">＋ New view</button><div class="memory-view-actions"></div><label class="memory-view-picker" hidden>All views <span class="memory-select-slot"></span></label><div class="memory-view-sep"></div><div class="memory-access-row"><span id="memoryAccessStatus" role="status"></span><button type="button" class="memory-button" id="memoryResetAll" title="Clear the filters and give the agent access to the whole memory again">Whole memory</button></div></div></details>' +
+    '<details class="memory-menu memory-view-menu" id="memoryViewMenu"><summary class="memory-view-current" aria-label="Change view"><span id="memoryViewIcon" class="memory-view-icon" aria-hidden="true">☷</span><span id="memoryViewCurrent" class="memory-view-name">All entities</span><span id="memoryDirty" role="status"></span><span class="memory-caret" aria-hidden="true">▾</span></summary>' +
+      '<div class="memory-menu-body memory-view-popover"><input id="memoryViewSearch" class="control" type="search" placeholder="Search a view…" aria-label="Search a view"><div class="memory-view-list" role="listbox" aria-label="Memory views"></div><div class="memory-view-sep"></div><button type="button" id="memoryNewView" class="memory-button memory-menu-item">＋ New view</button><div class="memory-view-actions"></div><label class="memory-view-picker" hidden>All views <span class="memory-select-slot"></span></label></div></details>' +
     '<button type="button" id="memorySaveView" class="memory-button primary" hidden>Save</button>' +
+    '<div class="ax-slot" id="agentSeesMemory"></div>' +
     '<div class="memory-layout-seg" role="group" aria-label="View layout"><button type="button" data-memory-layout-switch="list" title="Table" aria-label="Table">☷</button><button type="button" data-memory-layout-switch="graph" title="Graph" aria-label="Graph">⌘</button></div>' +
-    '<details class="memory-menu" id="memoryDisplay"><summary id="memoryDisplayLabel" title="Display" aria-label="Display">⋯</summary><div class="memory-menu-body"><div class="memory-list-options"><label>Group by<select id="memoryGroup"><option value="level">Level</option><option value="product">Product</option><option value="kind">Type</option><option value="none">None</option></select></label></div><div class="memory-graph-options"><div class="memory-context-slot"></div></div></div></details>' +
+    '<details class="memory-menu" id="memoryDisplay"><summary id="memoryDisplayLabel" title="Display" aria-label="Display">⋯</summary><div class="memory-menu-body"><div class="memory-list-options"><label>Group by<select id="memoryGroup"><option value="level">Level</option><option value="product">Product</option><option value="kind">Type</option><option value="none">None</option></select></label></div><div class="memory-graph-options"></div></div></details>' +
     '<div class="memory-status-slot"></div>' +
   '</div>' +
   '<div class="memory-toolbar"><div class="memory-search-slot"></div><button type="button" id="memoryFilterToggle" class="memory-button memory-filter-toggle" aria-expanded="false" aria-controls="graphFilterPanel">Filters<span id="memoryFilterCount" class="memory-filter-count"></span></button>' +
@@ -62,16 +63,13 @@ function createMemoryExplorer(api, createMemoryTable) {
   topbar.append(head);
   $('.memory-select-slot', head).append($('#graphViewPreset'));
   $('.memory-view-actions', head).append(preset);
-  const actionNames = { graphViewSaveAs: 'Save as…', graphViewUpdate: 'Save changes', graphViewRename: 'Rename', graphViewDuplicate: 'Duplicate', graphViewCompare: 'Compare', graphViewDelete: 'Delete the view' };
+  const actionNames = { graphViewSaveAs: 'Save as…', graphViewUpdate: 'Save changes', graphViewRename: 'Rename', graphViewDuplicate: 'Duplicate', graphViewDelete: 'Delete the view' };
   for (const [id, name] of Object.entries(actionNames)) { const button = $('#'+id); button.textContent = name; button.title = name; }
   const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'control'; cancel.id = 'memoryCancelChanges'; cancel.textContent = 'Restore the view'; cancel.addEventListener('click', () => { api.restoreView(); closeMenus(); }); preset.append(cancel);
   $('.memory-search-slot', head).append($('.graph-search', oldTools));
   $('#filter').placeholder = 'Search, or combine: tag:bcp team:1FF type:person…'; $('#filter').setAttribute('aria-label', 'Search the memory');
-  const contextControls = $('[aria-label="Graph interaction mode"]', oldToolbar);
-  $('.memory-context-slot', head).append(contextControls);
   // Operation status and the curation badge sit at the end of the bar, in the flow.
   $('.memory-status-slot', head).append(oldTools);
-  $('[data-graph-select="navigate"]').textContent = 'Explore'; $('[data-graph-select="context"]').textContent = 'Context';
   $('.memory-graph-options', head).append(oldToolbar);
   $('#memoryViewSearch').addEventListener('input', () => refreshViews());
   $('#memorySaveView').addEventListener('click', () => $('#graphViewUpdate').click());
@@ -83,14 +81,12 @@ function createMemoryExplorer(api, createMemoryTable) {
     const count = api.graphFilterCount?.() || 0;
     $('#memoryFilterCount').textContent = count ? String(count) : '';
   }
-  $('.memory-graph-options', head).append($('#graphHiddenModeToggle'));
   const list = document.createElement('section'); list.id = 'memoryList'; list.setAttribute('aria-label', 'Memory table'); stage.append(list);
   function closeMenus() { head.querySelectorAll('details[open]').forEach(menu => { menu.open = false; }); }
   head.querySelectorAll('details').forEach(menu => menu.addEventListener('toggle', () => { if (menu.open) head.querySelectorAll('details[open]').forEach(other => { if (other !== menu) other.open = false; }); }));
   document.addEventListener('click', event => { if (!head.contains(event.target)) closeMenus(); });
   document.addEventListener('keydown', event => { if (event.key !== 'Escape') return; const menu = $('details[open]', head); if (menu) { menu.open = false; $('summary', menu).focus(); } });
   $('#memoryNewView').addEventListener('click', () => createView());
-  $('#memoryResetAll').addEventListener('click', api.reset);
   $('#memoryResetFilters').addEventListener('click', () => {
     for (const field of ['types', 'refs', 'statuses']) config[field] = [];
     for (const field of ['titleQuery', 'locationQuery', 'query', 'createdAtFrom', 'createdAtTo', 'updatedAtFrom', 'updatedAtTo']) config[field] = '';
@@ -121,9 +117,9 @@ function createMemoryExplorer(api, createMemoryTable) {
     closeMenus(); table.closeMenu(); newViewMode = copy ? 'copy' : 'new';
     $('#memoryViewDialogTitle', dialog).textContent = copy ? 'Duplicate the view' : 'New view';
     const view = api.views().views.find(view => view.id === api.views().activeId);
-    $('#memoryViewName', dialog).value = copy ? (view?.name || 'Whole memory') + ' — ' + ((layout || config.layout) === 'list' ? 'table' : 'graph') : '';
+    $('#memoryViewName', dialog).value = copy ? (view?.name || 'All entities') + ' — ' + ((layout || config.layout) === 'list' ? 'table' : 'graph') : '';
     $('input[value="' + (layout || 'list') + '"]', dialog).checked = true;
-    $('#memoryViewDialogHint', dialog).textContent = copy ? 'This view’s filters, columns, sorting and context are kept. The original view stays as it is.' : 'The new view starts without a filter, with access to the whole memory.';
+    $('#memoryViewDialogHint', dialog).textContent = copy ? 'This view’s filters, columns and sorting are kept. The original view stays as it is.' : 'The new view starts without a filter.';
     if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
     $('#memoryViewName', dialog).focus();
   }
@@ -242,12 +238,12 @@ function createMemoryExplorer(api, createMemoryTable) {
     const { views, activeId, dirty } = api.views();
     const query = normalize($('#memoryViewSearch')?.value || '');
     const item = (id, name, layout) => '<button type="button" class="memory-view-item'+(id === (activeId || '') ? ' active' : '')+'" role="option" aria-selected="'+(id === (activeId || ''))+'" data-memory-view="'+esc(id)+'"><span class="memory-view-icon" aria-hidden="true">'+(layout === 'list' ? '☷' : '⌘')+'</span><span>'+esc(name)+'</span><small>'+(layout === 'list' ? 'table' : 'graph')+'</small></button>';
-    const all = [['', 'Whole memory', 'list'], ...views.map(view => [view.id, api.viewLabel(view), view.payload?.memory?.layout === 'list' ? 'list' : 'graph'])];
+    const all = [['', 'All entities', 'list'], ...views.map(view => [view.id, api.viewLabel(view), view.payload?.memory?.layout === 'list' ? 'list' : 'graph'])];
     const html = all.filter(([, name]) => !query || normalize(name).includes(query)).map(entry => item(...entry)).join('') || '<p class="memory-view-empty">No view matches</p>';
     const tabs = $('.memory-view-list');
     if (tabs.innerHTML !== html) { tabs.innerHTML = html; tabs.querySelectorAll('button').forEach(button => button.addEventListener('click', () => { closeMenus(); $('#memoryViewSearch').value = ''; api.selectView(button.dataset.memoryView); })); }
     const active = views.find(view => view.id === activeId);
-    $('#memoryViewCurrent').textContent = active ? api.viewLabel(active) : 'Whole memory';
+    $('#memoryViewCurrent').textContent = active ? api.viewLabel(active) : 'All entities';
     $('#memoryViewIcon').textContent = config.layout === 'list' ? '☷' : '⌘';
     $('#memoryDirty').textContent = activeId && dirty ? '● Edited' : '';
     $('#memorySaveView').hidden = !activeId || !dirty;
@@ -255,15 +251,14 @@ function createMemoryExplorer(api, createMemoryTable) {
     head.querySelectorAll('[data-memory-layout-switch]').forEach(button => { const on = button.dataset.memoryLayoutSwitch === config.layout; button.classList.toggle('active', on); button.setAttribute('aria-pressed', String(on)); });
   }
   function render() {
-    const isTable = config.layout === 'list';
+    // Choosing what the agent sees happens on the graph, whatever the view.
+    const isTable = config.layout === 'list' && !api.choosing?.();
     topbar.classList.toggle('memory-list-active', isTable); stage.classList.toggle('memory-list-active', isTable); content.classList.toggle('memory-table-active', isTable);
     list.hidden = !isTable; $('#memoryFilters').hidden = true;
     $('.memory-list-options').hidden = !isTable; $('.memory-graph-options').hidden = isTable;
     $('#memoryDisplayLabel').title = isTable ? 'Grouping' : 'Graph display';
     $('#memoryFilterToggle').hidden = false; syncFilterToggle();
     $('#memoryGroup').value = config.group;
-    // The global entry already restores both filters and context. Avoid a second identical action.
-    $('#memoryResetAll').hidden = !api.views().activeId;
     $('#memoryFilterChips').innerHTML = '';
     const queryChip = config.query ? '<button type="button" class="memory-chip" data-field="query" data-value="'+esc(config.query)+'" title="Search saved in the view">'+(/^\s*(moi|me):\s*$/i.test(config.query) ? 'What concerns me' : 'Search: '+esc(config.query))+' ×</button>' : '';
     if (isTable && queryChip) {
@@ -288,7 +283,7 @@ function createMemoryExplorer(api, createMemoryTable) {
   window.addEventListener('resize', resize); resize();
   return { render, refreshViews, sanitize, createView, defaults, snapshot: () => sanitize(config), apply(value) { config=sanitize(value);table.reset(); },
     setActive(active) { content.classList.toggle('memory-active',active); if (!active) {  table.closeMenu(); } },
-    isList: () => config.layout === 'list',
+    isList: () => config.layout === 'list' && !api.choosing?.(),
     matchesNode(node) { return matches(nodeEntry(node)); },
     /** Only the search typed in the bar, for the graph search results. */
     matchesSearch(node, text) { return matchesText(nodeEntry(node), text); },

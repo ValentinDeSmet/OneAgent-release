@@ -2,9 +2,9 @@
 // the studies and the move of the Priorities rows. Every write goes through the memory CLI so the same
 // validation applies to the cockpit, the Copilot agent and the command line.
 
-const OPERATIONS = ["work", "move", "merge", "apart", "set-fields", "create-item", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "workflows", "migrate-priorities", "attach-task", "capacity", "sheets", "sheet", "sheet-save", "sheet-delete", "sheet-apply", "sheet-row", "sheet-request", "sheet-discard", "workflow-settings", "study-template"];
+const OPERATIONS = ["work", "move", "merge", "apart", "set-fields", "create-item", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "workflows", "migrate-priorities", "attach-task", "capacity", "sheets", "sheet", "sheet-save", "sheet-delete", "sheet-decide", "sheet-draft", "sheet-seen", "sheet-row", "sheet-request", "sheet-discard", "workflow-settings", "study-template"];
 /** Operations that change entities or relations: the cockpit state is refreshed after them. */
-const GRAPH_OPERATIONS = new Set(["move", "merge", "set-fields", "create-item", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "migrate-priorities", "attach-task", "sheet-apply", "sheet-row"]);
+const GRAPH_OPERATIONS = new Set(["move", "merge", "set-fields", "create-item", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "migrate-priorities", "attach-task", "sheet-decide", "sheet-row"]);
 /** Operations that only read. */
 const READ_OPERATIONS = new Set(["work", "workflows", "sheets", "sheet"]);
 const SHEET_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -76,12 +76,14 @@ function itemDefinition(input) {
  * - migrate-priorities { dryRun? }: propose every open Priorities subject in the Inbox
  * - attach-task { taskId, ref }: attach one of the user's tasks to a topic
  * - capacity { quarter, points }: the user's capacity for a quarter in effort points (null removes it)
- * - sheets {} / sheet { id }: the shared sheets, or one with its rows, the updates and the cells waiting
+ * - sheets {} / sheet { id }: the shared sheets, or one as last read, each row with its topic, and the cells waiting
  * - sheet-save { definition } / sheet-delete { id }: change a sheet's settings, or stop following it
- * - sheet-apply { sheet, plan, decisions }: apply the updates read from a sheet with the user's decisions
+ * - sheet-decide { sheet, row, as, link?, label?, key? }: the user's word on one row of the last read
+ * - sheet-draft { sheet, item, status?, comment?, due?, clear? }: the update of one of the user's rows, as they wrote it
+ * - sheet-seen { id }: the user looked at the sheet: what the last read brought is no longer new
  * - sheet-row { item, sheet?, note?, noteMode?, unlink?, row? }: a topic's row: a comment to send, a link
  * - sheet-request { sheet, kind }: mark (or clear, kind null) what the agent was asked to do with a sheet
- * - sheet-discard { sheet, kind: read|send }: drop the updates waiting, or the cells prepared
+ * - sheet-discard { sheet, kind: send }: drop the cells prepared for a send
  */
 async function runProductOperation(cli, operation, input = {}) {
   if (!OPERATIONS.includes(operation)) throw new Error("Unknown action on the Product page.");
@@ -92,12 +94,13 @@ async function runProductOperation(cli, operation, input = {}) {
   if (operation === "sheets") return cli.json(["sheets", "list", "--json"]);
   if (operation === "sheet") return cli.json(["sheets", "show", sheetId(input.id), "--json"]);
   if (operation === "sheet-delete") return cli.json(["sheets", "delete", sheetId(input.id), "--json"]);
-  if (["sheet-save", "sheet-apply", "sheet-row", "sheet-request", "sheet-discard"].includes(operation)) {
-    const body = operation === "sheet-save" ? (input.definition && typeof input.definition === "object" && !Array.isArray(input.definition) ? input.definition : undefined) : input;
+  if (operation === "sheet-seen") return cli.json(["sheets", "seen", sheetId(input.id), "--json"]);
+  if (["sheet-save", "sheet-decide", "sheet-draft", "sheet-row", "sheet-request", "sheet-discard"].includes(operation)) {
+    const body = operation === "sheet-save" ? (input.definition && typeof input.definition === "object" && !Array.isArray(input.definition) ? input.definition : undefined) : operation === "sheet-draft" ? { ...input, by: "user" } : input;
     if (!body) throw new Error("Missing sheet settings.");
     if (operation !== "sheet-save" && operation !== "sheet-row") sheetId(body.sheet);
     if (operation === "sheet-row") ref(body.item, "item");
-    const command = { "sheet-save": "save", "sheet-apply": "apply", "sheet-row": "row", "sheet-request": "request", "sheet-discard": "discard" }[operation];
+    const command = { "sheet-save": "save", "sheet-decide": "decide", "sheet-draft": "draft", "sheet-row": "row", "sheet-request": "request", "sheet-discard": "discard" }[operation];
     return JSON.parse(await cli.run(["sheets", command, "--stdin", "--json"], { input: JSON.stringify(body), logOutput: false }));
   }
   if (operation === "workflows") return { workflows: (await cli.json(["workflow", "list", "--json"])).filter((workflow) => workflow.id === "path"), studyTemplates: await cli.json(["workflow", "templates", "--json"]).catch(() => []) };
@@ -187,8 +190,12 @@ const productOperationChangesGraph = (operation) => GRAPH_OPERATIONS.has(operati
 const productOperationReadsOnly = (operation) => READ_OPERATIONS.has(operation);
 
 /** What the reader changed on a proposed topic before accepting it. */
+// What the Inbox may correct on a proposed topic before it is accepted: its title, texts, people and
+// steps, its product and planning, and for an update the changes left out (given as null or empty).
+const PROPOSAL_CORRECTIONS = ["label", "facts", "steps", "solutionsOff", "requesterText", "problem", "solution", "impact", "product", "quarter", "commitment", "level", "due", "start", "end",
+  "delivered", "at", "value", "effort", "outcome", "spec", "severity", "source", "links", "inProgress", "verbatim", "evidence", "relations"];
 function workProposalSet(set) {
-  const kept = set && typeof set === "object" && !Array.isArray(set) ? Object.fromEntries(Object.entries(set).filter(([key]) => ["label", "facts", "steps", "solutionsOff", "requesterText", "problem", "solution", "impact"].includes(key))) : {};
+  const kept = set && typeof set === "object" && !Array.isArray(set) ? Object.fromEntries(Object.entries(set).filter(([key]) => PROPOSAL_CORRECTIONS.includes(key))) : {};
   return Object.keys(kept).length ? ["--set", JSON.stringify(kept)] : [];
 }
 

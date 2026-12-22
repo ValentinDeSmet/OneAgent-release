@@ -1,0 +1,87 @@
+/* What the agent sees: its button on every page, the mode that chooses it on the graph, its column. */
+.ax-slot { display: flex; flex: 0 1 auto; min-width: 0; }
+.ax-slot:empty { display: none; }
+#agentSeesPage { justify-self: end; }
+.topbar.map-active > #agentSeesPage { display: none; }
+.ax-pill { display: inline-flex; align-items: center; gap: 6px; min-width: 0; height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--vp-semantic-border-radius-full); background: var(--vp-semantic-color-background-main); color: var(--text); font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+.ax-pill:hover { border-color: var(--border-strong); }
+.ax-pill svg { width: 16px; height: 16px; flex: none; }
+.ax-pill span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ax-pill b { font-weight: 600; }
+.ax-pill.ax-only { border-color: var(--warning); background: color-mix(in srgb, var(--warning) 10%, var(--vp-semantic-color-background-main)); }
+.ax-pill.ax-only svg { color: var(--warning); }
+.ax-pill.ax-first { border-color: var(--blue); background: var(--accent-soft-bg); }
+.ax-pill.ax-first svg { color: var(--blue); }
+.ax-pop { position: absolute; z-index: 160; inset-inline-end: var(--vp-semantic-spacing-m); top: calc(100% + 6px); width: min(350px, calc(100vw - 90px)); display: grid; gap: 10px; box-sizing: border-box; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--overlay); box-shadow: 0 12px 32px rgba(0, 0, 0, .14); font-size: 13px; line-height: 1.5; }
+.ax-pop[hidden], .ax-bar[hidden] { display: none; }
+.ax-pop strong { font-weight: 600; }
+.ax-pop p { margin: 0; color: var(--muted); }
+.ax-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* Choosing is not looking: another bar takes the place of the search and the filters. */
+.topbar.ax-choosing { background: color-mix(in srgb, var(--vp-semantic-color-container-brand) 9%, var(--vp-semantic-color-background-main)); border-bottom: 2px solid var(--vp-semantic-color-border-brand); }
+.topbar.map-active.ax-choosing > .memory-head { display: none; }
+.topbar:not(.map-active) > .ax-bar { display: none; }
+.ax-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; min-height: 44px; }
+.ax-bar-text { flex: 1 1 280px; min-width: 0; }
+.ax-bar h1 { margin: 0; font-size: 18px; line-height: 1.3; }
+.ax-bar p { margin: 2px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.ax-bar p b { color: var(--text); font-weight: 600; }
+.ax-bar .ax-error { color: var(--red); }
+.ax-bar > .ax-row { flex-wrap: nowrap; }
+.ax-view > summary { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; cursor: pointer; }
+.ax-view > summary:hover { background: var(--hover); }
+.graph-stage.ax-choosing .graph-visibility-chip { display: none; }
+
+/* The column: where to start, how far around it, then the graph's own filters on what comes with it. */
+.ax-sec { display: grid; gap: 10px; min-width: 0; }
+.ax-sec + .ax-sec { border-top: 1px solid var(--border); padding-top: 12px; }
+.ax-sec + .ax-start { border-top: 0; padding-top: 0; }
+.ax-sec h3 { margin: 0; font-size: 14.5px; font-weight: 700; }
+.ax-sec h3 span { color: var(--muted); font-weight: 400; }
+.ax-sec .control { width: 100%; box-sizing: border-box; }
+.ax-brings { gap: 14px; }
+.ax-pick { display: grid; gap: 4px; min-width: 0; padding: 7px 8px 7px 12px; border: 1px solid var(--border); border-radius: 12px; }
+.ax-pick.on { border-color: var(--blue); padding-bottom: 8px; }
+.ax-pick-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 9px; align-items: center; }
+.ax-name { display: grid; padding: 3px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 13.5px; text-align: start; overflow-wrap: anywhere; cursor: pointer; }
+.ax-name small { color: var(--muted); font-size: 12px; }
+.ax-far { display: grid; }
+.ax-far button { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 9px; align-items: center; min-height: 30px; padding: 0 6px 0 0; border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
+.ax-far button:hover { background: var(--hover); }
+.ax-far i { z-index: 1; justify-self: center; box-sizing: border-box; width: 12px; height: 12px; border: 2px solid var(--border-strong); border-radius: 50%; background: var(--vp-semantic-color-background-main); }
+.ax-far button + button::before { content: ""; position: absolute; inset-inline-start: 8px; top: -15px; width: 2px; height: 30px; background: var(--border); }
+.ax-far .in { color: var(--text); }
+.ax-far .in i { border-color: var(--blue); background: var(--blue); }
+.ax-far .in + .in::before { background: var(--blue); }
+.ax-far [aria-checked="true"] { font-weight: 700; }
+.ax-far [aria-checked="true"] i { width: 18px; height: 18px; border-width: 5px; background: #fff; }
+.ax-far small, .ax-above small { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ax-check, .ax-above label { align-items: center !important; }
+.ax-check { display: flex; gap: 9px; min-height: 28px; font-size: 13px; cursor: pointer; }
+.ax-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ax-above { display: flex; justify-content: space-between; align-items: center; gap: 9px; margin-top: 2px; padding: 5px 6px 0 0; border-top: 1px solid var(--border); }
+.ax-sec .filter-value-row { font-size: 13px; line-height: 1.4; }
+/* Vitamin Play is outside the cockpit's layer: its label size only gives way to !important. */
+.ax-sec .vp-checkbox__label { font-size: 13px !important; line-height: 1.4 !important; }
+.ax-sec .filter-value-kind { min-width: 92px; font-size: 12.5px; }
+.ax-sec .filter-link { flex: none; white-space: nowrap; }
+.ax-keep .control { flex: 1 1 150px; width: auto; min-width: 0; }
+
+/* ⋯: how the whole graph is drawn. */
+.gd-group { display: grid; }
+.gd-group + .gd-group { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); }
+.gd-title { padding: 2px 8px 4px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.gd-item, .memory-menu-body label.gd-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 34px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
+.gd-item:hover { background: var(--hover); }
+.gd-item.on { font-weight: 700; }
+.gd-item i { color: var(--blue); font-style: normal; }
+.graph-menu-item.main { color: var(--blue); font-weight: 600; }
+@media (max-width: 760px) {
+  .ax-pill { max-width: 60vw; }
+  .ax-bar > .ax-row { flex-wrap: wrap; }
+  /* Narrow: the graph above, the choice below. One without the other makes no sense. */
+  .graph-stage.ax-choosing.graph-column-open #graphCanvas { inset: 0 0 56% 0; width: 100%; height: auto; min-height: 0; }
+  .graph-stage.ax-choosing.graph-column-open .graph-side { top: 44%; border-inline-start: 0; border-top: 1px solid var(--border); }
+  .graph-stage.ax-choosing.graph-column-open .graph-tools { inset-inline-end: 12px; bottom: calc(56% + 12px); }
+}

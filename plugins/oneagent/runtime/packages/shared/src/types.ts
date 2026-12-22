@@ -162,6 +162,8 @@ export interface WorkMemoryConfig {
   products: ProductConfig[];
   /** Workspace-editable entity/relation taxonomy, loaded from .work-memory/taxonomy.json. */
   taxonomy: WorkspaceTaxonomy;
+  /** Some texts of the file had to be mended when it was read: it is saved again at the next opening. */
+  repaired?: boolean;
 }
 
 export interface ActiveContext {

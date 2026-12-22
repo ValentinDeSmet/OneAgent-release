@@ -166,7 +166,7 @@ function vitaminPlayEnhancerClient(config) {
   const labelIcons = config.labelIcons.map(([source, flags, name]) => [new RegExp(source, flags), name]);
   const VP = /(^|\s)vp-[a-z]/;
   const TABLISTS = '[role="tablist"], .scope-tabs, .memory-view-tabs, .view-tabs';
-  const skipButton = /(^|\s)(graph-menu-item|menu-option|note-card|help-guide|task-link-option|tax-swatch|visibility-cause|md-internal|md-external|chip-x|filter-toggle-caret|filter-section-state|ep-reldel|graph-search-reveal|today-alignment-chip|graph-visibility-chip|graph-context-close|sheet-pill|memory-view-item|filter-link|filter-preset|type-chip-main|type-chip-more|filter-back|filter-open-values|view-action|memory-filter-toggle|ec-ent|ec-linkish|ec-menu-item|lk-rel|lk-ent|lk-kind|lk-result|lk-relchip|lk-del|ib-open|pm-mx-b|pm-mx-chip|pm-ln-b|pm-ln-rm|pm-wi-fact-b|pm-mx-more|pm-mx-undo|pm-wm-tile|pm-wm-head|pm-fbtn|pm-fchip|pm-flink|pm-seg-b|pm-w-t|pm-w-node|pm-wi-seg-b|pm-wi-val|pm-wi-opt|pm-wi-type|pm-td-box|pm-td-tool|memory-group-b|memory-group-toggle|memory-columns-button|memory-act|memory-bulk-button|pm-rm-card|pm-rm-cap|pm-rm-capok|pm-rm-view|pm-rm-chip|ibx-it|ibx-tab|ibx-mode|bv-view|bv-tb|bv-q|bv-opt|bv-seg-b|bv-tog|bv-linkish|bv-add|bv-more|bv-show|bv-lanehead|bv-check|bv-callout-b|ibx-open|ibx-x|ibx-seg-b|ibx-chip-b|ac-link|ac-x|td-opt|td-clear|ibx-linkish|ibx-back|gc-crumb|gc-link|gc-btn|gc-end|gc-type|gc-x|gc-chip|gc-option|gc-swatch|gc-shape|vp-toggle)(\s|$)/;
+  const skipButton = /(^|\s)(graph-menu-item|gd-item|ax-pill|ax-name|ax-step|menu-option|note-card|help-guide|task-link-option|tax-swatch|visibility-cause|md-internal|md-external|chip-x|filter-toggle-caret|filter-section-state|graph-search-reveal|today-alignment-chip|graph-visibility-chip|graph-context-close|sheet-pill|memory-view-item|filter-link|filter-preset|type-chip-main|type-chip-more|filter-back|filter-open-values|view-action|memory-filter-toggle|ec-linkish|lk-rel|lk-ent|lk-kind|lk-result|lk-relchip|ib-open|pm-mx-b|pm-mx-chip|pm-ln-b|pm-ln-rm|pm-wi-fact-b|pm-jv-chip|pm-mx-more|pm-mx-undo|pm-ffield|pm-wm-tile|pm-wm-head|pm-fbtn|pm-fchip|pm-flink|pm-seg-b|pm-w-t|pm-w-node|pm-wi-seg-b|pm-wi-val|pm-wi-opt|pm-wi-type|pm-td-box|pm-td-tool|memory-group-b|memory-group-toggle|memory-columns-button|memory-act|memory-bulk-button|pm-rm-card|pm-rm-cap|pm-rm-capok|pm-rm-view|pm-rm-chip|ibx-it|ibx-tab|ibx-mode|bv-view|bv-tb|bv-q|bv-opt|bv-seg-b|bv-tog|bv-linkish|bv-add|bv-more|bv-show|bv-lanehead|bv-check|bv-callout-b|ibx-open|ibx-x|ibx-seg-b|ibx-chip-b|ac-link|ac-x|td-opt|td-clear|ibx-linkish|ibx-back|gc-crumb|gc-link|gc-btn|gc-end|gc-type|gc-x|gc-chip|gc-option|gc-swatch|gc-shape|vp-toggle)(\s|$)/;
   const linkButton = /(^|\s)(ep-linkish)(\s|$)/;
   const sectionToggle = /(^|\s)(filter-section-toggle|task-link-section-toggle)(\s|$)/;
   const stickerHost = /(^|\s)(badge|chip|pill|tag|status-pill|kind-pill)(\s|$)/;
@@ -218,6 +218,8 @@ function vitaminPlayEnhancerClient(config) {
     button.dataset.vp = "1";
     if (has(button, skipButton)) return;
     if (button.closest("th")) return;
+    // The lines of a ⋯ menu are plain lines (product-page.css), not buttons.
+    if (button.closest(".pm-menu-list")) return;
     // A clickable card or list row (several blocks of content) is not a button pattern.
     if (button.querySelectorAll(":scope > :is(div, p, strong, b, h2, h3, h4, ul, ol, small)").length >= 1 && button.children.length >= 2) return;
     if (has(button, linkButton)) { add(button, "vp-link", "vp-link--small"); return; }
@@ -229,7 +231,7 @@ function vitaminPlayEnhancerClient(config) {
       return;
     }
     const tablist = button.closest(TABLISTS);
-    if (tablist || has(button, /(^|\s)(tab|ep-tab|memory-view-tab)(\s|$)/)) {
+    if (tablist || has(button, /(^|\s)(tab|memory-view-tab)(\s|$)/)) {
       add(button, "vp-tabs__trigger");
       syncTab(button);
       return;

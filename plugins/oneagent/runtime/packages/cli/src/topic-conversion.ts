@@ -5,7 +5,7 @@ import {
 import type { WorkMemoryDatabase } from "../../storage/src/index.ts";
 import { asOneTopic, isFormerFormat, titleKey, type TopicProposalInput } from "./topics.ts";
 import { migratePriorities, pmOf, pmWorkSnapshot, priorityProposalId, TOPIC_PROPOSAL_TYPE, topicItems } from "./pm-workflows.ts";
-import { readSharedSheets, SHEET_REVIEW_TYPE } from "./shared-sheets.ts";
+import { SHEET_REVIEW_TYPE } from "./shared-sheets.ts";
 
 /**
  * What every topic, and everything that waits to become one, would be with
@@ -154,21 +154,8 @@ export function workConversionReport(db: WorkMemoryDatabase) {
   const openRows = new Set(moves.proposals.map((row) => priorityProposalId(row.taskId)));
   for (const line of waiting) if (line.place === "inbox" && line.fromPriorities && !openRows.has(line.id)) line.rowGone = true;
 
-  // Shared sheets: the new rows of the last read the user has not answered yet.
-  let sheetChanges = 0;
-  for (const sheet of readSharedSheets(db).sheets) for (const change of sheet.pending?.changes ?? []) {
-    if (change.type !== "new") { sheetChanges += 1; continue; }
-    const suggested = change.suggested ?? "skip", id = `${sheet.id}:${change.id}`, title = change.title || "Row of a shared sheet";
-    if (suggested === "skip" || suggested === "task") continue;
-    const updates = suggested === "link" ? change.suggestedLink : undefined;
-    if (suggested === "link" && !updates) continue;
-    const was = suggested as string, kind = updates ? updates.split(":")[0] : was === "item" ? "problem" : was;
-    if (!isPmItemKind(kind)) continue;
-    const partner = sheet.linkedTo && /^(team|person):/.test(sheet.linkedTo) ? sheet.linkedTo : undefined;
-    const who = kind === "dependency" || change.facts?.waitingOn ? change.owner || partner : partner;
-    // The user's row with a date is promised to the partner; without one, the partner only asks for it.
-    wait({ id, place: "sheet", title, kind: change.facts?.waitingOn ? "dependency" : change.facts?.promisedTo ? "commitment" : kind, ...(updates ? { updates } : {}) }, { typeIsDefault: kind === "commitment" && !change.due, text: change.expected, due: change.due, who: who ? [who] : [] });
-  }
+  // Shared sheets: the last read is the sheet itself, its rows decided one by one on its page.
+  const sheetChanges = 0;
 
   const ids = Map.groupBy(entities, (entity) => entity.id), builtIn = new Set(BUILT_IN_PM_WORKFLOWS.map((workflow) => workflow.id));
   const openLines = items.filter((item) => isOpen(byRef.get(item.ref)));

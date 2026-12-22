@@ -143,7 +143,8 @@ export function workHas(item: WorkContent): Record<WorkStep, boolean> {
     problem: sub || Boolean(item.problem),
     study: studies.length > 0 && studies.every((study) => study.concluded),
     solution: sub ? pm.choice === "go" : parts.length ? Boolean(pm.decision?.at) : Boolean(item.solution),
-    plan: Boolean(pm.quarter && pm.quarter !== "later"),
+    // A quarter for its discovery only plans the study, not the topic.
+    plan: Boolean(pm.quarter && pm.quarter !== "later" && pm.commitment !== "discovery"),
     spec: Boolean(pm.spec),
     delivery: kept.length ? kept.every((part) => part.state === "closed") : Boolean(pm.delivered),
     follow_up: false

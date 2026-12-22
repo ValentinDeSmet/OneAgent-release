@@ -27,20 +27,20 @@ Do not create a duplicate just to retry processing. No embedding backend is need
 
 The original note or capture remains saved when analysis fails.
 
-## Strict Context hides or blocks something
+## The agent says it cannot see something
 
-Strict mode is designed to fail closed.
+A button at the top says what the agent sees: **Agent sees only …** means that the rest is hidden from it.
 
-1. Open the graph context panel.
-2. Check the selected entities, depth, allowed relations, and date range.
-3. Check **Source access**.
-4. Activate the edited draft again.
+1. Click the button. **Let it see everything** gives it your whole memory back.
+2. To keep it limited but wider, **Change…**: go one level further around, start from another entity, or bring back a type you left out.
+3. A person, a team or another product found through a link is known by name only: start from it to give what it holds.
+4. In **Settings → Agent context → Advanced**, check the documents it reads and the dates.
 
-Only widen or clear the boundary when that is genuinely appropriate. Use guided mode for exploration, not as a workaround for a required isolation policy.
+Views, filters and search never hide anything from the agent. See [Manage the agent context](active-context.md).
 
 ## A Context Pack is outdated
 
-Refresh the workspace, reactivate the changed context or view, enter the current objective, and select **Prepare pack** again. Old versions stay available for provenance.
+Ask the agent to prepare it again for your current objective. Old versions stay available for provenance.
 
 ## An update does not install
 

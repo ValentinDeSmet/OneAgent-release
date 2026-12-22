@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { createCockpitHost, cockpitRoot } from "./host.mjs";
 import { runAgentLoop } from "./agent.mjs";
+import { openInBrowser } from "./own-window.mjs";
 
 const require = createRequire(import.meta.url);
 const { renderCockpitHtml } = require(path.join(cockpitRoot, "src/cockpit.js"));
@@ -13,12 +14,22 @@ const { renderCockpitHtml } = require(path.join(cockpitRoot, "src/cockpit.js"));
 const controllerSource = fs.readFileSync(path.join(cockpitRoot, "src/extension.js"), "utf8");
 export const cockpitActions = new Set([...controllerSource.matchAll(/message\.type === "([^"]+)"/g)].map((match) => match[1]));
 
-export async function startCockpitServer({ connection, updates, callOnboarding, openFile, manageUpdate, retryUpdate, agentLoop = runAgentLoop, askAgent }) {
+export async function startCockpitServer({ connection, updates, callOnboarding, openFile, manageUpdate, retryUpdate, agentLoop = runAgentLoop, askAgent, openWindow, ownWindow, openUrl = openInBrowser }) {
   const token = randomBytes(32).toString("hex"), nonce = randomBytes(24).toString("hex");
   const clients = new Set(), guard = createCanvasGuard();
   let authority, closed = false, later;
+  // The cockpit's own window: it has met its page once, then no request at all means that it was closed.
+  let met = false, requests = 0, leaving;
+  const openings = new Set();
+  const presence = (change) => {
+    requests += change; clearTimeout(leaving);
+    if (ownWindow && met && !requests && !closed) { leaving = setTimeout(() => ownWindow.onGone(), 5000); leaving.unref(); }
+  };
   const emit = (value) => { for (const client of clients) client.write(`data: ${JSON.stringify(value)}\n\n`); };
-  const host = createCockpitHost({ connection, updates, emit, openFile, manageUpdate, runAgentLoop: agentLoop, askAgent });
+  const host = createCockpitHost({ connection, updates, emit, manageUpdate, runAgentLoop: agentLoop, askAgent,
+    // From its own window, a file still opens as a Copilot tab, and a link in the user's own browser.
+    openFile: ownWindow && openFile ? async (file) => { const opened = await openFile(file); emit({ type: "host", kind: "notice", level: "info", message: `${path.basename(file)} is open in Copilot.` }); return opened; } : openFile,
+    ...(ownWindow ? { openUrl } : {}) });
   const assets = new Map([
     ["/bridge.js", [fs.readFileSync(new URL("bridge.js", import.meta.url), "utf8"), "text/javascript"]],
     ["/host.css", [fs.readFileSync(new URL("host.css", import.meta.url), "utf8"), "text/css"]],
@@ -27,6 +38,7 @@ export async function startCockpitServer({ connection, updates, callOnboarding, 
   ]);
   for (const name of ["reload-ui.js", "reload-ui.css"]) assets.set("/" + name, [fs.readFileSync(new URL(name, import.meta.url), "utf8"), name.endsWith(".js") ? "text/javascript" : "text/css"]);
   const server = createServer(async (req, res) => {
+    presence(1); res.once("close", () => presence(-1));
     const headers = {
       "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": `default-src 'none'; script-src 'self' 'nonce-${nonce}'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'; img-src 'self' data:; frame-src 'self' about:; base-uri 'none'; form-action 'none'`
@@ -37,6 +49,9 @@ export async function startCockpitServer({ connection, updates, callOnboarding, 
       const url = new URL(req.url, `http://${authority}`);
       const origin = req.headers.origin;
       if (origin && origin !== `http://${authority}`) return send(403, { error: "Access denied." });
+      if (req.method === "GET" && url.pathname === "/open" && openings.delete(url.searchParams.get("code"))) {
+        res.writeHead(302, { ...headers, Location: `/?token=${token}` }); return res.end();
+      }
       const authenticated = req.headers["x-oneagent-token"] === token || req.method === "GET" && url.searchParams.get("token") === token;
       if (!authenticated) return send(403, { error: "Access denied." });
       if (req.method === "GET" && assets.has(url.pathname)) return send(200, ...assets.get(url.pathname));
@@ -51,12 +66,13 @@ export async function startCockpitServer({ connection, updates, callOnboarding, 
         } else {
           html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OneAgent · Welcome</title><link rel="stylesheet" href="/vitamin-play.css?token=${token}"><script src="/bridge.js?token=${token}" defer></script></head><body><main id="onboarding"></main></body></html>`;
         }
-        html = html.replace("</head>", `<meta name="oneagent-token" content="${token}"><script src="/reload-ui.js?token=${token}" defer></script><link rel="stylesheet" href="/reload-ui.css?token=${token}"><link rel="stylesheet" href="/host.css?token=${token}"></head>`);
+        html = html.replace("</head>", `<meta name="oneagent-token" content="${token}">${ownWindow ? '<meta name="oneagent-window" content="own"><meta name="google" content="notranslate">' : openWindow ? '<meta name="oneagent-window" content="panel">' : ""}<script src="/reload-ui.js?token=${token}" defer></script><link rel="stylesheet" href="/reload-ui.css?token=${token}"><link rel="stylesheet" href="/host.css?token=${token}"></head>`);
         return send(200, html, "text/html");
       }
       if (req.method === "GET" && url.pathname === "/events") {
         res.writeHead(200, { ...headers, "Content-Type": "text/event-stream", Connection: "keep-alive" });
         res.write(": connected\n\n"); clients.add(res);
+        if (ownWindow) { met = true; ownWindow.onConnect(); }
         host.replayDialogs();
         req.on("close", () => clients.delete(res));
         return;
@@ -68,6 +84,8 @@ export async function startCockpitServer({ connection, updates, callOnboarding, 
       const data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
       if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("JSON object required.");
       if (url.pathname === "/api/reload-ui") return send(200, guard.handle(data));
+      if (url.pathname === "/api/window" && ownWindow) { ownWindow.saveBounds(data); return send(200, { saved: true }); }
+      if (url.pathname === "/api/window" && openWindow) { updates.assertSessionCurrent(); return send(200, await openWindow()); }
       if (url.pathname === "/api/update-retry" && retryUpdate) return send(200, retryUpdate());
       if (url.pathname === "/api/update-banner") {
         // "Later" hides the banner for this version until Copilot restarts OneAgent.
@@ -97,8 +115,15 @@ export async function startCockpitServer({ connection, updates, callOnboarding, 
   authority = `127.0.0.1:${server.address().port}`;
   const keepalive = setInterval(() => { for (const client of clients) client.write(": keepalive\n\n"); }, 15000);
   keepalive.unref();
-  return { notifyReload(status) { guard.notify(status); emit({ type: "host", kind: "notice", level: "info", message: status.message }); }, url: `http://${authority}/?token=${token}`, async close() {
-    if (closed) return; closed = true; clearInterval(keepalive);
+  return {
+    /** An address that works once, for the browser that opens the window. */
+    openingUrl() { const code = randomBytes(32).toString("hex"); openings.add(code); setTimeout(() => openings.delete(code), 10 * 60 * 1000).unref(); return `http://${authority}/open?code=${code}`; },
+    present: () => requests > 0,
+    focus: () => emit({ type: "host", kind: "focus" }),
+    notice: (message) => emit({ type: "host", kind: "notice", level: "info", message }),
+    reload: (action) => guard.handle({ action }),
+    notifyReload(status) { guard.notify(status); emit({ type: "host", kind: "notice", level: "info", message: status.message }); }, url: `http://${authority}/?token=${token}`, async close() {
+    if (closed) return; closed = true; clearInterval(keepalive); clearTimeout(leaving);
     for (const client of clients) client.end(); clients.clear();
     await host.close();
     await new Promise((resolve, reject) => { server.close((error) => error ? reject(error) : resolve()); server.closeIdleConnections(); });

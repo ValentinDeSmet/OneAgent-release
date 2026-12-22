@@ -6,7 +6,7 @@
       "summary": "Set up who you are, your products and the backup, then go from your first document to your first topic.",
       "category": "Getting started",
       "order": 10,
-      "keywords": ["start", "workspace", "cockpit", "first steps", "chat", "help", "oneagent-help", "backup", "sauvegarde", "github", "restore", "restaurer"],
+      "keywords": ["start", "workspace", "cockpit", "first steps", "chat", "help", "oneagent-help", "backup", "sauvegarde", "github", "restore", "restaurer", "window", "fenêtre"],
       "file": "start-using-oneagent.md"
     },
     {
@@ -39,10 +39,10 @@
     {
       "id": "context",
       "title": "Manage the agent context",
-      "summary": "Choose what the agent should focus on and when that boundary must be enforced.",
+      "summary": "Choose what the agent sees: everything, or a product and what is around it.",
       "category": "Agent context",
       "order": 50,
-      "keywords": ["active context", "contexte", "périmètre", "disabled", "guided", "strict", "source access", "boundary", "what the agent sees", "my products", "only this", "focus on it", "advanced"],
+      "keywords": ["active context", "contexte", "périmètre", "disabled", "guided", "strict", "source access", "boundary", "what the agent sees", "agent sees everything", "my products", "level 1", "level 2", "quick picks", "advanced"],
       "file": "active-context.md"
     },
     {
@@ -69,7 +69,7 @@
       "summary": "Plan linked work and use Today to decide what needs attention first.",
       "category": "Daily work",
       "order": 80,
-      "keywords": ["task", "today", "deadline", "blocked", "waiting", "priority", "priorities", "priorités", "requester", "url", "filter", "sort", "assignee", "my week", "topic", "what it is for", "by product", "other products", "task card"],
+      "keywords": ["task", "today", "deadline", "blocked", "waiting", "priority", "requester", "url", "filter", "sort", "assignee", "my week", "topic", "what it is for", "by product", "other products", "task card"],
       "file": "tasks-and-today.md"
     },
     {

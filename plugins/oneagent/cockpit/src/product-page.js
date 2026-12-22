@@ -61,9 +61,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   const SOLUTION_KINDS = new Set(['feature', 'project', 'initiative']);
   const KIND_LABELS = { insight: 'Insight', capture: 'Capture', decision: 'Decision', question: 'Question', risk: 'Risk', concept: 'Concept', feature: 'Feature', project: 'Project', initiative: 'Initiative', discovery: 'Study', kpi: 'KPI', okr: 'OKR', topic: 'Topic', person: 'Person', team: 'Team', product: 'Product' };
   const VIEWS = [['list', 'All topics'], ['board', 'Board'], ['matrix', 'Matrix'], ['roadmap', 'Roadmap'], ['goals', 'Goals'], ['sheets', 'Shared sheets']];
-  const ui = { textOpen: new Set(), waitingOnYou: false, wmHidePriorities: false, mxPending: new Map(), mxExpanded: new Set(), mxColour: 'priority', mxGoal: '', mxQuarter: '', mxPinned: undefined, mxUndo: undefined, mxFlash: undefined, mxFocus: undefined, listSort: undefined, listFilters: {}, listGroup: 'none', openFilter: undefined, canvases: {}, views: {}, cvSelected: undefined, folds: new Set(), view: 'list', filters: { facts: [], product: [], level: [] }, filterOpen: false, keepX: {}, rmView: 'quarters', rmGroup: 'level', rmSort: 'rank', rmColour: 'priority', rmZoom: 'months', rmPending: new Map(), rmUndo: undefined, rmCapEdit: undefined, rmFlash: undefined, rmFocus: undefined, current: undefined, search: '', showClosed: false, creating: false, createKind: 'feature_request', picker: undefined, dirty: false, busy: false, error: '', notice: '', workflows: undefined, workflowsError: '', work: undefined, workError: '', workKey: '', editing: undefined, draft: undefined, showOthers: false, showTasks: false, sheets: undefined, sheetId: undefined, sheetDetail: undefined, sheetDecisions: {}, sendChoices: {}, gsNow: {}, gsClosed: {} };
+  const ui = { textOpen: new Set(), waitingOnYou: false, wmHidePriorities: false, mxPending: new Map(), mxExpanded: new Set(), mxColour: 'priority', mxPinned: undefined, mxUndo: undefined, mxFlash: undefined, mxFocus: undefined, listSort: undefined, listGroup: 'none', openFilter: undefined, canvases: {}, views: {}, cvSelected: undefined, folds: new Set(), view: 'list', filters: {}, filterField: undefined, filterOpen: false, keepX: {}, rmView: 'quarters', rmGroup: 'level', rmSort: 'rank', rmColour: 'priority', rmZoom: 'months', rmPending: new Map(), rmUndo: undefined, rmCapEdit: undefined, rmFlash: undefined, rmFocus: undefined, current: undefined, search: '', showClosed: false, creating: false, createKind: 'feature_request', picker: undefined, dirty: false, busy: false, error: '', notice: '', workflows: undefined, workflowsError: '', work: undefined, workError: '', workKey: '', editing: undefined, draft: undefined, showOthers: false, showTasks: false, sheets: undefined, sheetId: undefined, sheetDetail: undefined, sheetDecisions: {}, sendChoices: {}, gsNow: {}, gsClosed: {} };
   const pending = new Map();
-  let mounted = false, queued = false, loadingWork = false, mxDrag = null, rmDrag = null, texts;
+  let mounted = false, queued = false, loadingWork = false, mxDrag = null, rmDrag = null, texts, lastModel;
 
   const label = (list, value) => (list.find(([id]) => id === value) || [])[1] || '';
   const variantOf = (list, value, fallback = 'neutral') => (list.find(([id]) => id === value) || [])[2] || fallback;
@@ -107,7 +107,11 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   const quarterName = (q) => !q ? 'Not planned' : q === 'later' ? 'Later' : `${q.slice(5)} ${q.slice(0, 4)}`;
   const quarterChoices = () => [0, 1, 2, 3].map((n) => shiftQuarter(currentQuarter(), n));
   const levelSticker = (level) => level ? sticker(label(LEVEL_LIST, level).split(' · ')[0], variantOf(LEVEL_LIST, level)) : '';
-  const quarterSticker = (pm) => { const q = plannedQuarter(pm); return q ? sticker(q === currentQuarter() ? `${quarterName(q)} · now` : quarterName(q), 'info') : ''; };
+  // What a quarter commits to: the whole topic up to its delivery, or only its discovery (its study).
+  const forDiscovery = (pm) => pm?.commitment === 'discovery' && Boolean(pm.quarter);
+  const DISCOVERY_HINT = 'This quarter commits to its discovery only, not its delivery';
+  const discoveryTag = (pm) => forDiscovery(pm) ? `<span class="pm-disc" title="${DISCOVERY_HINT}">Discovery</span>` : '';
+  const quarterSticker = (pm) => { const q = plannedQuarter(pm); return q ? sticker(`${q === currentQuarter() ? `${quarterName(q)} · now` : quarterName(q)}${forDiscovery(pm) ? ' · Discovery' : ''}`, 'info') : ''; };
 
   // What was just written shows at once, until the memory has been read again after it was saved.
   const written = new Map(), failed = new Map();
@@ -160,7 +164,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     for (const entry of written.values()) if (byRef.has(entry.ref)) putAt(byRef.get(entry.ref), entry.path, entry.value);
     const around = (node) => links.get(node.id) || [];
     const ofKind = (kind) => nodes.filter((node) => kindOf(node) === kind);
-    return { nodes, byId, byRef, around, ofKind };
+    return (lastModel = { nodes, byId, byRef, around, ofKind });
   }
 
   /** A signature of the graph: the work list is read again when it changes. */
@@ -216,7 +220,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   const severitySticker = (severity) => severity ? sticker(label(SEVERITIES, severity), variantOf(SEVERITIES, severity)) : '';
   const stepCaption = (p) => p.step ? `${p.step.label}${p.step.actor ? ` · ${label(ACTORS, p.step.actor)}` : ''}` : 'Not started';
   const head = (title, sub, tools = '') => `<header class="pm-head"><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}${tools}</header>`;
-  const viewTabs = () => `<div class="vp-tabs pm-tabs"><div class="vp-tabs__list" role="tablist">${VIEWS.map(([id, text]) => `<button type="button" class="vp-tabs__trigger" role="tab" data-pm-tab="${id}" ${ui.view === id && !ui.current ? 'data-selected aria-selected="true"' : 'aria-selected="false"'}>${text}</button>`).join('')}</div></div>`;
+  // Shared sheets counts what the last reads brought that the user has not looked at yet.
+  const tabCount = (id) => id === 'sheets' && ui.work?.sheetNews ? ` <span class="pm-tab-n" title="New in your shared sheets since you looked">${ui.work.sheetNews}</span>` : '';
+  const viewTabs = () => `<div class="vp-tabs pm-tabs"><div class="vp-tabs__list" role="tablist">${VIEWS.map(([id, text]) => `<button type="button" class="vp-tabs__trigger" role="tab" data-pm-tab="${id}" ${ui.view === id && !ui.current ? 'data-selected aria-selected="true"' : 'aria-selected="false"'}>${text}${tabCount(id)}</button>`).join('')}</div></div>`;
 
   /** Every topic taken into the Product space, as item infos, before the filters. */
   function allItems(m, { closed = ui.showClosed } = {}) {
@@ -227,14 +233,81 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   /** The items the filters and the search keep. */
   const items = (m, options) => allItems(m, options).filter((p) => passes(p) && searched(p));
 
-  // Filters shared by every view: what is good to know, product and priority, in one menu.
-  const FILTER_GROUPS = [['facts', 'Good to know'], ['product', 'Product'], ['level', 'Priority']];
-  const filterCount = () => FILTER_GROUPS.reduce((sum, [group]) => sum + ui.filters[group].length, 0);
-  function passes(p, pm = p.pm) {
-    const chosen = ui.filters;
-    return (!chosen.facts.length || chosen.facts.some((id) => factTest(p, id)))
-      && (!chosen.product.length || chosen.product.includes(productKey(p)) || ownProducts(p).some((product) => chosen.product.includes(refOf(product))))
-      && (!chosen.level.length || chosen.level.includes(pm.level || ''));
+  // Filters shared by every view of topics: any field of a topic, from one menu (and from a column
+  // of All topics). A field keeps the topics with any of its values chosen; several fields add up.
+  const NONE = '~none', NOBODY = '~nobody';
+  /** Names of the values that are references (a goal, a project, a sheet…), learned while reading the topics. */
+  const fieldNames = new Map();
+  const named = (key, name) => { if (name) fieldNames.set(key, name); return key; };
+  const nameOfValue = (value) => fieldNames.get(value) || value;
+  const whoNames = (...lists) => [...new Set(lists.flat().filter(Boolean).map((who) => typeof who === 'string' ? who : who.label).filter(Boolean))];
+  const people = (...lists) => { const names = whoNames(...lists); return names.length ? names : [NOBODY]; };
+  const daysFromToday = (iso) => Math.round((Date.parse(String(iso).slice(0, 10)) - Date.parse(todayIso())) / 86400000);
+  /** Its deadline in a few buckets: overdue, within 30 days, then the quarter it falls in. */
+  function dueKey(p) {
+    const due = p.row?.due;
+    if (!due) return NONE;
+    if (p.row.overdue) return 'overdue';
+    const day = p.row.dueDay || (/^\d{4}-\d{2}-\d{2}$/.test(due) ? due : undefined);
+    if (!day) return 'undated';
+    return daysFromToday(day) <= 30 ? 'month' : quarterOf(day);
+  }
+  const ADDED = [['week', 'In the last 7 days'], ['month', '8 to 30 days ago'], ['quarter', '1 to 3 months ago'], ['older', 'Earlier']];
+  const addedKey = (p) => { const at = p.node?.meta?.createdAt; if (!at) return []; const days = -daysFromToday(at); return [days <= 7 ? 'week' : days <= 30 ? 'month' : days <= 91 ? 'quarter' : 'older']; };
+  const demandKey = (p) => { const n = (p.requesters?.length || 0) + (p.evidence?.length || 0); return n >= 10 ? 'high' : n >= 3 ? 'some' : n ? 'low' : 'none'; };
+  const DEMAND = [['high', '10 or more'], ['some', '3 to 9'], ['low', '1 or 2'], ['none', 'None']];
+  const FIELD_GROUPS = [['plan', 'Planning'], ['where', 'Where it stands'], ['people', 'People and facts']];
+  const FILTER_FIELDS = [
+    { id: 'quarter', group: 'plan', label: 'Quarter', hint: 'When you plan to do it: its column on the roadmap.', values: (p, pm) => [plannedQuarter(pm) || ''], text: (v) => v && v === currentQuarter() ? `${shortQuarter(v)} · now` : shortQuarter(v), order: (v) => quarterRank(v) },
+    { id: 'commitment', group: 'plan', label: 'Commitment', hint: 'What its quarter commits to: the whole topic, up to its delivery, or only its discovery.', values: (p, pm) => [!plannedQuarter(pm) ? '' : forDiscovery(pm) ? 'discovery' : 'delivery'],
+      all: () => ['delivery', 'discovery', ''], text: (v) => v === 'discovery' ? 'Discovery only' : v === 'delivery' ? 'Up to delivery' : 'Not planned' },
+    { id: 'due', group: 'plan', label: 'Deadline', hint: 'The date it must be done by: promised to someone, or given by a sheet. The roadmap flags a topic planned after it.', values: (p) => [dueKey(p)],
+      text: (v) => ({ overdue: 'Overdue', month: 'Within 30 days', undated: 'Without a date', [NONE]: 'No deadline' })[v] || `Due in ${shortQuarter(v)}`,
+      order: (v) => v === 'overdue' ? -2 : v === 'month' ? -1 : v === 'undated' ? 1e7 : v === NONE ? 1e8 : quarterRank(v) },
+    { id: 'level', group: 'plan', label: 'Priority', values: (p, pm) => [pm.level || ''], all: () => [...LEVEL_LIST.map(([id]) => id), ''], text: (v) => v ? label(LEVEL_LIST, v) : 'No level yet', mark: (v) => priorityIcon(v) },
+    { id: 'impact', group: 'plan', label: 'Impact', hint: 'Your call on what it brings.', values: (p, pm) => [pm.value || ''], all: () => [...LEVELS.map(([id]) => id).reverse(), ''], text: (v) => v ? label(LEVELS, v) : 'To assess' },
+    { id: 'effort', group: 'plan', label: 'Effort', hint: 'The estimate.', values: (p, pm) => [pm.effort || ''], all: () => [...LEVELS.map(([id]) => id), ''], text: (v) => v ? label(LEVELS, v) : 'To assess' },
+    { id: 'demand', group: 'plan', label: 'Demand', hint: 'Who asked, plus the evidence.', values: (p) => [demandKey(p)], all: () => DEMAND.map(([id]) => id), text: (v) => label(DEMAND, v) },
+    { id: 'step', group: 'where', label: 'Step', values: (p) => [p.state === 'closed' ? 'Closed' : p.step?.label || 'Not started'], text: (v) => v,
+      order: (v) => v === 'Not started' ? -1 : v === 'Closed' ? 1e3 : allSteps().findIndex((node) => node.label === v) },
+    { id: 'product', group: 'where', label: 'Product', hint: 'Your products; a topic of someone else’s product is under Other products.', values: (p) => { const own = ownProducts(p); return own.length ? own.map((product) => named(refOf(product), product.label)) : [productKey(p)]; },
+      all: () => [...productChoices().map(([ref]) => ref), ...(hasOtherProducts() ? [OTHER_PRODUCTS] : []), ''], text: (v) => productKeyName(v) },
+    { id: 'family', group: 'where', label: 'Topic', hint: 'A topic with its sub-topics.', values: (p) => [p.sub && p.parent ? named(refOf(p.parent), p.parent.label) : p.parts?.length ? named(p.ref, p.node.label) : NONE], text: (v) => v === NONE ? 'On its own' : nameOfValue(v) },
+    { id: 'project', group: 'where', label: 'Project', hint: 'The projects and initiatives it is linked to.', values: (p) => p.projects?.length ? p.projects.map((node) => named(refOf(node), node.label)) : [NONE], text: (v) => v === NONE ? 'No project' : nameOfValue(v) },
+    { id: 'goal', group: 'where', label: 'Goal', hint: 'The OKRs and KPIs it serves, and its expected outcome.', values: (p) => { const keys = p.links && lastModel ? [...goalsOf(lastModel, p)] : []; return keys.length ? keys.map((key) => named(key, goalName(lastModel, key))) : [NONE]; }, text: (v) => v === NONE ? 'No goal' : nameOfValue(v) },
+    { id: 'sheet', group: 'where', label: 'Shared sheet', hint: 'The shared sheet it is tracked in.', values: (p) => p.row?.sheets?.length ? p.row.sheets.map((link) => named(`sheet:${link.sheet}`, link.sheetLabel || link.sheet)) : [NONE], text: (v) => v === NONE ? 'In no sheet' : nameOfValue(v) },
+    { id: 'added', group: 'where', label: 'Added', values: addedKey, all: () => ADDED.map(([id]) => id), text: (v) => label(ADDED, v) },
+    { id: 'facts', group: 'people', label: 'Good to know', values: (p) => p.facts ? FACT_TESTS.map(([id]) => id).filter((id) => factTest(p, id)) : [], all: () => FACT_TESTS.map(([id]) => id), text: (v) => label(FACT_TESTS, v),
+      mark: (v) => v === 'nosol' ? '<i class="pm-wi-shape pm-wi-shape-none"></i>' : factShape(v) },
+    { id: 'askedBy', group: 'people', label: 'Asked by', values: (p) => people(p.facts?.askedBy?.who, p.requesters), text: (v) => v === NOBODY ? 'Nobody' : v },
+    { id: 'promisedTo', group: 'people', label: 'Promised to', values: (p) => people(p.facts?.promisedTo?.who), text: (v) => v === NOBODY ? 'Nobody' : v },
+    { id: 'waitingOn', group: 'people', label: 'Waiting on', values: (p) => people(p.facts?.waitingOn?.who), text: (v) => v === NOBODY ? 'Nobody' : v },
+    { id: 'severity', group: 'people', label: 'Bug severity', values: (p, pm) => p.facts?.bug && pm.severity ? [pm.severity] : [], order: (v) => SEVERITIES.findIndex(([id]) => id === v), text: (v) => label(SEVERITIES, v) }
+  ];
+  const fieldOf = (id) => FILTER_FIELDS.find((field) => field.id === id);
+  const chosenFields = () => FILTER_FIELDS.filter((field) => ui.filters[field.id]?.length);
+  const filterCount = () => chosenFields().reduce((sum, field) => sum + ui.filters[field.id].length, 0);
+  const valuesOf = (field, p, pm) => field.values(p, pm || p.pm || {});
+  /** Whether a topic stays: it has a chosen value in every field filtered (but `except`). */
+  function passes(p, pm = p.pm, except) {
+    return chosenFields().every((field) => field.id === except || valuesOf(field, p, pm).some((value) => ui.filters[field.id].includes(value)));
+  }
+  /** The values of a field on the topics of the page, with how many the other filters keep; its fixed values and the chosen ones too. */
+  function fieldChoices(field, pool, pmOf = (p) => p.pm) {
+    const counts = new Map(), present = new Set();
+    for (const p of pool) {
+      const pm = pmOf(p) || {}, values = new Set(valuesOf(field, p, pm)), kept = passes(p, pm, field.id);
+      for (const value of values) { present.add(value); if (kept) counts.set(value, (counts.get(value) || 0) + 1); }
+    }
+    const all = field.all ? field.all() : [];
+    const keys = [...new Set([...all, ...present, ...(ui.filters[field.id] || [])])];
+    const rank = (value) => all.includes(value) ? all.indexOf(value) : field.order ? field.order(value) : undefined;
+    const last = (value) => value === NONE || value === NOBODY || value === '' ? 1 : 0;
+    return keys.map((value) => ({ value, text: field.text(value), count: counts.get(value) || 0 })).sort((a, b) => {
+      const x = rank(a.value), y = rank(b.value);
+      if ((field.all || field.order) && x !== y) return (x ?? 1e9) - (y ?? 1e9);
+      return last(a.value) - last(b.value) || String(a.text).localeCompare(String(b.text));
+    });
   }
   function searched(p) {
     const query = ui.search.trim().toLowerCase();
@@ -273,31 +346,40 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   }
   /** Whether some topic belongs only to other people's products. */
   const hasOtherProducts = () => myProductRefs().size > 0 && workRows().some((row) => { const all = [...(row.products || []), ...(row.otherProducts || [])]; return all.length && !all.some((product) => myProductRefs().has(product.ref)); });
-  function filterText(group, value) {
-    if (group === 'facts') return label(FACT_TESTS, value);
-    if (group === 'product') return productKeyName(value);
-    return value ? value.toUpperCase() : 'no level';
+  /** The values of a field to tick, with how many topics each keeps; a box to find one when there are many. */
+  function valuesHtml(field, pool, pmOf, { title = true } = {}) {
+    const choices = fieldChoices(field, pool, pmOf), chosen = ui.filters[field.id] || [];
+    const box = (choice) => `<label class="${choice.count ? '' : 'pm-fval-zero'}" data-pm-fval="${esc(foldText(choice.text))}"><input type="checkbox" data-vp-native data-pm-f="${field.id}" value="${esc(choice.value)}"${chosen.includes(choice.value) ? ' checked' : ''}>${field.mark ? field.mark(choice.value) : ''}<span>${esc(choice.text)}</span><small>${choice.count}</small></label>`;
+    return `${title ? `<div class="pm-fvhead"><b>${esc(field.label)}</b>${field.hint ? `<span class="pm-caption">${esc(field.hint)}</span>` : ''}</div>` : ''}
+      ${choices.length > 8 ? `<input class="pm-fq" type="search" data-vp-native data-pm-fq placeholder="Find…" aria-label="Find a value of ${esc(field.label)}">` : ''}
+      <div class="pm-fvlist">${choices.map(box).join('') || '<span class="pm-caption">No value on these topics.</span>'}</div>
+      ${chosen.length ? `<button type="button" class="pm-flink" data-pm-fclear-field="${field.id}">Clear ${esc(field.label.toLowerCase())}</button>` : ''}`;
   }
-  function filterMenu() {
-    const chosen = ui.filters, count = filterCount();
-    const box = (group, value, text, mark = '') => `<label><input type="checkbox" data-vp-native data-pm-f="${group}" value="${esc(value)}"${chosen[group].includes(value) ? ' checked' : ''}>${mark}<span>${esc(text)}</span></label>`;
-    return `<div class="pm-fmenu" data-pm-fmenu><button type="button" class="pm-fbtn${count ? ' pm-fbtn-on' : ''}" data-pm-fopen aria-haspopup="true" aria-expanded="${ui.filterOpen}" aria-label="${count ? `Filter, ${plural(count, 'filter', 'filters')} on` : 'Filter'}">${icon('filter')}<span>Filter${count ? ` · ${count}` : ''}</span><span aria-hidden="true">▾</span></button>
-      <div class="pm-fpop" data-pm-fpop${ui.filterOpen ? '' : ' hidden'}><div class="pm-fgroups">
-        <div><span class="pm-caps">Good to know</span>${FACT_TESTS.map(([id, text]) => box('facts', id, text, id === 'nosol' ? '<i class="pm-wi-shape pm-wi-shape-none"></i>' : factShape(id))).join('')}</div>
-        <div><span class="pm-caps">Product</span>${productChoices().map(([ref, name]) => box('product', ref, name)).join('')}${hasOtherProducts() ? box('product', OTHER_PRODUCTS, 'Other products') : ''}${box('product', '', 'No product')}</div>
-        <div><span class="pm-caps">Priority</span>${LEVEL_LIST.map(([id, text]) => box('level', id, text, priorityIcon(id))).join('')}${box('level', '', 'No level yet', priorityIcon(''))}</div></div>
-        <div class="pm-ffoot"><button type="button" class="pm-flink" data-pm-fclear>Clear all</button></div></div></div>`;
+  /** The Filter menu: the fields of a topic on the left, the values of the one chosen on the right. */
+  function filterMenu(pool = [], pmOf) {
+    const count = filterCount();
+    const field = fieldOf(ui.filterField) || chosenFields()[0] || FILTER_FIELDS[0];
+    const button = `<button type="button" class="pm-fbtn${count ? ' pm-fbtn-on' : ''}" data-pm-fopen aria-haspopup="true" aria-expanded="${ui.filterOpen}" aria-label="${count ? `Filter, ${plural(count, 'filter', 'filters')} on` : 'Filter'}">${icon('filter')}<span>Filter${count ? ` · ${count}` : ''}</span></button>`;
+    if (!ui.filterOpen) return `<div class="pm-fmenu" data-pm-fmenu>${button}<div class="pm-fpop" data-pm-fpop hidden></div></div>`;
+    const fields = FIELD_GROUPS.map(([group, name]) => `<span class="pm-caps">${esc(name)}</span>${FILTER_FIELDS.filter((one) => one.group === group).map((one) => {
+      const n = ui.filters[one.id]?.length || 0;
+      return `<button type="button" class="pm-ffield${one === field ? ' pm-ffield-on' : ''}" data-pm-ffield="${one.id}" aria-pressed="${one === field}"><span>${esc(one.label)}</span>${n ? `<b>${n}</b>` : ''}</button>`;
+    }).join('')}`).join('');
+    return `<div class="pm-fmenu" data-pm-fmenu>${button}<div class="pm-fpop" data-pm-fpop role="dialog" aria-label="Filter topics">
+      <div class="pm-fpanes"><nav class="pm-ffields" aria-label="Fields">${fields}</nav><div class="pm-fvalues">${valuesHtml(field, pool, pmOf)}</div></div>
+      <div class="pm-ffoot"><span class="pm-caption">Several values of a field: any of them. Several fields: all of them. The same filters on every page.</span>${count ? '<button type="button" class="pm-flink" data-pm-fclear>Clear all</button>' : ''}</div></div></div>`;
   }
   function activeFilters() {
-    if (!filterCount()) return '';
-    return `<div class="pm-factive">${FILTER_GROUPS.flatMap(([group, name]) => ui.filters[group].map((value) => `<button type="button" class="pm-fchip" data-pm-fremove="${group}|${esc(value)}" aria-label="Remove the filter ${esc(name)}: ${esc(filterText(group, value))}">${esc(`${name}: ${filterText(group, value)}`)} ×</button>`)).join('')}<button type="button" class="pm-flink" data-pm-fclear>Clear all</button></div>`;
+    const fields = chosenFields();
+    if (!fields.length) return '';
+    return `<div class="pm-factive">${fields.map((field) => `<button type="button" class="pm-fchip" data-pm-fclear-field="${field.id}" aria-label="Remove the filter ${esc(field.label)}">${esc(`${field.label}: ${ui.filters[field.id].map((value) => field.text(value)).join(', ')}`)} ×</button>`).join('')}<button type="button" class="pm-flink" data-pm-fclear>Clear all filters</button></div>`;
   }
   const orderIndex = () => new Map((ui.work?.order || []).map((ref, index) => [ref, index]));
   const byOrder = (list) => { const order = orderIndex(); return [...list].sort((a, b) => (order.get(a.ref) ?? 1e6) - (order.get(b.ref) ?? 1e6) || String(b.last || '').localeCompare(String(a.last || ''))); };
 
   /** The toolbar of a view: its own controls first, then the Filter menu, the search and the actions; the active filters below. */
-  function filters(extra = '', { lead = '', tail = '' } = {}) {
-    return `<div class="pm-toolbar">${lead}${filterMenu()}${extra}<input class="pm-search" type="search" data-vp-native data-pm-search placeholder="Search topics…" aria-label="Search topics" value="${esc(ui.search)}">${tail}<span class="pm-toolbar-end">${btn('New topic', '', 'data-pm-action="new-item"')}</span></div>${activeFilters()}`;
+  function filters(extra = '', { lead = '', tail = '', pool = [], pm } = {}) {
+    return `<div class="pm-toolbar">${lead}${filterMenu(pool, pm)}${extra}<input class="pm-search" type="search" data-vp-native data-pm-search placeholder="Search topics…" aria-label="Search topics" value="${esc(ui.search)}">${tail}<span class="pm-toolbar-end">${btn('New topic', '', 'data-pm-action="new-item"')}</span></div>${activeFilters()}`;
   }
 
   /** The card of a topic in a list or a board column. */
@@ -334,7 +416,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const counts = ui.work?.counts || {};
     // The move of Priorities: what is left to move, and what already waits for the user's check in the Inbox.
     const inInbox = counts.prioritiesInInbox || 0, refused = counts.prioritiesRefused || 0, toMove = Math.max(0, (counts.priorities || 0) - inInbox - refused);
-    const notice = (toMove || inInbox) && !ui.wmHidePriorities ? `<div class="pm-wm-notice"><span>${toMove ? `<b>${esc(plural(toMove, 'row is', 'rows are'))} still in the old Priorities page.</b> Move them here: each is proposed in the Inbox as a topic, with its order, deadline and who asked.` : ''}${inInbox ? `${toMove ? ' ' : ''}<b>${esc(plural(inInbox, 'Priorities row waits', 'Priorities rows wait'))} for your check in the Inbox</b>: accepted, a row becomes a topic and leaves Priorities.` : ''}</span><span class="pm-row">${toMove ? btn('Move them here', 'secondary', 'data-pm-action="migrate"') : ''}${inInbox && openView ? btn('Open the Inbox', 'secondary', 'data-pm-open-inbox') : ''}${btn('Later', 'tertiary', 'data-pm-wm-later')}</span></div>` : '';
+    const notice = (toMove || inInbox) && !ui.wmHidePriorities ? `<div class="pm-wm-notice"><span>${toMove ? `<b>${esc(plural(toMove, 'row is', 'rows are'))} still in the old Priorities, which no longer has a page.</b> Move them here: each is proposed in the Inbox as a topic, with its order, deadline and who asked.` : ''}${inInbox ? `${toMove ? ' ' : ''}<b>${esc(plural(inInbox, 'Priorities row waits', 'Priorities rows wait'))} for your check in the Inbox</b>: accepted, a row becomes a topic and leaves Priorities.` : ''}</span><span class="pm-row">${toMove ? btn('Move them here', 'secondary', 'data-pm-action="migrate"') : ''}${inInbox && openView ? btn('Open the Inbox', 'secondary', 'data-pm-open-inbox') : ''}${btn('Later', 'tertiary', 'data-pm-wm-later')}</span></div>` : '';
     // Converted items keep their texts as they were written: the agent can sort them, when the user wants it.
     const toRead = (ui.work?.toRead || []).length;
     const reread = toRead && !rereadHidden() ? `<div class="pm-wm-notice"><span><b>The agent can read ${esc(plural(toRead, 'converted topic', 'converted topics'))} again</b> and sort the texts into problem and solution, with the people they name. Each change waits in the Inbox, with what it replaces.</span><span class="pm-row">${btn('Ask the agent', 'secondary', 'data-pm-reread')}${btn('Leave them as they are', 'tertiary', 'data-pm-reread-hide')}</span></div>${promptBox('reread')}` : '';
@@ -357,37 +439,25 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   const quarterRank = (q) => !q ? 1e6 : q === 'later' ? 1e5 : Number(q.slice(0, 4)) * 4 + Number(q.slice(6));
   const shortQuarter = (q) => !q ? 'Not planned' : q === 'later' ? 'Later' : `${q.slice(5)} ${q.slice(2, 4)}`;
   const yourMove = (p) => Boolean(p.row?.waitingOnMe);
-  function dueBucket(p) {
-    if (!p.row?.due) return 'none';
-    if (p.row.overdue) return 'overdue';
-    const days = p.row.dueDay ? Math.round((Date.parse(p.row.dueDay) - Date.now()) / 86400000) : undefined;
-    return days !== undefined && days <= 30 ? 'month' : 'later';
-  }
-  const DUE_BUCKETS = [['overdue', 'Overdue'], ['month', 'Within 30 days'], ['later', 'Later'], ['none', 'No deadline']];
   const productOf = (p) => productsShown(p).map((product) => product.label).join(', ') || 'No product';
   /** The list group by product: your products, else Other products, else No product. */
   const productGroupOf = (p) => { const own = ownProducts(p); return own.length ? own.map((product) => product.label).join(', ') : productKeyName(productKey(p)); };
-  /** Each column: how it sorts, and the values its filter offers (from the topics shown). */
+  /** Each column: how it sorts, and the field its ▾ filters (the same filter as in the Filter menu). */
   const LIST_COLUMNS = [
-    { key: 'topic', label: 'Topic', first: ['A to Z', 'Z to A'], sort: (p) => p.node.label.toLowerCase(), values: (p) => FACT_TESTS.map(([id]) => id).filter((id) => factTest(p, id)), text: (value) => label(FACT_TESTS, value) },
-    { key: 'step', label: 'Step', first: ['A to Z', 'Z to A'], sort: (p) => p.step?.label || '~', values: (p) => [p.step?.label || 'Not started'] },
-    { key: 'quarter', label: 'Quarter', first: ['earliest first', 'latest first'], sort: (p) => quarterRank(plannedQuarter(p.pm)), values: (p) => [plannedQuarter(p.pm) || ''], text: (value) => shortQuarter(value), order: quarterRank },
-    { key: 'priority', label: 'Priority', first: ['P1 first', 'P4 first'], center: true, sort: (p) => p.pm.level ? Number(p.pm.level.slice(1)) : 5, values: (p) => [p.pm.level || ''], text: (value) => value ? label(LEVEL_LIST, value) : 'No level yet', order: (value) => value ? Number(value.slice(1)) : 5 },
-    { key: 'impact', label: 'Impact', hint: 'your call', first: ['highest first', 'lowest first'], center: true, sort: (p) => -(LEVEL_POINTS[p.pm.value] || 0), values: (p) => [p.pm.value || ''], text: (value) => value ? label(LEVELS, value) : 'To assess', order: (value) => -(LEVEL_POINTS[value] || 0) },
-    { key: 'demand', label: 'Demand', hint: 'asked + evidence', first: ['most asked first', 'least asked first'], sort: (p) => -demandOf(p), values: (p) => [demandOf(p) >= 10 ? 'high' : demandOf(p) >= 3 ? 'some' : demandOf(p) ? 'low' : 'none'], text: (value) => ({ high: '10 or more', some: '3 to 9', low: '1 or 2', none: 'None' })[value], order: (value) => ['high', 'some', 'low', 'none'].indexOf(value) },
-    { key: 'effort', label: 'Effort', hint: 'estimate', first: ['smallest first', 'largest first'], center: true, sort: (p) => LEVEL_POINTS[p.pm.effort] || 9, values: (p) => [p.pm.effort || ''], text: (value) => value ? label(LEVELS, value) : 'To assess', order: (value) => LEVEL_POINTS[value] || 9 },
-    { key: 'due', label: 'Deadline', first: ['nearest first', 'furthest first'], sort: (p) => p.row?.dueDay || '9999', values: (p) => [dueBucket(p)], text: (value) => label(DUE_BUCKETS, value), order: (value) => DUE_BUCKETS.findIndex(([id]) => id === value) },
-    { key: 'asked', label: 'Asked by', first: ['A to Z', 'Z to A'], sort: (p) => p.requesters[0]?.label?.toLowerCase() || '~', values: (p) => p.requesters.length ? p.requesters.map((person) => person.label) : ['Nobody'] }
+    { key: 'topic', label: 'Topic', first: ['A to Z', 'Z to A'], sort: (p) => p.node.label.toLowerCase(), field: 'facts' },
+    { key: 'step', label: 'Step', first: ['A to Z', 'Z to A'], sort: (p) => p.step?.label || '~', field: 'step' },
+    { key: 'quarter', label: 'Quarter', first: ['earliest first', 'latest first'], sort: (p) => quarterRank(plannedQuarter(p.pm)), field: 'quarter' },
+    { key: 'priority', label: 'Priority', first: ['P1 first', 'P4 first'], center: true, sort: (p) => p.pm.level ? Number(p.pm.level.slice(1)) : 5, field: 'level' },
+    { key: 'impact', label: 'Impact', hint: 'your call', first: ['highest first', 'lowest first'], center: true, sort: (p) => -(LEVEL_POINTS[p.pm.value] || 0), field: 'impact' },
+    { key: 'demand', label: 'Demand', hint: 'asked + evidence', first: ['most asked first', 'least asked first'], sort: (p) => -demandOf(p), field: 'demand' },
+    { key: 'effort', label: 'Effort', hint: 'estimate', first: ['smallest first', 'largest first'], center: true, sort: (p) => LEVEL_POINTS[p.pm.effort] || 9, field: 'effort' },
+    { key: 'due', label: 'Deadline', first: ['nearest first', 'furthest first'], sort: (p) => p.row?.dueDay || '9999', field: 'due' },
+    { key: 'asked', label: 'Asked by', first: ['A to Z', 'Z to A'], sort: (p) => p.requesters[0]?.label?.toLowerCase() || '~', field: 'askedBy' }
   ];
   const columnOfKey = (key) => LIST_COLUMNS.find((column) => column.key === key);
 
   function listed(m) {
     let list = byOrder(items(m)).filter((p) => !ui.waitingOnYou || waitingOnYou(p));
-    for (const [key, chosen] of Object.entries(ui.listFilters)) {
-      if (!chosen?.length) continue;
-      const column = columnOfKey(key);
-      list = list.filter((p) => column.values(p).some((value) => chosen.includes(value)));
-    }
     if (ui.listSort) {
       const column = columnOfKey(ui.listSort.key), dir = ui.listSort.dir === 'desc' ? -1 : 1;
       list = [...list].sort((a, b) => { const x = column.sort(a), y = column.sort(b); return (x < y ? -1 : x > y ? 1 : 0) * dir; });
@@ -397,24 +467,25 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
 
   function columnHeader(column, pool) {
     const sorted = ui.listSort?.key === column.key ? ui.listSort.dir : '';
-    const chosen = ui.listFilters[column.key] || [];
-    const values = [...new Set(pool.flatMap((p) => column.values(p)))].sort((a, b) => column.order ? column.order(a) - column.order(b) : String(a).localeCompare(String(b)));
+    const field = fieldOf(column.field), chosen = ui.filters[field.id] || [];
     const filter = `<details class="pm-colfilter${chosen.length ? ' pm-colfilter-on' : ''}" data-pm-colfilter="${column.key}"${ui.openFilter === column.key ? ' open' : ''}><summary aria-label="Filter ${esc(column.label)}" title="Filter">${chosen.length ? `▾ ${chosen.length}` : '▾'}</summary>
-      <div class="pm-colfilter-list">${values.map((value) => `<label><input type="checkbox" data-pm-filter="${column.key}" value="${esc(value)}"${chosen.includes(value) ? ' checked' : ''}><span>${esc(column.text ? column.text(value) : value)}</span></label>`).join('') || '<span class="pm-caption">No value</span>'}
-      ${chosen.length ? `<button type="button" class="vp-link vp-link--small" data-pm-filter-clear="${column.key}">Clear</button>` : ''}</div></details>`;
+      <div class="pm-colfilter-list">${valuesHtml(field, pool, undefined, { title: false })}</div></details>`;
     return `<th class="${column.center ? 'pm-c' : ''}" aria-sort="${sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'}"><div class="pm-th"><button type="button" class="pm-sort${sorted ? ' pm-sort-on' : ''}" data-pm-sort="${column.key}" title="${esc(sorted === 'asc' ? `Sorted ${column.first[0]}; click for ${column.first[1]}` : sorted === 'desc' ? `Sorted ${column.first[1]}; click to stop sorting` : `Sort ${column.first[0]}`)}">${esc(column.label)}${column.hint ? `<small>${esc(column.hint)}</small>` : ''}<span aria-hidden="true">${sorted === 'asc' ? '▲' : sorted === 'desc' ? '▼' : '↕'}</span></button>${filter}</div></th>`;
   }
 
-  function topicRow(p) {
+  /** The columns of a topic, in the order of the list; an entity card keeps the first four. */
+  function topicCells(p) {
     const q = plannedQuarter(p.pm);
-    return `<tr class="pm-click" data-pm-open="${esc(p.ref)}">
-      <td><div class="pm-topic">${factSquare(p)}<div><button type="button" class="vp-link vp-link--small pm-left pm-title" data-pm-open="${esc(p.ref)}">${esc(p.node.label)}</button><span class="pm-caption">${esc([...factsOf(p).map((id) => factText(p, id, true)), p.sub ? 'Sub-topic' : '', ui.listGroup === 'product' ? '' : p.products.map((product) => product.label).join(', ')].filter(Boolean).join(' · '))}</span></div></div></td>
-      <td><span class="pm-steppill${yourMove(p) ? ' pm-steppill-you' : ''}">${esc(p.state === 'closed' ? `Closed · ${label(CLOSURES, p.pm.closure) || 'done'}` : p.step?.label || 'Not started')}</span></td>
-      <td><span class="pm-quarter${q === currentQuarter() ? ' pm-quarter-now' : !q ? ' pm-quarter-none' : ''}">${esc(shortQuarter(q))}${q === currentQuarter() ? ' · now' : ''}</span></td>
-      <td class="pm-c">${priorityIcon(p.pm.level)}</td><td class="pm-c">${segments(p.pm.value, 'impact')}</td><td>${demandCell(p)}</td><td class="pm-c">${segments(p.pm.effort, 'effort')}</td>
+    return [`<td><div class="pm-topic">${factSquare(p)}<div><button type="button" class="vp-link vp-link--small pm-left pm-title" data-pm-open="${esc(p.ref)}">${esc(p.node.label)}</button><span class="pm-caption">${esc([...factsOf(p).map((id) => factText(p, id, true)), p.sub ? 'Sub-topic' : '', ui.listGroup === 'product' ? '' : p.products.map((product) => product.label).join(', ')].filter(Boolean).join(' · '))}</span></div></div></td>`,
+      `<td><span class="pm-steppill${yourMove(p) ? ' pm-steppill-you' : ''}">${esc(p.state === 'closed' ? `Closed · ${label(CLOSURES, p.pm.closure) || 'done'}` : p.step?.label || 'Not started')}</span></td>`,
+      `<td><span class="pm-quarter${q === currentQuarter() ? ' pm-quarter-now' : !q ? ' pm-quarter-none' : ''}">${esc(shortQuarter(q))}${q === currentQuarter() ? ' · now' : ''}</span>${discoveryTag(p.pm)}</td>`,
+      `<td class="pm-c">${priorityIcon(p.pm.level)}</td>`,
+      `<td class="pm-c">${segments(p.pm.value, 'impact')}</td><td>${demandCell(p)}</td><td class="pm-c">${segments(p.pm.effort, 'effort')}</td>
       <td>${p.row?.due ? `<span class="pm-due${p.row.overdue ? ' pm-due-late' : p.row.dueSoon ? ' pm-due-soon' : ''}">${p.row.overdue ? 'Overdue · ' : ''}${esc(dueText(p.row.due))}</span>` : '<span class="pm-caption">—</span>'}</td>
-      <td>${peopleCell(p)}</td></tr>`;
+      <td>${peopleCell(p)}</td>`];
   }
+  const topicRow = (p, columns) => `<tr class="pm-click" data-pm-open="${esc(p.ref)}">
+      ${topicCells(p).slice(0, columns).join('')}</tr>`;
 
   function topicCard(p) {
     const q = plannedQuarter(p.pm);
@@ -423,7 +494,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   }
 
   function listScreen(m) {
-    const pool = byOrder(items(m));
+    const everything = allItems(m), pool = byOrder(items(m));
     const list = listed(m);
     const total = m.nodes.filter((node) => isWorkNode(m, node)).length;
     // By problem: a problem leads its group, followed by its solutions; the rest is not tied to a problem.
@@ -440,20 +511,18 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       const s = solvingOf(lead);
       return ` · ${lead.step?.label || 'not started'}${s.chosen ? ` · ${s.done} of ${s.chosen} sub-topics delivered` : ''}`;
     };
-    const active = Object.entries(ui.listFilters).filter(([, chosen]) => chosen?.length);
-    const chips = active.map(([key, chosen]) => { const column = columnOfKey(key); return `<button type="button" class="pm-fchip" data-pm-filter-clear="${key}">${esc(`${column.label}: ${chosen.map((value) => column.text ? column.text(value) : value).join(', ')}`)} ×</button>`; }).join('');
     const tools = `<div class="pm-row"><span class="pm-inline-field">Group by ${seg('Group by', [['none', 'None'], ['problem', 'Topic'], ['product', 'Product'], ['facts', 'Good to know'], ['quarter', 'Quarter']], ui.listGroup, 'data-pm-group')}</span>${ui.listSort ? btn('Roadmap order', 'tertiary', 'data-pm-sort-reset') : ''}</div>
-      ${active.length ? `<div class="pm-factive">${chips}<button type="button" class="pm-flink" data-pm-filter-clear="*">Clear all filters</button></div>` : ''}`;
+`;
     const legend = `<div class="pm-legend"><span class="pm-label">Priority</span>${LEVEL_LIST.map(([id, text]) => `<span>${priorityIcon(id)}${esc(text)}</span>`).join('')}<span>${priorityIcon('')}No level yet</span><span class="pm-label">Impact</span><span>${segments('high', 'impact')} your call</span><span class="pm-label">Demand</span><span>who asked + evidence</span><span class="pm-label">Effort</span><span>${segments('medium', 'effort')} estimate</span></div>`;
     let content;
     if (!pool.length) content = total ? `<p class="pm-quiet">${ui.waitingOnYou ? 'None.' : 'No topic matches.'}</p>` : '';
     else {
-      const rows = groups.map(([name, group]) => (name ? `<tr class="pm-group-row"><td colspan="${LIST_COLUMNS.length}"><b>${esc(name)}</b> <span class="pm-caption">${esc(groupNote(name, group))} · ${group.length} · effort ${group.reduce((sum, p) => sum + (LEVEL_POINTS[p.pm.effort] || 0), 0)} pts · ${group.filter((p) => p.pm.level === 'p1').length} P1</span></td></tr>` : '') + group.map(topicRow).join('')).join('');
-      content = `<div class="pm-wide-wrap"><table class="pm-table pm-topics pm-wide"><thead><tr>${LIST_COLUMNS.map((column) => columnHeader(column, pool)).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${LIST_COLUMNS.length}"><span class="pm-quiet">No topic matches these filters.</span></td></tr>`}</tbody></table></div>
+      const rows = groups.map(([name, group]) => (name ? `<tr class="pm-group-row"><td colspan="${LIST_COLUMNS.length}"><b>${esc(name)}</b> <span class="pm-caption">${esc(groupNote(name, group))} · ${group.length} · effort ${group.reduce((sum, p) => sum + (LEVEL_POINTS[p.pm.effort] || 0), 0)} pts · ${group.filter((p) => p.pm.level === 'p1').length} P1</span></td></tr>` : '') + group.map((p) => topicRow(p)).join('')).join('');
+      content = `<div class="pm-wide-wrap"><table class="pm-table pm-topics pm-wide"><thead><tr>${LIST_COLUMNS.map((column) => columnHeader(column, everything)).join('')}</tr></thead><tbody>${rows || `<tr><td colspan="${LIST_COLUMNS.length}"><span class="pm-quiet">No topic matches these filters.</span></td></tr>`}</tbody></table></div>
         <div class="pm-narrow"><div class="pm-row"><label class="pm-inline-field">Sort by ${select('data-pm-sort-select aria-label="Sort by"', [['', 'Roadmap order'], ...LIST_COLUMNS.map((column) => [column.key, column.label])], ui.listSort?.key)}</label></div>${groups.map(([name, group]) => (name ? `<p class="pm-group">${esc(name)} · ${group.length}</p>` : '') + group.map(topicCard).join('')).join('') || '<p class="pm-quiet">No topic matches these filters.</p>'}</div>`;
     }
     const loading = ui.work === undefined ? `<p class="pm-quiet">${ui.workError ? esc(ui.workError) : 'Loading your work…'}</p>${ui.workError ? btn('Retry', 'secondary', 'data-pm-action="reload-work"') : ''}` : '';
-    return head('All topics', 'Every topic, in roadmap order: quarter, then priority. Click a column to sort it, ▾ to filter it.', `<div class="pm-row pm-wm-askrow">${btn('✦ What should I work on next?', 'secondary', 'data-pm-wm-next')}</div>${filters(seg('Show closed topics', [['closed', 'Closed']], ui.showClosed ? 'closed' : '', 'data-pm-toggle'))}`) + `<div class="pm-body">${ui.creating ? createForm(m) : ''}${loading}${emptyNote(total)}${total ? waitingChip() : ''}${workNotices()}${samePairs()}${pool.length ? tools + legend : ''}${content}</div>`;
+    return head('All topics', 'Every topic, in roadmap order: quarter, then priority. Click a column to sort it, ▾ to filter it; Filter filters any field.', `<div class="pm-row pm-wm-askrow">${btn('✦ What should I work on next?', 'secondary', 'data-pm-wm-next')}</div>${filters(seg('Show closed topics', [['closed', 'Closed']], ui.showClosed ? 'closed' : '', 'data-pm-toggle'), { pool: everything })}`) + `<div class="pm-body">${ui.creating ? createForm(m) : ''}${loading}${emptyNote(total)}${total ? waitingChip() : ''}${workNotices()}${samePairs()}${pool.length ? tools + legend : ''}${content}</div>`;
   }
 
   // The board: the shared board frame (board-view.js) with topic cards. Phases, priorities,
@@ -539,7 +608,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
         : '';
     const foot = [
       has('product') && products.length ? `<span class="bv-ent">${kindShape('product')}<span>${esc(products[0].label)}</span></span>${products.length > 1 ? `<span class="bv-quiet" title="${esc(products.slice(1).map((product) => product.label).join(', '))}">+${products.length - 1}</span>` : ''}` : '',
-      has('quarter') && quarter ? `<span class="bv-chip" title="${esc(quarterName(quarter))}">${esc(shortQuarter(quarter))}</span>` : '',
+      has('quarter') && quarter ? `<span class="bv-chip" title="${esc(forDiscovery(p.pm) ? `${quarterName(quarter)}: ${DISCOVERY_HINT.toLowerCase()}` : quarterName(quarter))}">${esc(shortQuarter(quarter))}${forDiscovery(p.pm) ? ' · Discovery' : ''}</span>` : '',
       has('due') ? board.dueChip(row.due || p.pm.due, 'Due', row.due ? { late: row.overdue, soon: row.dueSoon } : {}) : '',
       has('tasks') && tasks.length ? `<span class="bv-chip" title="${esc(plural(tasks.length, 'task', 'tasks'))}">☑ ${doneTasks}/${tasks.length}</span>` : '',
       has('age') && age >= 14 ? `<span class="bv-chip stuck" title="In this phase for ${age} days">⏱ ${age} d</span>` : '',
@@ -562,9 +631,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
         const inColumn = list.filter((p) => p.state === id);
         return `<section class="pm-col"><header><span>${text}</span><span>${inColumn.length}</span></header>${inColumn.map((p) => itemCard(p)).join('') || '<span class="pm-caption">—</span>'}</section>`;
       }).join('');
-      return head('Board', 'Every item by the phase of its current step', filters(closed)) + `<div class="pm-body">${ui.creating ? createForm(m) : ''}<div class="pm-board">${columns}</div></div>`;
+      return head('Board', 'Every item by the phase of its current step', filters(closed, { pool: allItems(m) })) + `<div class="pm-body">${ui.creating ? createForm(m) : ''}<div class="pm-board">${columns}</div></div>`;
     }
-    return head('Board', 'Every topic by the phase of its current step. Drag a card in By priority to change its level.', filters(board.controlsHtml(list) + closed))
+    return head('Board', 'Every topic by the phase of its current step. Drag a card in By priority to change its level.', filters(board.controlsHtml(list) + closed, { pool: allItems(m) }))
       + `<div class="pm-body">${ui.creating ? createForm(m) : ''}${emptyNote(m.nodes.filter((node) => isWorkNode(m, node)).length)}${board.boardHtml(board.apply(list))}</div>`;
   }
 
@@ -614,14 +683,8 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       const p = pool.find((item) => item.ref === ref);
       if (!p || ((p.pm.value || null) === (change.value || null) && (p.pm.effort || null) === (change.effort || null))) ui.mxPending.delete(ref);
     }
-    const goals = new Map(pool.map((p) => [p.ref, goalsOf(m, p)]));
-    const goalKeys = [...new Set(pool.flatMap((p) => [...goals.get(p.ref)]))].sort((a, b) => goalName(m, a).localeCompare(goalName(m, b)));
-    if (ui.mxGoal && !goalKeys.includes(ui.mxGoal)) ui.mxGoal = '';
-    const quarters = [...new Set(pool.map((p) => plannedQuarter(p.pm)).filter(Boolean))].sort((a, b) => quarterRank(a) - quarterRank(b));
-    // The filters dim what they leave out: the matrix keeps every topic in place.
-    const matches = (p) => passes(p, mxPm(p)) && searched(p)
-      && (!ui.mxGoal || goals.get(p.ref).has(ui.mxGoal))
-      && (!ui.mxQuarter || (ui.mxQuarter === 'none' ? !plannedQuarter(p.pm) : plannedQuarter(p.pm) === ui.mxQuarter));
+    // The filters (a goal, a quarter… any field) dim what they leave out: the matrix keeps every topic in place.
+    const matches = (p) => passes(p, mxPm(p)) && searched(p);
     const ordered = (list) => [...list].sort((a, b) => Number(matches(b)) - Number(matches(a)) || levelRank(mxPm(a)) - levelRank(mxPm(b)) || demandOf(b) - demandOf(a));
     const placed = pool.filter((p) => mxPlaced(mxPm(p))), waiting = ordered(pool.filter((p) => !mxPlaced(mxPm(p))));
     const perCell = root.clientWidth && root.clientWidth < 760 ? 4 : 3;
@@ -636,8 +699,6 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     }
     const option = (value, text, current) => `<option value="${esc(value)}"${value === current ? ' selected' : ''}>${esc(text)}</option>`;
     const tools = `<div class="pm-row pm-mx-tools">
-        <label class="pm-mx-goal"><span class="pm-prio pm-mx-goal-icon" aria-hidden="true">${TARGET(false)}</span><select data-pm-mx-goal aria-label="Goal">${option('', 'All goals', ui.mxGoal)}${goalKeys.map((key) => option(key, goalName(m, key), ui.mxGoal)).join('')}</select></label>
-        <label class="pm-inline-field">Quarter <select data-pm-mx-quarter>${option('', 'All', ui.mxQuarter)}${quarters.map((q) => option(q, q === currentQuarter() ? `${shortQuarter(q)} · now` : shortQuarter(q), ui.mxQuarter)).join('')}${option('none', 'Not planned', ui.mxQuarter)}</select></label>
         <span class="pm-inline-field">Colour ${seg('Colour', [['priority', 'Priority'], ['facts', 'Good to know']], ui.mxColour === 'facts' ? 'facts' : 'priority', 'data-pm-mx-colour')}</span></div>`;
     const swatch = (cls, size = 12, dashed) => `<i class="pm-mx-swatch ${cls}" style="--d:${size}px"${dashed ? ' data-dashed' : ''}></i>`;
     const legend = `<div class="pm-legend pm-mx-legend"><span class="pm-label">Colour</span>${ui.mxColour === 'facts'
@@ -647,7 +708,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const short = (id) => perCell === 4 ? (label(LEVELS, id) || '').replace('Very high', 'V. high') : label(LEVELS, id);
     const tray = `<aside class="pm-mx-tray" aria-label="To assess"><div class="pm-mx-intro"><h2>To assess <span>${waiting.length}</span></h2><p>${waiting.length ? 'No impact or no effort yet. Drag a topic onto the matrix to set both, or ask the agent to propose them.' : 'Every open topic has an impact and an effort.'}</p>${waiting.length ? btn('✦ Ask the agent', 'tertiary', 'data-pm-mx-assess') : ''}</div>${waiting.map((p) => mxChip(p, !matches(p))).join('')}</aside>`;
     const toast = ui.mxUndo ? `<div class="pm-mx-toast" role="status"><span>${esc(ui.mxUndo.text)}</span><button type="button" class="pm-mx-undo" data-pm-mx-undo>Undo</button></div>` : '';
-    return head('Matrix', 'Impact against effort, an input to the roadmap decision. Colour is the priority, size is the demand. Drag a topic to change its impact or effort.', filters()) +
+    return head('Matrix', 'Impact against effort, an input to the roadmap decision. Colour is the priority, size is the demand. Drag a topic to change its impact or effort.', filters('', { pool, pm: mxPm })) +
       `<div class="pm-body">${ui.creating ? createForm(m) : ''}${tools}${legend}
       <div class="pm-mx-layout"><div class="pm-mx" data-mx>
         <div class="pm-mx-axisname"><span>↑ Impact</span><span>Effort →</span></div>
@@ -669,7 +730,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     return `<header><span class="pm-mx-kind">${factSquare(p)}${esc([factsOf(p).map((id) => factText(p, id, true)).join(', '), p.products.length ? productOf(p) : ''].filter(Boolean).join(' · ') || 'Topic')}</span><b>${esc(p.node.label)}</b></header>
       <div class="pm-mx-rows">
         <div>${priorityIcon(pm.level)}<span>${esc(pm.level ? label(LEVEL_LIST, pm.level) : 'No level yet')}</span><small>priority</small></div>
-        <div>${MX_FLAG}<span>${esc(q === currentQuarter() ? `${shortQuarter(q)} · now` : shortQuarter(q))}</span><small>quarter</small></div>
+        <div>${MX_FLAG}<span>${esc(q === currentQuarter() ? `${shortQuarter(q)} · now` : shortQuarter(q))}</span>${discoveryTag(pm)}<small>quarter</small></div>
         <div><span class="pm-steppill${mine ? ' pm-steppill-you' : ''}">${esc(p.step?.label || 'Open')}</span><small>${mine ? 'waits on you' : 'step'}</small></div>
         <div><span>Impact</span>${segments(pm.value, 'impact')}<span>Effort</span>${segments(pm.effort, 'effort')}</div>
         <div><b>${demandOf(p)}</b><span>asking</span><small>who asked + evidence</small></div>
@@ -818,10 +879,10 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const people = (entry.requesters || []).length ? `<span class="pm-people">${entry.requesters.slice(0, 2).map((person) => `<span class="pm-person pm-c-${personColour(person.label)}" title="${esc(person.label)}">${esc(initials(person.label))}</span>`).join('')}</span>` : '';
     const flash = ui.rmFlash === entry.ref ? ' pm-rm-flash' : '';
     if (entry.legacy) return `<button type="button" class="pm-rm-card pm-rm-legacy ${rmColour(entry, pm)}" data-pm-node="${esc(entry.node.id)}"><span class="pm-rm-title">${esc(entry.node.label)}</span><span class="pm-rm-foot"><span>${esc(KIND_LABELS[entry.kind] || entry.kind)}, planned before topics</span>${from}</span></button>`;
-    const name = `${entry.node.label} · ${shortQuarter(q)} · ${pm.level ? label(LEVEL_LIST, pm.level) : 'no level'}`;
+    const name = `${entry.node.label} · ${shortQuarter(q)}${forDiscovery(pm) ? ', discovery only' : ''} · ${pm.level ? label(LEVEL_LIST, pm.level) : 'no level'}`;
     return `<div class="pm-rm-card ${rmColour(entry, pm)}${flash}" data-rm-ref="${esc(entry.ref)}" data-pm-open="${esc(entry.ref)}" tabindex="0" role="button" aria-label="${esc(name)}. Drag it, or use the arrow keys, to plan it.">
       <span class="pm-rm-title">${esc(entry.node.label)}</span>
-      <span class="pm-rm-foot">${factSquare(entry)}${segments(pm.effort, 'effort')}<span title="Demand: who asked + evidence">◔ ${rmDemand(entry)}</span>${due}${dates}${from}${people}</span></div>`;
+      <span class="pm-rm-foot">${discoveryTag(pm)}${factSquare(entry)}${segments(pm.effort, 'effort')}<span title="Demand: who asked + evidence">◔ ${rmDemand(entry)}</span>${due}${dates}${from}${people}</span></div>`;
   }
 
   function rmQuarters(m, entries, shown) {
@@ -833,11 +894,13 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       const name = q === current ? `${shortQuarter(q)} · now` : shortQuarter(q);
       let load = `<span class="pm-rm-load"><span>${q ? 'No dates yet' : 'Drag into a quarter to plan it'}</span></span>`;
       if (isQuarter(q)) {
-        const points = all.reduce((sum, entry) => sum + (EFFORT_POINTS[rmPm(entry).effort] || 0), 0), unsized = all.filter((entry) => !entry.legacy && !rmPm(entry).effort).length, cap = ui.work?.capacity?.[q];
+        // A topic planned here for its discovery only does not count its effort: that is its delivery's.
+        const delivered = all.filter((entry) => !forDiscovery(rmPm(entry))), discoveries = all.length - delivered.length;
+        const points = delivered.reduce((sum, entry) => sum + (EFFORT_POINTS[rmPm(entry).effort] || 0), 0), unsized = delivered.filter((entry) => !entry.legacy && !rmPm(entry).effort).length, cap = ui.work?.capacity?.[q];
         const control = ui.rmCapEdit === q
           ? `<form class="pm-rm-capform" data-pm-form="capacity" data-pm-quarter="${esc(q)}"><input type="number" name="points" min="1" max="1000" step="1" value="${esc(cap || '')}" aria-label="${esc(`Capacity of ${name}, in effort points`)}" placeholder="pts"><button type="submit" class="pm-rm-capok">Set</button></form>`
           : `<button type="button" class="pm-rm-cap" data-pm-rm-cap="${esc(q)}" title="Your capacity for the quarter, in effort points: low 1, medium 2, high 3, very high 5">${cap ? `${cap} pts` : 'set a capacity'}</button>`;
-        load = `<span class="pm-rm-load${cap && points > cap ? ' pm-rm-over' : ''}"><span>Effort <b>${points}</b>${cap || ui.rmCapEdit === q ? ' of ' : ' pts · '}${control}</span>${cap ? `<span class="pm-rm-track"><i style="width:${Math.min(100, Math.round(points / cap * 100))}%"></i></span>` : ''}${unsized ? `<small>${esc(plural(unsized, 'topic', 'topics'))} not sized</small>` : ''}</span>`;
+        load = `<span class="pm-rm-load${cap && points > cap ? ' pm-rm-over' : ''}"><span>Effort <b>${points}</b>${cap || ui.rmCapEdit === q ? ' of ' : ' pts · '}${control}</span>${cap ? `<span class="pm-rm-track"><i style="width:${Math.min(100, Math.round(points / cap * 100))}%"></i></span>` : ''}${unsized ? `<small>${esc(plural(unsized, 'topic', 'topics'))} not sized</small>` : ''}${discoveries ? `<small title="${esc('Planned here for their discovery only: their effort is not counted')}">${esc(plural(discoveries, 'discovery', 'discoveries'))}, not counted</small>` : ''}</span>`;
       }
       // Deadlines falling in this quarter for open topics planned elsewhere, or not planned.
       const elsewhere = isQuarter(q) ? open.filter((p) => p.row?.dueDay && quarterOf(p.row.dueDay) === q && rmColumn(rmPm(p)) !== q) : [];
@@ -854,7 +917,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     }
     const lanes = ui.rmGroup === 'level' ? 'Drag a card to another quarter, or to another priority lane to change its level' : `Drag a card to another quarter: its lane is its ${group.name}, so it stays in it`;
     const order = rmManual() ? 'the order in a cell is your order, the one the agent follows' : ui.rmSort === 'rank' ? 'cells show your order; group by Priority to change it by hand' : `cells are sorted by ${label(RM_SORTS, ui.rmSort).toLowerCase()}: choose “Your order” and group by Priority to order by hand`;
-    return `${html}</div></div><p class="pm-rm-note">${esc(lanes)}; ${esc(order)}. A card dropped in Not planned leaves the roadmap. ⚑ is the deadline, in red when the topic is planned after it. Click a capacity to change it; the effort counts every topic of the quarter, filtered or not. With the keyboard: ← → change the quarter${rmManual() ? ', ↑ ↓ the order' : ''}, Enter opens.</p>`;
+    return `${html}</div></div><p class="pm-rm-note">${esc(lanes)}; ${esc(order)}. A card dropped in Not planned leaves the roadmap. ⚑ is the deadline, in red when the topic is planned after it. Click a capacity to change it; the effort counts every topic of the quarter, filtered or not, except a Discovery: the quarter commits to its study only. With the keyboard: ← → change the quarter${rmManual() ? ', ↑ ↓ the order' : ''}, Enter opens.</p>`;
   }
 
   /** A bar: the planned dates, or the whole quarter (dashed) when it has none yet. */
@@ -892,9 +955,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       for (const entry of list) {
         const pm = rmPm(entry), bar = rmBarOf(pm), due = entry.row?.dueDay, after = rmAfterDue(entry, pm);
         const long = (daysBetween(bar.s, bar.e) + 1) * ppd, late = after && pm.end ? Math.min(daysBetween(due, pm.end) * ppd, long) : 0;
-        const text = bar.dated ? entry.node.label : `${entry.node.label} · ${shortQuarter(plannedQuarter(pm))}, no dates yet`;
+        const text = `${forDiscovery(pm) ? 'Discovery · ' : ''}${bar.dated ? entry.node.label : `${entry.node.label} · ${shortQuarter(plannedQuarter(pm))}, no dates yet`}`;
         names += `<div class="pm-rm-row" data-rm-row="${esc(entry.ref)}">${factSquare(entry)}<button type="button" class="vp-link vp-link--small pm-left" data-pm-open="${esc(entry.ref)}" title="${esc(entry.node.label)}">${esc(entry.node.label)}</button>${ui.rmGroup === 'level' ? '' : priorityIcon(pm.level)}</div>`;
-        rows += `<div class="pm-rm-lane" data-rm-row="${esc(entry.ref)}"><div class="pm-rm-bar ${rmColour(entry, pm)}${bar.dated ? '' : ' pm-rm-qonly'}${late ? ' pm-rm-barlate' : ''}${ui.rmFlash === entry.ref ? ' pm-rm-flash' : ''}" data-rm-bar="${esc(entry.ref)}" data-pm-open="${esc(entry.ref)}" data-s="${bar.s}" data-e="${bar.e}" tabindex="0" role="button" aria-label="${esc(`${entry.node.label}: ${bar.dated ? `${shortDay(bar.s)} to ${shortDay(bar.e)}` : `${shortQuarter(plannedQuarter(pm))}, no dates yet`}. Drag it or stretch its edges; with the keyboard, ← → move it and Shift + ← → change its end.`)}" style="left:${x(bar.s)}px;width:${Math.max(16, long)}px;--late:${late}px"><span class="pm-rm-h pm-rm-hs" data-rm-h="l"></span><span class="pm-rm-bartext">${esc(text)}</span><span class="pm-rm-h pm-rm-he" data-rm-h="r"></span></div>${due && due >= from && due <= to ? `<span class="pm-rm-deadline" style="left:${x(due)}px" title="${esc(`Deadline ${dueText(entry.row.due)}${after ? ' · planned after it' : ''}`)}"></span>` : ''}</div>`;
+        rows += `<div class="pm-rm-lane" data-rm-row="${esc(entry.ref)}"><div class="pm-rm-bar ${rmColour(entry, pm)}${bar.dated ? '' : ' pm-rm-qonly'}${forDiscovery(pm) ? ' pm-rm-bardisc' : ''}${late ? ' pm-rm-barlate' : ''}${ui.rmFlash === entry.ref ? ' pm-rm-flash' : ''}" data-rm-bar="${esc(entry.ref)}" data-pm-open="${esc(entry.ref)}" data-s="${bar.s}" data-e="${bar.e}" tabindex="0" role="button" aria-label="${esc(`${entry.node.label}: ${bar.dated ? `${shortDay(bar.s)} to ${shortDay(bar.e)}` : `${shortQuarter(plannedQuarter(pm))}, no dates yet`}. Drag it or stretch its edges; with the keyboard, ← → move it and Shift + ← → change its end.`)}" style="left:${x(bar.s)}px;width:${Math.max(16, long)}px;--late:${late}px"><span class="pm-rm-h pm-rm-hs" data-rm-h="l"></span><span class="pm-rm-bartext">${esc(text)}</span><span class="pm-rm-h pm-rm-he" data-rm-h="r"></span></div>${due && due >= from && due <= to ? `<span class="pm-rm-deadline" style="left:${x(due)}px" title="${esc(`Deadline ${dueText(entry.row.due)}${after ? ' · planned after it' : ''}`)}"></span>` : ''}</div>`;
       }
     }
     if (!rows) rows = '<p class="pm-quiet pm-rm-empty">Nothing planned in a quarter yet: drag a topic from below onto the timeline.</p>';
@@ -931,7 +994,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       ? 'When each topic starts and ends. Drag a bar to move it, stretch its edges to refine the dates; the quarter follows the end date.'
       : 'What you plan each quarter, against your capacity. Drag a card to another quarter or level. Grouping, sort and filters are the same in both views.';
     // As in the mockup: the view switch on the right of the title, then one toolbar for both views.
-    return `<header class="pm-head"><div class="pm-rm-top"><div><h1>Roadmap</h1><p>${esc(sub)}</p></div>${views}</div>${filters('', { lead, tail: zoom })}</header>` +
+    return `<header class="pm-head"><div class="pm-rm-top"><div><h1>Roadmap</h1><p>${esc(sub)}</p></div>${views}</div>${filters('', { lead, tail: zoom, pool: entries, pm: rmPm })}</header>` +
       `<div class="pm-body">${ui.creating ? createForm(m) : ''}${legend}${ui.rmView === 'timeline' ? rmTimeline(m, entries, shown) : rmQuarters(m, entries, shown)}${toast}</div>`;
   }
 
@@ -1035,7 +1098,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
 
   function goalsScreen(m) {
     const main = m.ofKind('topic').filter((node) => !parentOf(m, node)).map((node) => itemInfo(m, node)).filter((p) => p.pm.tracked !== false && (ui.showClosed || p.state !== 'closed'));
-    const expected = main.filter((p) => hasOutcome(p.pm.outcome)), measuring = expected.filter((p) => p.state === 'measuring');
+    const withOutcome = main.filter((p) => hasOutcome(p.pm.outcome)), expected = withOutcome.filter((p) => passes(p) && searched(p)), measuring = withOutcome.filter((p) => p.state === 'measuring');
     const goals = [...m.ofKind('okr'), ...m.ofKind('kpi')].map((node) => ({ node, problems: unique(m.around(node).filter((link) => WORK_KINDS.has(kindOf(link.node)) && !parentOf(m, link.node)).map((link) => link.node)) }))
       .filter((entry) => entry.problems.length || expected.some((p) => indicatorsOf(p.pm.outcome).some((indicator) => indicator.kpi === refOf(entry.node))));
     const says = (o) => o.summary || outcomeHead(o).label;
@@ -1043,7 +1106,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const dates = (o) => [...new Set(indicatorsOf(o).map((indicator) => indicator.measureAt).filter(Boolean))].join(', ');
     const goalRow = (p) => { const o = p.pm.outcome; return `<tr class="pm-click" data-pm-open="${esc(p.ref)}"><td><button type="button" class="vp-link vp-link--small pm-left" data-pm-open="${esc(p.ref)}">${esc(p.node.label)}</button></td><td>${esc(says(o))}</td><td>${figures(o) || '—'}</td><td>${esc(dates(o) || '—')}</td><td>${stateSticker(p)}</td></tr>`; };
     const goalCard = (p) => { const o = p.pm.outcome; return `<article class="pm-card pm-click" data-pm-open="${esc(p.ref)}"><div class="pm-row">${stateSticker(p)}</div><h3>${esc(p.node.label)}</h3><span class="pm-caption">${esc(says(o))}</span>${figures(o) ? `<span class="pm-caption">${figures(o)}</span>` : ''}${dates(o) ? `<span class="pm-caption">Measured ${esc(dates(o))}</span>` : ''}</article>`; };
-    return head('Goals', 'The outcomes you expect from your topics, and the OKRs and KPIs they support', `<div class="pm-row">${seg('Show closed topics', [['closed', 'Closed']], ui.showClosed ? 'closed' : '', 'data-pm-toggle')}</div>`) +
+    return head('Goals', 'The outcomes you expect from your topics, and the OKRs and KPIs they support', filters(seg('Show closed topics', [['closed', 'Closed']], ui.showClosed ? 'closed' : '', 'data-pm-toggle'), { pool: withOutcome })) +
       `<div class="pm-body">${measuring.length ? agent(`${plural(measuring.length, 'topic is', 'topics are')} at Follow-up with an outcome to measure: record the figures, then close.`) : ''}
       ${expected.length ? `<table class="pm-table pm-wide"><thead><tr><th>Topic</th><th>Expected outcome</th><th>Today → target</th><th>Measured</th><th>Step</th></tr></thead><tbody>${expected.map(goalRow).join('')}</tbody></table><div class="pm-narrow">${expected.map(goalCard).join('')}</div>` : '<p class="pm-quiet">No expected outcome written yet. You can add one on the page of any topic: what will change, and how you will know.</p>'}
       <p class="pm-group">OKRs and KPIs linked to topics</p>
@@ -1217,13 +1280,13 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   function stepHolds(p, id) {
     const subs = subItems(p), q = plannedQuarter(p.pm), delivered = subs.filter((node) => pmOf(node).state === 'closed').length;
     if (id === 'problem') return p.sub ? 'Its problem is on its topic.' : String(p.node.meta?.description || '').trim() ? 'A problem is written.' : 'No problem written yet.';
-    if (id === 'study') return runningStudy(p) ? 'A study is under way.' : p.discoveries.length ? 'Its study is concluded.' : 'No study.';
+    if (id === 'study') return runningStudy(p) ? 'A study is under way.' : p.discoveries.length ? 'Its study is concluded.' : forDiscovery(p.pm) ? `Its discovery is planned for ${quarterName(q)}.` : 'No study.';
     if (id === 'solution') {
       if (p.sub) return p.pm.choice === 'go' ? 'Decided with its topic: go.' : 'Not decided in its topic yet.';
       if (subs.length) return p.pm.decision?.at ? `Decided for its sub-topics on ${day(p.pm.decision.at)}.` : 'Its sub-topics are not decided yet.';
       return String(p.pm.why || '').trim() ? 'A solution is written.' : 'No solution written yet.';
     }
-    if (id === 'plan') return q && q !== 'later' ? `Planned for ${quarterName(q)}.` : 'No quarter yet.';
+    if (id === 'plan') return q && q !== 'later' ? (forDiscovery(p.pm) ? `Its discovery is planned for ${quarterName(q)}; its delivery is not planned yet.` : `Planned for ${quarterName(q)}.`) : 'No quarter yet.';
     if (id === 'spec') return p.pm.spec ? 'Its spec is linked.' : 'No spec linked yet.';
     if (id === 'delivery') return subs.length ? `${delivered} of ${subs.length} sub-topics delivered.` : p.pm.delivered ? `Delivered on ${day(p.pm.delivered)}.` : 'Not delivered yet.';
     return 'Nothing in it says it is done: you say it.';
@@ -1574,7 +1637,8 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const linkLine = (link) => { const source = link.out ? p.ref : refOf(link.node), target = link.out ? refOf(link.node) : p.ref, open = WORK_KINDS.has(kindOf(link.node)) ? `data-pm-open="${esc(refOf(link.node))}"` : `data-pm-node="${esc(link.node.id)}"`;
       return `<div class="pm-wi-link">${kindShape(kindOf(link.node))}<button type="button" class="vp-link vp-link--small pm-left" ${open}>${esc(link.node.label)}</button><span class="pm-caption">${esc(String(link.predicate === 'part_of' && WORK_KINDS.has(kindOf(link.node)) ? (link.out ? 'part of' : 'sub-topic') : kindOf(link.node) === 'discovery' ? 'study' : link.predicate || '').replace(/_/g, ' '))}</span><button type="button" class="pm-x" data-pm-unlink="${esc(JSON.stringify({ source, target, type: link.predicate }))}" aria-label="Remove the link to ${esc(link.node.label)}">×</button></div>`; };
     const levelMenu = LEVEL_LIST.map(([id, text]) => opt(text, p.pm.level === id, setAttr({ level: id }), `<i class="pm-wi-dot pm-wi-dot-${id}"></i>`)).join('') + '<hr>' + opt('No level', !p.pm.level, setAttr({ level: null }));
-    const quarterMenu = [...quarterChoices(), 'later'].map((id) => opt(id === currentQuarter() ? `${quarterName(id)} · now` : quarterName(id), q === id, setAttr({ quarter: id }))).join('') + '<hr>' + opt('Not planned', !q, setAttr({ quarter: null }));
+    const quarterMenu = [...quarterChoices(), 'later'].map((id) => opt(id === currentQuarter() ? `${quarterName(id)} · now` : quarterName(id), q === id, setAttr({ quarter: id }))).join('') + '<hr>' + opt('Not planned', !q, setAttr({ quarter: null })) +
+      (q ? `<hr><p class="pm-wi-note">What this quarter commits to</p>${opt('Up to delivery', !forDiscovery(p.pm), setAttr({ commitment: null }))}${opt('Discovery only', forDiscovery(p.pm), setAttr({ commitment: 'discovery' }))}` : '');
     const dueMenu = `<p class="pm-wi-note">A day, or the quarter they expect it in</p><div class="pm-wi-menu-row"><div class="vp-input-container"><input class="vp-input vp-input--small" type="date" data-pm-due-date value="${esc(exact)}" aria-label="Deadline day"></div></div>` +
       quarterChoices().map((id) => opt(quarterName(id), due === id, setAttr({ due: id }))).join('') + '<hr>' + opt('No deadline', !due, setAttr({ due: null }));
     const levels = (field) => LEVELS.map(([id, text]) => opt(text, p.pm[field] === id, setAttr({ [field]: id }))).join('') + '<hr>' + opt('To assess', !p.pm[field], setAttr({ [field]: null }));
@@ -1589,7 +1653,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       ${factProp('waitingOn', whoValue(waits), !waits, whoMenu(m, 'waitingOn', waits) + (waits ? '<hr>' + opt('Received', false, 'data-pm-w-received') + opt('Not waiting', false, 'data-pm-w-fact="waitingOn"') : ''))}
       ${factProp('bug', propText(bug ? label(SEVERITIES, p.pm.severity) || 'Yes' : 'No'), !bug, SEVERITIES.map(([id, text]) => opt(text, Boolean(bug) && p.pm.severity === id, `data-pm-w-bug="${id}"`)).join('') + '<hr>' + opt(bug ? 'Not a bug' : 'A bug, severity unknown', false, 'data-pm-w-fact="bug"'))}
       <div class="pm-wi-group">Planning</div>
-      ${prop('Quarter', 'quarter', propText(q ? (q === currentQuarter() ? `${quarterName(q)} · now` : quarterName(q)) : 'Not planned'), !q, quarterMenu)}
+      ${prop('Quarter', 'quarter', propText(q ? (q === currentQuarter() ? `${quarterName(q)} · now` : quarterName(q)) : 'Not planned') + discoveryTag(p.pm), !q, quarterMenu)}
       ${prop('Priority', 'level', p.pm.level ? `<i class="pm-wi-dot pm-wi-dot-${esc(p.pm.level)}"></i>${propText(label(LEVEL_LIST, p.pm.level))}` : propText('No level'), !p.pm.level, levelMenu)}
       ${prop(promisedTo ? 'Their deadline' : 'Deadline', 'due', propText(due ? dueText(due) : 'No deadline'), !due, dueMenu)}
       ${prop('Value', 'value', propText(label(LEVELS, p.pm.value) || 'To assess'), !p.pm.value, levels('value'))}
@@ -2340,7 +2404,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const sub = [where, p.node.meta?.createdAt ? `added ${day(p.node.meta.createdAt)}` : '', first ? `from ${first.label}` : '', p.pm.tracked === false ? 'set aside: not my work' : ''].filter(Boolean).join(' · ');
     const products = (p.row?.products || p.products).map((product) => product.label);
     const menu = `<details class="pm-menu"><summary class="vp-icon-button vp-icon-button--small vp-icon-button--tertiary" aria-label="More actions">⋯</summary><div class="pm-menu-list">
-      <button type="button" data-pm-node="${esc(node.id)}">Open the memory card</button>
+      <button type="button" data-pm-node="${esc(node.id)}">Open the entity card</button>
       ${p.pm.tracked === false ? `<button type="button" data-pm-retake="${esc(p.ref)}">Back to my work</button>` : `<button type="button" data-pm-dismiss="${esc(p.ref)}">Not my work</button>`}
       ${p.sub ? '<button type="button" data-pm-w-alone>Make it a topic of its own</button>' : subItems(p).length ? '' : '<button type="button" data-pm-picker="part-of">Make it a sub-topic of…</button>'}
       ${p.state === 'closed' ? '' : '<button type="button" data-pm-picker="close">Close…</button>'}</div></details>`;
@@ -2661,7 +2725,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
         p.row?.overdue ? tdWhy(`Overdue · ${dueText(p.row.due)}`, 'neg') : p.row?.plannedAfterDue ? tdWhy(`Planned after its deadline (${dueText(p.row.due)})`, 'neg') : '',
         n && ['p1', 'p2'].includes(p.pm.level) && phaseOf(p) !== 'done' ? tdWhy(`No change for ${n} days`, 'warn') : '',
         phaseOf(p) === 'done' ? tdWhy(p.state === 'closed' ? 'Delivered' : 'Delivered · measuring', 'ok') : p.row?.waitingOnMe ? tdWhy('your move') : ''].filter(Boolean).join('');
-      return `<div class="pm-td-row"><span class="pm-td-prio pm-td-${esc(p.pm.level || 'none')}">${esc(p.pm.level ? p.pm.level.toUpperCase() : '—')}</span><div class="pm-td-main">${tdTitle(p)}<div class="pm-td-meta"><span>${esc(tdWhere(p))}</span>${chips}</div></div><div class="pm-td-act">${nextMove(p, false)}</div></div>`;
+      return `<div class="pm-td-row"><span class="pm-td-prio pm-td-${esc(p.pm.level || 'none')}">${esc(p.pm.level ? p.pm.level.toUpperCase() : '—')}</span><div class="pm-td-main">${tdTitle(p)}<div class="pm-td-meta"><span>${esc(tdWhere(p))}</span>${discoveryTag(p.pm)}${chips}</div></div><div class="pm-td-act">${nextMove(p, false)}</div></div>`;
     }).join('');
     const weeksLeft = Math.max(0, Math.ceil(daysBetween(today, quarterEnd(q)) / 7));
     const bar = quarter.length ? `<div class="pm-td-bar">${[['done', 'pm-td-done'], ['delivery', 'pm-td-delivery'], ['shaping', 'pm-td-shaping'], ['new', 'pm-td-new']].map(([key, cls]) => phases[key] ? `<span class="${cls}" style="flex:${phases[key]}"></span>` : '').join('')}</div>
@@ -2703,8 +2767,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
 
   // ---------------------------------------------------------------- Shared sheets
   // The sheets the user follows with another team or on a project. OneAgent never reads or
-  // writes a sheet itself: the agent does, with the user's Google tools. This page shows what the
-  // agent read, lets the user decide, and sends the agent exactly the cells to write.
+  // writes a sheet itself: the agent does, with the user's Google tools. This page shows each sheet
+  // as it was last read, row by row with its topic; the user decides row by row, and the agent
+  // writes only the cells of the user's rows they checked.
   const SHEET_ROLES = [['title', 'Title of the row'], ['owner', 'Who owns the row'], ['expected', 'What is expected'], ['due', 'Their date'], ['status', 'Status'], ['comment', 'Comment'], ['priority', 'Their priority'], ['info', 'Information'], ['ignore', 'Not used']];
   const SHEET_WRITABLE = new Set(['status', 'comment', 'due']);
   // How a row's status reads, from the sheet's words.
@@ -2714,32 +2779,39 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     try {
       const parsed = new URL(url), host = parsed.hostname.replace(/^www\./, '');
       const site = /atlassian\.net$/.test(host) ? (parsed.pathname.includes('/wiki/') ? 'Confluence' : 'Jira') : /docs\.google\.com$/.test(host) ? (parsed.pathname.includes('/spreadsheets/') ? 'Google Sheet' : parsed.pathname.includes('/presentation/') ? 'Google Slides' : 'Google Doc') : host;
-      const last = decodeURIComponent(parsed.pathname.split('/').filter(Boolean).pop() || '').replace(/[+_-]+/g, ' ').trim();
+      const segment = decodeURIComponent(parsed.pathname.split('/').filter(Boolean).pop() || '');
+      // A ticket key (SHOP-42) keeps its dash; a page name has its dashes read as spaces.
+      const last = (/^[A-Z][A-Z0-9]+-\d+$/.test(segment) ? segment : segment.replace(/[+_-]+/g, ' ')).trim();
       return site + (last && !/^\d+$/.test(last) && last.length < 70 && !/^(edit|view)$/.test(last) && !/^[A-Za-z0-9]{20,}$/.test(last) ? ` · ${last}` : '');
     } catch { return url; }
   };
-  // Find the item a sheet row updates by typing: every word in its name or type (accents and case ignored).
+  // Find the topic a row is by typing: every word in its name or type (accents and case ignored).
   const foldText = (value) => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const SHEET_HITS = 8;
-  function sheetPickResults(change, query) {
+  function sheetPickResults(row, query) {
     const words = foldText(query).split(/\s+/).filter(Boolean);
-    const found = (change.candidates || []).map((candidate) => ({ ref: candidate.ref, kind: candidate.kind || String(candidate.ref).split(':')[0], label: candidate.label, why: candidate.byAgent ? 'matched by the agent' : 'found for this row' }));
-    const open = (ui.work?.items || []).filter((row) => row.ref && row.state !== 'closed' && !found.some((entry) => entry.ref === row.ref))
-      .map((row) => ({ ref: row.ref, kind: row.kind || String(row.ref).split(':')[0], label: row.label || row.ref, why: row.step?.label || '' }));
+    const found = (row.suggest?.candidates || []).map((candidate) => ({ ref: candidate.ref, kind: candidate.kind || String(candidate.ref).split(':')[0], label: candidate.label, why: candidate.why || 'found for this row' }));
+    const open = (ui.work?.items || []).filter((item) => item.ref && item.state !== 'closed' && !found.some((entry) => entry.ref === item.ref))
+      .map((item) => ({ ref: item.ref, kind: item.kind || String(item.ref).split(':')[0], label: item.label || item.ref, why: item.step?.label || '' }));
     const hits = words.length
       ? [...found, ...open].filter((entry) => { const text = foldText(`${entry.label} ${KIND_LABELS[entry.kind] || entry.kind}`); return words.every((word) => text.includes(word)); })
       : found;
-    const id = esc(change.id), shown = hits.slice(0, SHEET_HITS);
+    const id = esc(String(row.row)), shown = hits.slice(0, SHEET_HITS);
     return (shown.length
       ? shown.map((entry) => `<button type="button" class="pm-sh-hit" data-vp="1" data-pm-sheet-pick="${id}" data-pm-sheet-ref="${esc(entry.ref)}">${kindShape(entry.kind)}<span class="pm-sh-hit-l">${esc(entry.label)}</span><span class="pm-caption">${esc([entry.kind === 'feature' ? 'Sub-topic' : '', entry.why].filter(Boolean).join(' · '))}</span></button>`).join('')
-      : `<p class="pm-caption">${words.length ? 'No item matches: try other words, or create it.' : 'Type a few letters of the item’s name.'}</p>`) +
+      : `<p class="pm-caption">${words.length ? 'No topic matches: try other words, or follow it as a new one.' : 'Type a few letters of the topic’s name.'}</p>`) +
       (hits.length > shown.length ? `<p class="pm-caption">${hits.length - shown.length} more: type more letters.</p>` : '');
   }
   // A cell's text, its links as chips.
   const cellHtml = (text) => {
     const urls = String(text).match(/https?:\/\/[^\s)>\]]+/g) || [];
-    const rest = urls.reduce((value, url) => value.replace(url, ''), String(text)).replace(/\s{2,}/g, ' ').trim();
+    const rest = urls.reduce((value, url) => value.replace(url, ''), String(text)).replace(/[ \t]{2,}/g, ' ').replace(/ *\n */g, '\n').trim();
     return `${rest ? esc(rest) : ''}${urls.map((url) => ` <button type="button" class="vp-link vp-link--small" data-pm-external="${esc(url)}" title="${esc(url)}">${esc(urlName(url))} ${icon('external-link')}</button>`).join('')}`;
+  };
+  // What a changed cell said before; a text only completed below keeps all it said, so nothing is struck through.
+  const wasHtml = (field) => {
+    const from = String(field.from || '').trim(), to = String(field.to || '').trim();
+    return from && to.startsWith(from) && to !== from ? '<span class="pm-sh-added">Added below</span>' : `<span class="pm-sh-was">${esc(from || '—')}</span>`;
   };
   const SHEET_WAIT_MS = 10 * 60 * 1000;
   const SHEET_LINK_KINDS = ['team', 'project', 'product', 'initiative', 'person'];
@@ -2747,7 +2819,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   const sheetOf = (id) => sheetsList().find((sheet) => sheet.id === id);
   const sheetLive = (request) => Boolean(request && Date.now() - Date.parse(request.at) < SHEET_WAIT_MS);
   const hhmm = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  const REQUEST_TEXT = { read: 'Reading the sheet', send: 'Preparing or writing your updates', connect: 'Connecting the sheet', meeting: 'Preparing the meeting' };
+  const REQUEST_TEXT = { read: 'Reading the sheet', send: 'Writing your update', connect: 'Connecting the sheet', meeting: 'Preparing the meeting', draft: 'Drafting your update' };
 
   async function loadSheets() {
     if (ui.sheetsLoading) return;
@@ -2757,6 +2829,8 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       if (!sheetOf(ui.sheetId)) ui.sheetId = sheetsList()[0]?.id;
       ui.sheetDetail = ui.sheetId ? await api('sheet', { id: ui.sheetId }) : undefined;
       ui.sheetsError = '';
+      // Looked at: what the last read brought is no longer new (the tab's count goes).
+      if (ui.view === 'sheets' && !ui.current && ui.sheetDetail?.mirror?.news) { void api('sheet-seen', { id: ui.sheetDetail.id }).then(() => { if (ui.work) ui.work.sheetNews = Math.max(0, (ui.work.sheetNews || 0) - ui.sheetDetail.mirror.news); render(); }).catch(() => {}); }
     } catch (error) {
       ui.sheetsError = `Shared sheets unavailable: ${error.message || error}`;
     } finally {
@@ -2780,7 +2854,12 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   /** What the agent is asked to do with a sheet: shown in the chat, editable before it is sent. */
   function sheetMessage(kind, sheet, extra = {}) {
     const where = `the shared sheet “${sheet.label}” (OneAgent id ${sheet.id}): tab “${sheet.tab || 'the first tab'}” of ${sheet.openUrl}${sheet.headerRow ? `, header on row ${sheet.headerRow}` : ''}`;
-    if (kind === 'read') return `Get the updates of ${where}.\nRead the tab with my Google tool (formatted values, from the top, header row included), then call oneagent_read_shared_sheet with the rows. Give me a short summary: new rows that are mine or that I wait on, what changed and what it changes, rows that may have been renamed, rows gone from the tab. I decide in OneAgent (Product → Shared sheets) or here: apply nothing before my answer.`;
+    if (kind === 'read') return `Read ${where} again.\nRead the tab with my Google tool (formatted values, from the top, header row included), then call oneagent_read_shared_sheet with the rows (and links for my rows that are topics I have). Give me a short summary: what changed and was taken into which topic, the rows that look like a topic I have, rows that may have been renamed, my rows not followed yet, rows gone from the tab. I decide the other rows in OneAgent (Product → Shared sheets): decide none of them yourself.`;
+    if (kind === 'draft') return `Draft my update of row ${extra.row} of ${where}, for the topic “${extra.label}” (${extra.item}).\nRead what moved on the topic since the row was last written (oneagent_get_entity_context: its history and notes), then call oneagent_draft_sheet_row with sheet ${sheet.id} and item ${extra.item}: the status${extra.statusChoices?.length ? ` (one of: ${extra.statusChoices.join(', ')})` : ''}, one short dated comment line in the language and style of the comments already in the sheet (added below what is there), and their date if it should change. Leave out what should not change. Write nothing in the sheet: I check the draft in OneAgent.`;
+    if (kind === 'write-row') {
+      const lines = extra.cells.map((cell) => `- ${cell.header}: ${cell.role === 'comment' ? `add ${JSON.stringify(cell.value)} below what is there` : `write ${JSON.stringify(cell.value)}`}`).join('\n');
+      return `Write my update of row ${extra.row} of ${where}, for the topic “${extra.label}” (${extra.item}). I checked it in OneAgent:\n${lines}\nRead the tab again with my Google tool, then call oneagent_plan_sheet_send with the rows and items ${extra.item}. If no cell of that row is a conflict, write exactly its cells at their ranges with my Google tool, and nothing else (no row added, moved or deleted, no format change); read them back, then call oneagent_record_sheet_send. If someone changed one of these cells meanwhile, write nothing and show me both values.`;
+    }
     if (kind === 'send') return `Prepare my updates for ${where}${extra.item ? `, only for “${extra.label}” (${extra.item})` : ''}.\nRead the tab again with my Google tool, then call oneagent_plan_sheet_send with the rows${extra.item ? ` and items ${extra.item}` : ''}. Show me the cells you would write (row, column, now → new, why) and the conflicts. Write nothing yet: I check them in OneAgent (Product → Shared sheets) or answer here.`;
     if (kind === 'meeting') return `Prepare my ${sheet.meeting ? `meeting “${sheet.meeting}”` : 'review'} on ${where}.\nRead the tab, get its updates (oneagent_read_shared_sheet) and read oneagent_list_shared_sheets with sheet ${sheet.id} and the linked topics. Give me the agenda: what needs a decision or an answer first, then what changed on their side since the last read, my rows (with what is not in the sheet yet) and what I wait on (late first). Change nothing.`;
     if (kind === 'write') {
@@ -2796,16 +2875,16 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   }
   function askSheet(kind, sheet, extra = {}) {
     const text = sheetMessage(kind, sheet, extra);
-    void run('sheet-ask', { sheet: sheet.id, kind: kind === 'write' ? 'send' : kind, text }, (payload) => {
-      if (payload?.sent) ui.notice = kind === 'write' ? 'Sent to the chat: the agent writes these cells, then records them. This page updates when it is done.' : 'Sent to the chat: follow it there. This page updates when the agent answers.';
-      else { ui.prompt = { input: { free: true }, place: ui.current ? 'sheet-item' : 'sheets', text: String(payload?.prompt || text) }; ui.error = 'The chat could not be opened: copy the message and paste it in the chat.'; }
+    void run('sheet-ask', { sheet: sheet.id, kind: kind === 'write' || kind === 'write-row' ? 'send' : kind, text }, (payload) => {
+      if (payload?.sent) ui.notice = kind === 'write' || kind === 'write-row' ? 'Sent to the chat: the agent writes these cells, then records them. This page updates when it is done.' : kind === 'draft' ? 'Sent to the chat: the agent drafts your update. It shows here to check.' : 'Sent to the chat: follow it there. This page updates when the agent answers.';
+      else { ui.prompt = { input: { free: true, skill: 'shared-sheets' }, place: ui.current ? 'sheet-item' : 'sheets', text: String(payload?.prompt || text) }; ui.error = 'The chat could not be opened: copy the message and paste it in the chat.'; }
       void loadSheets();
     });
   }
 
   function sheetsScreen() {
     const tools = `<div class="pm-row">${btn('+ Connect a sheet', 'secondary', 'data-pm-sheet-connect')}</div>`;
-    const top = head('Shared sheets', 'The sheets you follow with another team or on a project. The agent reads them with your Google tools; OneAgent shows what changed and writes only your rows, once you agree.', tools);
+    const top = head('Shared sheets', 'The sheets you follow with another team or on a project. The agent reads them with your Google tools; OneAgent shows each one as it is, each row with its topic, and writes only your rows, once you agree.', tools);
     if (!ui.sheets) return top + `<div class="pm-body">${ui.sheetsError ? `<div class="pm-error" role="alert">${esc(ui.sheetsError)}</div>` : '<p class="pm-quiet">Loading the shared sheets…</p>'}</div>`;
     const sheets = sheetsList(), d = ui.sheetDetail && ui.sheetDetail.id === ui.sheetId ? ui.sheetDetail : undefined;
     const waitingConnect = ui.connectSentAt && Date.now() - ui.connectSentAt < SHEET_WAIT_MS;
@@ -2815,10 +2894,8 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       ${d ? sheetDetailHtml(d) : ''}</div>`;
   }
   function sheetCard(s) {
-    const p = s.pending?.summary;
-    const reviewCount = p ? p.newForYou + p.changed + p.sameRow + p.gone : 0;
     const flags = [
-      reviewCount ? sticker(plural(reviewCount, 'update to review', 'updates to review'), 'info') : '',
+      s.counts.news ? sticker(`${s.counts.news} new since you looked`, 'info') : '',
       s.sendPlan ? sticker(plural(s.sendPlan.cells, 'cell ready to write', 'cells ready to write'), 'warning') : s.counts.toSend ? sticker(`${s.counts.toSend} to send`, 'warning') : '',
       s.counts.late ? sticker(`${s.counts.late} late`, 'negative') : '',
       sheetLive(s.request) ? sticker(REQUEST_TEXT[s.request.kind] || 'With the agent', 'neutral') : ''
@@ -2844,127 +2921,106 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   }
   function sheetDetailHtml(d) {
     const live = sheetLive(d.request);
-    const actions = `${btn('Get updates', '', `data-pm-sheet-ask="read"${live ? ' disabled' : ''}`)}${btn('Send my updates', 'secondary', `data-pm-sheet-ask="send"${live ? ' disabled' : ''}`)}${btn(d.meeting ? 'Prepare the meeting' : 'Review with the agent', 'secondary', `data-pm-sheet-ask="meeting"${live ? ' disabled' : ''}`)}${btn('Settings', 'tertiary', 'data-pm-sheet-settings')}<button type="button" class="vp-link vp-link--small" data-pm-external="${esc(d.openUrl)}">Open the sheet ${icon('external-link')}</button>`;
+    const actions = `${d.lastReadAt ? `<span class="pm-caption">Read ${esc(agoText(d.lastReadAt))}</span>` : ''}${btn(d.lastReadAt ? 'Read it again' : 'Read the sheet', '', `data-pm-sheet-ask="read"${live ? ' disabled' : ''}`)}${btn('Send my updates', 'secondary', `data-pm-sheet-ask="send"${live ? ' disabled' : ''}`)}${btn(d.meeting ? 'Prepare the meeting' : 'Review with the agent', 'secondary', `data-pm-sheet-ask="meeting"${live ? ' disabled' : ''}`)}${btn('Settings', 'tertiary', 'data-pm-sheet-settings')}<button type="button" class="vp-link vp-link--small" data-pm-external="${esc(d.openUrl)}">Open the sheet ${icon('external-link')}</button>`;
     const running = live ? `<div class="pm-col-run"><span class="pm-col-pulse" aria-hidden="true"></span><div><b>${esc(REQUEST_TEXT[d.request.kind] || 'With the agent')} · follow it in the chat</b><span class="pm-caption">Sent at ${esc(hhmm(d.request.at))}. This page updates when the agent answers.</span></div>${btn('Dismiss', 'tertiary', 'data-pm-sheet-cancel')}</div>` : '';
     return `<section class="pm-section pm-sh-detail" aria-label="${esc(d.label)}">
       <div class="pm-sh-detail-h"><h2>${esc(d.label)}${d.tab ? ` <span class="pm-caption">${esc(d.tab)}</span>` : ''}</h2><div class="pm-row">${actions}</div></div>
       ${running}
       ${ui.sheetSettings === d.id ? settingsForm(d) : ''}
-      ${d.pendingPlan ? updatesReview(d) : ''}
       ${d.sendPlanDetail ? sendReview(d) : ''}
-      ${rowsTable(d)}
+      ${mirrorHtml(d)}
       ${d.history?.length ? `<details class="pm-fold"><summary>History <span class="pm-caption">${d.history.length}</span></summary><div class="pm-fold-body">${d.history.map((entry) => `<div class="pm-line"><span>${esc(entry.text)}</span><span class="pm-caption">${esc(day(entry.at))}</span></div>`).join('')}</div></details>` : ''}
     </section>`;
   }
-  function rowItem(row) {
-    if (row.item) return `<span class="pm-sh-item">${kindShape(row.item.kind)}<button type="button" class="vp-link vp-link--small pm-left" data-pm-open="${esc(row.item.ref)}">${esc(row.item.label)}</button></span><span class="pm-caption">${esc(row.item.state === 'closed' ? 'Closed' : row.item.step || 'Not started')}</span>`;
-    if (row.task) return `<span class="pm-sh-item">${icon('check-circle')}<button type="button" class="vp-link vp-link--small pm-left" data-pm-task="${esc(row.task.id)}">${esc(row.task.title)}</button></span><span class="pm-caption">Task · ${esc(row.task.status)}</span>`;
-    return '<span class="pm-caption">—</span>';
+  const SHEET_FILTERS = [['all', 'All'], ['yours', 'Yours'], ['awaited', 'Waiting on them'], ['changed', 'Changed'], ['notFollowed', 'Not followed'], ['done', 'Done']];
+  const notFollowed = (row) => !row.followed && !row.setAside && !row.doubt && !row.state && Boolean(row.mine || row.awaited || row.suggest?.link);
+  const inFilter = (row, filter) => filter === 'yours' ? row.mine : filter === 'awaited' ? row.awaited : filter === 'changed' ? Boolean(row.changed) : filter === 'notFollowed' ? notFollowed(row) || Boolean(row.doubt) : filter === 'done' ? row.state === 'done' : row.state !== 'done';
+  const rowText = (row) => foldText(row.cells.join(' '));
+  const hasWords = (text, query) => String(query).split(/\s+/).filter(Boolean).every((word) => text.includes(word));
+  const itemLine = (entry) => entry?.item ? `<span class="pm-sh-item">${kindShape(entry.item.kind)}<button type="button" class="vp-link vp-link--small pm-left" data-pm-open="${esc(entry.item.ref)}">${esc(entry.item.label)}</button></span><span class="pm-caption">${esc(entry.item.state === 'closed' ? 'Closed' : entry.item.step || 'Not started')}</span>`
+    : entry?.task ? `<span class="pm-sh-item">${icon('check-circle')}<button type="button" class="vp-link vp-link--small pm-left" data-pm-task="${esc(entry.task.id)}">${esc(entry.task.title)}</button></span><span class="pm-caption">Task · ${esc(entry.task.status)}</span>` : '';
+  const takenText = (changed) => changed.taken?.length ? `Taken into the topic: ${changed.taken.join(', ')}` : 'Nothing to take into the topic';
+  /** What a row is in OneAgent, in one cell of the table: its topic, or what it may be, and what can be done. */
+  function rowInOneAgent(row) {
+    const at = esc(String(row.row)), open = `data-pm-mrow-open="${at}"`;
+    if (row.doubt) return `<div class="pm-sh-oa">${sticker('Same row?', 'warning')}<span class="pm-caption">Maybe “${esc(row.doubt.was)}” renamed</span>${itemLine(row.doubt)}<span class="pm-sh-acts"><button type="button" class="vp-link vp-link--small" data-pm-mrow-do="same" data-pm-mrow="${at}">Yes, the same row</button><button type="button" class="vp-link vp-link--small" data-pm-mrow-do="not_same" data-pm-mrow="${at}">No, another row</button></span></div>`;
+    if (row.followed) {
+      const f = row.followed, toWrite = (f.toSend || []).length;
+      const tag = row.changed ? sticker(`Changed in the sheet: ${row.changed.fields.map((field) => field.header).join(', ')}`, 'warning')
+        : f.draft ? sticker('Update drafted', 'info') : toWrite ? sticker(plural(toWrite, 'change of yours to write', 'changes of yours to write'), 'info')
+        : !f.mine && f.done ? sticker('Delivered in the sheet', 'positive') : f.late ? sticker('Late', 'negative') : sticker('Up to date', 'positive');
+      return `<div class="pm-sh-oa">${itemLine(f)}${tag}${row.changed ? `<span class="pm-caption">${esc(takenText(row.changed))}</span>` : ''}<span class="pm-sh-acts"><button type="button" class="vp-link vp-link--small" ${open}>${f.mine && f.item ? 'Update the row' : 'Open the row'}</button></span></div>`;
+    }
+    if (row.setAside) return `<div class="pm-sh-oa"><span class="pm-caption">Set aside: not for you</span><span class="pm-sh-acts"><button type="button" class="vp-link vp-link--small" ${open}>Open the row</button></span></div>`;
+    const looks = row.suggest?.link ? row.suggest.candidates.find((candidate) => candidate.ref === row.suggest.link) : undefined;
+    if (looks) return `<div class="pm-sh-oa">${sticker('Looks like a topic you have', 'info')}<span class="pm-sh-item">${kindShape(looks.kind || String(looks.ref).split(':')[0])}<b>${esc(looks.label)}</b></span>${looks.why ? `<span class="pm-caption">${esc(looks.why)}</span>` : ''}<span class="pm-sh-acts"><button type="button" class="vp-link vp-link--small" data-pm-mrow-do="link" data-pm-mrow="${at}" data-pm-mrow-ref="${esc(looks.ref)}">✓ It is this one</button><button type="button" class="vp-link vp-link--small" data-pm-mrow-pick="${at}">Another topic…</button><button type="button" class="vp-link vp-link--small" data-pm-mrow-do="not_it" data-pm-mrow="${at}">Not it</button></span></div>`;
+    if (row.state === 'done') return `<div class="pm-sh-oa"><span class="pm-caption">Done in the sheet</span></div>`;
+    if (row.state === 'on_hold' && (row.mine || row.awaited)) return `<div class="pm-sh-oa"><span class="pm-caption">On hold in the sheet</span><span class="pm-sh-acts"><button type="button" class="vp-link vp-link--small" data-pm-mrow-do="item" data-pm-mrow="${at}">＋ Follow it as a topic</button><button type="button" class="vp-link vp-link--small" data-pm-mrow-pick="${at}">It is a topic I have…</button><button type="button" class="vp-link vp-link--small" data-pm-mrow-do="skip" data-pm-mrow="${at}">Not for me</button></span></div>`;
+    if (!row.mine && !row.awaited) return `<div class="pm-sh-oa"><span class="pm-caption">Not yours · shown for context</span><span class="pm-sh-acts"><button type="button" class="vp-link vp-link--small" data-pm-mrow-do="item" data-pm-mrow="${at}">Follow it anyway</button></span></div>`;
+    return `<div class="pm-sh-oa"><span class="pm-caption">Not followed</span><span class="pm-sh-acts"><button type="button" class="vp-link vp-link--small" data-pm-mrow-do="item" data-pm-mrow="${at}">＋ Follow it as a topic</button><button type="button" class="vp-link vp-link--small" data-pm-mrow-pick="${at}">It is a topic I have…</button><button type="button" class="vp-link vp-link--small" data-pm-mrow-do="skip" data-pm-mrow="${at}">Not for me</button></span></div>`;
   }
-  const rowSync = (row) => row.missingSince ? sticker('Gone from the tab', 'negative') : row.toSend?.length ? sticker(`${row.toSend.length} to send`, 'warning') : row.late ? sticker('Late', 'negative') : row.done && !row.mine ? sticker('Delivered', 'positive') : sticker('In sync', 'positive');
-  function rowsTable(d) {
-    const rows = d.rows || [];
-    if (!rows.length) return '<p class="pm-quiet">No row followed yet. Get the updates: the rows that are yours or that you wait on are proposed, and become topics once you agree.</p>';
-    const mine = rows.filter((row) => row.mine), theirs = rows.filter((row) => !row.mine);
-    const line = (row) => `<tr><td class="pm-sh-rn">${row.row}</td><td class="pm-sh-said">${esc(row.title)}</td><td>${esc(row.owner || '')}</td><td>${esc(row.theirDate || '')}</td><td>${esc(row.theirStatus || '')}</td><td><div class="pm-line">${rowItem(row)}</div></td><td>${rowSync(row)}</td></tr>`;
-    const group = (title, list) => list.length ? `<tr class="pm-sh-grp"><td colspan="7">${esc(title)} · ${list.length}</td></tr>${list.map(line).join('')}` : '';
-    const card = (row) => `<article class="pm-card"><div class="pm-row"><span class="pm-caption">Row ${row.row}${row.mine ? ' · yours' : ''}</span><span class="pm-push">${rowSync(row)}</span></div><span class="pm-sh-said">${esc(row.title)}</span><div class="pm-line">${rowItem(row)}</div><span class="pm-caption">${esc([row.owner, row.theirDate, row.theirStatus].filter(Boolean).join(' · '))}</span></article>`;
-    return `<div class="pm-wide-wrap"><table class="pm-table pm-wide pm-sh-table"><thead><tr><th>Row</th><th>As written in the sheet</th><th>Owner</th><th>Their date</th><th>Their status</th><th>Topic</th><th>Sync</th></tr></thead><tbody>${group('Yours', mine)}${group('Waiting on them', theirs)}</tbody></table></div>
-      <div class="pm-narrow">${rows.map(card).join('')}</div>
-      <span class="pm-caption">${d.counts.notAboutYou ? `${plural(d.counts.notAboutYou, 'row is', 'rows are')} not about you: kept as context, with no topic. ` : ''}The sheet has no row ids: OneAgent recognises a row by its content, and asks you when one may have been renamed.</span>`;
+  /** Find the topic a row is: typed, then chosen. */
+  const rowPicker = (row) => `<div class="pm-sh-picker"><div class="vp-input-container"><input class="vp-input vp-input--small" data-pm-sheet-search="${esc(String(row.row))}" placeholder="Type a few letters of the topic" aria-label="Find the topic" autocomplete="off" value="${esc(ui.sheetSearch?.[row.row] || '')}"></div><div class="pm-sh-hits" data-pm-sheet-hits="${esc(String(row.row))}">${sheetPickResults(row, ui.sheetSearch?.[row.row] || '')}</div><button type="button" class="vp-link vp-link--small pm-left" data-pm-mrow-pick="">Cancel</button></div>`;
+  /** The sheet as it was last read: every row in its order, with its own columns and what it is in OneAgent. */
+  function mirrorHtml(d) {
+    const mirror = d.mirror;
+    if (!mirror) return `<p class="pm-quiet">${d.lastReadAt ? 'Read the sheet again: OneAgent shows it here as it is, each row with its topic.' : 'Not read yet. Read the sheet: OneAgent shows it here as it is, each row with its topic, and you choose the rows to follow.'}</p>`;
+    const c = mirror.counts, filter = ui.sheetFilter || 'all', query = foldText(ui.sheetQuery || '');
+    const said = [
+      c.changed ? `<b>${plural(c.changed, 'followed row changed', 'followed rows changed')}</b> in the sheet, taken into ${c.changed === 1 ? 'its topic' : 'their topics'}` : '',
+      c.looksLike ? `<b>${plural(c.looksLike, 'row looks', 'rows look')}</b> like a topic you have` : '',
+      c.maybeRenamed ? `<b>${plural(c.maybeRenamed, 'row', 'rows')}</b> may be a followed row renamed` : '',
+      c.notFollowed - c.looksLike > 0 ? `<b>${plural(c.notFollowed - c.looksLike, 'row', 'rows')}</b> for you ${c.notFollowed - c.looksLike === 1 ? 'is' : 'are'} not followed yet` : '',
+      c.gone ? `<b>${plural(c.gone, 'followed row', 'followed rows')}</b> gone from the tab` : ''
+    ].filter(Boolean);
+    const intro = agent(said.length ? `${mirror.news ? 'Since you last looked' : `Read ${esc(agoText(mirror.readAt))}`}: ${said.join(', ')}. A quarter or a priority never changes from a sheet.` : `Read ${esc(agoText(mirror.readAt))}: your followed rows are up to date.`);
+    const chips = `<div class="pm-row pm-sh-chips" role="group" aria-label="Rows">${SHEET_FILTERS.map(([id, text]) => chip(`${text} ${({ all: c.all - c.done, yours: c.yours, awaited: c.awaited, changed: c.changed, notFollowed: c.notFollowed + c.maybeRenamed, done: c.done })[id]}`, filter === id, `data-pm-sheet-filter="${id}"`)).join('')}<div class="vp-input-container pm-push pm-sh-q"><input class="vp-input vp-input--small" data-pm-sheet-query placeholder="Search the rows" aria-label="Search the rows" value="${esc(ui.sheetQuery || '')}"></div></div>`;
+    const rows = mirror.rows.filter((row) => inFilter(row, filter));
+    const was = (row, index) => row.changed?.fields.find((field) => field.column === index);
+    const cell = (row, column) => { const text = row.cells[column.index] || '', before = was(row, column.index); return `<td class="${column.role === 'title' ? 'pm-sh-subj' : column.role === 'comment' || column.role === 'expected' ? 'pm-sh-long' : ''}${before ? ' pm-sh-ch' : ''}">${text ? cellHtml(text) : '<span class="pm-caption">—</span>'}${before ? wasHtml(before) : ''}</td>`; };
+    const line = (row) => `<tr data-pm-mtext="${esc(rowText(row))}"${query && !hasWords(rowText(row), query) ? ' hidden' : ''} class="${!row.mine && !row.awaited && !row.followed ? 'pm-sh-dim' : ''}${ui.sheetRow === row.row ? ' pm-sh-open' : ''}"><td class="pm-sh-rn">${row.row}</td>${mirror.columns.map((column) => cell(row, column)).join('')}<td class="pm-sh-oacell">${ui.sheetPicking === String(row.row) ? rowPicker(row) : rowInOneAgent(row)}</td></tr>${ui.sheetRow === row.row ? `<tr class="pm-sh-panelrow"><td colspan="${mirror.columns.length + 2}">${rowPanel(d, row)}</td></tr>` : ''}`;
+    const card = (row) => `<article class="pm-card pm-sh-mcard${ui.sheetRow === row.row ? ' pm-sh-open' : ''}" data-pm-mtext="${esc(rowText(row))}"${query && !hasWords(rowText(row), query) ? ' hidden' : ''}><div class="pm-row"><span class="pm-caption">Row ${row.row}${row.mine ? ' · yours' : row.awaited ? ' · waiting on them' : ''}</span></div><b class="pm-sh-subj">${esc(row.title)}</b><span class="pm-caption">${esc([row.owner, row.cells[mirror.columns.find((column) => column.role === 'status')?.index ?? -1]].filter(Boolean).join(' · '))}</span>${ui.sheetPicking === String(row.row) ? rowPicker(row) : rowInOneAgent(row)}${ui.sheetRow === row.row ? rowPanel(d, row) : ''}</article>`;
+    const gone = (mirror.gone || []).length ? `<div class="pm-sh-gone"><span class="pm-label">Gone from the tab · ${mirror.gone.length}</span>${mirror.gone.map((link) => `<div class="pm-line"><span class="pm-caption">was row ${link.row} · “${esc(link.title)}” · since ${esc(day(link.missingSince))}</span>${itemLine(link)}<span class="pm-sh-acts"><button type="button" class="vp-link vp-link--small" data-pm-mrow-do="keep" data-pm-mrow-key="${esc(link.key)}">Keep it open</button><button type="button" class="vp-link vp-link--small" data-pm-mrow-do="close" data-pm-mrow-key="${esc(link.key)}">Close it</button><button type="button" class="vp-link vp-link--small" data-pm-mrow-do="unlink" data-pm-mrow-key="${esc(link.key)}">Stop following</button></span></div>`).join('')}</div>` : '';
+    return `${intro}${(mirror.warnings || []).map((text) => `<div class="pm-sh-warn">${esc(text)}</div>`).join('')}${chips}
+      ${rows.length ? `<div class="pm-wide-wrap pm-sh-sheet"><table class="pm-table pm-wide pm-sh-table pm-sh-mirror"><thead><tr><th>#</th>${mirror.columns.map((column) => `<th>${esc(column.header)}${column.writable ? ' <span class="pm-sh-you" title="OneAgent writes this column on your rows">✎</span>' : ''}</th>`).join('')}<th class="pm-sh-oacell">In OneAgent</th></tr></thead><tbody>${rows.map(line).join('')}</tbody></table></div>
+      <div class="pm-narrow">${rows.map(card).join('')}</div>` : '<p class="pm-quiet">No row here.</p>'}
+      ${gone}
+      <span class="pm-caption">The sheet has no row ids: OneAgent recognises a row by its content, and asks “Same row?” when one may have been renamed.</span>`;
   }
-
-  /** The updates read from a sheet, to accept, change or leave for later. */
-  function updatesReview(d) {
-    const plan = d.pendingPlan;
-    if (ui.decisionsPlan !== plan.plan) { ui.decisionsPlan = plan.plan; ui.sheetDecisions = {}; ui.sheetSearch = {}; ui.sheetPicking = undefined; }
-    ui.sheetSearch = ui.sheetSearch || {};
-    const dec = (id) => ui.sheetDecisions[id] || (ui.sheetDecisions[id] = {});
-    const changes = plan.changes || [];
-    const on = (change) => dec(change.id).include !== false;
-    const box = (change) => `<input type="checkbox" class="pm-tick-box" data-pm-sheet-include="${esc(change.id)}"${on(change) ? ' checked' : ''} aria-label="Include this update">`;
-    const diff = (fields) => `<div class="pm-sh-diff">${(fields || []).map((field) => `<span class="pm-caption">${esc(field.header)}</span><span><del>${esc(field.from || '—')}</del> → <ins>${esc(field.to || '—')}</ins>${field.yours ? ' <span class="pm-caption">· a column you write</span>' : ''}</span>`).join('')}</div>`;
-    const effects = (change) => (change.effects || []).map((effect) => `<span class="pm-sh-effect${/late|later|Marked/.test(effect) ? ' pm-sh-warn' : ''}">${esc(effect)}</span>`).join('');
-    const item = (change) => change.ref ? `${kindShape(change.kind)}<button type="button" class="vp-link vp-link--small pm-left" data-pm-open="${esc(change.ref)}">${esc(change.label || change.ref)}</button>` : change.label ? `<span>${esc(change.label)}</span>` : '';
-    const card = (change, title, body) => `<div class="pm-sh-change${on(change) ? '' : ' pm-sh-off'}">${box(change)}<div class="pm-sh-change-b"><div class="pm-sh-change-t"><b>${title}</b><span class="pm-caption">${esc(change.type === 'gone' ? `was row ${change.lastRow}` : `row ${change.row}`)}${change.owner ? ` · ${esc(change.owner)}` : ''}</span></div>${body}</div></div>`;
-    const itemName = (ref, label) => label || (ui.work?.items || []).find((row) => row.ref === ref)?.label || ref;
-    const m = model(), whoOf = (fact) => (Array.isArray(fact) ? fact : fact?.who || []).map((who) => m.byRef.get(who)?.label || String(who).replace(/^(team|person):/, '')).join(', ');
-    const rowStepsHtml = (change) => { const steps = rowSteps(change), open = ui.wRowEdit === change.id, names = stepNames(steps).join(' → ');
-      return `<span class="pm-w-row-steps"><span class="pm-caption">Steps</span>${open ? `<span class="pm-w-pills" role="group" aria-label="Steps it needs">${allSteps().map((node) => `<button type="button" class="pm-wi-node pm-w-node" role="checkbox" aria-checked="${steps.includes(node.id)}" data-pm-w-row-step="${change.id}" data-pm-w-s="${node.id}">${esc(node.label)}</button>`).join('')}</span>` : `<b>${esc(names || 'None')}</b>`}<button type="button" class="vp-link vp-link--small" data-pm-w-row-edit="${open ? '' : change.id}">${open ? 'Finished' : 'Change'}</button></span>`; };
-    const pickedLink = (change) => dec(change.id).link || change.suggestedLink || (change.candidates || [])[0]?.ref || '';
-    // What accepting does with the row, in its family's colour: an update of an item you have, a new item, or nothing.
-    const becomes = (change) => {
-      const choice = dec(change.id).as || change.suggested || 'skip';
-      if (!on(change)) return '<span class="pm-sh-tag">Left for later</span>';
-      if (choice === 'link') { const ref = pickedLink(change); return `<span class="pm-sh-tag pm-sh-tag-upd">↻ ${ref ? `Updates ${esc(itemName(ref, (change.candidates || []).find((candidate) => candidate.ref === ref)?.label))}` : 'Updates an item: choose it'}</span>`; }
-      if (choice === 'skip') return `<span class="pm-sh-tag">${change.state === 'on_hold' ? 'Not now' : 'Not created'}</span>`;
-      return `<span class="pm-sh-tag pm-sh-tag-new">＋ New ${choice === 'task' ? 'task' : 'topic'}</span>`;
-    };
-    // What the row says in the sheet: its status (coloured by how it reads), owners, dates, priority, other columns, comment, what is expected.
-    const rowFacts = (change) => {
-      const row = change.sheetRow;
-      if (!row) return '';
-      const fields = row.fields || [];
-      const status = fields.find((field) => field.role === 'status');
-      const facts = fields.filter((field) => !['status', 'expected', 'comment'].includes(field.role));
-      const said = fields.filter((field) => ['expected', 'comment'].includes(field.role));
-      return `<div class="pm-sh-facts">${status ? `<span class="pm-sh-fact"><span class="pm-caption">Status</span><span class="vp-sticker vp-sticker--small vp-sticker--${ROW_TONE[row.tone] || 'neutral'}">${esc(status.value)}</span></span>` : ''}${facts.map((field) => `<span class="pm-sh-fact"><span class="pm-caption">${esc(field.role === 'info' ? field.header : ROW_ROLE[field.role] || field.header)}</span><span>${cellHtml(field.value)}</span></span>`).join('')}</div>` +
-        said.map((field) => `<p class="pm-sh-said"><span class="pm-caption">${esc(ROW_ROLE[field.role] || field.header)}</span> ${cellHtml(field.value)}</p>`).join('');
-    };
-    // Why OneAgent proposes what it proposes for a row.
-    const whyChoice = (change) => {
-      const owner = change.owner ? ` (owner: ${change.owner})` : '';
-      const found = (change.candidates || []).find((candidate) => candidate.ref === change.suggestedLink);
-      if (change.state === 'on_hold') return `It is on hold in the sheet${change.status ? ` (“${change.status}”)` : ''}.`;
-      if (change.suggested === 'link' && found?.byAgent) return 'The agent recognised it as this item.';
-      if (change.suggested === 'link') return 'Its title is close to this item’s.';
-      if (change.suggested === 'item' && change.facts?.waitingOn) return `They owe it to you${owner}.`;
-      if (change.suggested === 'skip') return `It is not yours${owner}.`;
-      return change.mine ? `The row is yours${owner}${change.status ? `, and its status says “${change.status}”` : ''}.` : '';
-    };
-    // Three questions, in order: is it something you already have (it updates it), else what to create, or not for you.
-    const asChoice = (change) => {
-      const id = esc(change.id), choice = dec(change.id).as || change.suggested || 'skip';
-      const mode = choice === 'link' ? 'update' : choice === 'skip' ? 'skip' : 'create';
-      const picked = pickedLink(change);
-      const type = mode === 'create' ? choice : dec(change.id).createAs || 'item';
-      const option = (value, text, controls) => `<div class="pm-sh-opt${mode === value ? ' pm-sh-opt-on' : ''}"><label><input type="radio" name="pm-sh-mode-${id}" data-pm-sheet-mode="${id}" value="${value}"${mode === value ? ' checked' : ''}> ${text}</label>${mode === value ? controls : ''}</div>`;
-      const why = whyChoice(change);
-      return `<fieldset class="pm-sh-decide"><legend class="pm-caption">Is it something you already have?</legend>` +
-        option('update', 'Yes, it updates', picked && ui.sheetPicking !== change.id
-          ? `<span class="pm-sh-chosen">${kindShape(String(picked).split(':')[0])}<b>${esc(itemName(picked, (change.candidates || []).find((candidate) => candidate.ref === picked)?.label))}</b></span><button type="button" class="vp-link vp-link--small" data-pm-open="${esc(picked)}">Open it ${icon('external-link')}</button><button type="button" class="vp-link vp-link--small" data-pm-sheet-change="${id}">Change</button>`
-          : `<div class="pm-sh-picker"><div class="vp-input-container"><input class="vp-input vp-input--small" data-pm-sheet-search="${id}" placeholder="Search your items by name…" autocomplete="off" aria-label="Search the item it updates" value="${esc(ui.sheetSearch[change.id] || '')}"></div><div class="pm-sh-hits" data-pm-sheet-hits="${id}">${sheetPickResults(change, ui.sheetSearch[change.id] || '')}</div></div>`) +
-        option('create', 'No, create it', type === 'task' ? `<span class="pm-caption">Just a task to do, with no steps.</span><button type="button" class="vp-link vp-link--small" data-pm-w-row-as="${id}" data-pm-w-as="item">Make it a topic</button>` : `<span class="pm-wi-seg" role="group" aria-label="Good to know">${FACTS.map(([fact, text]) => { const on = rowFactsOf(change)[fact], who = fact === 'bug' ? '' : whoOf(on); return `<button type="button" class="pm-wi-seg-b" role="checkbox" aria-checked="${Boolean(on)}" data-pm-w-row-fact="${id}" data-pm-w-f="${fact}">${factShape(fact)}${esc(text)}${who ? ` ${esc(who)}` : ''}</button>`; }).join('')}</span>${rowStepsHtml(change)}<button type="button" class="vp-link vp-link--small" data-pm-w-row-as="${id}" data-pm-w-as="task">Just a task</button>`) +
-        option('skip', change.state === 'on_hold' ? 'Not now' : 'Not for me', '') +
-        `</fieldset>${why && (dec(change.id).as === undefined || dec(change.id).as === change.suggested) ? `<span class="pm-caption">Why this choice: ${esc(why)}</span>` : ''}` +
-        (mode === 'create' ? `<label class="pm-sh-title"><span class="pm-caption">Title</span>${input(`data-pm-sheet-label="${id}" maxlength="300"`, dec(change.id).label ?? change.title ?? '')}</label>` : '');
-    };
-    // What waits for a decision, in the order to check it: rows that are items you have, your new rows, what you wait on.
-    const isNew = (change) => change.type === 'new' && !change.state;
-    const known = changes.filter((change) => isNew(change) && change.suggested === 'link');
-    const fresh = changes.filter((change) => isNew(change) && !['link', 'skip'].includes(change.suggested) && !change.facts?.waitingOn);
-    const awaited = changes.filter((change) => isNew(change) && change.suggested === 'item' && change.facts?.waitingOn);
-    const onHold = changes.filter((change) => change.type === 'new' && change.state === 'on_hold');
-    const doneRows = changes.filter((change) => change.type === 'new' && change.state === 'done').length;
-    const notMine = changes.filter((change) => isNew(change) && change.suggested === 'skip');
-    const changed = changes.filter((change) => change.type === 'changed'), same = changes.filter((change) => change.type === 'same_row'), gone = changes.filter((change) => change.type === 'gone');
-    const section = (title, list, html) => list.length ? `<div class="pm-sh-sec"><p class="pm-group">${esc(title)} · ${list.length}</p>${html}</div>` : '';
-    const included = changes.filter((change) => on(change) && !(change.type === 'new' && (dec(change.id).as || change.suggested) === 'skip')).length;
-    const newCard = (change) => `<div class="pm-sh-change pm-sh-row${on(change) ? '' : ' pm-sh-off'}">${box(change)}<div class="pm-sh-change-b"><div class="pm-sh-change-t"><b>${esc(change.title)}</b><span class="pm-caption">row ${esc(change.row)}</span><span class="pm-push">${becomes(change)}</span></div>${change.sheetRow ? rowFacts(change) : `${change.expected ? `<p class="pm-said">${esc(change.expected)}</p>` : ''}${change.status ? `<span class="pm-caption">Status “${esc(change.status)}”</span>` : ''}`}${change.due && change.dueText && change.dueText !== change.due ? `<span class="pm-caption">Their date read as ${esc(dueText(change.due))}</span>` : ''}${asChoice(change)}</div></div>`;
-    const s = plan.summary;
-    return `<div class="pm-sh-review" aria-label="Updates to review">
-      ${agent(`Read ${plan.rows} rows ${esc(agoText(plan.readAt))} at ${esc(hhmm(plan.readAt))}: ${[s.newForYou ? plural(s.newForYou, 'new row for you', 'new rows for you') : '', s.changed ? `${s.changed} changed` : '', s.sameRow ? plural(s.sameRow, 'row maybe renamed', 'rows maybe renamed') : '', s.gone ? `${s.gone} gone from the tab` : '', s.onHold ? `${s.onHold} on hold` : '', s.done ? `${s.done} already done (not proposed)` : '', `${s.unchanged} unchanged`].filter(Boolean).join(', ')}. Check each row below, then <b>Apply</b> at the bottom.${(plan.warnings || []).length ? ` ${esc(plan.warnings.join(' '))}` : ''}`)}
-      ${section('Items you already have', known, known.map(newCard).join(''))}
-      ${section('New rows for you', fresh, fresh.map(newCard).join(''))}
-      ${section('Rows you wait on', awaited, awaited.map(newCard).join(''))}
-      ${section('Changed', changed, changed.map((change) => card(change, item(change) || esc(change.title), `${diff(change.fields)}${effects(change)}`)).join(''))}
-      ${section('Same row?', same, same.map((change) => { const yes = dec(change.id).same !== false; return card(change, item(change) || esc(change.title), `${diff(change.fields)}<div class="pm-sh-clues"><span class="pm-caption">Probably the same row, renamed:</span>${(change.clues || []).map((clue) => `<span class="pm-sh-clue${clue.same ? '' : ' pm-sh-clue-no'}">${esc(clue.same ? `same ${clue.header}` : `${clue.header} changed`)}</span>`).join('')}</div><div class="pm-row">${seg('Same row?', [['yes', 'Same subject'], ['no', 'A different subject']], yes ? 'yes' : 'no', `data-pm-sheet-same="${esc(change.id)}" data-pm-sheet-sameval`)}</div>${yes ? '' : asChoice(change)}`); }).join(''))}
-      ${section('Gone from the tab', gone, gone.map((change) => card(change, item(change) || esc(change.title), `<span class="pm-caption">“${esc(change.title)}” is no longer in the tab. It may have been archived in another tab: check the sheet.</span><div class="pm-row">${seg('What to do', [['keep', 'Keep it open'], ['close', 'Close it'], ['unlink', 'Stop following the row']], dec(change.id).gone || 'keep', `data-pm-sheet-gone="${esc(change.id)}" data-pm-sheet-goneval`)}</div>`)).join(''))}
-      ${onHold.length ? `<details class="pm-fold"><summary>On hold <span class="pm-caption">${plural(onHold.length, 'row', 'rows')} in standby in the sheet: not created unless you choose; they come back at the next read</span></summary><div class="pm-fold-body">${onHold.map(newCard).join('')}</div></details>` : ''}
-      ${notMine.length ? `<details class="pm-fold"><summary>Not about you <span class="pm-caption">${notMine.length} new rows, kept as context</span></summary><div class="pm-fold-body">${notMine.map(newCard).join('')}</div></details>` : ''}
-      ${doneRows ? `<p class="pm-caption">${plural(doneRows, 'row is', 'rows are')} already done or closed in the sheet: not proposed.</p>` : ''}
-      <div class="pm-row pm-sh-foot">${btn(included ? `Apply ${plural(included, 'update', 'updates')}` : 'Apply', '', 'data-pm-sheet-apply')}${btn('Later', 'tertiary', 'data-pm-sheet-later')}<span class="pm-caption pm-push">Untick what you do not want, then apply. Nothing is written to the sheet here; a quarter or a priority never changes from a sheet. What you untick comes back at the next read.</span></div>
-    </div>`;
+  /** One row opened: the whole row, its topic, what changed at the last read, and its update. */
+  function rowPanel(d, row) {
+    const columns = d.mirror.columns, f = row.followed;
+    const cells = columns.map((column) => { const text = row.cells[column.index] || '', before = row.changed?.fields.find((field) => field.column === column.index), yours = column.writable && row.mine; return `<div class="pm-sh-cell${before ? ' pm-sh-cell-ch' : ''}${column.role === 'comment' || column.role === 'expected' ? ' pm-sh-cell-wide' : ''}"><div class="pm-sh-cell-h"><span>${esc(column.header)}</span><span class="pm-sh-who${yours ? ' pm-sh-you' : ''}">${yours ? 'You write' : 'Theirs'}</span></div><span>${text ? cellHtml(text) : '—'}${before ? ` ${wasHtml(before)}` : ''}</span></div>`; }).join('');
+    const topic = f ? `<div class="pm-sh-box"><div class="pm-row">${itemLine(f)}<span class="pm-push pm-row"><button type="button" class="vp-link vp-link--small" data-pm-mrow-do="unlink" data-pm-mrow="${esc(String(row.row))}">Stop following</button></span></div></div>` : '';
+    const changed = row.changed ? `<div class="pm-sh-box"><span class="pm-label">Changed in the sheet at the last read</span><div class="pm-sh-diff">${row.changed.fields.map((field) => `<span class="pm-caption">${esc(field.header)}</span><span><del>${esc(field.from || '—')}</del> → <ins>${esc(field.to || '—')}</ins></span>`).join('')}</div><span class="pm-caption">${esc(takenText(row.changed))}${row.changed.taken?.length ? ', marked as read from the sheet.' : '.'}</span></div>` : '';
+    const update = f?.item && f.mine ? updateRowHtml({ sheet: d.id, row: row.row, item: f.item.ref, label: f.item.label, draft: f.draft, toSend: f.toSend || [], writes: f.writes || [], statusChoices: f.statusChoices || [], live: sheetLive(d.request) }) : f && !f.mine ? `<span class="pm-caption">${icon('lock')} OneAgent only reads this row: it is theirs.</span>` : '';
+    return `<div class="pm-sh-rowpanel" aria-label="Row ${row.row}"><div class="pm-row"><span class="pm-sh-rn">Row ${row.row}</span><b>${esc(row.title)}</b><span class="pm-push pm-row"><button type="button" class="vp-link vp-link--small" data-pm-external="${esc(sheetRowLink(d, row.row))}">Open in the sheet ${icon('external-link')}</button><button type="button" class="vp-link vp-link--small" data-pm-mrow-open="">Close</button></span></div>
+      <div class="pm-sh-cells">${cells}</div>${topic}${changed}${update}</div>`;
+  }
+  /** The link to one row of the sheet: its tab, at that row. */
+  const sheetRowLink = (d, row) => { const url = String(d.openUrl || ''); return url.includes('#') ? `${url.replace(/&range=[^&]*/, '')}&range=A${row}` : `${url}#range=A${row}`; };
+  /**
+   * Update the row: what to write on one of the user's rows (the status, a comment added below
+   * what is there, their date). The agent drafts it from the topic, or the user writes it; they
+   * correct it, then the agent writes exactly those cells.
+   */
+  function updateRowHtml(u) {
+    const key = `${u.sheet}|${u.row}`, editing = ui.rowEdit?.key === key ? ui.rowEdit : undefined, draft = u.draft;
+    const has = (role) => u.writes.some((write) => write.role === role);
+    if (!u.writes.length) return `<div class="pm-sh-box"><span class="pm-label">Update the row</span><span class="pm-caption">OneAgent writes no column of this sheet: choose the status or a comment column in its settings.</span></div>`;
+    if (editing || draft) {
+      const value = (role) => editing ? editing[role] ?? '' : draft?.[role] ?? '';
+      const statusNow = u.writes.find((write) => write.role === 'status')?.value || '';
+      const choices = [...new Set([...u.statusChoices, statusNow, value('status')].filter(Boolean))].map((word) => [word, word]);
+      const by = draft && !editing ? (draft.by === 'agent' ? '✦ Drafted by the agent from the topic. Change it as you like.' : 'Written by you.') : 'Your update, written in the sheet once you choose Write it in the sheet.';
+      return `<form class="pm-sh-box pm-sh-update pm-form" data-pm-form="sheet-draft" data-pm-sheet="${esc(u.sheet)}" data-pm-item="${esc(u.item)}" data-pm-row="${u.row}"><div class="pm-row"><span class="pm-label">Update the row</span><span class="pm-caption">${by}</span></div>
+        <div class="pm-fields">${has('status') ? `<label class="pm-field"><span>Status</span>${select('name="status" data-pm-row-field="status"', choices, value('status'), statusNow ? `Leave it as it is (${statusNow})` : 'Leave it as it is')}</label>` : ''}${has('due') ? `<label class="pm-field"><span>Their date</span>${input(`name="due" maxlength="100" placeholder="Leave it as it is" data-pm-row-field="due"`, value('due'))}</label>` : ''}</div>
+        ${has('comment') ? `<label class="pm-field"><span>Comment <span class="pm-caption">· added below what is there</span></span><textarea class="vp-textarea" name="comment" rows="2" maxlength="2000" data-pm-row-field="comment" placeholder="Nothing to add">${esc(value('comment'))}</textarea></label>` : ''}
+        <div class="pm-row">${btn('Write it in the sheet', '', `type="submit" data-pm-row-write${u.live ? ' disabled' : ''}`)}${editing && !draft ? btn('Cancel', 'tertiary', 'data-pm-row-cancel') : `${btn('✦ Draft again', 'tertiary', `data-pm-row-draft="${esc(key)}"${u.live ? ' disabled' : ''}`)}${btn('Discard the draft', 'tertiary', 'data-pm-row-discard')}`}<span class="pm-caption pm-push">The agent reads the row again first: if someone changed these cells meanwhile, it shows you both before writing.</span></div></form>`;
+    }
+    const behind = u.toSend.length ? `<span class="pm-caption">Not in the sheet yet: ${esc(u.toSend.map((send) => `${send.header} → ${send.role === 'comment' && send.from && send.to.startsWith(send.from) ? send.to.slice(send.from.length).trim() : send.to}`).join(' · '))}</span>` : '<span class="pm-caption">The row says what the topic says.</span>';
+    return `<div class="pm-sh-box pm-sh-update"><div class="pm-row"><span class="pm-label">Update the row</span>${behind}</div>
+      <div class="pm-row">${btn('✦ Let the agent draft it', '', `data-pm-row-draft="${esc(key)}"${u.live ? ' disabled' : ''}`)}${btn('Write it myself', 'secondary', `data-pm-row-edit="${esc(key)}"`)}<span class="pm-caption">The agent reads what moved on the topic and drafts the cells you write; you correct them before anything is written.</span></div></div>`;
   }
 
   /** The cells the agent would write: check them, settle the conflicts, then send them to the agent. */
@@ -2996,34 +3052,39 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   const sendWrites = (plan) => (plan?.cells || []).filter((cell) => sendChoice(cell).include && sendChoice(cell).mode !== 'keep');
   /** The sheet a topic's row belongs to, as the messages to the agent need it. */
   const sheetOfLink = (link) => sheetOf(link.sheet) || { id: link.sheet, label: link.sheetLabel, tab: link.tab, openUrl: link.url, headerRow: link.headerRow };
-  /** Who the other team is on a row: the sheet's team or person. */
-  const rowPartner = (change) => { const ref = ui.sheetDetail?.linkedTo?.ref || ''; return /^(team|person):/.test(ref) ? [ref] : change?.owner && change.mine === false ? [change.owner] : []; };
-  const rowFactsOf = (change) => ui.sheetDecisions[change.id]?.facts || change.facts || {};
-  /** The steps a row starts with: what others owe is only received, else the usual ones. */
-  const rowSteps = (change) => ui.sheetDecisions[change.id]?.steps || inOrder(rowFactsOf(change).waitingOn && !change.mine ? WAITED_STEPS : USUAL_STEPS);
-  function applyUpdates() {
-    const d = ui.sheetDetail, plan = d?.pendingPlan;
-    if (!plan) return;
-    const decisions = {};
-    for (const change of plan.changes || []) {
-      const dec = ui.sheetDecisions[change.id] || {}, out = {};
-      if (dec.include === false) out.include = false;
-      if (change.type === 'new' || (change.type === 'same_row' && dec.same === false)) {
-        out.as = dec.as || change.suggested || 'skip';
-        if (out.as === 'link') out.link = dec.link || change.suggestedLink || change.candidates?.[0]?.ref;
-        if (dec.label && dec.label.trim() && dec.label.trim() !== change.title) out.label = dec.label.trim();
-      }
-      if (change.type === 'same_row') out.same = dec.same !== false;
-      if (change.type === 'gone') out.gone = dec.gone || 'keep';
-      if (out.as === 'item') { if (dec.facts) out.facts = dec.facts; if (dec.steps) out.steps = dec.steps; }
-      decisions[change.id] = out;
-    }
-    void run('sheet-apply', { sheet: d.id, plan: plan.plan, decisions }, (result) => {
-      const applied = (result?.applied || []).length;
-      ui.notice = `${plural(applied, 'update applied', 'updates applied')}${result?.leftForLater ? `, ${result.leftForLater} left for the next read` : ''}.`;
-      ui.sheetDecisions = {};
-      return Promise.all([loadSheets(), loadWork()]);
+  /** The user's word on one row of the sheet. */
+  function decideRow(decision) {
+    const d = ui.sheetDetail;
+    if (!d) return;
+    void run('sheet-decide', { sheet: d.id, ...decision }, (result) => {
+      ui.sheetPicking = undefined;
+      if (decision.as === 'unlink' || decision.as === 'close') ui.sheetRow = undefined;
+      ui.notice = (result?.done || []).join(' · ');
+      return loadSheets();
     });
+  }
+  /** A row's update, from the key its buttons carry (sheet|row): the sheet and what the agent is told. */
+  function rowOfKey(key) {
+    const [sheetIdOf, rowText] = String(key).split('|'), rowNumber = Number(rowText);
+    const fromMirror = ui.sheetDetail?.id === sheetIdOf ? (ui.sheetDetail.mirror?.rows || []).find((row) => row.row === rowNumber)?.followed : undefined;
+    const p = currentItem(), link = (p?.row?.sheets || []).find((candidate) => candidate.sheet === sheetIdOf && candidate.row === rowNumber);
+    const item = fromMirror?.item?.ref || (link ? p.ref : undefined);
+    if (!item) return undefined;
+    const sheet = sheetOf(sheetIdOf) || (ui.sheetDetail?.id === sheetIdOf ? ui.sheetDetail : link ? sheetOfLink(link) : undefined);
+    if (!sheet) return undefined;
+    return { sheet, toSend: fromMirror?.toSend || link?.toSend || [], extra: { row: rowNumber, item, label: fromMirror?.item?.label || p?.node?.label || item, statusChoices: fromMirror?.statusChoices || link?.statusChoices || [] } };
+  }
+  /** The sheets, and the chosen one's last read, to find the row a topic is. */
+  async function openTrack() {
+    try {
+      if (!ui.sheets) ui.sheets = await api('sheets', {});
+      const t = ui.track;
+      if (!t) return;
+      if (!t.sheet) t.sheet = sheetsList()[0]?.id || '';
+      if (t.sheet) t.detail = await api('sheet', { id: t.sheet });
+    } catch (error) { ui.error = error.message || String(error); }
+    render(true);
+    root.querySelector('[data-pm-track-query]')?.focus();
   }
   function writeCells() {
     const d = ui.sheetDetail, plan = d?.sendPlanDetail;
@@ -3068,31 +3129,34 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     ui.sheetSettings = d.id; ui.sheetDelete = undefined;
   }
 
-  /** A topic's rows in the shared sheets: what the row says, what is not in it yet, a comment to send. */
+  /** A topic's rows in the shared sheets: what the row says, what changed in it, and its update. Or a sheet to track it in. */
   function sheetSection(p) {
     const links = p.row?.sheets || [];
-    if (!links.length) return '';
+    if (!links.length) return trackInSheet(p);
     return links.map((link) => {
-      const cells = link.cells.map((cell) => {
-        const pending = (link.toSend || []).find((send) => send.header === cell.header);
-        return `<div class="pm-sh-cell${pending ? ' pm-sh-cell-send' : ''}"><div class="pm-sh-cell-h"><span>${esc(cell.header)}</span><span class="pm-sh-who${cell.yours ? ' pm-sh-you' : ''}">${cell.yours ? 'You write' : 'Theirs'}</span></div><span>${esc(cell.value || '—')}</span>${pending ? `<b class="pm-caption">→ ${esc(pending.to.slice(cell.value.length && pending.to.startsWith(cell.value) ? cell.value.length : 0).trim() || pending.to)}</b>` : ''}</div>`;
-      }).join('');
-      const toSend = link.toSend || [];
-      const noteOpen = ui.sheetNote === `${p.ref}|${link.sheet}`;
+      const cells = link.cells.map((cell) => `<div class="pm-sh-cell"><div class="pm-sh-cell-h"><span>${esc(cell.header)}</span><span class="pm-sh-who${cell.yours ? ' pm-sh-you' : ''}">${cell.yours ? 'You write' : 'Theirs'}</span></div><span>${esc(cell.value || '—')}</span></div>`).join('');
+      const live = sheetLive(sheetOf(link.sheet)?.request);
       return `<section class="pm-sh-block" aria-label="Tracked in a shared sheet">
         <div class="pm-sh-block-h"><span class="pm-sh-crumb"><span class="pm-kicker">Tracked in</span>${icon('file')}<button type="button" class="vp-link vp-link--small pm-left" data-pm-sheet-goto="${esc(link.sheet)}" title="Open it in Shared sheets"><b>${esc(link.sheetLabel)}</b></button>${link.tab ? `<span class="pm-caption">› ${esc(link.tab)}</span>` : ''}<span class="pm-caption">› row ${link.row}</span></span>
-          <span class="pm-row"><span class="pm-caption">${link.readAt ? `Read ${esc(agoText(link.readAt))}` : ''}</span><button type="button" class="vp-link vp-link--small" data-pm-external="${esc(link.url)}">Open in the sheet ${icon('external-link')}</button></span></div>
-        ${link.missingSince ? `<div class="pm-sh-warn">Gone from the tab since ${esc(day(link.missingSince))}: kept open. Get the updates of the sheet to find it again.</div>` : ''}
+          <span class="pm-row pm-sh-links"><span class="pm-caption">${link.readAt ? `Read ${esc(agoText(link.readAt))}` : ''}</span><button type="button" class="vp-link vp-link--small" data-pm-sheet-read="${esc(link.sheet)}"${live ? ' disabled' : ''}>Read it again</button><button type="button" class="vp-link vp-link--small" data-pm-external="${esc(link.url)}">Open the row ${icon('external-link')}</button></span></div>
+        ${link.missingSince ? `<div class="pm-sh-warn">Gone from the tab since ${esc(day(link.missingSince))}: kept open. Read the sheet again to find it.</div>` : ''}
         <div class="pm-sh-cells">${cells}</div>
-        ${link.mine ? '' : `<span class="pm-caption">${icon('lock')} OneAgent only reads this row: it is theirs.</span>`}
-        ${toSend.length ? `<div class="pm-sh-pending"><b>${plural(toSend.length, 'change not in the sheet yet', 'changes not in the sheet yet')}</b>${toSend.map((send) => { const added = send.from && send.to.startsWith(send.from) ? send.to.slice(send.from.length).trim() : ''; return `<span>${esc(send.header)}: ${added ? `add “<b>${esc(added)}</b>”` : `${esc(send.from || '—')} → <b>${esc(send.to)}</b>`} <span class="pm-caption">(${esc(send.reason)})</span></span>`; }).join('')}
-          <div class="pm-row">${btn('Send to the sheet…', '', `data-pm-sheet-send-item="${esc(link.sheet)}"`)}<span class="pm-caption">The agent reads the sheet again and shows the cells; you check them in Shared sheets.</span></div></div>` : ''}
-        ${link.mine && link.commentWritable ? (noteOpen ? `<form class="pm-form" data-pm-form="sheet-note" data-pm-sheet="${esc(link.sheet)}"><label class="pm-field"><span>Comment for the sheet, written at the next send</span><textarea class="vp-textarea" name="note" rows="2" maxlength="2000">${esc(link.note?.text || '')}</textarea></label>
-            <div class="pm-row">${select('name="mode" aria-label="How to write it"', [['append', 'Add it below what is there'], ['replace', 'Replace what is there']], link.note?.mode || 'append')}${btn('Keep it', '', 'type="submit"')}${btn('Cancel', 'tertiary', 'data-pm-sheet-note-close')}</div></form>`
-          : `<div class="pm-row">${link.note ? `<span class="pm-caption">Comment to send: “${esc(link.note.text)}”</span>` : ''}<button type="button" class="vp-link vp-link--small" data-pm-sheet-note="${esc(link.sheet)}">${link.note ? 'Edit the comment' : '+ Comment for the sheet'}</button></div>`) : ''}
+        ${link.mine ? (link.missingSince ? '' : updateRowHtml({ sheet: link.sheet, row: link.row, item: p.ref, label: p.node.label, draft: link.draft, toSend: link.toSend || [], writes: link.writes || [], statusChoices: link.statusChoices || [], live })) : `<span class="pm-caption">${icon('lock')} OneAgent only reads this row: it is theirs.</span>`}
         ${(link.events || []).length ? `<details class="pm-fold"><summary>From the sheet <span class="pm-caption">${link.events.length}</span></summary><div class="pm-fold-body">${[...link.events].reverse().map((event) => `<div class="pm-line"><span>${esc(event.text)}</span><span class="pm-caption">${esc(`${event.kind === 'sent' ? 'Written' : event.kind === 'linked' ? 'Linked' : 'Read'} · ${day(event.at)}`)}</span></div>`).join('')}</div></details>` : ''}
       </section>`;
     }).join('');
+  }
+  /** A topic followed in no sheet: choose a sheet, then the row it is. */
+  function trackInSheet(p) {
+    const t = ui.track?.ref === p.ref ? ui.track : undefined;
+    if (!t) return ui.work?.sheetCount ? `<div class="pm-row"><button type="button" class="vp-link vp-link--small pm-left" data-pm-track="${esc(p.ref)}">${icon('file')} Track it in a sheet…</button></div>` : '';
+    const sheets = sheetsList(), d = t.detail;
+    const words = foldText(t.query || '').split(/\s+/).filter(Boolean);
+    const rows = (d?.mirror?.rows || []).filter((row) => !row.followed && (!words.length || words.every((word) => rowText(row).includes(word)))).slice(0, 8);
+    const status = d?.mirror?.columns.find((column) => column.role === 'status');
+    return `<section class="pm-sh-block pm-sh-track" aria-label="Track it in a sheet"><div class="pm-row"><span class="pm-label">Track it in a sheet</span><button type="button" class="vp-link vp-link--small pm-push" data-pm-track="">Cancel</button></div>
+      <div class="pm-row">${select('data-pm-track-sheet aria-label="Sheet"', sheets.map((sheet) => [sheet.id, sheet.label]), t.sheet, sheets.length ? undefined : 'Loading the sheets…')}<div class="vp-input-container pm-sh-q"><input class="vp-input vp-input--small" data-pm-track-query placeholder="Type a few letters of the row" aria-label="Find the row" autocomplete="off" value="${esc(t.query || '')}"></div></div>
+      ${!d ? '<p class="pm-caption">Loading the sheet…</p>' : !d.mirror ? '<p class="pm-caption">This sheet was not read yet: read it first in Shared sheets.</p>' : rows.length ? rows.map((row) => `<div class="pm-sh-hitrow"><span class="pm-sh-rn">Row ${row.row}</span><b>${esc(row.title)}</b><span class="pm-caption">${esc([status ? row.cells[status.index] : '', row.owner].filter(Boolean).join(' · '))}</span><button type="button" class="vp-link vp-link--small pm-push" data-pm-track-row="${row.row}">Link to this row</button></div>`).join('') : `<p class="pm-caption">${words.length ? 'No row matches: try other words.' : 'Every row of this sheet is followed.'}</p>`}</section>`;
   }
   /** What this item waits on: from whom, what, and their date. */
   function dependsSection(m, p) {
@@ -3177,6 +3241,8 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     render();
   }
 
+  // Entity cards waiting for the work list to show their topics.
+  const workWaiting = [];
   async function loadWork() {
     loadingWork = true; ui.workError = '';
     const saved = [...written].filter(([, entry]) => entry.saved);
@@ -3191,6 +3257,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       loadingWork = false;
     }
     render();
+    workWaiting.splice(0).forEach((done) => done());
   }
 
   // A save asked while another runs (an undo right after a move) waits for it.
@@ -3527,17 +3594,6 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (data.pmWAlone !== undefined && p) { void run('move', { ref: p.ref }, (result) => { openItem(result.item); ui.notice = 'It is now a topic of its own.'; }); return true; }
     if (data.pmWHow) { ui.wNote = root.querySelector('[data-pm-w-note]')?.value || ''; ui.wHow = data.pmWHow; render(true); return true; }
     if (data.pmWClose !== undefined) { const note = root.querySelector('[data-pm-w-note]')?.value || '', closure = ui.wHow || 'solved'; ui.picker = ui.wHow = ui.wNote = undefined; return save({ state: 'closed', closure, closeNote: note || null }); }
-    // A row of a shared sheet: what is good to know, its steps, a task or a topic.
-    const decide = (id, change) => { ui.sheetDecisions[id] = { ...(ui.sheetDecisions[id] || {}), ...change }; return show(); };
-    const row = (id) => ui.sheetDetail?.pendingPlan?.changes.find((change) => change.id === id);
-    if (data.pmWRowEdit !== undefined) { ui.wRowEdit = data.pmWRowEdit || undefined; return show(); }
-    if (data.pmWRowStep) { const steps = rowSteps(row(data.pmWRowStep)); return decide(data.pmWRowStep, { steps: inOrder(steps.includes(data.pmWS) ? steps.filter((step) => step !== data.pmWS) : [...steps, data.pmWS]) }); }
-    if (data.pmWRowFact) {
-      const change = row(data.pmWRowFact), facts = { ...rowFactsOf(change) }, id = data.pmWF, who = rowPartner(change);
-      if (facts[id]) delete facts[id]; else facts[id] = id === 'bug' ? true : id === 'waitingOn' ? { who } : who;
-      return decide(data.pmWRowFact, { facts });
-    }
-    if (data.pmWRowAs) return decide(data.pmWRowAs, { as: data.pmWAs, createAs: data.pmWAs });
     // The place to act is further down the page: show it, whatever the button opens.
     if (data.pmWGo) { setTimeout(() => root.querySelector(`section[aria-label="${data.pmWGo}"]`)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' }), 60); return Boolean(!data.pmPicker && (!data.pmStudyOpen || ui.studyOpen === data.pmStudyOpen)); }
     return false;
@@ -3618,34 +3674,33 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (data.pmSheetSettings !== undefined) { if (ui.sheetSettings) { ui.sheetSettings = undefined; ui.sheetDraft = undefined; } else if (ui.sheetDetail) openSettings(ui.sheetDetail); ui.dirty = false; render(true); return; }
     if (data.pmSheetDelete !== undefined) { ui.sheetDelete = ui.sheetId; render(true); return; }
     if (data.pmSheetDeleteConfirm !== undefined && ui.sheetId) { void run('sheet-delete', { id: ui.sheetId }, () => { ui.sheetSettings = undefined; ui.sheetDraft = undefined; ui.sheetDelete = undefined; ui.sheetId = undefined; ui.sheetDetail = undefined; return loadSheets(); }); return; }
-    if (data.pmSheetPick && data.pmSheetRef) {
-      ui.sheetDecisions[data.pmSheetPick] = { ...(ui.sheetDecisions[data.pmSheetPick] || {}), as: 'link', link: data.pmSheetRef };
-      ui.sheetPicking = undefined; ui.sheetSearch[data.pmSheetPick] = ''; render(); return;
-    }
-    if (data.pmSheetChange) { ui.sheetPicking = data.pmSheetChange; render(); root.querySelector(`[data-pm-sheet-search="${data.pmSheetChange}"]`)?.focus(); return; }
-    if (data.pmSheetAs !== undefined && data.pmSheetAsval) { ui.sheetDecisions[data.pmSheetAs] = { ...(ui.sheetDecisions[data.pmSheetAs] || {}), as: data.pmSheetAsval }; render(); return; }
-    if (data.pmSheetSame !== undefined && data.pmSheetSameval) { ui.sheetDecisions[data.pmSheetSame] = { ...(ui.sheetDecisions[data.pmSheetSame] || {}), same: data.pmSheetSameval === 'yes' }; render(); return; }
-    if (data.pmSheetGone !== undefined && data.pmSheetGoneval) { ui.sheetDecisions[data.pmSheetGone] = { ...(ui.sheetDecisions[data.pmSheetGone] || {}), gone: data.pmSheetGoneval }; render(); return; }
-    if (data.pmSheetApply !== undefined) { applyUpdates(); return; }
-    if (data.pmSheetLater !== undefined && ui.sheetDetail?.pendingPlan) { void run('sheet-discard', { sheet: ui.sheetDetail.id, kind: 'read' }, () => { ui.notice = 'Left for later: the next read of the sheet shows these updates again.'; return loadSheets(); }); return; }
+    // A row of the sheet: open it, decide it, or find the topic it is.
+    if (data.pmMrowOpen !== undefined) { const row = Number(data.pmMrowOpen); ui.sheetRow = row && ui.sheetRow !== row ? row : undefined; ui.rowEdit = undefined; render(true); return; }
+    if (data.pmMrowPick !== undefined) { ui.sheetPicking = data.pmMrowPick || undefined; render(true); if (data.pmMrowPick) root.querySelector(`[data-pm-sheet-search="${data.pmMrowPick}"]`)?.focus(); return; }
+    if (data.pmSheetPick && data.pmSheetRef) { decideRow({ row: Number(data.pmSheetPick), as: 'link', link: data.pmSheetRef }); return; }
+    if (data.pmMrowDo) { decideRow({ as: data.pmMrowDo, ...(data.pmMrow ? { row: Number(data.pmMrow) } : {}), ...(data.pmMrowRef ? { link: data.pmMrowRef } : {}), ...(data.pmMrowKey ? { key: data.pmMrowKey } : {}) }); return; }
+    if (data.pmSheetFilter) { ui.sheetFilter = data.pmSheetFilter; ui.sheetRow = undefined; render(true); return; }
     if (data.pmSendMode !== undefined && data.pmSendModeval) { const cell = (ui.sheetDetail?.sendPlanDetail?.cells || []).find((candidate) => candidate.id === data.pmSendMode); if (cell) Object.assign(sendChoice(cell), { mode: data.pmSendModeval, include: true }); render(); return; }
     if (data.pmSendWrite !== undefined) { writeCells(); return; }
     if (data.pmSendDiscard !== undefined && ui.sheetDetail) { void run('sheet-discard', { sheet: ui.sheetDetail.id, kind: 'send' }, () => loadSheets()); return; }
-    if (data.pmSheetSendItem) {
-      const p = currentItem(), link = (p?.row?.sheets || []).find((candidate) => candidate.sheet === data.pmSheetSendItem);
-      if (p && link) { ui.sheetId = link.sheet; askSheet('send', sheetOfLink(link), { item: p.ref, label: p.node.label }); }
-      return;
-    }
-    if (data.pmSheetNote) { ui.sheetNote = `${ui.current}|${data.pmSheetNote}`; render(); return; }
-    if (data.pmSheetNoteClose !== undefined) { ui.sheetNote = undefined; ui.dirty = false; render(true); return; }
+    // Update the row: the agent drafts it, or the user writes it; then the agent writes it.
+    if (data.pmRowDraft) { const u = rowOfKey(data.pmRowDraft); if (u) { ui.rowEdit = undefined; askSheet('draft', u.sheet, u.extra); } return; }
+    if (data.pmRowEdit) { const u = rowOfKey(data.pmRowEdit); ui.rowEdit = { key: data.pmRowEdit, status: '', comment: '', due: '', ...(u?.toSend.find((send) => send.role === 'status') ? { status: u.toSend.find((send) => send.role === 'status').to } : {}) }; render(true); return; }
+    if (data.pmRowCancel !== undefined) { ui.rowEdit = undefined; ui.dirty = false; render(true); return; }
+    if (data.pmRowDiscard !== undefined) { const form = target.closest('form'); if (form) void run('sheet-draft', { sheet: form.dataset.pmSheet, item: form.dataset.pmItem, clear: true }, () => { ui.rowEdit = undefined; return loadSheets(); }); return; }
+    if (data.pmSheetRead) { const sheet = sheetOf(data.pmSheetRead) || sheetOfLink((currentItem()?.row?.sheets || []).find((link) => link.sheet === data.pmSheetRead) || { sheet: data.pmSheetRead }); askSheet('read', sheet); return; }
+    // A topic followed in no sheet: choose the sheet, then the row.
+    if (data.pmTrack !== undefined) { ui.track = data.pmTrack ? { ref: data.pmTrack, sheet: '', query: '' } : undefined; render(true); if (ui.track) void openTrack(); return; }
+    if (data.pmTrackRow && ui.track?.detail) { const t = ui.track; void run('sheet-decide', { sheet: t.detail.id, row: Number(data.pmTrackRow), as: 'link', link: t.ref }, () => { ui.track = undefined; ui.notice = 'Linked: the topic follows that row.'; return loadSheets(); }); return; }
+
     if (data.pmTab) { ui.view = data.pmTab; ui.current = undefined; ui.picker = undefined; ui.prompt = undefined; ui.pop = undefined; ui.error = ''; render(true); if (data.pmTab === 'sheets' && ui.sheets) void loadSheets(); return; }
-    if (data.pmFopen !== undefined) { ui.filterOpen = !ui.filterOpen; root.querySelector('[data-pm-fpop]')?.toggleAttribute('hidden', !ui.filterOpen); target.setAttribute('aria-expanded', String(ui.filterOpen)); return; }
-    if (data.pmFclear !== undefined) { ui.filters = { facts: [], product: [], level: [] }; render(); return; }
-    if (data.pmFremove) { const at = data.pmFremove.indexOf('|'), group = data.pmFremove.slice(0, at), value = data.pmFremove.slice(at + 1); if (ui.filters[group]) ui.filters[group] = ui.filters[group].filter((chosen) => chosen !== value); render(); return; }
+    if (data.pmFopen !== undefined) { ui.filterOpen = !ui.filterOpen; render(); if (ui.filterOpen) root.querySelector('[data-pm-ffield][aria-pressed="true"]')?.focus(); return; }
+    if (data.pmFfield) { ui.filterField = data.pmFfield; ui.filterOpen = true; render(); root.querySelector(`[data-pm-ffield="${data.pmFfield}"]`)?.focus(); return; }
+    if (data.pmFclear !== undefined) { ui.filters = {}; ui.openFilter = undefined; render(); return; }
+    if (data.pmFclearField) { delete ui.filters[data.pmFclearField]; ui.openFilter = undefined; render(); return; }
     if (data.pmSort) { const same = ui.listSort?.key === data.pmSort; ui.listSort = !same ? { key: data.pmSort, dir: 'asc' } : ui.listSort.dir === 'asc' ? { key: data.pmSort, dir: 'desc' } : undefined; render(); return; }
     if (data.pmSortReset !== undefined) { ui.listSort = undefined; render(); return; }
     if (data.pmGroup) { ui.listGroup = data.pmGroup; render(); return; }
-    if (data.pmFilterClear) { if (data.pmFilterClear === '*') ui.listFilters = {}; else delete ui.listFilters[data.pmFilterClear]; ui.openFilter = undefined; render(); return; }
     if (data.pmWmClear !== undefined) { ui.waitingOnYou = false; render(); return; }
     if (data.pmReread !== undefined) { askAgent({ reread: true }, 'reread', 'Sent to the chat: the agent reads your converted items one by one. What it sorts waits in the Inbox, under “Read again by the agent”.'); return; }
     if (data.pmRereadHide !== undefined) { try { win?.localStorage?.setItem(REREAD_KEY, '1'); } catch { /* hidden for this session only */ } ui.rereadHidden = true; render(); return; }
@@ -3758,7 +3813,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (data.pmTdView) { openView?.(data.pmTdView); return; }
     if (data.pmGs) {
       const action = data.pmGs;
-      if (action === 'ask-docs') { askAgent({ free: true, text: GS_DOCUMENTS_PROMPT }, 'gs', 'Sent to the chat: give the agent your files, links or texts there.'); return; }
+      if (action === 'ask-docs') { askAgent({ free: true, skill: 'capture', text: GS_DOCUMENTS_PROMPT }, 'gs', 'Sent to the chat: give the agent your files, links or texts there.'); return; }
       if (action === 'collect' || action === 'inbox') { openView?.(action === 'collect' ? 'inbox:collect' : 'inbox'); return; }
       if (action === 'items') { openView?.('list'); return; }
       if (action === 'tour') { openView?.('tour'); return; }
@@ -3817,13 +3872,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       saveTemplate(ui.sttId, (current) => { const off = new Set(current.off || []); if (on) off.delete(id); else off.add(id); return { ...current, off: [...off] }; });
       return;
     }
-    if (data.pmSheetInclude) { ui.sheetDecisions[data.pmSheetInclude] = { ...(ui.sheetDecisions[data.pmSheetInclude] || {}), include: control.checked }; render(); return; }
-    // A row: updates an item you have, is created, or is not for you.
-    if (data.pmSheetMode) {
-      const id = data.pmSheetMode, current = ui.sheetDecisions[id] || {}, createAs = current.createAs || 'item';
-      ui.sheetDecisions[id] = { ...current, as: control.value === 'update' ? 'link' : control.value === 'skip' ? 'skip' : createAs, createAs };
-      render(); return;
-    }
+    if (control.matches('[data-pm-track-sheet]') && ui.track) { ui.track.sheet = control.value; ui.track.detail = undefined; render(true); void openTrack(); return; }
     if (data.pmSendInclude) { const cell = (ui.sheetDetail?.sendPlanDetail?.cells || []).find((candidate) => candidate.id === data.pmSendInclude); if (cell) sendChoice(cell).include = control.checked; render(); return; }
     if ((data.pmSheetRole !== undefined || data.pmSheetWritable !== undefined) && ui.sheetDraft) {
       // Keep what was typed in the form, then redraw it with the column's new meaning.
@@ -3839,26 +3888,17 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (data.pmF) {
       const chosen = new Set(ui.filters[data.pmF] || []);
       if (control.checked) chosen.add(control.value); else chosen.delete(control.value);
-      ui.filters[data.pmF] = [...chosen];
-      ui.filterOpen = true;
+      if (chosen.size) ui.filters[data.pmF] = [...chosen]; else delete ui.filters[data.pmF];
+      const column = control.closest('[data-pm-colfilter]');
+      if (column) ui.openFilter = column.dataset.pmColfilter; else ui.filterOpen = true;
       render();
-      [...root.querySelectorAll('[data-pm-f]')].find((box) => box.dataset.pmF === data.pmF && box.value === control.value)?.focus();
+      [...root.querySelectorAll(column ? `[data-pm-colfilter="${column.dataset.pmColfilter}"] [data-pm-f]` : '[data-pm-fpop] [data-pm-f]')].find((box) => box.dataset.pmF === data.pmF && box.value === control.value)?.focus();
       return;
     }
     if (data.pmRmSort !== undefined) { ui.rmSort = control.value || 'rank'; render(); return; }
     if (data.pmTdZone) { tdMove(data.pmTdZone, control.value); return; }
     if (control.closest('form')) return;
     const value = control.value || null;
-    if (data.pmFilter) {
-      const chosen = new Set(ui.listFilters[data.pmFilter] || []);
-      if (control.checked) chosen.add(control.value); else chosen.delete(control.value);
-      ui.listFilters[data.pmFilter] = [...chosen];
-      ui.openFilter = data.pmFilter;
-      render();
-      return;
-    }
-    if (data.pmMxGoal !== undefined) { ui.mxGoal = control.value; render(); return; }
-    if (data.pmMxQuarter !== undefined) { ui.mxQuarter = control.value; render(); return; }
     if (data.pmSortSelect !== undefined) { ui.listSort = control.value ? { key: control.value, dir: 'asc' } : undefined; render(); return; }
     if (data.pmDueDate !== undefined) { ui.pop = undefined; setFields(ui.current, { due: control.value || null }); return; }
     if (data.pmDue !== undefined) setFields(ui.current, { due: String(control.value || '').trim() || null });
@@ -3893,7 +3933,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       const connect = { url, linkedTo: String(values.linkedTo || ''), meeting: String(values.meeting || '') };
       void run('sheet-ask', { kind: 'connect', text: connectMessage(connect) }, (payload) => {
         if (payload?.sent) { ui.connect = undefined; ui.connectSentAt = Date.now(); ui.notice = 'Sent to the chat: the agent reads the sheet and proposes what each column means.'; scheduleSheetsPoll(); }
-        else { ui.prompt = { input: { free: true }, place: 'sheets', text: String(payload?.prompt || connectMessage(connect)) }; ui.error = 'The chat could not be opened: copy the message and paste it in the chat.'; }
+        else { ui.prompt = { input: { free: true, skill: 'shared-sheets' }, place: 'sheets', text: String(payload?.prompt || connectMessage(connect)) }; ui.error = 'The chat could not be opened: copy the message and paste it in the chat.'; }
       });
       return;
     }
@@ -3909,8 +3949,18 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       void run('sheet-save', { definition }, () => { ui.sheetSettings = undefined; ui.sheetDraft = undefined; ui.notice = 'Settings saved.'; return loadSheets(); });
       return;
     }
-    if (kind === 'sheet-note') {
-      void run('sheet-row', { item: ui.current, sheet: form.dataset.pmSheet, note: String(values.note || ''), noteMode: values.mode === 'replace' ? 'replace' : 'append' }, () => { ui.sheetNote = undefined; });
+    if (kind === 'sheet-draft') {
+      // Saved as the user wrote it, then the agent writes exactly those cells.
+      const draft = { sheet: form.dataset.pmSheet, item: form.dataset.pmItem, ...(values.status !== undefined ? { status: String(values.status || '') } : {}), ...(values.comment !== undefined ? { comment: String(values.comment || '') } : {}), ...(values.due !== undefined ? { due: String(values.due || '') } : {}) };
+      void run('sheet-draft', draft, (result) => {
+        ui.rowEdit = undefined;
+        const saved = result?.draft, sheet = sheetOf(draft.sheet) || ui.sheetDetail, link = (currentItem()?.row?.sheets || []).find((candidate) => candidate.sheet === draft.sheet);
+        const writes = (ui.sheetDetail?.mirror?.rows || []).find((row) => row.followed?.item?.ref === draft.item)?.followed?.writes || link?.writes || [];
+        const header = (role) => writes.find((write) => write.role === role)?.header || role;
+        const cells = saved ? ['status', 'due', 'comment'].filter((role) => saved[role]).map((role) => ({ role, header: header(role), value: saved[role] })) : [];
+        if (!cells.length) { ui.notice = 'Nothing to write: the row stays as it is.'; return loadSheets(); }
+        askSheet('write-row', sheet?.openUrl ? sheet : sheetOfLink(link || { sheet: draft.sheet }), { row: result.row, item: draft.item, label: currentItem()?.node?.label || (ui.sheetDetail?.mirror?.rows || []).find((row) => row.followed?.item?.ref === draft.item)?.followed?.item?.label || draft.item, cells });
+      });
       return;
     }
     if (kind === 'capacity') {
@@ -3970,6 +4020,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const control = event.target;
     if (!root.contains(control)) return;
     if (control.matches('[data-pm-search]')) { ui.search = control.value; render(); return; }
+    if (control.matches('[data-pm-fq]')) { const query = foldText(control.value); control.parentElement.querySelectorAll('[data-pm-fval]').forEach((value) => { value.hidden = Boolean(query) && !hasWords(value.dataset.pmFval, query); }); return; }
     // The message to the agent keeps what the user typed when the page draws itself again.
     if (control.matches('[data-pm-form="prompt"] textarea') && ui.prompt && ui.prompt.status !== 'sending') { ui.prompt.text = control.value; return; }
     if (control.matches('[data-pm-find]')) { const box = control.closest('[data-pm-find-box]'), key = box.dataset.pmFindBox; ui.find = { ...(ui.find?.key === key ? ui.find : { key }), text: control.value }; narrowFinder(box); return; }
@@ -3982,13 +4033,16 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (control.matches('[data-pm-collect-text]') && ui.collect) { ui.collect.text = control.value; return; }
     if (control.matches('[data-pm-sheet-word]') && ui.sheetDraft) { ui.sheetDraft.statusWords[control.dataset.pmSheetWord] = control.value; ui.dirty = true; return; }
     if (control.matches('[data-pm-sheet-search]')) {
-      const id = control.dataset.pmSheetSearch, change = (ui.sheetDetail?.pendingPlan?.changes || []).find((candidate) => candidate.id === id);
-      ui.sheetSearch[id] = control.value;
+      const id = control.dataset.pmSheetSearch, row = (ui.sheetDetail?.mirror?.rows || []).find((candidate) => String(candidate.row) === id);
+      ui.sheetSearch = { ...(ui.sheetSearch || {}), [id]: control.value };
       const hits = root.querySelector(`[data-pm-sheet-hits="${id}"]`);
-      if (hits && change) hits.innerHTML = sheetPickResults(change, control.value);
+      if (hits && row) hits.innerHTML = sheetPickResults(row, control.value);
       return;
     }
-    if (control.matches('[data-pm-sheet-label]')) { ui.sheetDecisions[control.dataset.pmSheetLabel] = { ...(ui.sheetDecisions[control.dataset.pmSheetLabel] || {}), label: control.value }; return; }
+    // The search shows only the rows with every word typed, without drawing the page again.
+    if (control.matches('[data-pm-sheet-query]')) { ui.sheetQuery = control.value; const query = foldText(control.value); root.querySelectorAll('[data-pm-mtext]').forEach((row) => { row.hidden = Boolean(query) && !hasWords(row.dataset.pmMtext, query); }); return; }
+    if (control.matches('[data-pm-track-query]') && ui.track) { ui.track.query = control.value; const at = control.selectionStart; render(true); const box = root.querySelector('[data-pm-track-query]'); box?.focus(); box?.setSelectionRange?.(at, at); return; }
+    if (control.matches('[data-pm-row-field]') && ui.rowEdit) { ui.rowEdit[control.dataset.pmRowField] = control.value; ui.dirty = true; return; }
     if (control.matches('[data-pm-connect-field]') && ui.connect) { ui.connect[control.dataset.pmConnectField] = control.value; ui.dirty = true; return; }
     if (control.closest('form')) ui.dirty = true;
   }
@@ -4050,6 +4104,32 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       ui.workOnce = true;
       void loadWork().finally(() => done?.());
     },
+    /**
+     * An entity card: the topics a person, a team, a product, a project or a goal is in, open ones first,
+     * in roadmap order. undefined while the work list is read (then done is called), false when it cannot be.
+     */
+    topicsOf(ref, done) {
+      const key = graphKey(), changed = key !== ui.workKey;
+      if (!ui.work && ui.workError && !loadingWork && !changed) return false;
+      if (!ui.work || changed) {
+        if (done) workWaiting.push(done);
+        if (!loadingWork) { ui.workKey = key; void loadWork(); }
+        // A list already read shows while the memory's last changes are read.
+        if (!ui.work) return undefined;
+      }
+      const all = byOrder(allItems(model(), { closed: true })), list = [...all.filter((p) => p.state !== 'closed'), ...all.filter((p) => p.state === 'closed')];
+      const has = (who) => (who || []).some((one) => (one.ref || refOf(one)) === ref), refs = (test) => list.filter(test).map((p) => p.ref);
+      return {
+        asked: refs((p) => has(p.facts.askedBy?.who) || has(p.requesters)), waiting: refs((p) => has(p.facts.waitingOn?.who)), promised: refs((p) => has(p.facts.promisedTo?.who)),
+        linked: refs((p) => p.ref !== ref && (has(p.row?.products) || p.links.some((link) => refOf(link.node) === ref)))
+      };
+    },
+    /** An entity card: these topics as rows of the list, with their first four columns. */
+    topicRows(refs) {
+      const byRef = new Map(allItems(model(), { closed: true }).map((p) => [p.ref, p]));
+      return refs.map((ref) => byRef.get(ref)).filter(Boolean).map((p) => topicRow(p, 4)).join('');
+    },
+    avatar: (name) => avatarOf({ label: name }),
     /** Tasks: read the workflows if no page has yet, then call back. */
     loadWorkflowsOnce(done) {
       if (workflowList().length || ui.workflowsLoading) return;

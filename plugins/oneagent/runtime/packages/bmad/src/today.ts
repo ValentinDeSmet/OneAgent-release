@@ -2,6 +2,7 @@ import { resolveScope } from "../../registry/src/index.ts";
 import { buildOutcomeSnapshot, type OutcomeSnapshot } from "../../impact/src/index.ts";
 import { listTaskReadModel, listTaskReadModelForContext, type TaskReadModelItem } from "../../tasks/src/index.ts";
 import type { ActiveContext, CaptureRecord, InboxItem, ResolvedContextScope, WorkMemoryConfig } from "../../shared/src/index.ts";
+import { contextProductIds } from "../../shared/src/index.ts";
 import type { WorkMemoryDatabase } from "../../storage/src/index.ts";
 
 const OBJECTIVE_CONTENT_TYPES = new Set(["okr", "strategy", "development_plan", "mission_review"]);
@@ -285,7 +286,7 @@ export function buildTodayModel(input: TodayInput): TodayModel {
 
 function resolveProductIds(input: TodayInput): string[] {
   if (input.contextScope?.scope.mode === "strict") {
-    return input.contextScope.entities.filter((entity) => entity.kind === "product").map((entity) => entity.id);
+    return contextProductIds(input.contextScope);
   }
   if (input.entity) {
     return input.entity.kind === "product" ? [input.entity.id] : [];

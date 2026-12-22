@@ -13,10 +13,17 @@ export type ContextNodeRole = "pinned" | "included" | "proposed" | "exploratory"
 export type ContextRefreshPolicy = "frozen" | "monitored" | "dynamic";
 export type ContextSourceAccessPolicy = "none" | "metadata" | "snippets" | "full";
 export type ContextObservationMeasurementFilter = "any" | "measured" | "unmeasured";
+/** How far a starting point reaches: itself, what is inside it, then what is linked to it, one to three links away. */
+export type ContextReach = "self" | "inside" | "level1" | "level2" | "level3";
+export const CONTEXT_REACHES: ContextReach[] = ["self", "inside", "level1", "level2", "level3"];
 
 export interface ContextNodeSelection {
   entity: EntityRef;
   role: ContextNodeRole;
+  /** Its own distance. Without one, the entity follows the scope's `depth`, as before. */
+  reach?: ContextReach;
+  /** With `reach`: also what it belongs to (its team, its domain, its product). */
+  above?: boolean;
   reason?: string;
   confidence?: number;
   estimatedTokens?: number;
@@ -36,6 +43,8 @@ export interface AgentContextScope {
   mode: AgentContextScopeMode;
   nodeSelections?: ContextNodeSelection[];
   excludedEntities?: EntityRef[];
+  /** Types left out of what the starting points bring; a starting point itself always stays. */
+  excludedTypes?: EntityKind[];
   allowedRelationTypes?: string[];
   timeRange?: ContextTimeRange;
   validationStatuses?: string[];
@@ -85,6 +94,13 @@ export interface ContextRelationLabel {
   targetKind: EntityKind;
   targetId: string;
   relationType: string;
+}
+
+/** The products whose content is inside: one known by its name only (reached through a link) is not. */
+export function contextProductIds(resolved: Pick<ResolvedContextScope, "entities" | "metadataOnlyEntityRefs">): string[] {
+  return resolved.entities
+    .filter((ref) => ref.kind === "product" && !isMetadataOnlyEntityRef(resolved, ref))
+    .map((ref) => ref.id);
 }
 
 export function isMetadataOnlyEntityRef(
@@ -292,13 +308,18 @@ export function normalizeContextScope(input: Partial<AgentContextScope> | undefi
   );
   const activeEntities = dedupeRefs(activeSelections.map((selection) => selection.entity));
   const depthRaw = Number(input?.depth);
-  const depth = Number.isFinite(depthRaw)
-    ? Math.max(0, Math.min(MAX_CONTEXT_SCOPE_DEPTH, Math.round(depthRaw)))
-    : DEFAULT_CONTEXT_SCOPE_DEPTH;
+  // An older OneAgent on the same memory only knows `depth`: it gets the closest distance.
+  const reaches = activeSelections.flatMap((selection) => selection.reach ? [CONTEXT_REACHES.indexOf(selection.reach)] : []);
+  const depth = reaches.length > 0
+    ? Math.max(...reaches.map((level) => level === 0 ? 0 : Math.max(1, level - 1)))
+    : Number.isFinite(depthRaw)
+      ? Math.max(0, Math.min(MAX_CONTEXT_SCOPE_DEPTH, Math.round(depthRaw)))
+      : DEFAULT_CONTEXT_SCOPE_DEPTH;
   const mode: AgentContextScopeMode =
     input?.mode === "strict" || input?.mode === "disabled" ? input.mode : "guided";
   const includedTypes =
     Array.isArray(input?.includedTypes) && input.includedTypes.length > 0 ? input.includedTypes : undefined;
+  const excludedTypes = normalizeStrings(input?.excludedTypes) as EntityKind[] | undefined;
   const allowedRelationTypes = normalizeStrings(input?.allowedRelationTypes);
   const validationStatuses = normalizeStrings(input?.validationStatuses);
   const entityStatuses = normalizeStrings(input?.entityStatuses);
@@ -333,6 +354,7 @@ export function normalizeContextScope(input: Partial<AgentContextScope> | undefi
     mode,
     nodeSelections,
     excludedEntities: excludedEntities.length > 0 ? excludedEntities : undefined,
+    excludedTypes,
     allowedRelationTypes,
     timeRange,
     validationStatuses,
@@ -366,6 +388,8 @@ function normalizeNodeSelections(
     byRef.set(refKey(selection.entity), {
       entity: { kind: selection.entity.kind, id: selection.entity.id },
       role: selection.role,
+      reach: CONTEXT_REACHES.includes(selection.reach as ContextReach) ? selection.reach : undefined,
+      above: selection.above === true ? true : undefined,
       reason: normalizeOptionalString(selection.reason),
       confidence: Number.isFinite(confidence) ? Math.max(0, Math.min(1, confidence)) : undefined,
       estimatedTokens: Number.isFinite(estimatedTokens) ? Math.max(0, Math.round(estimatedTokens)) : undefined,

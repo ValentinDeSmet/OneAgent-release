@@ -1,6 +1,6 @@
 {
   "name": "@work-memory/mcp-server",
-  "version": "0.6.70",
+  "version": "0.6.73",
   "private": true,
   "type": "module",
   "exports": {

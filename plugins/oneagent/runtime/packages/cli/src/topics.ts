@@ -119,7 +119,7 @@ function link(db: WorkMemoryDatabase, sourceRef: string, targetRef: string, type
 
 /* ── Changing an item ─────────────────────────────────────────────────── */
 
-const ITEM_FIELDS = new Set(["label", "problem", "solution", "why", "horizon", "quarter", "level", "rank", "start", "end", "due", "value", "effort", "impact", "outcome", "source", "tracked", "severity", "answer", "decision", "choice", "choiceAt", "closure", "state", "step", "workflow", "facts", "askedBy", "steps", "started", "delivered", "spec", "asked", "history", "closeNote", "stateSince", "progress", "addLinks", "links"]);
+const ITEM_FIELDS = new Set(["label", "problem", "solution", "why", "horizon", "quarter", "commitment", "level", "rank", "start", "end", "due", "value", "effort", "impact", "outcome", "source", "tracked", "severity", "answer", "decision", "choice", "choiceAt", "closure", "state", "step", "workflow", "facts", "askedBy", "steps", "started", "delivered", "spec", "asked", "history", "closeNote", "stateSince", "progress", "addLinks", "links"]);
 
 /**
  * A change on an item. Its step follows what it holds: setting a step holds it
@@ -249,6 +249,8 @@ export interface TopicProposalInput {
   at?: WorkStep;
   delivered?: string;
   quarter?: string; level?: string; rank?: number; due?: string;
+  /** "discovery": the quarter commits to its study only, not its delivery. */
+  commitment?: "discovery";
   /** Planned days, given together: the quarter follows the end. */
   start?: string; end?: string;
   /** What it brings and what it takes. */
@@ -283,7 +285,7 @@ export interface TopicProposalInput {
   /** Texts a re-reading leaves empty, because their words are in the other one. */
   emptied?: string[];
 }
-const FIELDS = ["label", "problem", "solution", "solutions", "partOf", "facts", "verbatim", "severity", "steps", "stepsWhy", "at", "delivered", "quarter", "level", "rank", "due", "start", "end", "value", "effort", "impact", "outcome", "spec", "links", "inProgress", "product", "source", "requesterText", "evidence", "relations", "reason", "captureId", "sourceTaskId", "rowTitle", "taskIds", "existing", "reread", "emptied"];
+const FIELDS = ["label", "problem", "solution", "solutions", "partOf", "facts", "verbatim", "severity", "steps", "stepsWhy", "at", "delivered", "quarter", "commitment", "level", "rank", "due", "start", "end", "value", "effort", "impact", "outcome", "spec", "links", "inProgress", "product", "source", "requesterText", "evidence", "relations", "reason", "captureId", "sourceTaskId", "rowTitle", "taskIds", "existing", "reread", "emptied"];
 /** Fields of a proposal written with the old types. */
 const OLD_FIELDS = ["kind", "description", "why", "workflow", "step", "horizon", "requester", "requesters"];
 const RELATION_TYPES = new Set(["informs", "addresses", "implements", "requested_by", "reported_by", "owned_by", "scoped_to", "related_to", "contributes_to", "impacts", "depends_on", "blocks", "supports"]);
@@ -417,7 +419,9 @@ export function normalizeTopicProposal(db: WorkMemoryDatabase, raw: unknown): To
   const spec = text("spec", 2048);
   if (spec && !/^https:\/\//.test(spec)) throw new Error("spec must be an https link.");
   const plan = {
-    quarter: text("quarter", 10) ?? (end ? pmQuarterOf(end) : undefined), level: text("level", 4), due: text("due", 10), start: text("start", 10), end, rank: given(input.rank) ? Number(input.rank) : undefined, delivered: text("delivered", 10),
+    quarter: text("quarter", 10) ?? (end ? pmQuarterOf(end) : undefined), level: text("level", 4),
+    // Only with a quarter: "delivery", what a quarter commits to when nothing is said, is not kept.
+    commitment: text("commitment", 20) === "discovery" && (text("quarter", 10) || end) ? "discovery" as const : undefined, due: text("due", 10), start: text("start", 10), end, rank: given(input.rank) ? Number(input.rank) : undefined, delivered: text("delivered", 10),
     value: text("value", 20), effort: text("effort", 20), impact: text("impact", 4000), outcome: outcome as PmOutcome | undefined, spec,
     links: given(input.links) ? normalizePmMetadata({ links: input.links })?.links : undefined
   };
@@ -450,7 +454,7 @@ export function proposalBody(db: WorkMemoryDatabase, proposal: TopicProposalInpu
     facts.promisedTo?.length ? `Promised to: ${namesOf(db, facts.promisedTo)}` : "",
     facts.waitingOn?.who.length ? `Waiting on: ${namesOf(db, facts.waitingOn.who)}` : "",
     proposal.impact ? `Impact: ${proposal.impact}` : "",
-    [facts.bug ? "Bug" : "", proposal.quarter ? `planned ${proposal.quarter}` : "", proposal.level?.toUpperCase() ?? "", proposal.due ? `due ${proposal.due}` : ""].filter(Boolean).join(" · ")
+    [facts.bug ? "Bug" : "", proposal.quarter ? `planned ${proposal.quarter}${proposal.commitment === "discovery" ? " (discovery only)" : ""}` : "", proposal.level?.toUpperCase() ?? "", proposal.due ? `due ${proposal.due}` : ""].filter(Boolean).join(" · ")
   ].filter(Boolean).join("\n");
 }
 
@@ -483,7 +487,9 @@ export function proposeReread(db: WorkMemoryDatabase, raw: Record<string, unknow
 
 /** Put a topic proposal in the Inbox. The same proposal is never filed twice. */
 export function proposeTopic(db: WorkMemoryDatabase, raw: unknown) {
-  const proposal = normalizeTopicProposal(db, raw);
+  const { replaces, ...written } = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : { replaces: undefined };
+  if (given(replaces)) return reviseTopicProposal(db, String(replaces), written);
+  const proposal = normalizeTopicProposal(db, raw && typeof raw === "object" && !Array.isArray(raw) ? written : raw);
   const inboxId = (key: string) => `inbox_work_${normalizeEntityId(key).slice(0, 80)}`;
   const id = proposal.reread ? rereadId(db, proposal.existing!) : inboxId(proposal.sourceTaskId ? `task:${proposal.sourceTaskId}` : `item:${normalizeEntityId(proposal.label)}:${proposal.captureId ?? ""}`);
   // Filed before there was one kind of topic, its id starts with its type.
@@ -503,6 +509,23 @@ export function proposeTopic(db: WorkMemoryDatabase, raw: unknown) {
     ...(productId ? { productId } : {}), payload: { proposalKind: "topic", schemaVersion: 2, proposal: proposal as unknown as Record<string, unknown> }
   });
   return { item: db.getInboxItem(id)!, created: true };
+}
+
+/**
+ * The agent's correction of a topic proposal waiting in the Inbox, at the user's request
+ * (Correct → Ask the agent): the new definition takes its place, and the Inbox shows it
+ * corrected by the agent, with what it was.
+ */
+function reviseTopicProposal(db: WorkMemoryDatabase, inboxId: string, raw: Record<string, unknown>) {
+  const item = db.getInboxItem(inboxId);
+  if (!item || item.type !== TOPIC_PROPOSAL_TYPE) throw new Error(`replaces: no topic proposal ${inboxId} in the Inbox.`);
+  if (item.status !== "pending") throw new Error(`replaces: the proposal ${inboxId} is already ${item.status}; tell the user, or propose the topic again without replaces.`);
+  if (raw.reread === true) throw new Error("replaces corrects a proposal: give the corrected topic, without reread.");
+  const proposal = normalizeTopicProposal(db, raw), before = asOneTopic(db, (item.payload?.proposal ?? {}) as Record<string, unknown>) as unknown as TopicProposalInput;
+  const was = proposalTitle({ ...before, label: before.label ?? item.title });
+  db.updateInboxPayload(item.id, { ...item.payload, proposalKind: "topic", schemaVersion: 2, proposal: proposal as unknown as Record<string, unknown>, corrected: { at: new Date().toISOString(), by: "agent", was } });
+  db.updateInboxText(item.id, proposalTitle(proposal), proposalBody(db, proposal));
+  return { item: db.getInboxItem(item.id)!, created: false, updated: true, corrected: true as const };
 }
 
 /** The id a title gives: in the words of the title, numbered when another entity of the kind has it. */
@@ -565,7 +588,7 @@ export function createTopic(db: WorkMemoryDatabase, raw: unknown, day = localDay
 }
 
 /** The fields of a proposal written on the item as they are. */
-const PROPOSED_FIELDS = ["quarter", "level", "rank", "due", "start", "end", "value", "effort", "impact", "outcome", "spec", "links", "severity", "source", "delivered"] as const;
+const PROPOSED_FIELDS = ["quarter", "commitment", "level", "rank", "due", "start", "end", "value", "effort", "impact", "outcome", "spec", "links", "severity", "source", "delivered"] as const;
 const shownLevel = (value: string) => value.replace(/_/g, " ").replace(/^./, (first) => first.toUpperCase());
 const outcomeText = (outcome: PmOutcome) => [outcome.summary, ...pmIndicatorsOf(outcome).map((indicator) => [indicator.label, [indicator.baseline, indicator.target].filter(Boolean).join(" → ")].filter(Boolean).join(": ")), ...(outcome.guardrails ?? []).map((guardrail) => `Must not get worse: ${guardrail}`)].filter(Boolean).join("\n");
 
@@ -623,7 +646,9 @@ function takeOnPlan(db: WorkMemoryDatabase, entity: EntityRecord, proposal: Topi
     change.floor = proposal.at;
     preview.push({ field: "step", label: "Step", from: WORK_STEP_LABELS[reading.step], to: WORK_STEP_LABELS[proposal.at], action: "replace" });
   }
-  if (field("quarter", "Planned", pm.quarter ?? pm.horizon, proposal.quarter)) Object.assign(change, { quarter: proposal.quarter, ...(proposal.rank !== undefined ? { rank: proposal.rank } : {}) });
+  // The quarter and what it commits to go together: “2027-Q1 (discovery only)”.
+  const planned = (quarter: string | undefined, commitment: string | undefined) => quarter ? `${quarter}${commitment === "discovery" ? " (discovery only)" : ""}` : undefined;
+  if (field("quarter", "Planned", planned(pm.quarter ?? pm.horizon, pm.commitment), planned(proposal.quarter, proposal.commitment))) Object.assign(change, { quarter: proposal.quarter, commitment: proposal.commitment ?? null, ...(proposal.rank !== undefined ? { rank: proposal.rank } : {}) });
   if (field("level", "Priority", pm.level, proposal.level, (value) => value.toUpperCase())) change.level = proposal.level;
   if (field("due", "Deadline", pm.due, proposal.due)) change.due = proposal.due;
   if (proposal.start && proposal.end && (change.quarter ?? pm.quarter) === pmQuarterOf(proposal.end) && field("dates", "Planned dates", pm.start && `${pm.start} → ${pm.end}`, `${proposal.start} → ${proposal.end}`)) Object.assign(change, { start: proposal.start, end: proposal.end });

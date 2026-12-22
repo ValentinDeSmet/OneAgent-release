@@ -9,6 +9,7 @@ interface ParsedConfig {
     name?: string;
     memoryRoot?: string;
     self?: string;
+    format?: number;
   };
   storage?: {
     databasePath?: string;
@@ -22,6 +23,13 @@ interface ParsedConfig {
     repositories?: Array<Omit<RepositoryConfig, "productId">>;
   }>;
 }
+
+/**
+ * Written in every configuration OneAgent saves. Without it, the file comes from a version that
+ * escaped the quotes and backslashes of a text at each save without reading the escapes back:
+ * each one doubled at every save, until the file weighed megabytes and the memory was refused.
+ */
+export const CONFIG_FORMAT = 2;
 
 export function findConfigPath(startDir: string): string | undefined {
   let current = path.resolve(startDir);
@@ -51,6 +59,7 @@ export function loadConfig(configPath: string): WorkMemoryConfig {
   const absoluteConfigPath = path.resolve(configPath);
   const raw = fs.readFileSync(absoluteConfigPath, "utf8");
   const parsed = parseConfig(raw);
+  const repaired = parsed.workspace?.format === CONFIG_FORMAT ? false : removeRepeatedEscapes(parsed);
   const workspaceRoot = resolveWorkspaceRoot(absoluteConfigPath, parsed.workspace?.memoryRoot);
 
   // Register the workspace taxonomy before anything validates kinds or relation
@@ -117,8 +126,42 @@ export function loadConfig(configPath: string): WorkMemoryConfig {
       description: link.description
     })),
     products,
-    taxonomy
+    taxonomy,
+    ...(repaired ? { repaired } : {})
   };
+}
+
+/** Gives the texts of an older configuration their quotes, backslashes and line breaks back. True when one had changed. */
+function removeRepeatedEscapes(config: ParsedConfig): boolean {
+  let repaired = false;
+  const mend = (owner: object | undefined): void => {
+    for (const [key, value] of Object.entries(owner ?? {})) {
+      if (value && typeof value === "object") { mend(value); continue; }
+      if (typeof value !== "string") continue;
+      const text = withoutRepeatedEscapes(value, key === "description");
+      if (text === value) continue;
+      (owner as Record<string, unknown>)[key] = text;
+      repaired = true;
+    }
+  };
+  for (const part of [config.workspace, config.privateBackup, config.entities, config.entityLinks, config.products]) mend(part);
+  return repaired;
+}
+
+function withoutRepeatedEscapes(value: string, multiline: boolean): string {
+  let text = value;
+  // Each pass undoes one save, and halves the text.
+  while (/\\["\\]/.test(text)) {
+    const previous = readEscapes(text);
+    if (previous === undefined || previous === text) break;
+    text = previous;
+  }
+  return multiline ? text.replace(/(?:\\r)?\\n/g, "\n") : text;
+}
+
+/** The text a JSON string holds, or undefined when it is not one. */
+function readEscapes(content: string): string | undefined {
+  try { return JSON.parse(`"${content}"`) as string; } catch { return undefined; }
 }
 
 export function loadConfigFrom(startDir: string): WorkMemoryConfig {
@@ -170,7 +213,7 @@ function parseYamlConfig(raw: string): ParsedConfig {
   let currentRepository: NonNullable<ParsedProduct["repositories"]>[number] | undefined;
 
   for (const originalLine of raw.split(/\r?\n/)) {
-    const withoutComment = originalLine.replace(/\s+#.*$/, "");
+    const withoutComment = stripComment(originalLine);
     if (!withoutComment.trim()) {
       continue;
     }
@@ -281,7 +324,29 @@ function parseKeyValue(line: string): Record<string, string | number | boolean> 
   return { [key]: parseScalar(value) };
 }
 
+/** A comment starts at a # after a space, except inside a quoted text ("Team #1"). */
+function stripComment(line: string): string {
+  const start = line.search(/:\s*"/);
+  const open = start === -1 ? -1 : line.indexOf('"', start);
+  // Only a value that starts with its quote is a quoted text.
+  const close = open === -1 || line.slice(0, open).includes(" #") ? -1 : closingQuote(line, open);
+  if (close === -1) return line.replace(/\s+#.*$/, "");
+  return line.slice(0, close + 1) + line.slice(close + 1).replace(/\s+#.*$/, "");
+}
+
+function closingQuote(text: string, open: number): number {
+  for (let index = open + 1; index < text.length; index += 1) {
+    if (text[index] === "\\") index += 1;
+    else if (text[index] === '"') return index;
+  }
+  return -1;
+}
+
 function parseScalar(value: string): string | number | boolean {
+  if (value.length > 1 && value.startsWith('"') && closingQuote(value, 0) === value.length - 1) {
+    // Written by hand, a path such as "C:\dir" is not a JSON string: it is kept as it reads.
+    return readEscapes(value.slice(1, -1)) ?? value.slice(1, -1);
+  }
   if (value === "true") {
     return true;
   }

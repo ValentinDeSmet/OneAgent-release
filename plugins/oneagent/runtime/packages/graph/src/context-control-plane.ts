@@ -1,4 +1,5 @@
 import {
+  contextProductIds,
   ACTIVE_CONTEXT_VIEW_UI_KEY,
   AGENT_CONTEXT_SCOPE_UI_KEY,
   DEFAULT_CONTEXT_TOKEN_BUDGET,
@@ -189,12 +190,14 @@ export function duplicateContextView(
   });
 }
 
-export function deleteContextView(db: WorkMemoryDatabase, id: string): boolean {
+/** keepScope: what the agent sees stays as it is, only the view it came from goes. */
+export function deleteContextView(db: WorkMemoryDatabase, id: string, options: { keepScope?: boolean } = {}): boolean {
   return db.runInImmediateTransaction(() => {
     const active = db.getUiState<{ viewId?: string }>(ACTIVE_CONTEXT_VIEW_UI_KEY);
     if (active?.viewId === id) {
+      const scope = options.keepScope ? db.getUiState<AgentContextScope>(AGENT_CONTEXT_SCOPE_UI_KEY) : undefined;
       db.setUiState(ACTIVE_CONTEXT_VIEW_UI_KEY, null);
-      db.setUiState(AGENT_CONTEXT_SCOPE_UI_KEY, null);
+      db.setUiState(AGENT_CONTEXT_SCOPE_UI_KEY, scope ? { ...scope, viewId: undefined, viewVersion: undefined } : null);
     }
     return db.deleteContextView(id);
   });
@@ -246,6 +249,7 @@ export function compareContextViews(
     "mode",
     "depth",
     "includedTypes",
+    "excludedTypes",
     "allowedRelationTypes",
     "timeRange",
     "validationStatuses",
@@ -1107,7 +1111,7 @@ function sanitizeInboxPayload(
   const strict = resolved.scope.mode === "strict";
   const sourceIds = new Set(resolved.sourceIds);
   const captureIds = new Set(resolved.captureIds);
-  const productIds = new Set(resolved.entities.filter((ref) => ref.kind === "product").map((ref) => ref.id));
+  const productIds = new Set(contextProductIds(resolved));
   const entityIds = new Set(resolved.entities.map((ref) => ref.id));
   const observationIds = new Set(resolved.observationIds);
   const maxStringLength = access === "snippets" ? 2_000 : Number.POSITIVE_INFINITY;

@@ -47,46 +47,6 @@ you what it would hold, and changes nothing before your answer. On your yes it c
 with the task's description and links, then archives the task. **Find the tasks that are work
 items**, at the top of the page, does the same for the whole list, one task at a time.
 
-## Follow personal requests in Priorities
-
-**Priorities** is being replaced by Product: what you follow there now lives in topics.
-Ordinary tasks stay outside it, and the Tasks page no longer adds to it.
-The list contains only the requests created there and the tasks added to it earlier.
-
-Open **Priorities** in the cockpit navigation for a table of subject, description,
-primary product, partner products/teams, requester, priority, deadline,
-documentation URL, source URL and status. The linked entity appears
-under the subject. Every new or edited request needs an existing entity; requests
-from earlier versions without one stay visible under **No entity · to attach**.
-A product is optional when the request is attached to a different entity type.
-
-The default **Mon classement** order is shared with Copilot. Drag the ⠿ handle
-before or after another row, or focus it and use Arrow Up / Down. Filters hide
-rows without replacing the shared order. Column headings cycle ascending,
-descending, then back to manual order; **Mon classement** restores it directly.
-Dragging is available only in manual order. Newly added rows append once an
-order has been established. Rank changes leave all task fields and links intact.
-
-Click any column heading to apply an explicit sort. Open **Filtres par champ**
-to combine text, entity, product, requester, priority, date range and URL filters.
-The visible product/team filter matches primary or partner involvement. Nature
-can show enrolled subjects and tasks, subjects only or tasks only; it never includes
-ordinary tasks automatically. Each priority can be reclassified. The editor offers a searchable multi-select
-for partners, a separate original Google Sheet URL, and **En cours** for work
-that has started. Click the title or **Modifier** to edit any row. An entity that
-is itself a product fixes the primary product; change that attachment to replace
-it or add other products as partners.
-
-Sorting and filtering cover all results before pagination. The counters follow
-the field filters and nature selection. Estimated dates are
-never flagged as firm overdue commitments. Open a subject to edit its full details.
-The screen follows the cockpit theme and saves the same tasks and graph links.
-
-Ask the agent to create or update a priority using **OneAgent Priorities** tools.
-The agent can change every field; edits require the current task ID and revision.
-Concurrent changes are reported rather than overwritten. An unknown entity must
-be clarified or created through the existing graph workflow.
-
 ## Use Today
 
 Open **Today** at the start of a work session: it is your day as a PM, and every line has its action button.
@@ -115,32 +75,6 @@ Today follows the active OneAgent context. In strict mode, it only shows permitt
 2. Check what you planned this quarter: act on what is at risk.
 3. Answer the people who wait for you.
 4. Review the Inbox proposals.
-5. Prepare a fresh Context Pack before a substantial agent session.
+5. Before a long session on one product, choose what the agent sees.
 
-See [Notes and questions](notes-and-questions.md) and [Context Packs](context-packs.md).
-
-
-### Tasks supporting a priority
-
-In Priorities, **Tasks**
-opens an accordion with progress counts; create a native task, attach an existing
-one, edit it or detach it. The same task can support several priorities and its
-progress is shared with Tasks. Attaching never promotes the task itself, and
-detaching or removing the parent priority never deletes it.
-
-Priority periods use fixed Q1–Q4 quarter and year dropdowns, while firm dates
-use the calendar. Work types are Discovery, technical study, implementation,
-validation, documentation, other or unspecified. Work type, quarter and year
-have multi-select filters based on the values present in the list. Ambiguous
-legacy periods remain available until explicitly converted.
-
-
-### Saved priority views
-
-Tabs above the filters store live query criteria: multi-select filters, search,
-active/done/excluded rows and sort direction. **+** creates a named view; temporary
-changes show **Edited** until **Update**, while **Restore the view** restores
-the saved criteria. The view menu offers rename, duplicate, default opening and
-delete. Deleting a view retains priorities, tasks and the current filters.
-**Mon classement** is the shared global rank, not a separate rank per view.
-Saved views belong to the common memory and survive private archive restoration.
+See [Notes and questions](notes-and-questions.md) and [Manage the agent context](active-context.md).

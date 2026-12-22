@@ -58,19 +58,19 @@ While typing, the bar suggests existing tags, types, entities and documents. **P
 The **Filters** button opens and closes a drawer to the right of the graph (Escape or **See the graph** close it too). Its number shows the active filters.
 
 - **Drawer search**: a group (“organization”) keeps that group, a type (“person”) offers to choose among its values, a value (“OneFF”) directly lists **Teams › OneFF**, **Products › OneFF**… to tick.
-- **Shortcuts**: **All** shows everything, a second click hides everything so you can keep only a few types; **Me** keeps what concerns you (your tasks, your notes, your mission and its OKRs; your perimeter and what you own or contribute to if your identity is declared with `wm me set`), ticks the matching types and removes the focus, like the `me:` search. Your one-to-ones and your annual review are in your mission card (Document tab) and in the table; **Organization**, **Product & delivery**, **Steering**; **Without the noise** hides sources, questions, concepts and discoveries.
+- **Shortcuts**: **All** shows everything, a second click hides everything so you can keep only a few types; **Me** keeps what concerns you (your tasks, your notes, your mission and its OKRs; your perimeter and what you own or contribute to if your identity is declared with `wm me set`), ticks the matching types and removes the focus, like the `me:` search. Your one-to-ones and your annual review are in your mission card (**Whole page**) and in the table; **Organization**, **Product & delivery**, **Steering**; **Without the noise** hides sources, questions, concepts and discoveries.
 - **Types**: grouped chips. A click on the chip shows or hides the type; **›** opens its values (search, select all, clear all, only the search). A dotted “2/6” chip is partly filtered. **all · none** acts on a group.
 - **Relations** and **Focus and depth** are folded at the bottom of the drawer.
 
 ### Entity card
 
-All cards share the same structure:
+A card opens in a window and shows what the memory knows about a person, a product, a team, a goal, an insight… **A block shows only when it has something to say, and its title says why it is there**: a developer's card has no topics, the card of someone who asks for things opens on **What Zoé asked for**.
 
-- **Header**: type, status, title, full description and key facts (attachment “BCP › Platform”, period, owner). The icons edit the card, center the graph, show the perimeter, open the Markdown page; **⋯** offers the workspace, a note or a capture.
-- **Summary**: first the block specific to the type (an OKR's key results with their progress, a KPI's latest measurement, a mission's OKRs, what a team owns and its members, a product's repositories and features, a discovery's cycle…), otherwise an excerpt of the page; then **Related to**, grouped by relation direction, each entity opening its own card; then **To do**, **Points of attention** and **Latest decisions**.
-- **Links**: grouped by direction (Part of, Owns, Contributors…), each name opening its card, deletion on hover. **＋ Add a link** fills in like a sentence: “this entity · link · other entity”. Search the entity (by name or attachment, filter by type, suggestions first), choose one of the usual links between the two types (or “Other link type”), **⇄** reverses the direction. The summary reads as a sentence and flags a link that already exists. **Create and add another** chains them; a link draft never prevents closing.
-- **Activity** (observations and captures) and **Document** (the Markdown page, without its technical header).
-- The counts (links, observations, captures, tasks) at the bottom of the card.
+- **At the top**: its type, where it belongs, its name, and since when it is known. **Ask the agent** opens a question with its name already written; **Show in the graph** centers the graph on it (a topic has **Open the topic** instead); **⋯** offers Edit, everything around it, its page as a file, its workspace, a note or a document.
+- **On the left**: what it is in a few lines, then what matters for its type. A product: its topics in roadmap order, then its risks, questions and decisions. A person: what they asked for, what waits on them, what they were promised, their open tasks. An insight: what was said, by whom, and what it means. An OKR: its key results with their progress, then the topics that serve it. A KPI: its latest measurement. A discovery: what will conclude it. **History** lists the documents that name it, with what was learned in each; a click opens the document.
+- **On the right**: what it is linked to, **each once**, with the reason in a word (contributes, owner, expert…). When there are several reasons, “contributes +2” opens the list: each link with its ×, then the documents that name both. A team or a manager that is **Not known** is one click away from being linked.
+- **+ Link…** fills in like a sentence: “this entity · link · other entity”. Search the entity (by name or attachment, filter by type, suggestions first), choose one of the usual links between the two types (or “Other link type”), **⇄** reverses the direction. The summary reads as a sentence and flags a link that already exists. **Create and add another** chains them; a link draft never prevents closing.
+- **Whole page**, at the bottom: the Markdown page, when it says more than the card.
 
 You can add or edit entities and relationships from **Settings → Actions and diagnostics → Knowledge**. Deleting or merging can affect several linked items, so read the confirmation carefully.
 
@@ -80,7 +80,7 @@ Since Copilot 0.6.26, a request like “Create an entity for this study with its
 
 The tools are `oneagent_get_taxonomy`, `oneagent_create_entity`, `oneagent_list_relations` and `oneagent_upsert_relation`. Creation refuses an id already in use. To revise the document of an existing entity, the agent can propose a document in the Inbox, to review before accepting it. A suggestion coming from a source never triggers an automatic creation. An agent access limited to a selection never blocks what you ask it to add (entity, link, note): it only limits what it reads, changes or deletes.
 
-The graph and memory table use the full page width. A node click in Navigate mode, or **Card** in the table, opens a large detail window. Close it with **Close** or Escape to return to the same view. Unsaved edits are protected. Context selection stays directly on the graph without opening a detail window.
+The graph and memory table use the full page width. A click on a node opens its details in the right column; **Open the card** there, or **Card** in the table, opens a large detail window. Close it with **Close** or Escape to return to the same view. Unsaved edits are protected. What the agent sees is chosen on the graph too, in its own mode.
 
 ## Keep the graph useful
 
@@ -89,7 +89,7 @@ The graph and memory table use the full page width. A node click in Navigate mod
 - Choose a relationship that explains the connection, not just “related” when a precise option exists.
 - Archive entities that are no longer operational rather than deleting useful history.
 
-The graph helps you navigate knowledge. To save a reusable visual arrangement, use a [Graph View](graph-views.md). To control what the agent may use, configure the [Active Context](active-context.md).
+The graph helps you navigate knowledge. To save a reusable visual arrangement, use a [Graph View](graph-views.md). To choose what the agent sees, use the [Active Context](active-context.md).
 
 ## Memory types
 

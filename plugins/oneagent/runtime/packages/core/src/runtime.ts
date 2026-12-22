@@ -1,5 +1,5 @@
 import { createDefaultGraphProvider, type GraphProvider } from "../../graph/src/index.ts";
-import { detectActiveContext, loadConfig, resolveConfigPath } from "../../registry/src/index.ts";
+import { detectActiveContext, loadConfig, resolveConfigPath, saveRepairedConfig } from "../../registry/src/index.ts";
 import { acquireMemoryLock } from "../../shared/src/index.ts";
 import type { ActiveContext, WorkMemoryConfig } from "../../shared/src/index.ts";
 import { WorkMemoryDatabase } from "../../storage/src/index.ts";
@@ -35,11 +35,16 @@ export function createRuntime(options: RuntimeOptions): WorkMemoryRuntime {
   try {
     db.migrate();
     if (options.autoMigrate !== false) knowledgeMigration = ensureMarkdownMigration(config, db, existingDatabase);
+    db.configuration = config;
     db.setEntityPageWriter((entity, content) => persistEntityPage(config, db, entity, content));
-    if (options.syncConfig !== false) db.syncConfig(config);
+    if (options.syncConfig !== false) {
+      if (config.repaired) saveRepairedConfig(config.configPath);
+      db.syncConfig(config);
+    }
     if (options.syncPages !== false) {
       repairMovedReferences(config, db);
       syncEntityPages(config, db);
+      db.clearRepeatedEscapes(config.repaired);
       releaseMissingPages(config, db);
     }
   } catch (error) {

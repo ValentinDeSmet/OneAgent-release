@@ -3,7 +3,7 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 
 const hash = value => createHash("sha256").update(value).digest("hex");
-const canvasIds = new Set(["oneagent-cockpit", "oneagent-document", "oneagent-priorities"]);
+const canvasIds = new Set(["oneagent-cockpit", "oneagent-document"]);
 const valid = value => value && canvasIds.has(value.canvasId) && [value.instanceId, value.extensionId].every(part => typeof part === "string" && part.length > 0 && part.length < 1024)
   && (value.input === undefined || value.input && typeof value.input === "object" && !Array.isArray(value.input));
 
@@ -36,7 +36,7 @@ export function createCanvasHandoff(directory, sessionId, runningVersion = "unkn
     const value = read("pending.json");
     if (!value) return;
     if (value.version !== 1 || !Array.isArray(value.canvases) || value.canvases.length > 50 || !value.canvases.every(valid)
-      || !(value.target === null || typeof value.target === "string" && /^\d+\.\d+\.\d+$/.test(value.target))) throw new Error("Invalid tab resume.");
+      || !(value.target === null || typeof value.target === "string" && /^\d+\.\d+\.\d+$/.test(value.target)) || ![undefined, true].includes(value.window)) throw new Error("Invalid tab resume.");
     return value;
   };
   return {
@@ -58,7 +58,7 @@ export function createCanvasHandoff(directory, sessionId, runningVersion = "unkn
       });
     },
     pending,
-    save(target, canvases) { if (!canvases.every(valid)) throw new Error("Invalid resume tabs."); write("pending.json", { version: 1, target, canvases }); },
+    save(target, canvases, window = false) { if (!canvases.every(valid)) throw new Error("Invalid resume tabs."); write("pending.json", { version: 1, target, canvases, ...(window ? { window: true } : {}) }); },
     completed(instanceId) { const value = pending(); if (value) write("pending.json", { ...value, canvases: value.canvases.filter(item => item.instanceId !== instanceId) }); },
     clear() { read("pending.json"); fs.rmSync(path.join(folder, "pending.json"), { force: true }); }
   };
@@ -71,18 +71,18 @@ export function createCanvasGuard({ now = Date.now } = {}) {
       if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Invalid tab state.");
       if (input.action === "report") {
         if (typeof input.blocked !== "boolean" || typeof input.locked !== "boolean") throw new Error("Invalid editor state.");
-        report = { blocked: input.blocked, locked: input.locked, at: now() };
+        report = { blocked: input.blocked, unsaved: input.unsaved === true, locked: input.locked, at: now() };
       } else if (input.action === "prepare") pause = true;
       else if (input.action === "resume") pause = false;
       else if (input.action !== "status") throw new Error("Unknown tab action.");
-      return { pause, ...state, ready: pause && report?.locked === true && report.blocked === false && now() - report.at < 5000, blocked: report?.blocked !== false };
+      return { pause, ...state, ready: pause && report?.locked === true && report.blocked === false && now() - report.at < 5000, blocked: report?.blocked !== false, unsaved: report?.unsaved === true };
     },
     notify(value) { state = { message: value.message || "", retry: value.retryReload === true }; },
   };
 }
 
 /** Only contact URLs returned by the host for canvases registered by our processes. */
-export function createCanvasManager(session, handoff, request = fetch) {
+export function createCanvasManager(session, handoff, request = fetch, ownWindow) {
   let prepared = [];
   const call = async (canvas, action) => {
     const url = new URL(canvas.url);
@@ -98,10 +98,11 @@ export function createCanvasManager(session, handoff, request = fetch) {
       const owned = handoff.owned(), open = (await rpc.canvas.listOpen()).openCanvases;
       prepared = open.filter(item => owned.some(own => own.instanceId === item.instanceId && own.extensionId === item.extensionId && own.canvasId === item.canvasId));
       const states = await Promise.all(prepared.map(item => call(item, "prepare")));
-      return states.every(state => state.ready);
+      const windowReady = ownWindow ? ownWindow.prepare() : true;
+      return windowReady && states.every(state => state.ready);
     },
-    async resume() { await Promise.allSettled(prepared.map(item => call(item, "resume"))); prepared = []; },
-    save(target) { handoff.save(target, prepared.map(({ instanceId, extensionId, canvasId, input }) => ({ instanceId, extensionId, canvasId, ...(input ? { input } : {}) }))); },
+    async resume() { ownWindow?.resume(); await Promise.allSettled(prepared.map(item => call(item, "resume"))); prepared = []; },
+    save(target) { handoff.save(target, prepared.map(({ instanceId, extensionId, canvasId, input }) => ({ instanceId, extensionId, canvasId, ...(input ? { input } : {}) })), ownWindow?.isOpen()); },
     async restore(currentVersion) {
       const pending = handoff.pending(); if (!pending || pending.target && pending.target !== currentVersion) return false;
       const joined = await session;
@@ -118,7 +119,10 @@ export function createCanvasManager(session, handoff, request = fetch) {
         } catch (error) { failures.push(error); }
       }
       if (failures.length) throw new Error("Some OneAgent tabs could not reopen yet.");
-      handoff.clear(); return true;
+      // Cleared first: a window that cannot reopen must not hold the update back.
+      handoff.clear();
+      if (pending.window) try { await ownWindow?.open(); } catch { /* The user reopens it with its button. */ }
+      return true;
     }
   };
 }

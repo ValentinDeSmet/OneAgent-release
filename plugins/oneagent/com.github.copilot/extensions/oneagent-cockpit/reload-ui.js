@@ -2,12 +2,13 @@
   const token = document.querySelector('meta[name="oneagent-token"]')?.content;
   if (!token) return;
   let locked = false, reporting = false, bar, label, retry, overlay;
-  const roots = () => [document, document.getElementById("priorities")?.shadowRoot].filter(Boolean);
-  const blocked = () => {
+  const roots = () => [document];
+  // A text being written; an open window with nothing typed in it is not one.
+  const unsaved = () => {
     if (window.oneagentCanReload) return !window.oneagentCanReload();
-    return roots().some(root => root.querySelector("dialog[open]") || root.querySelector('[data-manual-note-editor-dirty="true"]') || root.querySelector('[data-career-dirty="true"]')
+    return roots().some(root => root.querySelector('[data-manual-note-editor-dirty="true"]') || root.querySelector('[data-career-dirty="true"]')
       || [...root.querySelectorAll("textarea:not([readonly]), .field input:not([readonly]), .field select")].some(el => {
-        // Priority/task dialogs keep their programmatically populated fields after
+        // Editor dialogs keep their programmatically populated fields after
         // save or cancel. A closed dialog no longer owns an editable draft.
         // Do not ignore hidden panels in general: notes can still be unsaved there.
         if (el.closest?.("dialog:not([open])")) return false;
@@ -17,6 +18,8 @@
         return el.value !== el.defaultValue;
       }));
   };
+  const blocked = () => unsaved() || !window.oneagentCanReload && roots().some(root => Boolean(root.querySelector("dialog[open]")));
+  window.oneagentUnsaved = unsaved;
   const api = async (route, input) => {
     const response = await fetch("/api/" + route, { method: "POST", headers: { "Content-Type": "application/json", "X-OneAgent-Token": token }, body: JSON.stringify(input) });
     if (!response.ok) throw new Error("Update unavailable"); return response.json();
@@ -32,7 +35,7 @@
     const report = async () => {
       if (reporting) return; reporting = true;
       try {
-        const state = await api("reload-ui", { action: "report", blocked: blocked(), locked });
+        const state = await api("reload-ui", { action: "report", blocked: blocked(), unsaved: unsaved(), locked });
         locked = state.pause && !blocked(); overlay.hidden = !locked;
         bar.hidden = !state.message && !state.pause;
         label.textContent = state.message || "Preparing the update…";

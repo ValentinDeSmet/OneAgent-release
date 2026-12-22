@@ -464,14 +464,16 @@ export function decideTopic(db: WorkMemoryDatabase, topicRef: string, raw: unkno
       const part = db.getEntity(TOPIC_KIND, entry.ref.slice(`${TOPIC_KIND}:`.length))!, pm = pmOf(part);
       const updated = updateTopicFields(db, part, {
         choice: entry.choice, choiceAt: day,
-        ...(entry.choice === "go" && entry.quarter !== undefined ? { quarter: entry.quarter } : {}),
+        // Go plans it up to its delivery; study first with a quarter plans its discovery only.
+        ...(entry.choice === "go" && entry.quarter !== undefined ? { quarter: entry.quarter, commitment: null } : {}),
+        ...(entry.choice === "study" && entry.quarter ? { quarter: entry.quarter, commitment: entry.quarter === "later" ? null : "discovery" } : {}),
         ...(["go", "study"].includes(entry.choice) && entry.level !== undefined ? { level: entry.level } : {}),
         ...(entry.choice === "later" ? { quarter: "later" } : {}),
         // To find out first: the part takes a Study step, before its solution.
         ...(entry.choice === "study" ? { steps: ["study", ...readItem(db, part).steps.filter((step) => step !== "study")] } : {}),
         ...(entry.choice === "drop" ? { step: "closed", closure: "refused" } : pm.state === "closed" ? { step: "solution" } : {})
       }, day), after = pmOf(updated);
-      return { ref: entry.ref, label: updated.label, choice: entry.choice, step: after.step ?? null, state: after.state ?? null, ...(after.quarter ? { quarter: after.quarter } : {}), ...(after.level ? { level: after.level } : {}) };
+      return { ref: entry.ref, label: updated.label, choice: entry.choice, step: after.step ?? null, state: after.state ?? null, ...(after.quarter ? { quarter: after.quarter } : {}), ...(after.commitment ? { commitment: after.commitment } : {}), ...(after.level ? { level: after.level } : {}) };
     });
     const updated = updateTopicFields(db, db.getEntity(TOPIC_KIND, problem.id)!, { decision: { at: day, ...(reason ? { reason } : {}) } }, day);
     return { topic: topicRef, decision: pmOf(updated).decision, step: pmOf(updated).step ?? null, solutions: results, requesters: pmWorkSnapshot(db, updated).requesterRefs };
@@ -590,6 +592,8 @@ export function listWork(db: WorkMemoryDatabase, options: WorkListOptions = {}) 
         ...(pm.closure ? { closure: pm.closure } : {}),
         ...(pm.why ? { why: pm.why } : {}),
         ...(quarter ? { quarter } : {}),
+        // Its quarter commits to its discovery only, not its delivery.
+        ...(quarter && pm.commitment ? { commitment: pm.commitment } : {}),
         // Not planned, although its own texts name a quarter.
         ...(!quarter && !closed ? { saidQuarter: saidQuarter([item.label, item.description, pm.why], pmQuarterOf(day)) } : {}),
         ...(pm.level ? { level: pm.level } : {}),
