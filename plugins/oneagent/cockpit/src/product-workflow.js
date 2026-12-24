@@ -1,10 +1,10 @@
-// Host side of the Product page: the topics and their steps, the roadmap,
-// the studies and the move of the Priorities rows. Every write goes through the memory CLI so the same
+// Host side of the Product page: the topics and their steps, the roadmap
+// and the studies. Every write goes through the memory CLI so the same
 // validation applies to the cockpit, the Copilot agent and the command line.
 
-const OPERATIONS = ["work", "move", "merge", "apart", "set-fields", "create-item", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "workflows", "migrate-priorities", "attach-task", "capacity", "sheets", "sheet", "sheet-save", "sheet-delete", "sheet-decide", "sheet-draft", "sheet-seen", "sheet-row", "sheet-request", "sheet-discard", "workflow-settings", "study-template"];
+const OPERATIONS = ["work", "move", "merge", "apart", "set-fields", "create-item", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "workflows", "attach-task", "capacity", "sheets", "sheet", "sheet-save", "sheet-delete", "sheet-decide", "sheet-draft", "sheet-seen", "sheet-row", "sheet-request", "sheet-discard", "workflow-settings", "study-template"];
 /** Operations that change entities or relations: the cockpit state is refreshed after them. */
-const GRAPH_OPERATIONS = new Set(["move", "merge", "set-fields", "create-item", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "migrate-priorities", "attach-task", "sheet-decide", "sheet-row"]);
+const GRAPH_OPERATIONS = new Set(["move", "merge", "set-fields", "create-item", "reorder", "set-discovery", "create-discovery", "decide", "link", "unlink", "attach-task", "sheet-decide", "sheet-row"]);
 /** Operations that only read. */
 const READ_OPERATIONS = new Set(["work", "workflows", "sheets", "sheet"]);
 const SHEET_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -72,8 +72,7 @@ function itemDefinition(input) {
  * - decide { ref, choices: [{ ref, choice, quarter?, level? }], reason? }: the decision on an item's sub-topics
  * - link / unlink { source, target, type }
  * - workflows {}: the steps of a topic, and the study templates
- * - workflow-settings { id, settings } / study-template { id, settings }: the user's settings on them (null resets)
- * - migrate-priorities { dryRun? }: propose every open Priorities subject in the Inbox
+ * - workflow-settings { settings } / study-template { id, settings }: the user's settings on them (null resets)
  * - attach-task { taskId, ref }: attach one of the user's tasks to a topic
  * - capacity { quarter, points }: the user's capacity for a quarter in effort points (null removes it)
  * - sheets {} / sheet { id }: the shared sheets, or one as last read, each row with its topic, and the cells waiting
@@ -103,19 +102,14 @@ async function runProductOperation(cli, operation, input = {}) {
     const command = { "sheet-save": "save", "sheet-decide": "decide", "sheet-draft": "draft", "sheet-row": "row", "sheet-request": "request", "sheet-discard": "discard" }[operation];
     return JSON.parse(await cli.run(["sheets", command, "--stdin", "--json"], { input: JSON.stringify(body), logOutput: false }));
   }
-  if (operation === "workflows") return { workflows: (await cli.json(["workflow", "list", "--json"])).filter((workflow) => workflow.id === "path"), studyTemplates: await cli.json(["workflow", "templates", "--json"]).catch(() => []) };
+  if (operation === "workflows") return { path: await cli.json(["workflow", "get", "--json"]), studyTemplates: await cli.json(["workflow", "templates", "--json"]).catch(() => []) };
   if (operation === "workflow-settings" || operation === "study-template") {
-    // The user's settings on top of a workflow, or their choice of parts for a study template; null resets them.
+    // The user's words on the steps, or their choice of parts for a study template; null resets them.
     const id = String(input.id || "");
-    if (operation === "workflow-settings" && id !== "path") throw new Error("Unknown workflow.");
     if (operation === "study-template" && !STUDY_TEMPLATES.has(id)) throw new Error("Unknown study template.");
     const settings = input.settings === null ? null : input.settings && typeof input.settings === "object" && !Array.isArray(input.settings) ? input.settings : undefined;
     if (settings === undefined) throw new Error("Missing settings.");
-    const command = operation === "workflow-settings" ? "settings" : "template";
-    return JSON.parse(await cli.run(["workflow", command, id, ...(settings === null ? ["--reset"] : ["--set", JSON.stringify(settings)]), "--json"], { logOutput: false }));
-  }
-  if (operation === "migrate-priorities") {
-    return JSON.parse(await cli.run(["topic", "migrate-priorities", "--json", ...(input.dryRun ? ["--dry-run"] : [])], { logOutput: false }));
+    return JSON.parse(await cli.run(["workflow", ...(operation === "workflow-settings" ? ["settings"] : ["template", id]), ...(settings === null ? ["--reset"] : ["--set", JSON.stringify(settings)]), "--json"], { logOutput: false }));
   }
   if (operation === "attach-task") {
     const taskId = String(input.taskId || "");
@@ -136,7 +130,7 @@ async function runProductOperation(cli, operation, input = {}) {
     return cli.json(["entity", operation === "set-fields" ? "pm" : "discovery", target, "--set", JSON.stringify(change), "--json"]);
   }
   if (operation === "reorder") {
-    const quarter = String(input.quarter || input.horizon || "");
+    const quarter = String(input.quarter || "");
     if (!/^(\d{4}-Q[1-4]|later|now|next)$/.test(quarter)) throw new Error("Give a quarter (YYYY-Qn) or later.");
     const order = (Array.isArray(input.order) ? input.order : []).map((value) => ref(value, "order"));
     if (!order.length) throw new Error("Nothing to reorder.");

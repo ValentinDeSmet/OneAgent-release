@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.199
+
+- Copilot 0.6.76 and VS Code 0.1.199: **the agent follows OneAgent's rules more closely.** The rules that always hold are now also given to Copilot in a rule file, the guides for topics and for documents are about a third shorter, and each field of a topic says what it is for. When the agent gets something wrong, it is told everything to correct at once. After the update, start a new conversation in Copilot.
+- **A document is filed under what it is about**, by itself, as soon as the agent proposes something from it. A document that had no product no longer ends as “failed”.
+- **Faster with a large memory.** Only the pages that changed are read again: opening a memory of 1,000 entities takes about 20 ms instead of 180. The list of topics the agent reads is about ten times shorter.
+- **What no longer exists is gone**: the conversion of older memories, what was left of the Priorities page, and the older workflows. A memory or a backup last opened before 0.1.193 has to be opened once with 0.1.198 first; Product says so when it finds one. Tasks that came from Priorities show as ordinary tasks, and **Accept all** leaves the Inbox with the two groups that used it.
+
 ## 0.1.198
 
 - Copilot 0.6.75 and VS Code 0.1.198: **what is linked to something no longer waits in To sort.** On the graph, a person without a team shows in the topic they asked for, or between the two products they work with, and a task shows in the topic it is about. The right column says why it is there, and that a person has no team yet. **To sort** keeps only what no link can place, such as a topic without a product. What the agent sees does not change.

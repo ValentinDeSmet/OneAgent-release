@@ -19,7 +19,7 @@ function createCareerPage({ document, postMessage, openFile, openTask, openNote,
     const PERSONAL = ['liked', 'lessLiked', 'feeling'];
     const STATUS = { active: ['On track', 'positive'], at_risk: ['At risk', 'warning'], off_track: ['Off track', 'negative'], achieved: ['Achieved', 'positive'], draft: ['Draft', 'neutral'], closed: ['Closed', 'neutral'] };
     const PRIORITY = { must_win: 'Must win', important: 'Important', complementary: 'Complementary' };
-    const WORDS = { topic: 'topic', problem: 'topic', feature: 'sub-topic', discovery: 'study', commitment: 'topic', dependency: 'topic', bug: 'topic', feature_request: 'topic' };
+    const WORDS = { topic: 'topic', feature: 'sub-topic', discovery: 'study' };
     const wordOf = (v) => v.part ? 'sub-topic' : WORDS[v.kind];
     const COUNTS = { studies_decided: 'Studies decided', solutions_delivered: 'Solutions delivered', problems_solved: 'Problems solved', achievements: 'All achievements' };
     const DECISION = { open: 'Open', in_progress: 'Still open', done: 'Done', postponed: 'Postponed', abandoned: 'Dropped' };

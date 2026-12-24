@@ -1,11 +1,10 @@
 import { isFrench, mergePmMetadata, pmQuarterOf, WORK_STEPS, type EntityRecord, type EntityRef, type PmMetadata, type WorkStep } from "../../shared/src/index.ts";
 import type { WorkMemoryDatabase } from "../../storage/src/index.ts";
 import { isSubTopic, parentTopic, pmOf, topicItems } from "./pm-workflows.ts";
-import { isOldFormat, readItem, relatives, settleTopics, titleKey, type TopicProposalInput } from "./topics.ts";
+import { readItem, relatives, settleTopics, titleKey, type TopicProposalInput } from "./topics.ts";
 
 /**
- * Two items about the same subject, written at two moments (a problem first,
- * then the Priorities row that became an item of its own). Found by what they
+ * Two items about the same subject, written at two moments. Found by what they
  * share, never joined without the user's answer, and merged without losing
  * anything: each field keeps the fuller of the two.
  */
@@ -19,7 +18,7 @@ export interface MergedItems {
   /** The shorter of two texts, kept on the item under what it was merged with. */
   shorter: Array<{ field: "problem" | "solution"; text: string }>;
 }
-interface Subject { ref?: string; label: string; title: string; words: Set<string>; named: Set<string>; tickets: Set<string>; source?: string; rows: Map<string, string>; linked: Set<string>; parents: Set<string> }
+interface Subject { ref?: string; label: string; title: string; words: Set<string>; named: Set<string>; tickets: Set<string>; source?: string; parents: Set<string> }
 export interface SubjectIndex { items: Subject[]; products: Set<string>; apart: Set<string>; byRef: Map<string, EntityRecord> }
 
 const APART_UI_KEY = "topics-apart";
@@ -36,18 +35,12 @@ const apartPairs = (db: WorkMemoryDatabase): string[][] => {
 
 export function subjectIndex(db: WorkMemoryDatabase): SubjectIndex {
   const products = new Set(db.listEntities("product").flatMap((product) => titleKey(`${product.label} ${product.id}`).split(" ")));
-  // The rows already moved: the item one became, and the item it was about before.
-  const rows = new Map<string, Map<string, string>>(), moved = db.listTasks().filter((task) => task.tracking?.migratedTo), titles = new Map(moved.map((task) => [task.id, task.title]));
-  for (const link of moved.length ? db.listTaskLinks(moved.map((task) => task.id)) : []) {
-    const ref = `${link.targetKind}:${link.targetId}`;
-    rows.set(ref, (rows.get(ref) ?? new Map()).set(link.taskId, titles.get(link.taskId) ?? ""));
-  }
-  const open = topicItems(db).filter((item) => !isOldFormat(item) && pmOf(item).state !== "closed" && pmOf(item).tracked !== false && item.status !== "archived");
+  const open = topicItems(db).filter((item) => pmOf(item).state !== "closed" && pmOf(item).tracked !== false && item.status !== "archived");
   const items = open.map((item): Subject => {
     const pm = pmOf(item), ref = refOf(item);
     return {
       ref, label: item.label, title: titleKey(item.label), words: wordsOf(item.label, products), named: ticketsOf(item.label, ...(item.aliases ?? [])),
-      tickets: ticketsOf(item.label, ...(item.aliases ?? []), item.description, pm.why, pm.source, pm.spec), source: sourceOf(pm.source), rows: rows.get(ref) ?? new Map(), linked: new Set(),
+      tickets: ticketsOf(item.label, ...(item.aliases ?? []), item.description, pm.why, pm.source, pm.spec), source: sourceOf(pm.source),
       parents: new Set(relatives(db, item).of.map(refOf))
     };
   });
@@ -57,8 +50,6 @@ export function subjectIndex(db: WorkMemoryDatabase): SubjectIndex {
 function sameWhy(index: SubjectIndex, a: Subject, b: Subject): string | undefined {
   const of = (ref?: string) => ref ? [ref] : [];
   if (of(a.ref).some((ref) => b.parents.has(ref)) || of(b.ref).some((ref) => a.parents.has(ref))) return undefined;
-  for (const [id, title] of a.rows) if (b.rows.has(id)) return `both come from the Priorities row “${title}”`;
-  if (b.ref && a.linked.has(b.ref)) return "its Priorities row was about it";
   if (a.title && a.title === b.title) return "same title";
   const holders = (ticket: string) => index.items.filter((item) => item.tickets.has(ticket)).length;
   for (const ticket of a.tickets) if (b.tickets.has(ticket) && (a.named.has(ticket) || b.named.has(ticket)) && ((a.named.has(ticket) && b.named.has(ticket)) || holders(ticket) <= 3)) return `both are about ${ticket}`;
@@ -98,8 +89,7 @@ export function likelyItem(index: SubjectIndex, proposal: TopicProposalInput): {
   const title = proposal.rowTitle ?? proposal.label, named = ticketsOf(proposal.label, proposal.rowTitle);
   const subject: Subject = {
     label: title, title: titleKey(title), words: wordsOf(title, index.products), named, tickets: new Set([...named, ...ticketsOf(proposal.problem, proposal.solution, proposal.source)]),
-    source: sourceOf(proposal.source), rows: new Map(), parents: new Set(proposal.partOf ? [proposal.partOf] : []),
-    linked: new Set(proposal.sourceTaskId ? (proposal.relations ?? []).map((relation) => relation.target) : [])
+    source: sourceOf(proposal.source), parents: new Set(proposal.partOf ? [proposal.partOf] : [])
   };
   for (const item of index.items) {
     const why = sameWhy(index, subject, item);
@@ -131,7 +121,6 @@ export function mergeTopics(
   const { db, merge, day } = tools, from = db.getEntity(parse(fromRef).kind, parse(fromRef).id), into = db.getEntity(parse(intoRef).kind, parse(intoRef).id);
   if (!from || !into) throw new Error(`Topic does not exist: ${from ? intoRef : fromRef}`);
   if (refOf(from) === refOf(into)) throw new Error("Give two different items.");
-  if (isOldFormat(from) || isOldFormat(into)) throw new Error("Convert the topics first.");
   const sub = isSubTopic(db, into), near = relatives(db, from), parent = parentTopic(db, into);
   if (sub && near.parts.length) throw new Error(`“${from.label}” has sub-topics and “${into.label}” is one: keep “${from.label}” and merge the other into it.`);
   return db.runInImmediateTransaction(() => {

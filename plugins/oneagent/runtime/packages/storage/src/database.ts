@@ -107,13 +107,8 @@ export interface TaskMetadataInput {
   notes?: string | null;
 }
 
+/** What is known about a task beyond its fields. Older memories hold more keys: they are kept as stored. */
 export interface TaskTracking {
-  /** Explicit inclusion in Priorities; ordinary native tasks are not included. */
-  inPriorities?: boolean;
-  /** Distinguishes removed priorities from tasks that were never priorities. */
-  priorityRemoved?: boolean;
-  manualRank?: number;
-  itemType?: "subject" | "task";
   sourceUrl?: string;
   relatedEntityRefs?: string[];
   url?: string;
@@ -122,12 +117,9 @@ export interface TaskTracking {
   deadlineQuarter?: "Q1" | "Q2" | "Q3" | "Q4";
   deadlineYear?: number;
   workType?: "unspecified" | "discovery" | "technical_study" | "implementation" | "validation" | "documentation" | "other";
-  /** Legacy free periods are retained until explicitly converted to a quarter. */
   deadlineLabel?: string;
   targetDate?: string;
   nextAction?: string;
-  /** Set when the Priorities row became a topic in the Product space (kind:id). */
-  migratedTo?: string;
 }
 
 export interface TaskRecord {
@@ -424,9 +416,8 @@ export class WorkMemoryDatabase {
   }
 
   /**
-   * What was called a topic is a topic: its Inbox proposals and the pairs of
-   * topics kept apart take the new names. The items themselves change with the
-   * conversion, which the user runs (topic convert).
+   * Topics were called work items: their Inbox proposals and the pairs kept
+   * apart take the new names.
    */
   private ensureTopicNames(): void {
     const has = (table: string) => Boolean(this.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(table));
@@ -1282,8 +1273,8 @@ export class WorkMemoryDatabase {
     const expectedEndpoints: Record<string, { sourceKinds: string[]; targetKind: string }> = {
       has_okr: { sourceKinds: ["mission"], targetKind: "okr" },
       measured_by: { sourceKinds: ["okr"], targetKind: "kpi" },
-      // A topic, a sub-topic or a study contributes to an objective of the mission. The former kinds stay readable until they are converted.
-      contributes_to: { sourceKinds: ["project", "topic", "feature", "problem", "commitment", "dependency", "bug", "feature_request", "discovery"], targetKind: "okr" }
+      // A topic, a sub-topic or a study contributes to an objective of the mission.
+      contributes_to: { sourceKinds: ["project", "topic", "feature", "discovery"], targetKind: "okr" }
     };
     // Work that takes part in a project or an initiative (a commitment, a product, a team…)
     // contributes_to it too; only the outcome link to an OKR keeps its strict shape.
@@ -1645,6 +1636,26 @@ export class WorkMemoryDatabase {
     this.insertCaptureEntity(id, ref);
     this.touchCapture(id);
     return this.getCapture(id) as CaptureRecord;
+  }
+
+  /**
+   * File a capture under an entity it speaks about, with the source read from it. A capture filed
+   * nowhere yet gets it as its main entity, unless it is a person. False when it already was there.
+   */
+  fileCaptureUnder(id: string, ref: EntityRef): boolean {
+    const capture = this.getCapture(id);
+    if (!capture) throw new Error(`Capture not found: ${id}`);
+    if (ref.kind === "oneagent" || !this.getEntity(ref.kind, ref.id)) return false;
+    const primary = capture.primaryEntityKind === ref.kind && capture.primaryEntityId === ref.id;
+    const known = primary || capture.relatedEntities.some((entity) => entity.entityKind === ref.kind && entity.entityId === ref.id);
+    const source = capture.sourceId && this.getSource(capture.sourceId) ? capture.sourceId : undefined;
+    if (known && (!source || this.listEntityRefsForSource(source).some((entity) => entity.kind === ref.kind && entity.id === ref.id))) return false;
+    this.runInTransaction(() => {
+      if (!known && capture.primaryEntityKind === "oneagent" && ref.kind !== "person") this.classifyCapture(id, ref.kind, ref.id);
+      else if (!known) this.relateCapture(id, { entityKind: ref.kind, entityId: ref.id, relationType: "related_to" });
+      if (source) this.db.prepare("INSERT INTO source_entities (source_id, entity_kind, entity_id, relation_type, confidence) VALUES (?, ?, ?, 'about', 1.0) ON CONFLICT DO NOTHING").run(source, ref.kind, ref.id);
+    });
+    return true;
   }
 
   unrelateCapture(id: string, entityKind: string, entityId: string): CaptureRecord {

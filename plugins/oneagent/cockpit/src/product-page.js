@@ -11,7 +11,7 @@
  * webview: keep it self-contained (no imports, no closures).
  */
 function createProductPage({ document, postMessage, getState, refOf, openNode, openTask, openWorkflows, openProduct, openView, extraHtml, afterRender, scopeLabel, icons, createBoard, createVisuals, rootSelector = '#product', mode = 'product' }) {
-  // mode "workflows": the same page reduced to the workflow templates, for Settings.
+  // mode "workflows": the same page reduced to the steps of a topic and the study templates, for Settings.
   // mode "today": the Today page, built on the same work list; a topic opens in Product.
   const root = document.querySelector(rootSelector), win = document.defaultView;
   const settingsMode = mode === 'workflows', todayMode = mode === 'today';
@@ -61,7 +61,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   const SOLUTION_KINDS = new Set(['feature', 'project', 'initiative']);
   const KIND_LABELS = { insight: 'Insight', capture: 'Capture', decision: 'Decision', question: 'Question', risk: 'Risk', concept: 'Concept', feature: 'Feature', project: 'Project', initiative: 'Initiative', discovery: 'Study', kpi: 'KPI', okr: 'OKR', topic: 'Topic', person: 'Person', team: 'Team', product: 'Product' };
   const VIEWS = [['list', 'All topics'], ['board', 'Board'], ['matrix', 'Matrix'], ['roadmap', 'Roadmap'], ['goals', 'Goals'], ['sheets', 'Shared sheets']];
-  const ui = { textOpen: new Set(), waitingOnYou: false, wmHidePriorities: false, mxPending: new Map(), mxExpanded: new Set(), mxColour: 'priority', mxPinned: undefined, mxUndo: undefined, mxFlash: undefined, mxFocus: undefined, listSort: undefined, listGroup: 'none', openFilter: undefined, canvases: {}, views: {}, cvSelected: undefined, folds: new Set(), view: 'list', filters: {}, filterField: undefined, filterOpen: false, keepX: {}, rmView: 'quarters', rmGroup: 'level', rmSort: 'rank', rmColour: 'priority', rmZoom: 'months', rmPending: new Map(), rmUndo: undefined, rmCapEdit: undefined, rmFlash: undefined, rmFocus: undefined, current: undefined, search: '', showClosed: false, creating: false, createKind: 'feature_request', picker: undefined, dirty: false, busy: false, error: '', notice: '', workflows: undefined, workflowsError: '', work: undefined, workError: '', workKey: '', editing: undefined, draft: undefined, showOthers: false, showTasks: false, sheets: undefined, sheetId: undefined, sheetDetail: undefined, sheetDecisions: {}, sendChoices: {}, gsNow: {}, gsClosed: {} };
+  const ui = { textOpen: new Set(), waitingOnYou: false, mxPending: new Map(), mxExpanded: new Set(), mxColour: 'priority', mxPinned: undefined, mxUndo: undefined, mxFlash: undefined, mxFocus: undefined, listSort: undefined, listGroup: 'none', openFilter: undefined, canvases: {}, views: {}, cvSelected: undefined, folds: new Set(), view: 'list', filters: {}, filterField: undefined, filterOpen: false, keepX: {}, rmView: 'quarters', rmGroup: 'level', rmSort: 'rank', rmColour: 'priority', rmZoom: 'months', rmPending: new Map(), rmUndo: undefined, rmCapEdit: undefined, rmFlash: undefined, rmFocus: undefined, current: undefined, search: '', showClosed: false, creating: false, picker: undefined, dirty: false, busy: false, error: '', notice: '', path: undefined, workflowsError: '', work: undefined, workError: '', workKey: '', editing: undefined, draft: undefined, showOthers: false, showTasks: false, sheets: undefined, sheetId: undefined, sheetDetail: undefined, sheetDecisions: {}, sendChoices: {}, gsNow: {}, gsClosed: {} };
   const pending = new Map();
   let mounted = false, queued = false, loadingWork = false, mxDrag = null, rmDrag = null, texts, lastModel;
 
@@ -90,8 +90,8 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     for (const entry of written.values()) if (entry.ref === ref && entry.path[1] === 'pm') own = putAt({ ...own }, entry.path.slice(2), entry.value);
     return own;
   };
-    const workflowList = () => Array.isArray(ui.workflows) ? ui.workflows : [];
-  const workflowOf = (id) => workflowList().find((workflow) => workflow.id === id);
+  /** The steps of a topic, in the user's words (Settings, Topic steps). */
+  const pathNodes = () => ui.path?.nodes || [];
   const workRows = () => Array.isArray(ui.work?.items) ? ui.work.items : [];
   let rowMemo = {};
   const rowOf = (ref) => { if (!rowMemo.rows || rowMemo.work !== ui.work) rowMemo = { work: ui.work, rows: new Map(workRows().map((row) => [row.ref, row])) }; return rowMemo.rows.get(ref); };
@@ -188,7 +188,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   }
 
   /** The steps of a topic, as Settings names them. */
-  const allSteps = () => (workflowOf('path')?.nodes || []).filter((node) => node.type === 'step' && node.id !== 'open');
+  const allSteps = () => pathNodes().filter((node) => node.type === 'step' && node.id !== 'open');
   const inOrder = (ids) => allSteps().map((node) => node.id).filter((id) => ids.includes(id));
   const stepNames = (ids) => inOrder(ids).map((id) => label(allSteps().map((node) => [node.id, node.label]), id));
   /** Everything the page shows about a topic, read from the graph and the work list. */
@@ -205,7 +205,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const projects = unique(around.filter((link) => ['project', 'initiative'].includes(kindOf(link.node))).map((link) => link.node));
     const dates = evidence.map((item) => item.meta?.createdAt).filter(Boolean).sort();
     if (!dates.length && node.meta?.createdAt) dates.push(node.meta.createdAt);
-    const state = row?.state || pm.state || 'qualifying', step = state === 'closed' ? undefined : (workflowOf('path')?.nodes || []).find((candidate) => candidate.id === (row?.step?.id || pm.step)) || row?.step;
+    const state = row?.state || pm.state || 'qualifying', step = state === 'closed' ? undefined : pathNodes().find((candidate) => candidate.id === (row?.step?.id || pm.step)) || row?.step;
     return {
       node, kind, ref, sub, parent, pm, links: around, state, evidence, requesters, solutions, parts, discoveries, products, problems, projects, last: dates[dates.length - 1], step, row,
       facts: row?.facts || {}, steps: row?.steps || [], done: row?.done || [], trail: row?.trail || [], asked: pm.asked || []
@@ -393,9 +393,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   }
 
   function emptyNote(total) {
-    // The move of Priorities has its own note when rows are left: no second button.
-    const migrate = ui.work?.counts?.priorities ? '' : btn('Move my Priorities here', 'tertiary', 'data-pm-action="migrate"');
-    return total ? '' : agent('Nothing here yet. Give the agent a meeting note or a document: it proposes topics in the Inbox, and you validate them there. You can also create a topic here, or move your Priorities into this space.', `${btn('New topic', 'secondary', 'data-pm-action="new-item"')}${migrate}`);
+    return total ? '' : agent('Nothing here yet. Give the agent a meeting note or a document: it proposes topics in the Inbox, and you validate them there. You can also create a topic here.', btn('New topic', 'secondary', 'data-pm-action="new-item"'));
   }
 
   // Why a topic waits on the user, in the order to take it (Today reads it).
@@ -411,17 +409,6 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   // From Today, "All in Product" opens All topics on the topics waiting on you: a chip says so and removes it.
   const waitingOnYou = (p) => p.state !== 'closed' && p.row?.waitingOnMe;
   const waitingChip = () => ui.waitingOnYou ? `<div class="pm-factive"><button type="button" class="pm-fchip" data-pm-wm-clear aria-label="Remove the filter: waiting on you">Waiting on you ×</button></div>` : '';
-  /** What the page asks of the user once: the old Priorities rows to move, and the converted texts the agent can read again. */
-  function workNotices() {
-    const counts = ui.work?.counts || {};
-    // The move of Priorities: what is left to move, and what already waits for the user's check in the Inbox.
-    const inInbox = counts.prioritiesInInbox || 0, refused = counts.prioritiesRefused || 0, toMove = Math.max(0, (counts.priorities || 0) - inInbox - refused);
-    const notice = (toMove || inInbox) && !ui.wmHidePriorities ? `<div class="pm-wm-notice"><span>${toMove ? `<b>${esc(plural(toMove, 'row is', 'rows are'))} still in the old Priorities, which no longer has a page.</b> Move them here: each is proposed in the Inbox as a topic, with its order, deadline and who asked.` : ''}${inInbox ? `${toMove ? ' ' : ''}<b>${esc(plural(inInbox, 'Priorities row waits', 'Priorities rows wait'))} for your check in the Inbox</b>: accepted, a row becomes a topic and leaves Priorities.` : ''}</span><span class="pm-row">${toMove ? btn('Move them here', 'secondary', 'data-pm-action="migrate"') : ''}${inInbox && openView ? btn('Open the Inbox', 'secondary', 'data-pm-open-inbox') : ''}${btn('Later', 'tertiary', 'data-pm-wm-later')}</span></div>` : '';
-    // Converted items keep their texts as they were written: the agent can sort them, when the user wants it.
-    const toRead = (ui.work?.toRead || []).length;
-    const reread = toRead && !rereadHidden() ? `<div class="pm-wm-notice"><span><b>The agent can read ${esc(plural(toRead, 'converted topic', 'converted topics'))} again</b> and sort the texts into problem and solution, with the people they name. Each change waits in the Inbox, with what it replaces.</span><span class="pm-row">${btn('Ask the agent', 'secondary', 'data-pm-reread')}${btn('Leave them as they are', 'tertiary', 'data-pm-reread-hide')}</span></div>${promptBox('reread')}` : '';
-    return `${notice}${reread}`;
-  }
 
   // All topics: one row per topic, sortable and filterable by column, optionally grouped.
   const LEVEL_POINTS = { low: 1, medium: 2, high: 3, very_high: 4 };
@@ -522,7 +509,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
         <div class="pm-narrow"><div class="pm-row"><label class="pm-inline-field">Sort by ${select('data-pm-sort-select aria-label="Sort by"', [['', 'Roadmap order'], ...LIST_COLUMNS.map((column) => [column.key, column.label])], ui.listSort?.key)}</label></div>${groups.map(([name, group]) => (name ? `<p class="pm-group">${esc(name)} · ${group.length}</p>` : '') + group.map(topicCard).join('')).join('') || '<p class="pm-quiet">No topic matches these filters.</p>'}</div>`;
     }
     const loading = ui.work === undefined ? `<p class="pm-quiet">${ui.workError ? esc(ui.workError) : 'Loading your work…'}</p>${ui.workError ? btn('Retry', 'secondary', 'data-pm-action="reload-work"') : ''}` : '';
-    return head('All topics', 'Every topic, in roadmap order: quarter, then priority. Click a column to sort it, ▾ to filter it; Filter filters any field.', `<div class="pm-row pm-wm-askrow">${btn('✦ What should I work on next?', 'secondary', 'data-pm-wm-next')}</div>${filters(seg('Show closed topics', [['closed', 'Closed']], ui.showClosed ? 'closed' : '', 'data-pm-toggle'), { pool: everything })}`) + `<div class="pm-body">${ui.creating ? createForm(m) : ''}${loading}${emptyNote(total)}${total ? waitingChip() : ''}${workNotices()}${samePairs()}${pool.length ? tools + legend : ''}${content}</div>`;
+    return head('All topics', 'Every topic, in roadmap order: quarter, then priority. Click a column to sort it, ▾ to filter it; Filter filters any field.', `<div class="pm-row pm-wm-askrow">${btn('✦ What should I work on next?', 'secondary', 'data-pm-wm-next')}</div>${filters(seg('Show closed topics', [['closed', 'Closed']], ui.showClosed ? 'closed' : '', 'data-pm-toggle'), { pool: everything })}`) + `<div class="pm-body">${ui.creating ? createForm(m) : ''}${loading}${emptyNote(total)}${total ? waitingChip() : ''}${samePairs()}${pool.length ? tools + legend : ''}${content}</div>`;
   }
 
   // The board: the shared board frame (board-view.js) with topic cards. Phases, priorities,
@@ -1212,8 +1199,6 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   const askLink = (text, place, purpose) => `<button type="button" class="vp-link vp-link--small pm-wi-ask" data-pm-action="ask-agent" data-pm-place="${place}" data-pm-purpose="${purpose}">${icon('sparkles')} ${esc(text)}</button>`;
 
   const VISUAL_SENT = 'Sent to the chat: the agent draws it in the text, where it shows as soon as it is saved.';
-  const REREAD_KEY = 'oneagent.product.rereadHidden';
-  const rereadHidden = () => { if (ui.rereadHidden === undefined) { try { ui.rereadHidden = win?.localStorage?.getItem(REREAD_KEY) === '1'; } catch { ui.rereadHidden = false; } } return ui.rereadHidden; };
   /** Every agent button shows its message first: the user edits it, then sends it to the chat. */
   function askAgent(input, place, notice) {
     ui.sent = undefined;
@@ -1797,7 +1782,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const last = ui.merged ? `<div class="pm-wm-notice pm-same-done" role="status"><span><b>Merged into ${esc(ui.merged.label)}.</b> ${ui.merged.completed.length ? `Completed with: ${esc(ui.merged.completed.join(', ').toLowerCase())}.` : 'It already had everything.'}${ui.merged.different.length ? ` Different on the two: ${ui.merged.different.map((entry) => `${esc(entry.field.toLowerCase())} stays ${esc(entry.kept)} (the other said ${esc(entry.other)})`).join('; ')}.` : ''}${ui.merged.shorter.length ? ' The text that was not kept is at the bottom of its page.' : ''}</span><span class="pm-row">${btn('Open it', 'secondary', `data-pm-open="${esc(ui.merged.item)}"`)}${btn('OK', 'tertiary', 'data-pm-same-ok')}</span></div>` : '';
     if (!pairs.length) return last;
     const card = (pair) => {
-      const key = pair.refs.join(' '), title = ui.sameTitle?.[key] || pair.refs.indexOf(pair.keep), what = (row) => [row.typeLabel, row.step?.label, row.quarter, row.level?.toUpperCase(), row.due ? `due ${dueText(row.due)}` : '', row.requesters?.length ? `asked by ${row.requesters.slice(0, 2).map((person) => person.label).join(', ')}` : ''].filter(Boolean).join(' · ');
+      const key = pair.refs.join(' '), title = ui.sameTitle?.[key] || pair.refs.indexOf(pair.keep), what = (row) => [row.partOf?.length ? 'Sub-topic' : 'Topic', row.step?.label, row.quarter, row.level?.toUpperCase(), row.due ? `due ${dueText(row.due)}` : '', row.requesters?.length ? `asked by ${row.requesters.slice(0, 2).map((person) => person.label).join(', ')}` : ''].filter(Boolean).join(' · ');
       return `<div class="pm-same" data-same="${esc(key)}"><p class="pm-caption">${esc(pair.why.charAt(0).toUpperCase() + pair.why.slice(1))}</p>${pair.refs.map((ref, index) => `<div class="pm-same-i"><input type="radio" data-vp-native name="same-${esc(key)}" data-pm-same-title="${index}" aria-label="Keep the title ${esc(pair.labels[index])}"${index === Number(title) ? ' checked' : ''}><span><button type="button" class="vp-link vp-link--small pm-left" data-pm-open="${esc(ref)}">${esc(pair.labels[index])}</button><small class="pm-caption">${esc(what(rowOf(ref)))}</small></span></div>`).join('')}
         <div class="pm-row">${btn('Merge, with this title', '', `data-pm-same-merge="${esc(key)}"`)}${btn('Two different subjects', 'tertiary', `data-pm-same-apart="${esc(key)}"`)}</div></div>`;
     };
@@ -2672,8 +2657,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     return add.length && p.state !== 'closed' ? `<div class="pm-row pm-w-addline"><span class="pm-caption">Only if you need it</span>${add.map(([id, text]) => `<button type="button" class="vp-chip vp-chip--small" ${id === 'impact' ? toWrite(p.ref, 'impact', 'impact') : id === 'outcome' ? toWrite(p.ref, 'outcome|summary', 'outcome') : `data-pm-picker="${id}"`}>+ ${esc(text)}</button>`).join('')}</div>` : '';
   }
 
-  const wfSettingsOf = (workflow) => JSON.parse(JSON.stringify(workflow?.settings || {}));
-  const saveWfSettings = (id, settings, notice) => run('workflow-settings', { id, settings }, async () => { if (notice) ui.notice = notice; await loadWorkflows(); });
+  const saveStepSettings = (settings, notice) => run('workflow-settings', { settings }, async () => { if (notice) ui.notice = notice; await loadWorkflows(); });
   /** One step: its name, who acts, what it is for, and what the agent does there. */
   function stepPanel(node) {
     return `<form class="pm-wfc-panel" data-pm-form="wf-step" data-pm-node="${esc(node.id)}">
@@ -2687,7 +2671,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   }
   /** Settings: the steps a topic can have. Their order is fixed; which ones an item needs is chosen on its page. */
   function stepsScreen() {
-    const workflow = workflowOf('path'), steps = allSteps(), usual = new Set(USUAL_STEPS), changed = Boolean(Object.keys(workflow?.settings?.steps || {}).length), open = steps.find((node) => node.id === ui.wfcSel);
+    const steps = allSteps(), usual = new Set(USUAL_STEPS), changed = Boolean(Object.keys(ui.path?.settings?.steps || {}).length), open = steps.find((node) => node.id === ui.wfcSel);
     const card = (node) => `<div class="pm-wfc${ui.wfcSel === node.id ? ' pm-wfc-sel' : ''}" role="button" tabindex="0" data-pm-wfc="${esc(node.id)}"><div class="pm-wfc-t">${esc(node.label)}</div><div class="pm-wfc-d">${esc(node.description || '')}</div>
       <div class="pm-wfc-meta"><span>${esc(label(ACTORS, node.actor) || '')}</span>${sticker(usual.has(node.id) ? 'By default' : 'When you need it', usual.has(node.id) ? 'info' : 'quiet')}</div></div>`;
     return `<section class="pm-wfs-main"><div class="pm-wfs-head"><div><h2>The steps of a topic</h2>
@@ -2735,7 +2719,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
   }
 
   function workflowsScreen() {
-    if (ui.workflows === undefined) return `<div class="pm-body"><p class="pm-quiet">${ui.workflowsError ? esc(ui.workflowsError) : 'Loading the steps…'}</p>${ui.workflowsError ? btn('Retry', 'secondary', 'data-pm-action="reload-workflows"') : ''}</div>`;
+    if (!ui.path) return `<div class="pm-body"><p class="pm-quiet">${ui.workflowsError ? esc(ui.workflowsError) : 'Loading the steps…'}</p>${ui.workflowsError ? btn('Retry', 'secondary', 'data-pm-action="reload-workflows"') : ''}</div>`;
     return ui.section === 'studies' ? studyTemplatesScreen() : stepsScreen();
   }
 
@@ -3408,11 +3392,10 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     return { board: boardScreen, matrix: matrixScreen, roadmap: roadmapScreen, goals: goalsScreen }[ui.view]?.(m) ?? listScreen(m);
   }
 
-  // Topics are converted by themselves when OneAgent starts after the update: this shows only when that could not run.
-  function conversionNotice() {
-    const left = ui.work?.toConvert || 0, failed = ui.work?.conversionFailed || {};
-    if (!left) return '';
-    return `<div class="pm-error" role="alert">${esc(plural(left, 'topic is', 'topics are'))} still in the old format: they could not be converted${failed.reason ? ` (${esc(failed.reason)})` : ''}. They read as they are, and change once converted. OneAgent tries again the next time it starts; your memory was not changed.</div>`;
+  // A memory from before topics that this version does not read: said, never hidden.
+  function olderFormatNotice() {
+    const left = ui.work?.olderFormat || 0;
+    return left ? `<div class="pm-error" role="alert">${esc(plural(left, 'entity was', 'entities were'))} written before topics existed, by an older version of OneAgent, and ${left === 1 ? 'does' : 'do'} not show here. Open this memory once with version 0.1.198 (Copilot 0.6.75), which turns them into topics. Nothing was changed.</div>` : '';
   }
 
   function render(force) {
@@ -3434,7 +3417,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const focused = document.activeElement?.matches?.('[data-pm-search]'), finding = document.activeElement?.matches?.('[data-pm-find]') && root.contains(document.activeElement) ? document.activeElement.closest('[data-pm-find-box]').dataset.pmFindBox : undefined;
     const findScroll = root.querySelector('.pm-find-l')?.scrollTop || 0, reading = document.activeElement?.matches?.('[data-wr-text]') && root.contains(document.activeElement) ? document.activeElement.closest('[data-wr]').dataset.wr : undefined;
     const asking = document.activeElement?.matches?.('[data-pm-ask-question]') && root.contains(document.activeElement) ? document.activeElement.selectionStart : undefined;
-    root.innerHTML = `<div class="pm-page${todayMode ? ' pm-today' : ''}">${guideBarHtml()}${settingsMode || todayMode ? '' : viewTabs()}<div data-pm-error>${ui.error ? `<div class="pm-error" role="alert">${esc(ui.error)}</div>` : ''}${ui.notice ? `<div class="pm-agent" role="status">${esc(ui.notice)}</div>` : ''}</div>${settingsMode ? '' : conversionNotice()}${ui.current ? '' : promptBox('page')}${content}</div>`;
+    root.innerHTML = `<div class="pm-page${todayMode ? ' pm-today' : ''}">${guideBarHtml()}${settingsMode || todayMode ? '' : viewTabs()}<div data-pm-error>${ui.error ? `<div class="pm-error" role="alert">${esc(ui.error)}</div>` : ''}${ui.notice ? `<div class="pm-agent" role="status">${esc(ui.notice)}</div>` : ''}</div>${settingsMode ? '' : olderFormatNotice()}${ui.current ? '' : promptBox('page')}${content}</div>`;
     root.querySelector('.pm-page').scrollTop = scroll;
     outer.forEach(([el, top]) => { el.scrollTop = top; });
     root.querySelectorAll('[data-pm-keep-x]').forEach((el) => { if (ui.keepX[el.dataset.pmKeepX] !== undefined) el.scrollLeft = ui.keepX[el.dataset.pmKeepX]; });
@@ -3465,10 +3448,10 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     ui.workflowsError = '';
     try {
       const payload = await api('workflows', {});
-      ui.workflows = Array.isArray(payload?.workflows) ? payload.workflows : [];
+      ui.path = payload?.path || { nodes: [] };
       if (Array.isArray(payload?.studyTemplates)) ui.studyTemplates = payload.studyTemplates;
     } catch (error) {
-      ui.workflowsError = `Workflows unavailable: ${error.message || error}`;
+      ui.workflowsError = `Steps unavailable: ${error.message || error}`;
     }
     render();
   }
@@ -3851,7 +3834,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       if (filterBox) { ui.openFilter = filterBox.open ? undefined : filterBox.dataset.pmColfilter; return; }
       const folded = target.closest('[data-pm-fold]');
       if (folded) { if (folded.open) ui.folds.delete(folded.dataset.pmFold); else ui.folds.add(folded.dataset.pmFold); return; }
-      const details = target.closest('[data-pm-details]'); if (details) { const key = { tasks: 'showTasks', triage: 'showTriage' }[details.dataset.pmDetails] || 'showOthers'; ui[key] = !details.open; }
+      const details = target.closest('[data-pm-details]'); if (details) { const key = details.dataset.pmDetails === 'tasks' ? 'showTasks' : 'showOthers'; ui[key] = !details.open; }
       return;
     }
     if (target.type === 'submit') return;
@@ -3880,7 +3863,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     // The steps and the study templates of Settings.
     if (data.pmWfc !== undefined) { ui.wfcSel = ui.wfcSel === data.pmWfc ? undefined : data.pmWfc; ui.dirty = false; render(true); return; }
     if (data.pmWfcClose !== undefined) { ui.wfcSel = undefined; ui.dirty = false; render(true); return; }
-    if (data.pmWfcReset !== undefined) { void saveWfSettings('path', null, 'Your settings are removed: the steps read as they came.'); return; }
+    if (data.pmWfcReset !== undefined) { void saveStepSettings(null, 'Your settings are removed: the steps read as they came.'); return; }
     if (data.pmStt) { ui.sttId = data.pmStt; ui.sttAdding = false; render(true); return; }
     if (data.pmSttAdding !== undefined) { ui.sttAdding = !ui.sttAdding; ui.dirty = false; render(true); return; }
     if (data.pmSttReset) { void run('study-template', { id: data.pmSttReset, settings: null }, () => loadWorkflows()); return; }
@@ -3934,8 +3917,6 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     if (data.pmSortReset !== undefined) { ui.listSort = undefined; render(); return; }
     if (data.pmGroup) { ui.listGroup = data.pmGroup; render(); return; }
     if (data.pmWmClear !== undefined) { ui.waitingOnYou = false; render(); return; }
-    if (data.pmReread !== undefined) { askAgent({ reread: true }, 'reread', 'Sent to the chat: the agent reads your converted items one by one. What it sorts waits in the Inbox, under “Read again by the agent”.'); return; }
-    if (data.pmRereadHide !== undefined) { try { win?.localStorage?.setItem(REREAD_KEY, '1'); } catch { /* hidden for this session only */ } ui.rereadHidden = true; render(); return; }
     if (data.pmSameOk !== undefined) { ui.merged = undefined; render(); return; }
     if (data.pmSameMerge || data.pmSameApart) {
       const key = data.pmSameMerge || data.pmSameApart, pair = (ui.work?.sameSubjects || []).find((entry) => entry.refs.join(' ') === key);
@@ -3945,8 +3926,6 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       void run('merge', { ref: from, into, title }, (result) => { ui.merged = result; return loadWork(); });
       return;
     }
-    if (data.pmWmLater !== undefined) { ui.wmHidePriorities = true; render(); return; }
-    if (data.pmOpenInbox !== undefined) { openView?.('inbox:priorities'); return; }
     if (data.pmFindKind !== undefined) { const box = target.closest('[data-pm-find-box]'), key = box.dataset.pmFindBox; ui.find = { ...(ui.find?.key === key ? ui.find : { key }), kind: data.pmFindKind }; narrowFinder(box); box.querySelector('[data-pm-find]').focus(); return; }
     if (data.pmLink) { linkTo(data.pmLink, data.pmLinkNode); return; }
     if (data.pmPop) { ui.pop = ui.pop === data.pmPop ? undefined : data.pmPop; ui.find = undefined; render(); toFinder(); return; }
@@ -4075,7 +4054,7 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     else if (action === 'new-item') { ui.creating = true; render(); root.querySelector('[data-pm-form="create"] input[name="label"]')?.focus(); }
     else if (action === 'cancel-create') { ui.creating = false; ui.dirty = false; render(); }
     else if (action === 'close-picker') { ui.picker = undefined; ui.dirty = false; render(); }
-    else if (action === 'reload-workflows') { ui.workflows = undefined; render(); void loadWorkflows(); }
+    else if (action === 'reload-workflows') { ui.path = undefined; render(); void loadWorkflows(); }
     else if (action === 'ask-agent') {
       const purpose = data.pmPurpose || 'prepare';
       const notices = { why: 'Sent to the chat: the agent proposes it with its source; nothing is saved until you agree.', outcome: 'Sent to the chat: the agent proposes the expected outcome with its sources, and saves it here once you agree in the chat.', question: 'Sent to the chat: the agent answers about this topic.', decide: 'Sent to the chat: the agent prepares the decision; you decide, in the chat or here.', answers: 'Sent to the chat: the agent drafts the answers; you send them, then record each one on its request.',
@@ -4090,15 +4069,6 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       if (area) { area.select(); try { void win.navigator.clipboard?.writeText(area.value)?.catch?.(() => undefined); } catch { /* the text stays selected */ } target.textContent = 'Copied'; }
     }
     else if (action === 'reload-work') { ui.work = undefined; render(); void loadWork(); }
-    else if (action === 'migrate') {
-      void run('migrate-priorities', {}, (result) => {
-        const sent = (result?.proposed || 0) + (result?.alreadyProposed || 0);
-        ui.notice = result?.failed
-          ? `${plural(result.failed, 'row could not be proposed', 'rows could not be proposed')}: ${(result.proposals || []).filter((entry) => entry.error).map((entry) => `“${entry.title}”: ${entry.error}`).slice(0, 3).join(' · ')}`
-          : sent ? `${plural(sent, 'Priorities row is', 'Priorities rows are')} in the Inbox as topics. Open the Inbox, then accept each: the row then leaves Priorities and stays a task attached to the item.`
-          : 'No open Priorities subject to move.';
-      });
-    }
   }
 
   function onChange(event) {
@@ -4153,10 +4123,10 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
     const values = Object.fromEntries(new win.FormData(form).entries());
     const kind = form.dataset.pmForm;
     if (kind === 'wf-step') {
-      const workflow = workflowOf('path'), settings = wfSettingsOf(workflow), text = (name) => String(values[name] || '').trim();
+      const settings = JSON.parse(JSON.stringify(ui.path?.settings || {})), text = (name) => String(values[name] || '').trim();
       settings.steps = { ...(settings.steps || {}), [form.dataset.pmNode]: { label: text('label'), description: text('description'), agentInstructions: text('agentInstructions'), actor: values.actor } };
       ui.dirty = false;
-      void saveWfSettings('path', settings, 'Saved: the page of every topic and the agent read it.').then(() => { ui.wfcSel = undefined; render(true); });
+      void saveStepSettings(settings, 'Saved: the page of every topic and the agent read it.').then(() => { ui.wfcSel = undefined; render(true); });
       return;
     }
     if (kind === 'stt-add') {
@@ -4330,9 +4300,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       root.scrollIntoView?.({ block: 'start' });
     },
     render() { if (mounted) render(); },
-    /** Tasks: the step a topic is at, once the workflows are read (undefined before). */
+    /** Tasks: the step a topic is at, once they are read (undefined before). */
     stepOf(pm) {
-      return pm && typeof pm === 'object' && pm.step && pm.state !== 'closed' ? (workflowOf('path')?.nodes || []).find((node) => node.id === pm.step)?.label : undefined;
+      return pm && typeof pm === 'object' && pm.step && pm.state !== 'closed' ? pathNodes().find((node) => node.id === pm.step)?.label : undefined;
     },
     /** Tasks: the products a topic belongs to (refs), once the work list is read (undefined before). */
     productsOf(ref) {
@@ -4372,9 +4342,9 @@ function createProductPage({ document, postMessage, getState, refOf, openNode, o
       return refs.map((ref) => byRef.get(ref)).filter(Boolean).map((p) => topicRow(p, 4)).join('');
     },
     avatar: (name) => avatarOf({ label: name }),
-    /** Tasks: read the workflows if no page has yet, then call back. */
+    /** Tasks: read the steps if no page has yet, then call back. */
     loadWorkflowsOnce(done) {
-      if (workflowList().length || ui.workflowsLoading) return;
+      if (ui.path || ui.workflowsLoading) return;
       ui.workflowsLoading = true;
       void loadWorkflows().finally(() => { ui.workflowsLoading = false; done?.(); });
     },

@@ -56,8 +56,7 @@ export function taskFromObservation(db: WorkMemoryDatabase, observationId: strin
       assignee: "me",
       productId: subject?.kind === "product" ? subject.id : subject ? undefined : observation.productId,
       sourceId: observation.sourceId,
-      origin: "inbox",
-      tracking: { inPriorities: false, priorityRemoved: false }
+      origin: "inbox"
     });
     if (subject && subject.kind !== "product") {
       db.upsertTaskLink({ taskId, relationType: "about", targetKind: subject.kind, targetId: subject.id, metadata: { observationId: observation.id } });

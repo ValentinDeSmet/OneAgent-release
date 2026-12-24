@@ -120,10 +120,10 @@
     {
       "id": "product-work",
       "title": "Topics and studies",
-      "summary": "One kind of topic: its problem, its solution, what is good to know about it, and steps read from what it holds. How to convert a memory that still has types.",
+      "summary": "One kind of topic: its problem, its solution, what is good to know about it, and steps read from what it holds.",
       "category": "Daily work",
       "order": 72,
-      "keywords": ["product", "topic", "problem", "problématique", "solution", "study", "discovery", "étude", "steps", "étapes", "convert", "migration", "convertir", "sub-topic", "bug", "promised", "waiting on", "decision", "décision", "outcome", "request", "demande", "journey", "shared sheet"],
+      "keywords": ["product", "topic", "problem", "problématique", "solution", "study", "discovery", "étude", "steps", "étapes", "sub-topic", "bug", "promised", "waiting on", "decision", "décision", "outcome", "request", "demande", "journey", "shared sheet"],
       "file": "product-work.md"
     }
   ]

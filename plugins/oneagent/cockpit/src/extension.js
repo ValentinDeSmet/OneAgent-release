@@ -2359,7 +2359,7 @@ async function attachCockpitWebview(cli, webview, options = {}) {
 }
 
 /** The id of a new card from its name: "Zoé Petit" → zoe-petit. */
-const INBOX_DECISIONS = new Set(["acceptInboxItems", "rejectInbox", "reviewCurationPackage", "reviewObservation"]);
+const INBOX_DECISIONS = new Set(["acceptInbox", "rejectInbox", "reviewCurationPackage", "reviewObservation"]);
 const onboardingStepsMarked = new WeakMap();
 /** Getting started: a step the user went through, saved once in the memory's onboarding state. */
 async function markOnboardingStep(cli, step) {
@@ -3131,25 +3131,6 @@ async function handleCockpitMessage(cli, webview, message) {
       if (review.allowBoundaryChange === true) args.push("--allow-boundary-change");
       await cli.run(args);
       await postCockpitState(cli, webview);
-    }
-    if (message.type === "acceptInboxItems") {
-      // Several proposed topics at once: one that fails never holds the others back.
-      const failed = [], { workProposalSet } = require("./product-workflow.js");
-      let accepted = 0;
-      const chosen = (Array.isArray(message.items) ? message.items : []).filter((item) => typeof item?.id === "string");
-      for (const item of chosen) {
-        try {
-          const review = await confirmInboxAcceptance(cli, item.id, "Proposal");
-          if (!review.confirmed) continue;
-          if (review.item.type !== "topic_proposal") throw new Error("Only topics are accepted together.");
-          await cli.run(["inbox", "accept", item.id, "--context-scope", "active", ...workProposalSet(item.set)], { logOutput: false });
-          accepted += 1;
-        } catch (error) { failed.push(error instanceof Error ? error.message : String(error)); }
-      }
-      await postCockpitState(cli, webview);
-      await postOperation(webview, failed.length ? "error" : "success", failed.length
-        ? `${accepted} of ${chosen.length} topics were accepted. ${[...new Set(failed)].join(" ")}`
-        : `${accepted} work ${accepted === 1 ? "item" : "items"} accepted.`);
     }
     if (message.type === "pointInbox") {
       await cli.json(["topic", "point", String(message.id || ""), ...(message.existing ? ["--existing", String(message.existing)] : ["--new"]), "--json"]);
@@ -4849,18 +4830,12 @@ async function askAgentToPrepareStep(cli, input) {
     // All topics: what to take first.
     prompt = "What should I work on next in OneAgent? Read oneagent_list_topics (what waits on me) and keep its order: deadlines first, then blocking bugs, then the roadmap by quarter and priority level. " +
       "Tell me the first three topics to take, each with why now and the action to do (decide, answer who asked, call who you wait for). Do not change anything.";
-  } else if (input.reread === true) {
-    // After the conversion: the texts of each item, sorted by the agent.
-    prompt = "Read my converted topics again in OneAgent and sort what is written on each. Take the ones in toRead (oneagent_list_topics), a few at a time.\n" +
-      "For each, read all of it with its links and source documents (oneagent_get_topic, oneagent_get_entity_context), then file it with oneagent_propose_topic: existing, reread true, its problem and its solution each in its own text, who asked, who it is promised to, who I wait for, whether it is a bug, the words people said, and your reason. Fill in what its texts and documents already say and the item does not have: its quarter, its deadline, its priority, its impact, its effort. " +
-      "Move my words, never drop or invent any. When an item is already well sorted, file it with reread alone: it is only marked as read. What you do not find stays empty: do not ask me about it and do not list it.\n" +
-      "When two items look like the same subject, or one is a part of another, do not change them: list these pairs at the end, by title, and I decide. Continue until toRead is empty, then tell me how many wait in the Inbox under “Read again by the agent”.";
   } else if (Array.isArray(input.assess)) {
     // The matrix: topics without value or effort.
     const topics = input.assess.slice(0, 12).map((topic) => ({ ref: String(topic?.ref || "").trim(), label: String(topic?.label || "").replace(/\s+/g, " ").trim().slice(0, 140) })).filter((topic) => REF.test(topic.ref));
     if (!topics.length) throw new Error("No topic to assess.");
     prompt = `Assess the impact and the effort of these topics in OneAgent: ${topics.map((topic) => `“${topic.label || topic.ref}” (${topic.ref})`).join(", ")}. ` +
-      "For each, read its context, links and evidence (oneagent_get_topic). When the evidence supports it, set value (the impact) and effort with oneagent_update_product_fields (low, medium, high or very_high) and tell me why, with the source. " +
+      "For each, read its context, links and evidence (oneagent_get_topic). When the evidence supports it, set value (the impact) and effort with oneagent_update_topic (low, medium, high or very_high) and tell me why, with the source. " +
       "When the evidence does not say, leave it unset: I place it myself on the matrix, so do not ask me for it. Do not change its step, its quarter or its priority level.";
   } else {
     const ref = String(input.ref || "").trim();
@@ -4872,16 +4847,16 @@ async function askAgentToPrepareStep(cli, input) {
     const english = " Write what you save in English, even when the sources are in another language; keep quotes as they were said. If a field you update is still in another language, rewrite it in English and tell me.";
     if (input.purpose === "part") {
       prompt = `Propose the part of ${named} in the expected outcome of the topic it belongs to: what it changes, in one or two sentences, and which indicator it moves. ` +
-        "Read oneagent_get_topic, the expected outcome of its topic and the documents of this sub-topic; never invent a figure. Do not save it: show it to me with its source first; once I agree, save it as its why with oneagent_update_product_fields." + english;
+        "Read oneagent_get_topic, the expected outcome of its topic and the documents of this sub-topic; never invent a figure. Do not save it: show it to me with its source first; once I agree, save it as its why with oneagent_update_topic." + english;
     } else if (input.purpose === "impact") {
       prompt = `Propose the impact of ${named}: what it costs, for whom, with figures, from its context, its evidence, what people asked and its studies (oneagent_get_topic); never invent a figure. ` +
-        "Do not save it: show it to me with its sources first; once I agree, add it to its problem with oneagent_update_product_fields (problem), keeping what is already written." + english;
+        "Do not save it: show it to me with its sources first; once I agree, add it to its problem with oneagent_update_topic (problem), keeping what is already written." + english;
     } else if (input.purpose === "why") {
       prompt = `Propose the problem ${named} answers, in one or two sentences: what goes wrong and for whom, from its texts, its evidence and its source documents (oneagent_get_topic). ` +
         "Do not save it: show it to me with its source first." + english;
     } else if (input.purpose === "outcome") {
       prompt = `Propose the expected outcome of ${named}: what will change once it is solved (a few sentences), the indicators that will show it, each with today's value, the target and when to measure it (as many as needed), and what must not get worse. ` +
-        "Read oneagent_get_topic, its studies, its evidence and the KPIs it could feed; never invent a figure. Show it to me with your sources first; once I agree, save it with oneagent_update_product_fields (outcomeSummary, outcomeIndicators one per line “indicator | today | target | when”, guardrails)." + english;
+        "Read oneagent_get_topic, its studies, its evidence and the KPIs it could feed; never invent a figure. Show it to me with your sources first; once I agree, save it with oneagent_update_topic (outcome: summary, indicators, guardrails)." + english;
     } else if (input.purpose === "decide") {
       prompt = `Prepare the decision on ${named}: for each of its sub-topics, its value, effort, what it waits on and what the studies say, what is already planned in each quarter, and your proposal (go with a quarter and a priority, study it first, later or drop) with its reason. ` +
         "Read oneagent_get_topic, its sub-topics, its studies and oneagent_list_topics. Do not record it: I decide, in the chat or on the page. Once I agree in the chat, record it with oneagent_decide_topic.";
@@ -4896,7 +4871,7 @@ async function askAgentToPrepareStep(cli, input) {
       if (!/^discovery:[A-Za-z0-9][A-Za-z0-9._-]*$/.test(study)) throw new Error("Invalid study.");
       const studyLabel = String(input.studyLabel || "").replace(/\s+/g, " ").trim().slice(0, 200) || study;
       prompt = `Hand the study “${studyLabel}” (${study}) of ${named} to BMAD: start the BMAD brief or PRD in the product's specs repository with its BMAD skills, from this study, its topic, the expected outcome and the evidence (read them with oneagent_get_entity_context and oneagent_get_topic). ` +
-        "Show me your plan first. Never copy the spec back into OneAgent. Once the BMAD document exists, record the handoff with oneagent_update_study (handoffTo: the document's path) and keep the link to the document on the topic (oneagent_update_product_fields, spec).";
+        "Show me your plan first. Never copy the spec back into OneAgent. Once the BMAD document exists, record the handoff with oneagent_update_study (handoffTo: the document's path) and keep the link to the document on the topic (oneagent_update_topic, spec).";
     } else if (input.purpose === "answers" || input.purpose === "answer") {
       prompt = `Draft the answer to the people who asked for ${named}: for each person, in their language and in a few lines, what was decided and why, what happens next and when. ` +
         "Read oneagent_get_topic: the decision, its sub-topics, its evidence and their own words. Do not send it and do not change anything: I send it myself, then record the answer.";

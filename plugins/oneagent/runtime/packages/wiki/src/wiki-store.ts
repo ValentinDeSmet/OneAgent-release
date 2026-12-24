@@ -11,6 +11,7 @@ import {
   withWikiMetadata
 } from "./layout.ts";
 import { withEntityPageFields } from "./entity-page.ts";
+import { pageFacts } from "./page-facts.ts";
 
 export interface WikiPage {
   relativePath: string;
@@ -160,7 +161,7 @@ export function listEntityWikiPages(
     ? [canonicalDir]
     : (fs.existsSync(legacyDir) ? [legacyDir] : []);
   const files = sliceDirs
-    .flatMap((sliceDir) => collectMarkdown(sliceDir).map((absolute) => ({ sliceDir, absolute })))
+    .flatMap((sliceDir) => listMarkdownFiles(sliceDir).map((absolute) => ({ sliceDir, absolute })))
     .filter((entry, index, all) => all.findIndex((candidate) => candidate.absolute === entry.absolute) === index)
     .sort((left, right) => {
       const leftRelative = path.relative(left.sliceDir, left.absolute).split(path.sep).join("/");
@@ -199,7 +200,7 @@ function entityPageRank(relativePath: string): number {
 
 export function listWikiPages(config: WorkMemoryConfig): WikiPage[] {
   const root = globalWikiRoot(config);
-  return collectMarkdown(root).map((absolute) => {
+  return listMarkdownFiles(root).map((absolute) => {
     const stat = fs.statSync(absolute);
     return {
       relativePath: path.relative(root, absolute).split(path.sep).join("/"),
@@ -234,7 +235,7 @@ export function listRepositoryWikiPages(
     const wikiRoot = path.resolve(repositoryRoot, repository.wikiRoot || "docs/wiki");
     if (!isPathInside(wikiRoot, repositoryRoot)) continue;
     const entityRefs = repositoryOwnerRefs(db, repository.id);
-    for (const absolute of collectMarkdown(wikiRoot)) {
+    for (const absolute of listMarkdownFiles(wikiRoot)) {
       const stat = fs.statSync(absolute);
       pages.push({
         repositoryId: repository.id,
@@ -324,7 +325,8 @@ function uniqueRefs(refs: EntityRef[]): EntityRef[] {
   return [...new Map(refs.map((ref) => [`${ref.kind}:${ref.id}`, ref])).values()];
 }
 
-function collectMarkdown(root: string): string[] {
+/** Every Markdown file under a folder, sorted. */
+export function listMarkdownFiles(root: string): string[] {
   if (!fs.existsSync(root)) {
     return [];
   }
@@ -345,8 +347,8 @@ function collectMarkdown(root: string): string[] {
 
 function findEntityWikiDirByMetadata(config: WorkMemoryConfig, subject: EntityRef): string | undefined {
   const root = globalWikiRoot(config);
-  for (const absolute of collectMarkdown(root)) {
-    const metadata = parseWikiMetadata(fs.readFileSync(absolute, "utf8"));
+  for (const absolute of listMarkdownFiles(root)) {
+    const metadata = pageFacts(absolute);
     if (!metadata?.subject || !metadata.home) continue;
     if (metadata.subject.kind !== subject.kind || metadata.subject.id !== subject.id) continue;
     try {

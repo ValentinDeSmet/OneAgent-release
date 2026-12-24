@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { careerCommand } from '../../impact/src/career.ts';
 import fs from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { readTextSection } from "../../shared/src/text-section.ts";
 import { buildMemoryIndex } from "../../graph/src/memory-index.ts";
 import path from "node:path";
@@ -80,17 +79,12 @@ import {
   type WorkMemoryDatabase
 } from "../../storage/src/index.ts";
 import { archiveTask, createTask, listTaskReadModel, updateTask } from "../../tasks/src/index.ts";
-import { listPriorities, savePriority, reorderPriority, deletePriority, promotePriority } from "../../tasks/src/priorities.ts";
-import { listPriorityTasks, attachPriorityTask, detachPriorityTask, savePriorityTask } from "../../tasks/src/priority-tasks.ts";
-import { listPriorityViews, savePriorityView, deletePriorityView } from "../../tasks/src/priority-views.ts";
 import { clearCollectPending, collectStatus, normalizeCollectImport, previousImports, readCollections, recordCollection, saveCollectRequest } from "./collect.ts";
-import { listStudyTemplates, savePmWorkflowSettings, saveStudyTemplateSettings } from "./pm-workflows.ts";
+import { briefTopic } from "./topic-brief.ts";
 import { keepApart, likelyItem, mergeTopics, sameSubjects, subjectIndex } from "./same-subject.ts";
-import { TOPIC_CONVERSION_UI_KEY, TOPIC_PROPOSAL_TYPE, acceptTopicProposal, attachTaskToTopic, createTopic, filledFromTexts, decideTopic, getPmWorkflow, listPmWorkflows, listWork, migratePriorities, normalizeTopicProposal, pmTopicStatus, pointTopicProposal, proposeReread, proposeTopic, recoverTopicSources, removePmWorkflow, reorderRoadmap, roadmapCapacity, savePmWorkflow, setRoadmapCapacity, takeOnPreview, updateTopicFields, withTopicProposal } from "./pm-workflows.ts";
-import { workConversionReport } from "./topic-conversion.ts";
+import { TOPIC_PROPOSAL_TYPE, acceptTopicProposal, attachTaskToTopic, createTopic, decideTopic, filledFromTexts, listStudyTemplates, listWork, normalizeTopicProposal, pmTopicStatus, pointTopicProposal, proposeTopic, reorderRoadmap, roadmapCapacity, savePathSettings, saveStudyTemplateSettings, setRoadmapCapacity, takeOnPreview, topicPath, updateTopicFields, withTopicProposal } from "./pm-workflows.ts";
 import { catchUpObservationTasks, taskFromObservation } from "./observation-tasks.ts";
-import { convertWork, moveTopic } from "./topic-convert.ts";
-import { drawVisual, leftToConvert, localDay, settleTopics } from "./topics.ts";
+import { drawVisual, localDay, moveTopic, settleTopics } from "./topics.ts";
 import { frenchTexts, putInEnglish } from "./english.ts";
 import { insideOnly } from "./strict-output.ts";
 import { decideSheetRow, deleteSharedSheet, discardSheetPlan, draftSheetRow, listSharedSheets, markSheetSeen, sheetCounts, planSheetSend, readSharedSheet, recordSheetSend, retireSheetReviews, saveSharedSheet, setSheetRequest, SHEET_REVIEW_TYPE, sharedSheetDetail, sheetLinksByItem, sheetReasons, updateSheetRow } from "./shared-sheets.ts";
@@ -155,7 +149,6 @@ import {
   isCaptureSourceOrigin,
   isCaptureStatus,
   isPathInside,
-  mergePmMetadata,
   contextProductIds,
   contextScopeInstruction,
   isMetadataOnlyEntityRef,
@@ -169,10 +162,8 @@ import {
   sanitizeEntityForResolvedContext,
   sanitizeRelationForResolvedContext,
   sha256,
-  isPmItemKind,
-  PM_ITEM_KINDS,
+  isTopicKind,
   FORMER_KIND_MESSAGE,
-  isFormerWorkKind,
   isRetiredWorkKind
 } from "../../shared/src/index.ts";
 import type {
@@ -205,7 +196,6 @@ import type {
   SourceType,
   ContextPackRetentionPolicy,
   ContextPackSummary,
-  WorkMemoryConfig,
   WikiSynthesisTarget
 } from "../../shared/src/index.ts";
 import type { CompileContextPackInput, ProposeGraphChangeInput, SaveContextViewInput, SuggestContextInput, UpdateContextViewInput } from "../../graph/src/index.ts";
@@ -226,8 +216,6 @@ import {
 let stdinOverride: string | undefined;
 let daemonMode = false;
 const openCliRuntimes = new Set<ReturnType<typeof createRuntime>>();
-/** The memories this process already checked for items written before topics (see convertToTopicsOnce). */
-const topicsChecked = new Set<string>();
 
 const args = process.argv.slice(2);
 
@@ -240,16 +228,13 @@ try {
 
 async function main(argv: string[]): Promise<void> {
   const command = argv[0] ?? "help";
-  // The conversion backs the memory up first, which needs it alone: it takes the lock itself, like the memory commands.
-  const unbound = ["help", "--help", "-h", "init", "daemon", "memory"].includes(command) || (command === "topic" && argv[1] === "convert");
+  const unbound = ["help", "--help", "-h", "init", "daemon", "memory"].includes(command);
   if (unbound) return executeCommand(argv);
   // Cover config/file edits that happen before a runtime is opened as well.
   const rest = argv.slice(1);
   const contextPath = command === "context" ? firstPositional(rest) : undefined;
   const configPath = requireConfigPath(rest, contextPath ? path.resolve(contextPath) : process.cwd());
   const config = loadConfig(configPath);
-  // Before the lock: the copy made first needs the memory alone.
-  convertToTopicsOnce(configPath, config.storage.databasePath);
   const release = acquireMemoryLock(config.storage.databasePath);
   try { await executeCommand(argv); } finally {
     try { for (const runtime of openCliRuntimes) runtime.close(); } finally { release(); }
@@ -380,34 +365,6 @@ async function executeCommand(argv: string[]): Promise<void> {
       const scope = activeResolvedContextScope(runtime, rest);
       if (scope?.scope.mode === "strict") throw new Error("Mission and one-to-ones use the portfolio. Leave the strict context explicitly to reach them.");
       console.log(JSON.stringify(careerCommand(runtime.config, runtime.db, positionalValues(rest)[0], input)));
-    } finally { runtime.close(); }
-    return;
-  }
-
-  if (command === "priorities") {
-    const operation = positionalValues(rest)[0];
-    if (!hasFlag(rest, "--stdin")) throw new Error("Priorities requires a JSON object on stdin.");
-    const input = await readJsonStdin<Record<string, unknown>>();
-    const runtime = createCliRuntime(rest);
-    try {
-      // A portfolio request must never silently widen an active strict session.
-      const scope = activeResolvedContextScope(runtime, rest);
-      if (scope?.scope.mode === "strict") throw new Error("Priorities is a portfolio view. Leave the strict context explicitly before using it.");
-      if (input.scope !== "portfolio") throw new Error("Explicit portfolio scope is required.");
-      const result = operation === "list" ? listPriorities(runtime.db, input)
-        : operation === "save" ? savePriority(runtime.db, input)
-        : operation === "reorder" ? reorderPriority(runtime.db, input)
-        : operation === "delete" ? deletePriority(runtime.db, input)
-        : operation === "tasks" ? listPriorityTasks(runtime.db, input)
-        : operation === "task-attach" ? attachPriorityTask(runtime.db, input)
-        : operation === "task-detach" ? detachPriorityTask(runtime.db, input)
-        : operation === "task-save" ? savePriorityTask(runtime.db, input)
-        : operation === "views" ? listPriorityViews(runtime.db, input)
-        : operation === "view-save" ? savePriorityView(runtime.db, input)
-        : operation === "view-delete" ? deletePriorityView(runtime.db, input)
-        : operation === "promote" ? promotePriority(runtime.db, input) : undefined;
-      if (!result) throw new Error("Use priorities list|save|reorder|delete|promote|tasks|task-attach|task-detach|task-save|views|view-save|view-delete.");
-      console.log(JSON.stringify(result));
     } finally { runtime.close(); }
     return;
   }
@@ -929,43 +886,31 @@ function entityDiscoveryCommand(argv: string[]): void {
 }
 
 /**
- * Product workflow templates: list, get, save (JSON on stdin), delete a custom
- * one, reset a built-in, and the status of a problem in its workflow.
+ * The path of a topic (get, settings), the study templates (templates, template)
+ * and where a topic stands in it (status).
  */
 async function workflowCommand(argv: string[]): Promise<void> {
-  const [subcommand = "list", value] = positionalValues(argv);
-  const input = subcommand === "save" ? await readJsonStdin<Record<string, unknown>>() : undefined;
+  const [subcommand = "get", value] = positionalValues(argv);
   const runtime = createCliRuntime(argv);
   try {
     let result: unknown;
     const settingsChange = () => hasFlag(argv, "--reset") ? null : (() => { const raw = optionValue(argv, "--set"); if (raw === undefined) throw new Error("Give --set '{…}' or --reset."); return parseJsonOption(raw); })();
-    if (subcommand === "list") result = listPmWorkflows(runtime.db);
-    else if (subcommand === "settings") {
-      if (!value) throw new Error("Usage: pnpm wm workflow settings <id> --set '{\"skip\":[\"study\"]}'|--reset.");
-      result = savePmWorkflowSettings(runtime.db, value, settingsChange());
-    } else if (subcommand === "templates") result = listStudyTemplates(runtime.db);
+    if (subcommand === "get") result = topicPath(runtime.db);
+    else if (subcommand === "settings") result = savePathSettings(runtime.db, settingsChange());
+    else if (subcommand === "templates") result = listStudyTemplates(runtime.db);
     else if (subcommand === "template") {
       if (!value) throw new Error("Usage: pnpm wm workflow template <study template> --set '{\"off\":[\"impact\"]}'|--reset.");
       result = saveStudyTemplateSettings(runtime.db, value, settingsChange());
-    }
-    else if (subcommand === "get") {
-      if (!value) throw new Error("Usage: pnpm wm workflow get <id> --json.");
-      result = getPmWorkflow(runtime.db, value);
-      if (!result) throw new Error(`Unknown workflow: ${value}.`);
-    } else if (subcommand === "save") result = savePmWorkflow(runtime.db, input);
-    else if (subcommand === "delete" || subcommand === "reset") {
-      if (!value) throw new Error(`Usage: pnpm wm workflow ${subcommand} <id>.`);
-      result = removePmWorkflow(runtime.db, value, subcommand);
     } else if (subcommand === "status") {
-      if (!value) throw new Error("Usage: pnpm wm workflow status <kind:id> --json.");
-      // A reference written before its topic was converted still leads to it.
+      if (!value) throw new Error("Usage: pnpm wm workflow status <topic:id> --json.");
+      // A reference written before topics, or before a merge, still leads to its topic.
       const ref = runtime.db.currentEntityRef(parseEntityRef(value));
-      if (!isPmItemKind(ref.kind)) throw new Error("Workflow status applies to a topic: topic:<id>.");
+      if (!isTopicKind(ref.kind)) throw new Error("Workflow status applies to a topic: topic:<id>.");
       const item = runtime.db.getEntity(ref.kind, ref.id);
       if (!item) throw new Error(`Entity does not exist: ${ref.kind}:${ref.id}`);
       assertEntityInStrictScope(activeResolvedContextScope(runtime, argv), ref);
       result = pmTopicStatus(runtime.db, item);
-    } else throw new Error("Use: pnpm wm workflow list|get <id>|save --stdin|delete <id>|reset <id>|status <kind:id>|settings <id> --set|--reset|templates|template <id> --set|--reset [--json].");
+    } else throw new Error("Use: pnpm wm workflow get|settings --set|--reset|templates|template <id> --set|--reset|status <topic:id> [--json].");
     console.log(JSON.stringify(result, null, hasFlag(argv, "--json") ? 2 : 0));
   } finally {
     runtime.close();
@@ -1106,13 +1051,11 @@ function fromItsTexts(said: ReturnType<typeof filledFromTexts>) {
 
 /**
  * Topics in the Product space: the list the agent reads to answer "what next?",
- * the roadmap order, direct creation, Inbox proposals and the move of the
- * Priorities rows into topics.
+ * the roadmap order, direct creation and Inbox proposals.
  */
 async function workCommand(argv: string[]): Promise<void> {
   const [subcommand = "list"] = positionalValues(argv);
-  if (subcommand === "convert") { workConvertCommand(argv); return; }
-  const input = subcommand === "propose" || subcommand === "create" || subcommand === "decide" || subcommand === "visual" || (subcommand === "migrate-priorities" && hasFlag(argv, "--stdin")) ? await readJsonStdin<Record<string, unknown>>() : undefined;
+  const input = subcommand === "propose" || subcommand === "create" || subcommand === "decide" || subcommand === "visual" ? await readJsonStdin<Record<string, unknown>>() : undefined;
   const runtime = createCliRuntime(argv);
   try {
     let result: unknown;
@@ -1125,8 +1068,6 @@ async function workCommand(argv: string[]): Promise<void> {
       }
     }
     if (subcommand === "list") {
-      // Items moved from Priorities kept their origin as text: it becomes their source link, once.
-      try { recoverTopicSources(runtime.db); } catch { /* reading still works */ }
       const day = optionValue(argv, "--today");
       // A study started, a link added or a part delivered elsewhere moves the step it reads at.
       try { settleTopics(runtime.db, day); } catch { /* reading still works */ }
@@ -1134,7 +1075,6 @@ async function workCommand(argv: string[]): Promise<void> {
       const sameSubject = (() => { try { return sameSubjects(runtime.db); } catch { return []; } })();
       result = { ...listWork(runtime.db, {
         waitingOnMe: optionValue(argv, "--waiting-on") === "me" || hasFlag(argv, "--waiting-on-me"),
-        kind: optionValue(argv, "--kind"),
         includeClosed: hasFlag(argv, "--all"),
         today: day,
         extras: (item) => {
@@ -1148,19 +1088,20 @@ async function workCommand(argv: string[]): Promise<void> {
         const inside = insideOnly(runtime.db, contextScope, rest);
         result = { ...inside, sameSubjects: pairs.filter((pair) => insideOnly(runtime.db, contextScope, pair.refs).length === 2) };
       }
+      if (hasFlag(argv, "--brief")) {
+        // The items already are in the order to follow.
+        const { order: _order, ...full } = result as Record<string, unknown> & { items: Array<Parameters<typeof briefTopic>[0]> };
+        result = { ...full, items: full.items.map((item) => briefTopic(item, runtime.db.listEntities("product").some((product) => product.focusLevel === "primary"))) };
+      }
     } else if (subcommand === "reorder") {
-      const quarter = optionValue(argv, "--quarter") ?? optionValue(argv, "--horizon") ?? "";
+      const quarter = optionValue(argv, "--quarter") ?? "";
       const order = parseList(optionValue(argv, "--order")) ?? [];
       result = reorderRoadmap(runtime.db, quarter, order);
     } else if (subcommand === "propose") {
-      const said = filledFromTexts(runtime.db, input ?? {}), told = fromItsTexts(said);
-      if (input?.reread === true) {
-        const read = proposeReread(runtime.db, said.input);
-        result = "unchanged" in read ? { ...read, note: "Read: nothing to sort in it, so nothing waits in the Inbox." } : { inboxId: read.item.id, created: read.created, title: read.item.title, left: read.left, ...told };
-      } else {
-        const proposed = proposeTopic(runtime.db, said.input);
-        result = { inboxId: proposed.item.id, created: proposed.created, ...("corrected" in proposed ? { corrected: true } : {}), title: proposed.item.title, ...told };
-      }
+      const said = filledFromTexts(runtime.db, input ?? {}), proposed = proposeTopic(runtime.db, said.input);
+      const about = proposed.item.payload?.proposal as { captureId?: string; existing?: string; partOf?: string; product?: string } | undefined, where = about?.existing ?? about?.partOf ?? about?.product;
+      if (where && !limited) filingCapture(runtime, about?.captureId, parseEntityRef(where), () => undefined);
+      result = { inboxId: proposed.item.id, created: proposed.created, ...("corrected" in proposed ? { corrected: true } : {}), title: proposed.item.title, ...fromItsTexts(said) };
     } else if (subcommand === "create") {
       const said = filledFromTexts(runtime.db, input ?? {}), created = createTopic(runtime.db, said.input);
       result = { item: created.item, ...fromItsTexts(said) };
@@ -1172,20 +1113,11 @@ async function workCommand(argv: string[]): Promise<void> {
       result = drawVisual(runtime.db, positionalValues(argv)[1] ?? "", input ?? {});
     } else if (subcommand === "check") {
       result = normalizeTopicProposal(runtime.db, await readJsonStdin<Record<string, unknown>>());
-    } else if (subcommand === "migrate-priorities") {
-      // --stdin {matches: {taskId: kind:id}}: rows the agent matched with existing items.
-      const body = input ?? {};
-      const matches = body.matches && typeof body.matches === "object" && !Array.isArray(body.matches) ? Object.fromEntries(Object.entries(body.matches as Record<string, unknown>).map(([key, value]) => [key, String(value)])) : undefined;
-      result = migratePriorities(runtime.db, { dryRun: hasFlag(argv, "--dry-run"), ...(matches ? { matches } : {}) });
-    } else if (subcommand === "conversion") {
-      // What each item written with the old types, and everything that waits to become one, is as a topic: reads only.
-      const report = workConversionReport(runtime.db);
-      result = hasFlag(argv, "--summary") ? { readOnly: report.readOnly, summary: report.summary } : report;
     } else if (subcommand === "move") {
       // A sub-topic of another topic, or a topic of its own again.
       const ref = positionalValues(argv)[1] ?? "", of = optionValue(argv, "--part-of");
       if (!ref || (!of && !hasFlag(argv, "--alone"))) throw new Error("Usage: pnpm wm topic move <topic:id> --part-of <topic:id>|--alone.");
-      result = moveTopic({ db: runtime.db, day: localDay(), merge: (from, into, page) => { mergeEntityIntoTarget(runtime, from, into, { page }); } }, ref, of ?? null);
+      result = moveTopic(runtime.db, ref, of ?? null);
     } else if (subcommand === "same-subjects") {
       result = { pairs: sameSubjects(runtime.db).filter((pair) => insideOnly(runtime.db, contextScope, pair.refs).length === 2) };
     } else if (subcommand === "merge") {
@@ -1207,7 +1139,7 @@ async function workCommand(argv: string[]): Promise<void> {
     } else if (subcommand === "capacity") {
       const quarter = optionValue(argv, "--quarter");
       result = quarter ? setRoadmapCapacity(runtime.db, quarter, optionValue(argv, "--points")) : { capacity: roadmapCapacity(runtime.db) };
-    } else throw new Error("Use: pnpm wm topic list [--waiting-on me] [--kind k] [--all]|reorder --quarter 2027-Q1 --order a,b|propose --stdin|create --stdin|same-subjects|merge <ref> --into <ref> [--title t]|apart <ref> <ref>|decide <topic:id> --stdin|visual <topic:id> --stdin|migrate-priorities [--dry-run] [--stdin {matches}]|conversion [--summary]|convert [--apart <kind:id,…>] [--backup <new-directory>]|move <kind:id> --part-of <problem:id>|--alone|point <inbox-id> --existing <kind:id>|--new|attach-task --task <id> --to <kind:id>|capacity [--quarter 2027-Q1 --points 10|none] [--json].");
+    } else throw new Error("Use: pnpm wm topic list [--waiting-on me] [--all] [--brief]|reorder --quarter 2027-Q1 --order a,b|propose --stdin|create --stdin|same-subjects|merge <ref> --into <ref> [--title t]|apart <ref> <ref>|decide <topic:id> --stdin|visual <topic:id> --stdin|move <topic:id> --part-of <topic:id>|--alone|point <inbox-id> --existing <kind:id>|--new|attach-task --task <id> --to <kind:id>|capacity [--quarter 2027-Q1 --points 10|none] [--json].");
     console.log(JSON.stringify(result, null, hasFlag(argv, "--json") ? 2 : 0));
   } finally {
     runtime.close();
@@ -1233,7 +1165,7 @@ function entityMergeCommand(argv: string[]): void {
       }
     }
     // Two topics: the one kept takes what only the other one said.
-    const isTopicRef = (ref: EntityRef) => { const entity = runtime.db.getEntity(ref.kind, ref.id); return ref.kind === "topic" && (entity?.metadata as { pm?: { workflow?: string } } | undefined)?.pm?.workflow === "path"; };
+    const isTopicRef = (ref: EntityRef) => isTopicKind(ref.kind) && Boolean(runtime.db.getEntity(ref.kind, ref.id));
     if (isTopicRef(from) && isTopicRef(into)) {
       const merged = mergeItems(runtime, `${from.kind}:${from.id}`, `${into.kind}:${into.id}`);
       console.log(hasFlag(argv, "--json") ? JSON.stringify({ from: `${from.kind}:${from.id}`, into: merged.item, ...merged }, null, 2) : `Merged ${from.kind}:${from.id} into ${merged.item}.`);
@@ -1256,82 +1188,6 @@ function entityMergeCommand(argv: string[]): void {
   } finally {
     runtime.close();
   }
-}
-
-/** `topic convert`: what the start of every command does by itself, run on demand (tests, a memory restored from an old copy). */
-function workConvertCommand(argv: string[]): void {
-  const result = convertMemoryToTopics(requireConfigPath(argv), { day: optionValue(argv, "--today"), backup: optionValue(argv, "--backup"), apart: parseList(optionValue(argv, "--apart")) ?? [] });
-  console.log(JSON.stringify(result, null, 2));
-}
-
-/**
- * Topics: a memory written before them is converted the first time a command
- * opens it after the update, without asking anything. One query tells there is
- * nothing to convert, and a process checks once. When the conversion cannot
- * run, the command goes on with the memory as it is: Product says why, and the
- * next start tries again.
- */
-function convertToTopicsOnce(configPath: string, databasePath: string): void {
-  const key = path.resolve(databasePath);
-  // Only for tests that build a memory as an older version wrote it, command by command.
-  if (process.env.ONEAGENT_HOLD_TOPIC_CONVERSION === "1" || topicsChecked.has(key)) return;
-  topicsChecked.add(key);
-  if (!mayHoldOldTopics(key)) return;
-  try {
-    convertMemoryToTopics(configPath);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    try {
-      const release = acquireMemoryLock(databasePath), runtime = createCliRuntime(["--config", configPath]);
-      try { runtime.db.setUiState(TOPIC_CONVERSION_UI_KEY, { failedAt: new Date().toISOString(), reason }); } finally { runtime.close(); release(); }
-    } catch { /* The memory does not open: the command itself says why. */ }
-  }
-}
-
-/** Whether the memory may hold items written before topics: a superset of leftToConvert, in one read-only query. */
-function mayHoldOldTopics(databasePath: string): boolean {
-  if (!fs.existsSync(databasePath)) return false;
-  let db: DatabaseSync | undefined;
-  try {
-    db = new DatabaseSync(databasePath, { readOnly: true });
-    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'entities'").get()) return false;
-    const pm = (field: string) => `json_extract(e.metadata_json, '$.pm.${field}')`;
-    return Boolean(db.prepare(`
-      SELECT 1 FROM entities e WHERE e.kind IN ('problem', 'feature_request', 'commitment', 'dependency', 'bug')
-        OR (e.kind = 'feature' AND ((json_valid(e.metadata_json) AND (${["workflow", "choice", "quarter", "horizon", "level"].map((field) => `${pm(field)} IS NOT NULL`).join(" OR ")}))
-          OR EXISTS (SELECT 1 FROM entity_relations r WHERE r.source_kind = 'feature' AND r.source_id = e.id AND r.relation_type = 'addresses')))
-        OR (e.kind = 'topic' AND json_valid(e.metadata_json) AND CASE WHEN ${pm("workflow")} IS NOT NULL THEN ${pm("workflow")} <> 'path' ELSE ${pm("why")} IS NOT NULL OR ${pm("impact")} IS NOT NULL END)
-      LIMIT 1`).get());
-  } catch {
-    // Not sure: the full check decides.
-    return true;
-  } finally { db?.close(); }
-}
-
-/**
- * The conversion to topics: a verified copy of the memory beside it, then
- * everything in one transaction. Without the copy, nothing is converted.
- */
-function convertMemoryToTopics(configPath: string, options: { day?: string; backup?: string; apart?: string[] } = {}) {
-  const argv = ["--config", configPath], day = options.day ?? localDay(), done = { converted: [], joined: [], alreadyDone: true as const };
-  // A first start repairs what an older version left behind, which would refuse the copy.
-  const first = createCliRuntime(argv), root = first.config.workspaceRoot, databasePath = first.config.storage.databasePath;
-  let left: string[];
-  try { left = leftToConvert(first.db); } finally { first.close(); }
-  if (!left.length) return done;
-  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-");
-  const backup = path.resolve(options.backup ?? `${root}-backup-${stamp}`);
-  const files = backupMemory(configPath, backup).files.length;
-  const release = acquireMemoryLock(databasePath), runtime = createCliRuntime(argv);
-  try {
-    // Another start may have converted it while the copy was made: that copy is not needed.
-    if (!leftToConvert(runtime.db).length) { fs.rmSync(backup, { recursive: true, force: true }); return done; }
-    const result = convertWork({ db: runtime.db, day, merge: (from, into, page) => { mergeEntityIntoTarget(runtime, from, into, { page }); } }, { apart: options.apart ?? [] });
-    // A start that failed before, or at the same time in another process, no longer has anything to say.
-    if (runtime.db.getUiState(TOPIC_CONVERSION_UI_KEY) !== undefined) runtime.db.setUiState(TOPIC_CONVERSION_UI_KEY, null);
-    appendWikiLog(runtime.config, "convert", `${result.items} items written before topics: ${result.converted.length} became topics, ${result.joined.length} joined another one; the copy made before: ${backup}`);
-    return { ...result, backup: { path: backup, files, verified: true } };
-  } finally { runtime.close(); release(); }
 }
 
 /**
@@ -2245,6 +2101,18 @@ function curationPackageCommand(argv: string[]): void {
   }
 }
 
+/**
+ * What the agent proposes from a document is about an entity: once proposed, the document is filed
+ * there too. Nothing has to be linked beforehand, and the entity's card shows where the fact comes from.
+ */
+function filingCapture<T>(runtime: ReturnType<typeof createCliRuntime>, captureId: string | undefined, ref: EntityRef | undefined, propose: () => T): T {
+  if (!captureId || !ref || !runtime.db.getCapture(captureId)) return propose();
+  let filed = false;
+  const result = runtime.db.runInTransaction(() => { filed = runtime.db.fileCaptureUnder(captureId, { kind: resolveEntityKind(ref.kind), id: ref.id }); return propose(); });
+  if (filed) rewriteCaptureFile(runtime, runtime.db.getCapture(captureId)!);
+  return result;
+}
+
 function observationCommand(argv: string[]): void {
   const subcommand = firstPositional(argv) ?? "list";
   const runtime = createCliRuntime(argv);
@@ -2310,7 +2178,7 @@ function observationCommand(argv: string[]): void {
       if (sourceId && contextScope?.scope.mode === "strict" && !contextScope.sourceIds.includes(sourceId)) throw new Error(`Source is outside the active strict context scope: ${sourceId}`);
       assertNewObservationInsideStrictPolicy(contextScope, "proposed", "standalone");
       const kind = requireObservationKind(optionValue(argv, "--kind"));
-      const observation = proposeObservation(runtime.db, {
+      const observation = filingCapture(runtime, captureId, subject, () => proposeObservation(runtime.db, {
         packageId,
         captureId,
         sourceId,
@@ -2322,7 +2190,7 @@ function observationCommand(argv: string[]): void {
         subject,
         confidence: optionValue(argv, "--confidence") ? Number(optionValue(argv, "--confidence")) : undefined,
         metadata: parseJsonOption(optionValue(argv, "--metadata"))
-      }, observationMutationOptions(contextScope));
+      }, observationMutationOptions(contextScope)));
       const output = observationForStrictScope(observation, contextScope);
       console.log(hasFlag(argv, "--json") ? JSON.stringify(output, null, 2) : `Observation proposed: ${output.id} — ${observationCitation(output)}`);
       return;
@@ -2339,14 +2207,14 @@ function observationCommand(argv: string[]): void {
       if (current.validationStatus === "accepted" || current.validationStatus === "rejected" || current.validationStatus === "superseded") {
         assertNewObservationInsideStrictPolicy(contextScope, "proposed", "standalone");
       }
-      const updated = editObservation(runtime.db, id, {
+      const updated = filingCapture(runtime, current.captureId, subject, () => editObservation(runtime.db, id, {
         title: optionValue(argv, "--title"),
         body: optionValue(argv, "--body"),
         kind: optionValue(argv, "--kind") ? requireObservationKind(optionValue(argv, "--kind")) : undefined,
         subject: hasFlag(argv, "--clear-entity") ? null : subject,
         confidence: optionValue(argv, "--confidence") ? Number(optionValue(argv, "--confidence")) : undefined,
         reason: optionValue(argv, "--reason") ?? ""
-      }, observationMutationOptions(contextScope));
+      }, observationMutationOptions(contextScope)));
       const output = observationForStrictScope(updated, contextScope);
       console.log(hasFlag(argv, "--json") ? JSON.stringify(output, null, 2) : `Observation ${subcommand === "reclassify" ? "reclassified" : "edited"}: ${output.id}`);
       return;
@@ -8529,16 +8397,6 @@ function requireConfigPath(argv: string[], cwd = process.cwd()): string {
   return resolveConfigPath(cwd, explicit ? path.resolve(explicit) : undefined);
 }
 
-function inferProductId(products: ProductConfig[], activeProduct?: ProductConfig): string {
-  if (activeProduct) {
-    return activeProduct.id;
-  }
-  if (products.length === 1) {
-    return products[0].id;
-  }
-  throw new Error("No active product detected. Pass --product <id>.");
-}
-
 function findProduct(products: ProductConfig[], productId?: string): ProductConfig {
   if (!productId) {
     if (products.length === 1) {
@@ -8995,19 +8853,16 @@ Commands:
   pnpm wm entities [--json]
   pnpm wm entity pm <kind:id> --set <json>   Product fields: why (the solution of a topic), facts {promisedTo, waitingOn, bug}, askedBy, steps, quarter, level, start/end (planned dates, the quarter follows the end), due, value, effort, outcome
   pnpm wm entity pm topic:<id> --set '{"step":"delivery"}'   Hold an item at a step (it follows what the item holds otherwise); {"step":"closed"} closes it
-  pnpm wm workflow list|get <id>|save --stdin|delete <id>|reset <id>|status <kind:id>   Product workflow templates and where a topic stands
+  pnpm wm workflow get|settings|templates|template <id>|status <topic:id>   The steps of a topic in the user's words, the study templates, and where a topic stands
   pnpm wm topic move <topic:id> --part-of <topic:id>|--alone   Make a topic a sub-topic of another one, or a topic of its own again
   pnpm wm topic point <inbox-id> --existing <kind:id>|--new   Make a proposal of the Inbox about an item you have, or a new item again
   pnpm wm entity discovery <discovery:id> --set '{"phase":"collecting","hypotheses":[{"statement":"…"}]}'   Phase, outcome, dates and hypotheses of a discovery
-  pnpm wm topic list [--waiting-on me] [--all] --json   Topics: step, next actor, roadmap position, deadline
+  pnpm wm topic list [--waiting-on me] [--all] [--brief] --json   Topics (--brief: a few lines each): step, next actor, roadmap position, deadline
   pnpm wm topic reorder --quarter 2027-Q1|later --order kind:id,kind:id   Order inside a planned quarter (the level is kept)
   pnpm wm topic create|propose --stdin --json   Create a topic, or propose it in the Inbox ({label,problem?,solution?,partOf?,facts?,product?,due?,…})
-  pnpm wm topic migrate-priorities [--dry-run] --json   Propose every open Priorities subject as a topic in the Inbox
-  pnpm wm topic conversion [--summary] --json   What each item written with the old types, pending proposal and open Priorities row becomes as a topic (reads only)
   pnpm wm topic same-subjects --json            Pairs of topics that may be the same subject, with why
   pnpm wm topic merge <kind:id> --into <kind:id> [--title "Title"] --json   Merge two topics, keeping the fuller information of both
   pnpm wm topic apart <kind:id> <kind:id> --json   Two different subjects: the pair is not listed again
-  pnpm wm topic convert [--apart <kind:id,…>] [--backup <new-directory>] --json   Convert every item to a topic, and everything that waits to become one, after a verified backup
   pnpm wm topic attach-task --task <id> --to <kind:id> --json   Attach one of your tasks to a topic (its other links stay)
   pnpm wm topic capacity [--quarter 2027-Q1 --points 10|none] --json   Your capacity per quarter in effort points (low 1, medium 2, high 3, very high 5)
   pnpm wm entity upsert <id> --kind <kind> [--label <label>] [--description <text>] [--body <Markdown> | --stdin] [--fail-if-exists | --require-existing] [--aliases a,b] [--status active|inactive|candidate|archived] [--parent <id>] [--owners a,b] [--contributors a,b] [--tags a,b]

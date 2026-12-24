@@ -3,7 +3,6 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { isPathInside, resolvePhysicalPath } from "../../shared/src/index.ts";
-import { PRIORITY_VIEWS_UI_KEY } from "../../tasks/src/priority-views.ts";
 import { loadConfig } from "../../registry/src/index.ts";
 import { INITIAL_SCHEMA_SQL } from "../../storage/src/schema.ts";
 import {
@@ -47,11 +46,13 @@ const quote = (value: string): string => `"${value.replaceAll('"', '""')}"`;
 /**
  * Everything the app stores outside its tables. A key missing here stops every
  * GitHub backup: a test reads the code and fails when a new one is not listed.
+ * The last line is what earlier versions stored: a memory still holds it.
  */
 export const KNOWN_UI_STATE = new Set([
-  "agentContextScope", "activeContextView", "graphViewPresets", "graphFilters", "cockpitTheme", "privateExportCoverage", PRIORITY_VIEWS_UI_KEY,
-  "pmWorkflows", "pmWorkflowSettings", "studyTemplateSettings", "pmCapacity", "sharedSheets", "collections",
-  "todayLayout", "tasksBoard", "productBoard", "appVersions", "onboarding", "topics-apart", "topicConversion", "observationTasks"
+  "agentContextScope", "activeContextView", "graphViewPresets", "graphFilters", "cockpitTheme", "privateExportCoverage",
+  "pmWorkflowSettings", "studyTemplateSettings", "pmCapacity", "sharedSheets", "collections",
+  "todayLayout", "tasksBoard", "productBoard", "appVersions", "onboarding", "topics-apart", "observationTasks",
+  "prioritySavedViews", "pmWorkflows", "topicConversion"
 ]);
 const DERIVED = new Set(["source_chunks_fts", "entities_fts", "observations_fts", "source_chunk_embeddings"]);
 

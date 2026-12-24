@@ -1,15 +1,14 @@
 import {
-  WORK_STEPS, WORK_STEP_LABELS, type PmProblemState, type WorkStep,
+  WORK_STEPS,
   createId,
-  isPmItemKind,
+  isTopicKind,
   mergePmMetadata,
   nowIso,
-  pmSourceUrl,
   type EntityRecord
 } from "../../shared/src/index.ts";
 import type { WorkMemoryDatabase } from "../../storage/src/index.ts";
-import { createTopic, getPmWorkflow, listPmWorkflows, pmOf, updateTopicFields, topicItems } from "./pm-workflows.ts";
-import { ONE_PATH, stepOfState, type ProposedFacts } from "./topics.ts";
+import { createTopic, pmOf, topicItems, topicPath, updateTopicFields } from "./pm-workflows.ts";
+import type { ProposedFacts } from "./topics.ts";
 
 /**
  * Shared sheets: the spreadsheets the user follows with another team or on a
@@ -35,8 +34,6 @@ export const SHEET_WRITABLE_ROLES = ["status", "comment", "due"] as const;
 export const SHEET_LINK_KINDS = ["team", "project", "product", "initiative", "person", "domain", "subdomain"] as const;
 /** What a new row becomes. */
 export const SHEET_NEW_ROW_CHOICES = ["item", "task", "link", "skip"] as const;
-/** A row read, or decided, with the types there were before: each is an item with its facts. */
-const OLD_ROW_CHOICES = new Set(["commitment", "feature_request", "problem", "feature", "dependency"]);
 type NewRowChoice = (typeof SHEET_NEW_ROW_CHOICES)[number];
 
 const MAX_ROWS = 2000, MAX_COLUMNS = 60, MAX_CELL = 2000, EVENTS_KEPT = 20, HISTORY_KEPT = 40;
@@ -720,7 +717,7 @@ export function readSharedSheet(db: WorkMemoryDatabase, raw: unknown, today = ne
     if (typeof linksInput !== "object" || Array.isArray(linksInput)) throw new Error("links must be an object {row: kind:id}.");
     for (const [rowNumber, ref] of Object.entries(linksInput as Record<string, unknown>)) {
       const entity = entityOf(db, String(ref));
-      if (!Number.isInteger(Number(rowNumber)) || !entity || !isPmItemKind(entity.kind)) throw new Error(`links: row ${rowNumber} → ${String(ref)} is not an existing topic.`);
+      if (!Number.isInteger(Number(rowNumber)) || !entity || !isTopicKind(entity.kind)) throw new Error(`links: row ${rowNumber} → ${String(ref)} is not an existing topic.`);
       agentLinks.set(Number(rowNumber), entity);
     }
   }
@@ -818,25 +815,6 @@ function rowFacts(db: WorkMemoryDatabase, sheet: SharedSheet, cells: string[], t
   return partner.length ? due ? { promisedTo: partner } : { askedBy: partner } : {};
 }
 
-/** The words a sheet uses for the steps of the old workflows, under the steps they are now. */
-function currentStatusWords(db: WorkMemoryDatabase, words: Record<string, string>): Record<string, string> {
-  const nodes = listPmWorkflows(db).filter((workflow) => workflow.id !== ONE_PATH).flatMap((workflow) => workflow.nodes), next: Record<string, string> = {}, moved: Record<string, string> = {};
-  for (const [key, word] of Object.entries(words)) {
-    const id = key.startsWith("step:") ? key.slice("step:".length) : "", known = !id || (WORK_STEPS as readonly string[]).includes(id);
-    const step = known ? undefined : stepOfState(nodes.find((node) => node.id === id)?.state as PmProblemState | undefined);
-    if (known) next[key] = word; else if (step) moved[`step:${step}`] ??= word;
-  }
-  return { ...moved, ...next };
-}
-
-/** The status words of the old workflows' steps, under the steps they are now. Returns the rows converted: none since the last read is the sheet itself. */
-export function convertSheetPlans(db: WorkMemoryDatabase, _today: string): number {
-  const words = (sheet: SharedSheet) => JSON.stringify(currentStatusWords(db, sheet.statusWords)) !== JSON.stringify(sheet.statusWords);
-  if (!readSharedSheets(db).sheets.some(words)) return 0;
-  writeSheets(db, (state) => { for (const sheet of state.sheets) sheet.statusWords = currentStatusWords(db, sheet.statusWords); });
-  return 0;
-}
-
 function createFromRow(db: WorkMemoryDatabase, sheet: SharedSheet, change: SheetChange, decision: Decision, today: string): { ref?: string; taskId?: string; text: string } {
   const choice = decision.as ?? change.suggested ?? "skip";
   const cells = change.cells ?? [];
@@ -851,7 +829,7 @@ function createFromRow(db: WorkMemoryDatabase, sheet: SharedSheet, change: Sheet
     if (target) db.upsertTaskLink({ taskId: task.id, relationType: "about", targetKind: target.kind, targetId: target.id });
     return { taskId: task.id, text: `Task created: ${title}` };
   }
-  const facts = decision.facts ?? (OLD_ROW_CHOICES.has(choice) && choice !== "commitment" && choice !== "dependency" ? {} : change.facts ?? rowFacts(db, sheet, cells, today));
+  const facts = decision.facts ?? change.facts ?? rowFacts(db, sheet, cells, today);
   const product = sheet.product ?? (linked?.kind === "product" ? refOf(linked) : undefined), tone = rowSummary(sheet, cells).tone;
   const waiting = facts.waitingOn ? { ...(due ? { due } : {}), ...facts.waitingOn } : undefined;
   const created = createTopic(db, {
@@ -870,7 +848,8 @@ function createFromRow(db: WorkMemoryDatabase, sheet: SharedSheet, change: Sheet
   return { ref: created.item, text: `Created from the sheet: ${title}` };
 }
 
-const stepName = (step: string) => WORK_STEP_LABELS[step as WorkStep] ?? step;
+/** A step as the user calls it. */
+const stepName = (db: WorkMemoryDatabase, id: string): string => topicPath(db).nodes.find((node) => node.id === id)?.label ?? id;
 /** The key of the sheet's status words that reads as this value (step:<id>, state:<phase>, closed:<closure>). */
 const statusKeyOf = (sheet: SharedSheet, value: string) => Object.entries(sheet.statusWords).find(([, word]) => normText(word) === normText(value))?.[0];
 
@@ -893,7 +872,7 @@ function followRow(db: WorkMemoryDatabase, sheet: SharedSheet, link: SheetRowLin
   if (titleBefore && !sameValue(titleBefore, titleNow)) link.titles = [...(link.titles ?? []), titleBefore].slice(-5);
   link.row = row.row; link.cells = row.cells; delete link.missingSince;
   const taken: string[] = [];
-  const topic = () => { const entity = link.ref ? entityOf(db, link.ref) : undefined; return entity && isPmItemKind(entity.kind) ? entity : undefined; };
+  const topic = () => { const entity = link.ref ? entityOf(db, link.ref) : undefined; return entity && isTopicKind(entity.kind) ? entity : undefined; };
   const take = (change: Record<string, unknown>, text: string) => {
     const entity = topic();
     if (!entity) return;
@@ -912,7 +891,7 @@ function followRow(db: WorkMemoryDatabase, sheet: SharedSheet, link: SheetRowLin
     const key = statusKeyOf(sheet, statusField.to), pm = pmOf(topic()!);
     if (key?.startsWith("step:")) {
       const step = key.slice("step:".length);
-      if ((WORK_STEPS as readonly string[]).includes(step) && pm.step !== step && pm.state !== "closed") take({ step }, `step ${stepName(step)}`);
+      if ((WORK_STEPS as readonly string[]).includes(step) && pm.step !== step && pm.state !== "closed") take({ step }, `step ${stepName(db, step)}`);
     } else if ((key?.startsWith("closed:") || (!key && matchesWord(sheet.doneWords, statusField.to))) && pm.state !== "closed") take({ state: "closed", closure: key ? key.slice("closed:".length) : "solved" }, "closed");
   }
   if (fields.length) pushEvent(link, "read", `${fields.map(changeText).join(" · ")}${taken.length ? ` (taken: ${taken.join(", ")})` : ""}`, at);
@@ -951,7 +930,7 @@ export function decideSheetRow(db: WorkMemoryDatabase, raw: unknown, today = new
       if (as === "keep") { done.push(`${label}: kept open`); return finish(); }
       if (as === "close" && link.ref) {
         const entity = entityOf(db, link.ref);
-        if (entity && isPmItemKind(entity.kind) && pmOf(entity).state !== "closed") updateTopicFields(db, entity, { state: "closed", closure: "solved" }, today);
+        if (entity && isTopicKind(entity.kind) && pmOf(entity).state !== "closed") updateTopicFields(db, entity, { state: "closed", closure: "solved" }, today);
         done.push(`${label}: closed`);
       } else if (as === "close" && link.taskId) { db.updateTask({ taskId: link.taskId, status: "done" }); done.push(`${label}: task done`); }
       else done.push(`${label}: no longer follows the sheet`);
@@ -983,7 +962,7 @@ export function decideSheetRow(db: WorkMemoryDatabase, raw: unknown, today = new
     if (as === "link") {
       const ref = String(input.link ?? mirror.suggest[at]?.link ?? "");
       const entity = entityOf(db, ref);
-      if (!entity || !isPmItemKind(entity.kind)) throw new Error(`Row ${rowNumber}: choose the topic it is (link: kind:id).`);
+      if (!entity || !isTopicKind(entity.kind)) throw new Error(`Row ${rowNumber}: choose the topic it is (link: kind:id).`);
       // A topic follows one row of a sheet: linked here, it leaves the other one.
       sheet.rows = sheet.rows.filter((candidate) => candidate.ref !== ref || candidate.row === rowNumber);
       const link = putLink(sheet, rowNumber, read.cells, { ref });
@@ -1073,7 +1052,7 @@ function wantedCells(db: WorkMemoryDatabase, sheet: SharedSheet, link: SheetRowL
     if (column.role === "status" && draft?.status) { to = draft.status; reason = "Your update of the row"; }
     else if (column.role === "status") {
       to = statusWord(sheet, entity);
-      reason = pm.state === "closed" ? `Closed${pm.closure ? ` (${pm.closure})` : ""}` : pm.step ? `Step: ${getPmWorkflow(db, pm.workflow ?? "")?.nodes.find((node) => node.id === pm.step)?.label ?? pm.step}` : "";
+      reason = pm.state === "closed" ? `Closed${pm.closure ? ` (${pm.closure})` : ""}` : pm.step ? `Step: ${stepName(db, pm.step)}` : "";
     } else if (column.role === "comment" && (draft?.comment || link.note)) {
       const text = draft?.comment ?? link.note!.text, replace = !draft?.comment && link.note!.mode === "replace";
       to = replace || !now.trim() ? text : now.includes(text) ? now : `${now.trimEnd()}\n${text}`;
@@ -1208,7 +1187,7 @@ export function updateSheetRow(db: WorkMemoryDatabase, raw: unknown) {
       if (!known) sheet.rows.push(link);
       if (sheet.mirror) delete sheet.mirror.suggest[String(rowNumber)];
       pushEvent(link, "linked", `Linked to row ${rowNumber}`);
-      if (isPmItemKind(entity.kind) && !pmOf(entity).source) db.upsertEntity({ id: entity.id, kind: entity.kind, metadata: mergePmMetadata(entity.metadata, { source: sheetRowUrl(sheet, rowNumber) }) ?? null });
+      if (isTopicKind(entity.kind) && !pmOf(entity).source) db.upsertEntity({ id: entity.id, kind: entity.kind, metadata: mergePmMetadata(entity.metadata, { source: sheetRowUrl(sheet, rowNumber) }) ?? null });
       done.push(`Linked to row ${rowNumber} of ${sheet.label}`);
     }
     const link = sheet.rows.find((candidate) => candidate.ref === item);
@@ -1265,9 +1244,8 @@ function linkView(db: WorkMemoryDatabase, sheet: SharedSheet, link: SheetRowLink
 function itemView(db: WorkMemoryDatabase, link: SheetRowLink) {
   const entity = link.ref ? entityOf(db, link.ref) : undefined, task = link.taskId ? db.getTask(link.taskId) : undefined;
   const pm = entity ? pmOf(entity) : {};
-  const workflow = pm.workflow ? getPmWorkflow(db, pm.workflow) : undefined;
   return {
-    ...(entity ? { item: { ref: refOf(entity), kind: entity.kind, label: entity.label, state: pm.state ?? "to_qualify", ...(pm.closure ? { closure: pm.closure } : {}), step: workflow?.nodes.find((node) => node.id === pm.step)?.label ?? null } } : {}),
+    ...(entity ? { item: { ref: refOf(entity), kind: entity.kind, label: entity.label, state: pm.state ?? "to_qualify", ...(pm.closure ? { closure: pm.closure } : {}), step: pm.step ? stepName(db, pm.step) : null } } : {}),
     ...(task ? { task: { id: task.id, title: task.title, status: task.status, ...(task.deadline ? { deadline: task.deadline.slice(0, 10) } : {}) } } : {})
   };
 }

@@ -1,3 +1,4 @@
+import { validate, type ToolSchema } from "./schema.ts";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -148,14 +149,14 @@ export class MemoryConnection {
     };
   }
 
-  /** Go back to a local copy of the memory, such as the one made before a conversion: it opens in a
+  /** Go back to a local copy of the memory: it opens in a
    * new folder and the connection moves to it. The memory in use stays where it is, unchanged. */
   prepareCopy(requestedCopy: string, requestedLocation?: string): Record<string, unknown> {
     this.plan = undefined;
     const snapshot = this.snapshot();
     if (snapshot.managed) throw new Error("The memory is set by --config or ONEAGENT_CONFIG. Change that external choice to use a copy.");
     const copy = this.absoluteLocation(requestedCopy);
-    if (!fs.statSync(path.join(copy, "manifest.json"), { throwIfNoEntry: false })?.isFile()) throw new Error("This folder is not a copy made by OneAgent. Give the folder named after the conversion.");
+    if (!fs.statSync(path.join(copy, "manifest.json"), { throwIfNoEntry: false })?.isFile()) throw new Error("This folder is not a copy made by OneAgent. Give the folder that holds its manifest.json.");
     const current = snapshot.configPath && exists(snapshot.configPath) ? this.inspectConfig(snapshot.configPath).memoryRoot : undefined;
     const location = this.absoluteLocation(requestedLocation ?? `${current ?? path.join(this.homeDirectory, "OneAgentMemory")}-restored`);
     this.checkNewLocation(location);
@@ -343,10 +344,7 @@ async function whoIsTheUser(configPath: string, accountName: string): Promise<Re
 export async function callSetupTool(connection: MemoryConnection, name: string, raw: unknown): Promise<unknown> {
   const definition = setupTools.find((tool) => tool.name === name);
   if (!definition) throw new Error("Unknown setup tool.");
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Setup arguments must be an object.");
-  const args = raw as Record<string, unknown>;
-  for (const key of Object.keys(args)) if (!Object.hasOwn(definition.inputSchema.properties, key)) throw new Error(`Unknown argument: ${key}`);
-  for (const key of definition.inputSchema.required) if (!Object.hasOwn(args, key)) throw new Error(`Missing argument: ${key}`);
+  const args = validate(definition.inputSchema as ToolSchema, raw);
   if (name === "oneagent_setup_status") {
     const status = connection.status();
     if (status.status !== "ready") return status;

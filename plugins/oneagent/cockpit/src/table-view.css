@@ -1,4 +1,4 @@
-/* Shared table and column controls in Memory and Priorities. */
+/* Shared table and column controls. */
 .memory-view-tab { flex-shrink:0; max-width:210px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border:0; border-radius:var(--vp-semantic-border-radius-main); background:transparent; color:var(--muted); font:inherit; padding:var(--vp-semantic-spacing-xs) var(--vp-semantic-spacing-xs); cursor:pointer; }
 .memory-view-tab.active { background:var(--active-bg); color:var(--active-fg); }
 .memory-button, .memory-menu > summary { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; gap:var(--vp-semantic-spacing-2xs); min-height:30px; width:auto; padding:var(--vp-semantic-spacing-2xs) var(--vp-semantic-spacing-xs); border:1px solid var(--border); border-radius:var(--vp-semantic-border-radius-s); background:var(--panel); color:var(--text); font:inherit; font-size:var(--vp-typography-caption-font-size); cursor:pointer; white-space:nowrap; }

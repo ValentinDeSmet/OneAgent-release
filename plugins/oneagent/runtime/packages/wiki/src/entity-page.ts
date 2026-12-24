@@ -3,8 +3,9 @@ import path from "node:path";
 import { atomicWriteFile, sha256, type EntityRecord, type EntityRef, type WorkMemoryConfig } from "../../shared/src/index.ts";
 import type { WorkMemoryDatabase } from "../../storage/src/index.ts";
 import { indexSourceFile } from "../../source-intake/src/index.ts";
-import { parseWikiMetadata, resolveWikiHome, withWikiMetadata } from "./layout.ts";
-import { entityWikiDir, globalWikiRoot, legacyEntityWikiDir, listWikiPages } from "./wiki-store.ts";
+import { canonicalEntityWikiRelativeDir, parseWikiMetadata, resolveWikiHome, wikiHomeLookup, withWikiMetadata, type WikiHomeLookup } from "./layout.ts";
+import { fileStamp, pageFacts } from "./page-facts.ts";
+import { globalWikiRoot, legacyEntityWikiDir, listMarkdownFiles } from "./wiki-store.ts";
 
 const ENTITY_FIELDS = [
   "label", "description", "aliases", "status", "parentId", "ownerIds",
@@ -49,12 +50,13 @@ export function withEntityPageFields(markdown: string, entity: EntityRecord): st
   return ["---", ...kept, ...block, "---", ...lines.slice(end + 1)].join("\n");
 }
 
-export function entityPagePath(config: WorkMemoryConfig, db: WorkMemoryDatabase, ref: EntityRef): string {
+export function entityPagePath(config: WorkMemoryConfig, db: WikiHomeLookup, ref: EntityRef): string {
   const resolved = resolveWikiHome(config, db, ref);
-  const canonical = path.join(entityWikiDir(config, ref.kind, ref.id, db), "index.md");
+  if (resolved.status === "resolved" && resolved.home) {
+    return path.join(globalWikiRoot(config), ...canonicalEntityWikiRelativeDir(ref, resolved.home).split("/"), "index.md");
+  }
   const legacy = path.join(legacyEntityWikiDir(config, ref.kind, ref.id), "index.md");
   const unplaced = path.join(globalWikiRoot(config), "unplaced", safeSegment(ref.kind), safeSegment(ref.id), "index.md");
-  if (resolved.status === "resolved" && resolved.home) return canonical;
   if (fs.existsSync(legacy)) return legacy;
   return unplaced;
 }
@@ -113,12 +115,25 @@ export function listEntityPages(config: WorkMemoryConfig, db: WorkMemoryDatabase
   });
 }
 
+/** Pages found equal to their item, per memory: looked at again once the file or the item changed. */
+const settledPages = new Map<string, Map<string, { stamp: string; hash: string; updatedAt?: string }>>();
+
 /** Pull direct Markdown edits into the SQLite graph and lexical search index. */
 export function syncEntityPages(config: WorkMemoryConfig, db: WorkMemoryDatabase): number {
-  let synced = 0;
-  for (const entity of db.listEntities()) {
-    const filePath = entityPagePath(config, db, entity);
-    const existingPath = findExistingEntityPage(config, entity, filePath);
+  const memory = config.storage.databasePath;
+  const settled = settledPages.get(memory) ?? settledPages.set(memory, new Map()).get(memory)!;
+  const indexed = new Set((db.db.prepare("SELECT raw_path AS file, content_hash AS hash FROM sources WHERE status = 'indexed' AND raw_path IS NOT NULL").all() as Array<{ file: string; hash: string }>).map((source) => `${source.hash} ${source.file}`));
+  let lookup = wikiHomeLookup(db), synced = 0, files: string[] | undefined;
+  const everyPage = () => files ??= listMarkdownFiles(globalWikiRoot(config));
+  for (const listed of lookup.listEntities()) {
+    // An edit read earlier in this pass can have changed this item too.
+    const entity = synced ? db.getEntity(listed.kind, listed.id) : listed;
+    if (!entity) continue;
+    const filePath = entityPagePath(config, lookup, entity);
+    const stamp = fileStamp(filePath), seen = settled.get(filePath);
+    if (stamp && seen?.stamp === stamp && seen.updatedAt === entity.updatedAt && indexed.has(`${seen.hash} ${filePath}`)) continue;
+    // OneAgent itself has no page of its own: nothing to look for elsewhere.
+    const existingPath = stamp ? filePath : entity.kind === "oneagent" ? undefined : findExistingEntityPage(config, entity, filePath, everyPage);
     if (!existingPath) continue;
     const markdown = fs.readFileSync(existingPath, "utf8");
     const metadata = parseWikiMetadata(markdown);
@@ -129,9 +144,11 @@ export function syncEntityPages(config: WorkMemoryConfig, db: WorkMemoryDatabase
     const changedFields = fields && ENTITY_FIELDS.some((field) =>
       Object.hasOwn(fields, field) && JSON.stringify(fields[field]) !== JSON.stringify(entity[field])
     );
-    const indexed = db.db.prepare("SELECT id FROM sources WHERE raw_path = ? AND content_hash = ? AND status = 'indexed' LIMIT 1")
-      .get(filePath, sha256(markdown));
-    if (!changedFields && indexed && existingPath === filePath) continue;
+    const hash = sha256(markdown);
+    if (!changedFields && stamp && indexed.has(`${hash} ${filePath}`)) {
+      settled.set(filePath, { stamp, hash, updatedAt: entity.updatedAt });
+      continue;
+    }
     db.runInTransaction(() => {
       if (changedFields && fields) {
         db.upsertEntity({ id: entity.id, kind: entity.kind, ...fields });
@@ -140,22 +157,25 @@ export function syncEntityPages(config: WorkMemoryConfig, db: WorkMemoryDatabase
         db.onRollback(page.undo);
       }
     });
+    // What an item belongs to decides where pages go.
+    if (changedFields) lookup = wikiHomeLookup(db);
+    files = undefined;
     synced += 1;
   }
   return synced;
 }
 
-function findExistingEntityPage(config: WorkMemoryConfig, ref: EntityRef, target: string): string | undefined {
+function findExistingEntityPage(config: WorkMemoryConfig, ref: EntityRef, target: string, everyPage = () => listMarkdownFiles(globalWikiRoot(config))): string | undefined {
   if (fs.existsSync(target)) return target;
   const alternatives = [
     path.join(legacyEntityWikiDir(config, ref.kind, ref.id), "index.md"),
     path.join(globalWikiRoot(config), "unplaced", safeSegment(ref.kind), safeSegment(ref.id), "index.md")
   ];
   for (const candidate of alternatives) if (fs.existsSync(candidate)) return candidate;
-  return listWikiPages(config).find((page) => {
-    const subject = parseWikiMetadata(fs.readFileSync(page.absolutePath, "utf8"))?.subject;
+  return everyPage().find((file) => {
+    const subject = pageFacts(file)?.subject;
     return subject?.kind === ref.kind && subject.id === ref.id;
-  })?.absolutePath;
+  });
 }
 
 function safeSegment(value: string): string {

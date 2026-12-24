@@ -1,4 +1,4 @@
-// Shared column layout for Memory and Priorities, including their standalone canvas.
+// Shared column layout of the tables, in the cockpit and in standalone canvases.
 function createTableColumns(api) {
   const { columns, required = ['title'], root } = api;
   const keys = Object.keys(columns), bound = new WeakSet();

@@ -167,8 +167,8 @@ function remove(db: WorkMemoryDatabase, file: string) {
         fs.unlinkSync(file);
     });
 }
-/** The topics, sub-topics and studies that can serve an objective, and what a memory not converted yet still holds. */
-const WORK_KINDS = ['topic', 'problem', 'feature', 'discovery', 'commitment', 'dependency', 'bug', 'feature_request'];
+/** The topics, sub-topics and studies that can serve an objective. */
+const WORK_KINDS = ['topic', 'feature', 'discovery'];
 const PHASES: Obj = { to_qualify: 'Not started', qualifying: 'Problem', discovery: 'Study', defined: 'Solution', planned: 'Plan', solution_design: 'Spec', delivery: 'Delivery', measuring: 'Follow-up', closed: 'Closed' };
 const CLOSURES: Obj = { solved: 'Solved', refused: 'Refused', merged: 'Merged', on_hold: 'On hold', transferred: 'Transferred' };
 const okrOf = (m: Obj, g: Obj) => g.okrId || `${m.id}-${g.id}`;
@@ -220,7 +220,7 @@ function resultOf(kind: string, e: Obj, parts = 0): { what: string, date: string
     return undefined;
 }
 /** Something the user only waits for: no problem of their own is written on it. */
-const waits = (kind: string, e: Obj) => kind === 'dependency' || kind === 'problem' && Boolean((e.metadata?.pm as Obj)?.facts?.waitingOn) && !e.description;
+const waits = (kind: string, e: Obj) => kind === 'problem' && Boolean((e.metadata?.pm as Obj)?.facts?.waitingOn) && !e.description;
 /** The sub-topics of a topic. */
 const partsOf = (graph: ReturnType<typeof workGraph>, ref: string) => [...(graph.addressedBy.get(ref) || [])].filter(r => (r.startsWith('feature:') || graph.subs.has(r)) && graph.items.has(r));
 /** Where a topic stands, in a few words, as the chips of an objective show it. */
@@ -397,7 +397,7 @@ export function careerCommand(config: WorkMemoryConfig, db: WorkMemoryDatabase, 
                 throw new Error('Decision not found.');
             if (decision.taskId)
                 return e;
-            return write(config, db, e.file, e, () => { const t = db.createTask({ title: decision.title, body: decision.comment, assignee: 'me', deadline: decision.deadline || undefined, tracking: { inPriorities: false } }); db.upsertTaskLink({ taskId: t.id, relationType: 'about', targetKind: 'mission', targetId: e.missionId }); decision.taskId = t.id; });
+            return write(config, db, e.file, e, () => { const t = db.createTask({ title: decision.title, body: decision.comment, assignee: 'me', deadline: decision.deadline || undefined }); db.upsertTaskLink({ taskId: t.id, relationType: 'about', targetKind: 'mission', targetId: e.missionId }); decision.taskId = t.id; });
         }
         const v = obj(input.interview), merged = { ...e, ...v }, sections = obj(merged.sections), d = date(merged.date, true), start = date(merged.periodStart, true), end = date(merged.periodEnd, true);
         range(start, end);
@@ -411,7 +411,7 @@ export function careerCommand(config: WorkMemoryConfig, db: WorkMemoryDatabase, 
         next.missionSnapshot = refreshed(db, findMission(config, e.missionId), next);
         return write(config, db, e.file, next, () => { for (const d of next.decisions)
             if (d.toTask && !d.taskId) {
-                const t = db.createTask({ title: d.title, body: d.comment, assignee: 'me', deadline: d.deadline || undefined, tracking: { inPriorities: false } });
+                const t = db.createTask({ title: d.title, body: d.comment, assignee: 'me', deadline: d.deadline || undefined });
                 db.upsertTaskLink({ taskId: t.id, relationType: 'about', targetKind: 'mission', targetId: e.missionId });
                 d.taskId = t.id;
             } });

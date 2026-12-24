@@ -23,12 +23,9 @@ export const ENTITY_KINDS = [
   "topic",
   // A capability of a product (described in BMAD, for example). Worked on, it is a topic.
   "feature",
-  // A user/stakeholder ask. Distinct from "feature" (built or planned capability):
-  // requests can be rejected, or converge into one feature via feature implements
-  // feature_request. Typically status candidate + requested_by the person.
-  "feature_request",
-  // Kinds written before topics: read by the conversion, never created.
+  // The kinds there were before topics: old references name them, none is created again.
   "problem",
+  "feature_request",
   "bug",
   "commitment",
   "dependency",
@@ -140,14 +137,12 @@ export interface DiscoveryEntityMetadata extends Record<string, unknown> {
 
 /**
  * Product-management fields shared by every entity kind (metadata.pm). The
- * "why" is the one-line reason any request, solution or project exists; the
- * problem-only fields carry the workflow state and the expected outcome.
+ * "why" is the solution of a topic, or the one-line reason another subject
+ * exists; the other fields are those of a topic.
  */
 export const PM_HORIZONS = ["now", "next", "later"] as const;
 export type PmHorizon = (typeof PM_HORIZONS)[number];
-// Order of a full workflow: discovery validates the problem before it is
-// defined; solution design ("how might we solve this?") always follows it.
-// "planned": a solution chosen with its quarter, not yet specified.
+// The state of a topic follows the step it is at (STATE_OF_STEP in topic.ts).
 export const PM_PROBLEM_STATES = ["to_qualify", "qualifying", "discovery", "defined", "planned", "solution_design", "delivery", "measuring", "closed"] as const;
 export type PmProblemState = (typeof PM_PROBLEM_STATES)[number];
 export const PM_CLOSURES = ["solved", "refused", "merged", "on_hold", "transferred"] as const;
@@ -156,38 +151,18 @@ export const PM_REQUEST_ANSWERS = ["waiting", "attached", "as_asked", "alternati
 export type PmRequestAnswer = (typeof PM_REQUEST_ANSWERS)[number];
 export const PM_LEVELS = ["low", "medium", "high", "very_high"] as const;
 export type PmLevel = (typeof PM_LEVELS)[number];
-/**
- * What the user works on in the Product space is a topic. The other kinds were
- * written before topics: a problem was the main item, a feature worked on was
- * one of its solutions, and the four others were types that became facts. They
- * are read by the conversion, never created.
- */
+/** What the user works on in the Product space. */
 export const TOPIC_KIND = "topic" as const;
-export const PM_ITEM_KINDS = [TOPIC_KIND, "problem", "feature_request", "bug", "commitment", "dependency", "feature"] as const;
-export type PmItemKind = (typeof PM_ITEM_KINDS)[number];
-/** What used to be a type and is now a fact of a topic: read for the conversion, never created. */
-export const PM_FORMER_KINDS = ["feature_request", "bug", "commitment", "dependency"] as const;
-export const isFormerWorkKind = (kind: unknown): boolean => (PM_FORMER_KINDS as readonly unknown[]).includes(kind);
-/** Written before topics, never created again: the four former types, and the problem that was the main item. */
-export const isRetiredWorkKind = (kind: unknown): boolean => kind === "problem" || isFormerWorkKind(kind);
+export const isTopicKind = (kind: unknown): kind is typeof TOPIC_KIND => kind === TOPIC_KIND;
+/** The kinds that existed before topics: a reference written with one still leads to its topic, and none is created again. */
+export const RETIRED_WORK_KINDS = ["problem", "feature_request", "bug", "commitment", "dependency"] as const;
+export const isRetiredWorkKind = (kind: unknown): boolean => (RETIRED_WORK_KINDS as readonly unknown[]).includes(kind);
 export const FORMER_KIND_MESSAGE = "What the user works on is a topic: create it as a topic (propose_topic, or topic create) with its problem and solution, and say who asked, who it is promised to, who it waits on or that it is a bug as facts.";
-/** What the decision on a problem says about one of its solutions: do it, study it first, later, or drop it. */
+/** What the decision on a topic says about one of its sub-topics: do it, study it first, later, or drop it. */
 export const PM_SOLUTION_CHOICES = ["go", "study", "later", "drop"] as const;
 export type PmSolutionChoice = (typeof PM_SOLUTION_CHOICES)[number];
 export const PM_SEVERITIES = ["blocking", "major", "minor"] as const;
 export type PmSeverity = (typeof PM_SEVERITIES)[number];
-/** Where a request goes once its need is understood. */
-export const PM_ROUTES = ["problem", "small_change", "refused", "transferred"] as const;
-/** What a request can be sorted as: a route of its own workflow, or another kind it becomes. */
-export const PM_SORTS = ["problem", "solution", "bug", "commitment", "refused", "transferred"] as const;
-export type PmSort = (typeof PM_SORTS)[number];
-/** The agent's suggestion for sorting a request: nothing changes before the user uses it. */
-export interface PmSortHint {
-  as: PmSort;
-  why?: string;
-  /** An existing problem (or solution) the request belongs to, as kind:id. */
-  target?: string;
-}
 /** Priority level inside a planned quarter: P1 critical … P4 low. */
 export const PM_PRIORITY_LEVELS = ["p1", "p2", "p3", "p4"] as const;
 export type PmPriorityLevel = (typeof PM_PRIORITY_LEVELS)[number];
@@ -207,8 +182,6 @@ export function pmQuarterFromHorizon(horizon: string | undefined, today: string)
   if (horizon === "later") return "later";
   return undefined;
 }
-export type PmRoute = (typeof PM_ROUTES)[number];
-export const isPmItemKind = (kind: unknown): kind is PmItemKind => typeof kind === "string" && (PM_ITEM_KINDS as readonly string[]).includes(kind);
 /** A deadline is a day (exact) or a quarter (approximate): 2027-03-31 or 2027-Q1. */
 export function pmDueKind(value: string | undefined): "exact" | "quarter" | undefined {
   if (!value) return undefined;
@@ -257,7 +230,7 @@ export function pmIndicatorsOf(outcome: PmOutcome | undefined): PmIndicator[] {
   return outcome.label ? [{ label: outcome.label, ...(outcome.baseline ? { baseline: outcome.baseline } : {}), ...(outcome.target ? { target: outcome.target } : {}), ...(outcome.measureAt ? { measureAt: outcome.measureAt } : {}), ...(outcome.kpi ? { kpi: outcome.kpi } : {}) }] : [];
 }
 
-/** The decision recorded on a problem: when, and why (reused in the answers to the requesters). */
+/** The decision recorded on a topic: when, and why (reused in the answers to the requesters). */
 export interface PmDecision {
   at: string;
   reason?: string;
@@ -273,15 +246,13 @@ export interface PmMetadata {
   value?: PmLevel;
   effort?: PmLevel;
   outcome?: PmOutcome;
-  /** Workflow template id (see pm-workflows.ts) and the current step in it. */
+  /** "path", the one path of every topic (see pm-workflows.ts), and the step it reads at. */
   workflow?: string;
   step?: string;
   /** Deadline: a constraint, never a priority (YYYY-MM-DD or YYYY-Qn). */
   due?: string;
-  /** Bug only: how bad it is. An input to the roadmap decision. */
+  /** How bad a bug is. An input to the roadmap decision. */
   severity?: PmSeverity;
-  /** Request only: where it goes once its need is understood. */
-  route?: PmRoute;
   /** Where the item comes from: the link to its origin, such as the row of a shared sheet (https). */
   source?: string;
   /** Order inside its roadmap horizon (0 first). The roadmap is the only priority. */
@@ -297,26 +268,22 @@ export interface PmMetadata {
   /** Planned dates of the work (YYYY-MM-DD), set together; the quarter follows the end. Distinct from the deadline. */
   start?: string;
   end?: string;
-  /** Criteria the user judged met, per workflow step (step id → criterion labels). */
-  ticks?: Record<string, string[]>;
-  /** The workflow nodes the item went through, oldest first (for "back" and the path drawn on the canvas). */
+  /** The steps behind it, in their order. */
   trail?: string[];
   /** The day it entered its current phase (YYYY-MM-DD): boards show how long it stays there. */
   stateSince?: string;
-  /** Solution only: what the problem's decision says about it, and the day. */
+  /** Sub-topic only: what the decision on its topic says about it, and the day. */
   choice?: PmSolutionChoice;
   choiceAt?: string;
-  /** Problem only: the decision on its solutions. */
+  /** The decision on its sub-topics. */
   decision?: PmDecision;
-  /** Problem only: what it costs, for whom, with figures. Its studies and solutions read it here. */
+  /** What it costs, for whom, with figures. */
   impact?: string;
-  /** Request only: the agent's suggestion for sorting it. */
-  sortHint?: PmSortHint;
   /** Good to know: several can be true at once, none is needed. Who asked is a link (requested_by), with `answer`. */
   facts?: PmFacts;
   /** The steps this item needs, when they are not the usual ones. */
   steps?: string[];
-  /** The step it had reached before its conversion: the reading never sends it back before it. */
+  /** The step it had already reached when it was written: the reading never sends it back before it. */
   floor?: string;
   /** The step the user set by hand, and the one that was read then: it holds until the reading changes. */
   pin?: { step: string; seen: string };
@@ -339,7 +306,7 @@ export interface PmMetadata {
   asked?: PmAsked[];
   /** The items on the same subject merged into this one, with the text that was not kept. */
   merged?: PmMerged[];
-  /** What it was before there was one kind of topic. */
+  /** What it was before topics existed, for a topic written then. */
   converted?: PmConverted;
 }
 
@@ -809,21 +776,9 @@ function pmDay(value: unknown, field: string): string | undefined {
 
 function pmTrail(value: unknown): string[] | undefined {
   if (value === undefined || value === null) return undefined;
-  if (!Array.isArray(value) || value.some((id) => typeof id !== "string" || !PM_WORKFLOW_ID.test(id))) throw new Error("Product field trail must be a list of workflow node ids.");
+  if (!Array.isArray(value) || value.some((id) => typeof id !== "string" || !PM_WORKFLOW_ID.test(id))) throw new Error("Product field trail must be a list of step ids.");
   const trail = (value as string[]).slice(-30);
   return trail.length ? trail : undefined;
-}
-
-function pmTicks(value: unknown): Record<string, string[]> | undefined {
-  if (value === undefined || value === null) return undefined;
-  if (typeof value !== "object" || Array.isArray(value)) throw new Error("Product field ticks must map a step id to criterion labels.");
-  const entries = Object.entries(value as Record<string, unknown>).map(([step, labels]): [string, string[]] => {
-    if (!PM_WORKFLOW_ID.test(step)) throw new Error(`Invalid step id in ticks: ${step}.`);
-    if (!Array.isArray(labels) || labels.length > 20 || labels.some((label) => typeof label !== "string" || !label.trim() || label.length > 300)) throw new Error(`Ticks of ${step} must be at most 20 criterion labels.`);
-    return [step, [...new Set((labels as string[]).map((label) => label.trim()))]];
-  }).filter(([, labels]) => labels.length);
-  if (entries.length > 30) throw new Error("Too many steps in ticks.");
-  return entries.length ? Object.fromEntries(entries) : undefined;
 }
 
 /**
@@ -838,18 +793,6 @@ export function pmSourceUrl(value: unknown): string | undefined {
   try { url = new URL(text); } catch { url = undefined; }
   if (!url || url.protocol !== "https:" || url.username || url.password || text.length > 2048) throw new Error("Product field source must be an https link (2048 characters at most, no credentials).");
   return url.href;
-}
-
-function pmSortHint(value: unknown): PmSortHint | undefined {
-  if (value === undefined || value === null || value === "") return undefined;
-  if (typeof value !== "object" || Array.isArray(value)) throw new Error("Product field sortHint must be an object: as, why, target.");
-  const raw = value as Record<string, unknown>;
-  const as = pmChoice(raw.as, "sortHint.as", PM_SORTS);
-  if (!as) throw new Error("A sort suggestion needs what the request is (sortHint.as).");
-  const why = pmText(raw.why, "sortHint.why", 300);
-  const target = pmText(raw.target, "sortHint.target", 300);
-  if (target && !/^[a-z][a-z0-9_]*:[A-Za-z0-9][A-Za-z0-9._-]*$/.test(target)) throw new Error("sortHint.target must be kind:id.");
-  return { as, ...(why ? { why } : {}), ...(target ? { target } : {}) };
 }
 
 function pmDecision(value: unknown): PmDecision | undefined {
@@ -1041,7 +984,6 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
     step: pmId(input.step, "step"),
     due,
     severity: pmChoice(input.severity, "severity", PM_SEVERITIES),
-    route: pmChoice(input.route, "route", PM_ROUTES),
     source: pmSourceUrl(input.source),
     rank,
     tracked: input.tracked === false || input.tracked === "false" ? false as const : undefined,
@@ -1050,14 +992,12 @@ export function normalizePmMetadata(value: unknown): PmMetadata | undefined {
     level: pmChoice(input.level, "level", PM_PRIORITY_LEVELS),
     start,
     end,
-    ticks: pmTicks(input.ticks),
     trail: pmTrail(input.trail),
     stateSince: pmDay(input.stateSince, "stateSince"),
     choice: pmChoice(input.choice, "choice", PM_SOLUTION_CHOICES),
     choiceAt: pmDay(input.choiceAt, "choiceAt"),
     decision: pmDecision(input.decision),
     impact: pmText(input.impact, "impact", 4000),
-    sortHint: pmSortHint(input.sortHint),
     facts: pmFacts(input.facts),
     steps: pmTrail(input.steps),
     floor: pmId(input.floor, "floor"),

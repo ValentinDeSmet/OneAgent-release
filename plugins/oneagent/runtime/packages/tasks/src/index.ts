@@ -1,4 +1,3 @@
-import { isPriorityTask, priorityRevision } from "./priorities.ts";
 import type { InboxItem } from "../../shared/src/index.ts";
 import type {
   TaskInput,
@@ -49,9 +48,6 @@ export interface TaskReadModelItem {
   origin: TaskOrigin;
   links: TaskLinkDraft[];
   tracking?: TaskTracking | null;
-  inPriorities?: boolean;
-  priorityRevision?: string;
-  priorityIds?: string[];
   createdAt?: string;
   updatedAt?: string;
 }
@@ -77,8 +73,7 @@ export function createTask(db: WorkMemoryDatabase, input: TaskDraft): TaskReadMo
     assignee: input.assignee ?? "me",
     deadline: input.deadline,
     notes: input.notes,
-    origin: input.origin ?? "manual",
-    tracking: { inPriorities: false, priorityRemoved: false }
+    origin: input.origin ?? "manual"
   });
   const links = db.replaceTaskLinks(task.id, normalizeLinkDrafts(input.links ?? []));
   return taskFromRecord(task, links);
@@ -89,15 +84,10 @@ export function updateTask(db: WorkMemoryDatabase, input: TaskUpdateInput & { li
   if (native) {
     return db.runInImmediateTransaction(() => {
       const previous = db.listTaskLinks([native.id]);
-      let next = input.links ? normalizeLinkDrafts(input.links).map(link => {
+      const next = input.links ? normalizeLinkDrafts(input.links).map(link => {
         const same = previous.find(old => old.relationType === link.relationType && old.targetKind === link.targetKind && old.targetId === link.targetId);
         return { ...link, metadata: { ...same?.metadata, ...link.metadata } };
       }) : undefined;
-      // The generic entity editor cannot express priority-task associations.
-      // They are detached only through the explicit association action.
-      if (next) for (const link of previous.filter(link => link.metadata?.priorityWork === true)) {
-        if (!next.some(value => value.relationType === link.relationType && value.targetKind === link.targetKind && value.targetId === link.targetId)) next.push({ ...link, metadata: link.metadata ?? {} });
-      }
       const task = db.updateTask(input);
       const links = next ? db.replaceTaskLinks(task.id, next) : previous;
       return taskFromRecord(task, links);
@@ -261,9 +251,6 @@ function taskFromRecord(task: TaskRecord, links: TaskLinkRecord[] = []): TaskRea
     origin: isTaskOrigin(task.origin) ? task.origin : "task",
     links: links.map(linkToDraft),
     tracking: task.tracking,
-    inPriorities: isPriorityTask(task, links),
-    priorityRevision: priorityRevision(task, links),
-    priorityIds: links.filter(link => link.targetKind === "task" && link.metadata?.priorityWork === true).map(link => link.targetId),
     createdAt: task.createdAt,
     updatedAt: task.updatedAt
   };

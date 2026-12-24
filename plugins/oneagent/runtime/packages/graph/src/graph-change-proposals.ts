@@ -309,8 +309,7 @@ function previewChanges(
   for (const [index, change] of payload.changes.entries()) {
     const conflicts: string[] = [];
     if (change.op === "create_entity") {
-      // Proposed before there was one kind of topic: the conversion rewrites it.
-      if (isRetiredWorkKind(change.entity.kind)) conflicts.push("This proposal was written in the old format: ask the agent to propose it again as a topic.");
+      if (isRetiredWorkKind(change.entity.kind)) conflicts.push(FORMER_KIND_MESSAGE);
       const key = entityKey(change.entity);
       const before = entities.get(key);
       const after = entityAfter(before, change.entity, proposalId, payload.evidenceObservationIds);
@@ -508,11 +507,6 @@ const GRAPH_CHANGE_MUTABLE_BUILTIN_KINDS = new Set([
   "discovery",
   "topic",
   "feature",
-  "feature_request",
-  "problem",
-  "bug",
-  "commitment",
-  "dependency",
   "practice",
   "mission",
   "insight",

@@ -59,9 +59,30 @@ const OUTBOUND_HOME_RELATIONS = new Set(["part_of", "scoped_to", "owned_by"]);
 const INBOUND_HOME_RELATIONS = new Set(["contains", "owns"]);
 
 /** Resolve the single navigation home used to place an entity's wiki content. */
+/** What finding a home reads: the memory itself, or a picture of it when every item is looked at in a row. */
+export type WikiHomeLookup = Pick<WorkMemoryDatabase, "listEntities" | "getEntity" | "listEntityRelations">;
+
+/** The memory's items and links read once, for a pass over all of them. */
+export function wikiHomeLookup(db: WorkMemoryDatabase): WikiHomeLookup {
+  const entities = db.listEntities(), products = entities.filter((entity) => entity.kind === "product");
+  const byRef = new Map(entities.map((entity) => [`${entity.kind}:${entity.id}`, entity]));
+  const relations = db.listEntityRelations(), linked = new Map<string, typeof relations>();
+  for (const relation of relations) {
+    for (const ref of new Set([`${relation.sourceKind}:${relation.sourceId}`, `${relation.targetKind}:${relation.targetId}`])) {
+      const list = linked.get(ref);
+      if (list) list.push(relation); else linked.set(ref, [relation]);
+    }
+  }
+  return {
+    listEntities: (kind) => kind === "product" ? products : kind ? entities.filter((entity) => entity.kind === kind) : entities,
+    getEntity: (kind, id) => byRef.get(`${kind}:${id}`),
+    listEntityRelations: (filter = {}) => filter.kind && filter.id ? linked.get(`${filter.kind}:${filter.id}`) ?? [] : relations
+  };
+}
+
 export function resolveWikiHome(
   config: WorkMemoryConfig,
-  db: WorkMemoryDatabase,
+  db: WikiHomeLookup,
   subject: EntityRef
 ): WikiHomeResolution {
   if (subject.kind === "initiative") {

@@ -92,7 +92,7 @@ Every agent button shows its message first: edit it, then **Send to the chat**. 
 
 ## Two items on the same subject
 
-The same subject is often written twice: a problem first, then a Priorities row or a meeting, with another title or in another language. When two items share something (the same Priorities row, the same ticket, the same origin, close titles), **All topics** says how many pairs **may be the same subject**. Nothing is joined on its own:
+The same subject is often written twice: a problem first, then a meeting, with another title or in another language. When two items share something (the same ticket, the same origin, close titles), **All topics** says how many pairs **may be the same subject**. Nothing is joined on its own:
 
 - **Merge, with this title** keeps one item, with the title you picked. Each field keeps what is filled on either one, and the fuller text when both are. People, their words, links, studies, tasks and sub-topics of both stay. When the two said something different, such as two priorities, OneAgent tells you which one it kept. A text that was not kept stays at the bottom of the page, under **Merged with**.
 - **Two different subjects** keeps both, and the pair is not shown again.
@@ -101,16 +101,4 @@ A merge cannot be undone. Two titles with nothing in common, such as one in Fren
 
 ## A memory written before topics
 
-Versions before this one kept a topic as a problem and its parts as features, and before that gave each one a type (problem, solution, request, bug, commitment, dependency). The first time OneAgent opens such a memory after the update, it converts it by itself: there is nothing to click, and Product opens on **All topics** as usual.
-
-- A copy of your whole memory is made first, beside it, and checked. Without it, nothing is converted. To go back, tell the agent “go back to the copy made before the conversion”: it opens in a new folder and becomes your memory, and the converted one stays on disk.
-- Every topic is converted with its texts, links, tasks, dates and history. What the type meant becomes what is good to know: who asked, who it is promised to, who you wait on, a bug.
-- A problem and its only solution become one topic with both texts. What someone asked about a problem becomes their words on it.
-- A part of a topic becomes its sub-topic.
-- Each reference follows the title as it is written today, so a reference made from an old French title becomes English: `problem:livraison-sans-consigne` becomes `topic:delivery-without-deposit`. The old reference still leads to it, from the agent, a link or a text that names it, and its page moves with the topics.
-- What waits for your answer is converted too, and still waits: the proposals of the Inbox, the old Priorities, the rows of your shared sheets. Nothing is accepted for you.
-- What is missing stays empty.
-
-If the conversion cannot run, for example because the copy cannot be written, your memory is not changed: Product says why, the topics read as they are, and OneAgent tries again the next time it starts.
-
-The texts stay as they were written. If you want, the agent reads them again and sorts each one: what is the problem, what is the solution, who asked, who you wait for. **All topics** offers it with **Ask the agent**. Each change waits in the Inbox, under **Read again by the agent**, with what it replaces crossed out. Accept them one by one, or all at once.
+Topics came with version 0.1.193 (Copilot 0.6.70). This version no longer turns an older memory into topics: Product says so when it finds one. Open that memory once with version 0.1.198 (Copilot 0.6.75), which does it after making a copy, then come back to this one.

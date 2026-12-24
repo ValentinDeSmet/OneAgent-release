@@ -9,12 +9,11 @@
 function createContextReach() {
   const STEPS = ["self", "inside", "level1", "level2", "level3"];
   const ORG = new Set(["domain", "subdomain", "team"]);
-  const FORMER_TOPICS = new Set(["problem", "feature_request", "bug", "commitment", "dependency"]);
   const RANK = { group: 0, domain: 1, subdomain: 2, team: 3, person: 3.5, oneagent: 3.5, mission: 4, product: 4, project: 4, initiative: 4, practice: 4.5, repository: 5, okr: 5, kpi: 5.5, topic: 6, feature: 7, discovery: 8, insight: 9 };
   // They come in alone: following their links would bring almost the whole memory.
   const ENDS = new Set(["person", "product", "domain", "subdomain", "team", "mission", "oneagent"]);
   const HOLDS = new Set(["contains", "has_repository", "has_task", "has_source", "has_okr", "has_pending", "mentions"]);
-  const kindOf = (ref) => { const kind = ref.slice(0, ref.indexOf(":")); return FORMER_TOPICS.has(kind) ? "topic" : kind; };
+  const kindOf = (ref) => ref.slice(0, ref.indexOf(":"));
   const rank = (kind) => (kind in RANK ? RANK[kind] : 10);
 
   /** [holder, held] when the link says that one is inside the other. */

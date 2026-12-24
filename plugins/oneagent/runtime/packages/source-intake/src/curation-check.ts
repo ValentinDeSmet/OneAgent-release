@@ -51,7 +51,7 @@ export function checkCaptureCuration(
     violations.push({
       rule: "unclassified_capture",
       entity: primaryRef,
-      message: `Capture ${captureId} is still classified on the oneagent fallback; curation should pick a real primary entity.`,
+      message: `Capture ${captureId} is still classified on the oneagent fallback; nothing it says names an entity of the memory yet.`,
       repairable: false
     });
   }
@@ -113,7 +113,8 @@ export function checkCaptureCuration(
 
   return {
     captureId,
-    ok: violations.length === 0,
+    // A document filed nowhere is still read: a missing information never stops anything.
+    ok: violations.every((violation) => violation.rule === "unclassified_capture"),
     violations,
     repairs
   };

@@ -15,7 +15,6 @@ import type { WorkMemoryDatabase } from "../../storage/src/index.ts";
 export interface ReachLink { source: string; target: string; type: string; organization?: boolean }
 
 const ORGANIZATION = new Set(["domain", "subdomain", "team"]);
-const LEGACY_TOPICS = new Set(["problem", "feature_request", "bug", "commitment", "dependency"]);
 const RANK: Record<string, number> = {
   group: 0, domain: 1, subdomain: 2, team: 3, person: 3.5, oneagent: 3.5,
   mission: 4, product: 4, project: 4, initiative: 4, practice: 4.5, repository: 5, okr: 5, kpi: 5.5,
@@ -27,10 +26,7 @@ const HOLDS_TARGET = new Set(["contains", "has_repository", "has_task", "has_sou
 
 export const reachLevel = (reach: ContextReach): number => reach === "self" ? 0 : reach === "inside" ? 1 : Number(reach.slice(-1)) + 1;
 
-const kindOf = (key: string): string => {
-  const kind = key.slice(0, key.indexOf(":"));
-  return LEGACY_TOPICS.has(kind) ? "topic" : kind;
-};
+const kindOf = (key: string): string => key.slice(0, key.indexOf(":"));
 const rank = (kind: string): number => RANK[kind] ?? 10;
 
 function holder(link: ReachLink): [string, string] | undefined {

@@ -149,7 +149,7 @@ const LABEL_ICONS = [
 
 /** Icons of the navigation rail, by cockpit view. */
 const NAV_ICONS = {
-  today: "calendar-date", map: "bezier-curve", priorities: "star", career: "award", tasks: "task", notes: "edit",
+  today: "calendar-date", map: "bezier-curve", career: "award", tasks: "task", notes: "edit",
   inbox: "mail", sources: "database", help: "question", settings: "settings", workspace: "home", product: "focus"
 };
 
